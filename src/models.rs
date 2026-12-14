@@ -1,11 +1,16 @@
 //! Downloadable models from Hugging Face, stored next to the executable (portable, like `config/`).
 
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const HUB_BASE_URL: &str = "https://huggingface.co";
 const CHUNK: usize = 256 * 1024;
+
+/// The checksums Hugging Face gives for the files below, by the name they get here; the same
+/// form as that of `sha256sum`.
+const CHECKSUMS: &str = include_str!("models.sha256");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModelPack {
@@ -26,6 +31,15 @@ impl ModelPack {
 
     pub fn is_installed(&self) -> bool {
         fs::metadata(self.path()).is_ok_and(|m| m.len() == self.bytes)
+    }
+
+    /// What the file has to hash to, in hexadecimal.
+    pub fn sha256(&self) -> &'static str {
+        CHECKSUMS
+            .lines()
+            .filter_map(|line| line.split_once("  "))
+            .find(|(_, name)| *name == self.local_name)
+            .map_or("", |(sum, _)| sum)
     }
 
     #[cfg_attr(not(feature = "onnx"), allow(dead_code))]
@@ -464,6 +478,40 @@ pub fn models_dir() -> PathBuf {
         .join("models")
 }
 
+fn hexadecimal(hash: Sha256) -> String {
+    let sum = hash.finalize();
+    sum.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The checksum of a file, or `None` when `go_on`, which is told how many more bytes were read,
+/// says to stop.
+pub fn sha256_of(
+    path: &Path,
+    mut go_on: impl FnMut(u64) -> bool,
+) -> std::io::Result<Option<String>> {
+    let mut file = fs::File::open(path)?;
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0u8; 4 * 1024 * 1024];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            return Ok(Some(hexadecimal(hash)));
+        }
+        hash.update(&buffer[..read]);
+        if !go_on(read as u64) {
+            return Ok(None);
+        }
+    }
+}
+
+/// Lets go of a model file, which could not be deleted otherwise.
+pub fn unload(path: &Path) {
+    #[cfg(feature = "llama")]
+    crate::translate::llm::unload(path);
+    #[cfg(not(feature = "llama"))]
+    let _ = path;
+}
+
 /// Downloads a pack into `models/`, reporting `(received, total)` as it goes.
 /// Writes to a `.part` file first so an interrupted download never looks installed.
 pub fn download(pack: ModelPack, mut progress: impl FnMut(u64, u64)) -> Result<PathBuf, String> {
@@ -488,6 +536,7 @@ pub fn download(pack: ModelPack, mut progress: impl FnMut(u64, u64)) -> Result<P
     let mut file = fs::File::create(&partial).map_err(|e| format!("Cannot write model: {e}"))?;
     let mut buffer = vec![0u8; CHUNK];
     let mut received = 0u64;
+    let mut hash = Sha256::new();
     loop {
         let read = reader
             .read(&mut buffer)
@@ -497,6 +546,7 @@ pub fn download(pack: ModelPack, mut progress: impl FnMut(u64, u64)) -> Result<P
         }
         file.write_all(&buffer[..read])
             .map_err(|e| format!("Cannot write model: {e}"))?;
+        hash.update(&buffer[..read]);
         received += read as u64;
         progress(received, pack.bytes);
     }
@@ -506,6 +556,13 @@ pub fn download(pack: ModelPack, mut progress: impl FnMut(u64, u64)) -> Result<P
         return Err(format!(
             "Downloaded {received} bytes, expected {}",
             pack.bytes
+        ));
+    }
+    if hexadecimal(hash) != pack.sha256() {
+        let _ = fs::remove_file(&partial);
+        return Err(format!(
+            "{} is not the file that was expected (its checksum differs), so it was not kept",
+            pack.local_name
         ));
     }
     fs::rename(&partial, &target).map_err(|e| format!("Cannot install model: {e}"))?;

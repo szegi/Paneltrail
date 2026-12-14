@@ -29,6 +29,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Recognises comics whose files were renamed.
 blake3 = { version = "1", default-features = false, features = ["std", "pure"] }
+# Checks downloaded models.
+sha2 = "0.11"
 # HTTP for translation providers and model downloads.
 ureq = { version = "3", features = ["json"] }
 base64 = "0.22"

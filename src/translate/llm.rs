@@ -30,6 +30,14 @@ fn backend() -> Result<&'static LlamaBackend, String> {
 
 static LOADED: Mutex<Option<(PathBuf, LlamaModel)>> = Mutex::new(None);
 
+/// Lets go of a model, whose file cannot be deleted while it is loaded.
+pub fn unload(path: &Path) {
+    let mut loaded = LOADED.lock().unwrap_or_else(|e| e.into_inner());
+    if loaded.as_ref().is_some_and(|(p, _)| p == path) {
+        *loaded = None;
+    }
+}
+
 /// Generates the model's answer to `prompt`, greedy, sized for a translation of `source_chars`.
 pub fn generate(path: &Path, prompt: &Prompt, source_chars: usize) -> Result<String, String> {
     let backend = backend()?;

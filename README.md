@@ -65,6 +65,8 @@ You can also use your own YOLO model: any `.onnx`/`.ort` export with class 0 = p
 
 Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered.
 
+With "Scratch to reveal" in Settings you rub the blur away bit by bit instead, by dragging with the mouse, a pen or a finger. A panel opens fully once about half of it is clear. A click still uncovers the next panel, and `Ctrl` + drag moves the page. Scratching is not available in the guided view.
+
 ### Bubble pop
 
 ![Speech balloons come forward under the pointer](docs/media/bubble.gif)
@@ -75,7 +77,7 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
 
-Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
+Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on). Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
 ![Opening a folder and a comic in the library](docs/media/folders.gif)
 
@@ -87,11 +89,13 @@ Press `L` and choose a folder: the covers of all comics in it, and in the folder
 
 Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked.
 
+"Own window" moves the sheet to a window of its own, for example on a second monitor, while you read on in the main one. A click there turns the page in the main window. The pinboard and the answers of the X-ray view have the same button. Paneltrail remembers where these windows were.
+
 ### Accordion page slider
 
 ![The page slider fans the pages out like cards](docs/media/accordion.gif)
 
-Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. Chapters from `ComicInfo.xml` are marked on it. Settings can switch back to the plain slider.
+Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. Chapters from `ComicInfo.xml` are marked on it, and so are double-page spreads (two small blocks), pages with unusual edges, often flashbacks (a blue line), and pages with pins (an orange triangle). Spreads and edges are found while the small pictures of the pages are made, so they appear a moment after the slider or the bird's-eye view is first used. Under the spoiler cover only the pages you have read are marked. Settings can switch back to the plain slider.
 
 ### Page translation
 
@@ -239,12 +243,13 @@ cargo run --release -- /path/to/comic.cbz
 - `src/app.rs` — UI state, `egui` rendering (canvas, spreads, HUD, hover arrows), input handling, and VRAM texture caching.
 - `src/lettering.rs` — Finds speech balloons, paints over their lettering and fits translated text to their shape.
 - `src/gpu.rs` — Runs shaders over what is already on screen; the effects below and the color filters use it.
-- `src/fog.rs` — The spoiler cover: which panels were read, and the blur over the others.
+- `src/fog.rs` — The spoiler cover: which panels were read, the blur over the others, and scratching it away.
 - `src/depth.rs` — Measures the depth of a page's panels with Depth Anything V2.
 - `src/parallax.rs` — Shifts near against far with the mouse.
 - `src/tilt.rs` — Reads how a tablet is tilted.
 - `src/overview.rs` — The bird's-eye view: layout, camera and strip.
-- `src/thumbs.rs` — Makes the small page pictures for it and the page slider in the background.
+- `src/side.rs` — Windows of their own for the bird's-eye view, the pinboard and the X-ray view.
+- `src/thumbs.rs` — Makes the small page pictures for it, the page slider and leafing through covers in the background.
 - `src/reading.rs` — Counts pages, finished comics and time per day, keeps the diary of sessions, and estimates the time left.
 - `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
 - `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
@@ -270,6 +275,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
 - `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
+- `src/downloads.rs` — The list of downloaded models in Settings: sizes, checking and deleting.
+- `src/models.sha256` — The SHA-256 checksums of all models.
 - `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the exe folder.
 
 ### Translation setup
@@ -289,6 +296,8 @@ Paneltrail is licensed under the [Apache License 2.0](LICENSE) and comes without
 ### Models
 
 No model is part of this repository. Paneltrail downloads one from Hugging Face only when you ask for it, and the licence of its author applies to it. **Some do not allow commercial use, and for two the author states no licence.**
+
+Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. "Downloaded models" in Settings lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
 
 | Model | Used for | Licence |
 |---|---|---|

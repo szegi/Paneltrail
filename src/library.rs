@@ -27,6 +27,11 @@ const THREADS: usize = 3;
 /// Covers kept in graphics memory beyond those on screen.
 const MOST_TEXTURES: usize = 400;
 const UPLOADS_PER_FRAME: usize = 6;
+/// The pointer has to rest on a cover for a moment before its comic is opened for a look inside.
+const LEAF_AFTER: f64 = 0.12;
+/// Comics whose inside pages are kept.
+const MOST_LEAVES: usize = 12;
+const LEAF_SECONDS: f32 = 0.1;
 
 const BACKGROUND: Color32 = Color32::from_gray(58);
 const EMPTY_COVER: Color32 = Color32::from_gray(80);
@@ -450,6 +455,8 @@ pub struct Library {
     failed: HashMap<String, String>,
     /// Ordinary archives that turned out to be comics.
     proven: HashSet<String>,
+    /// Whether pages from inside a comic may be shown.
+    may_leaf: bool,
     filter: String,
     shown: Shown,
     selected: usize,
@@ -461,6 +468,10 @@ pub struct Library {
     find: Option<PathBuf>,
     scroll_to_selected: bool,
     frame: u64,
+    /// Pages from inside the comics pointed at last, the latest at the end.
+    leaves: VecDeque<(String, crate::thumbs::Leaves)>,
+    /// The cover under the pointer, since when, and whether it was there in this frame.
+    leafing: Option<(String, f64, bool)>,
 }
 
 impl Library {
@@ -500,6 +511,8 @@ impl Library {
 
     pub fn close(&mut self) {
         self.open = false;
+        self.leaves.clear();
+        self.leafing = None;
         if let Some(covers) = &self.covers {
             covers.change(|queue| queue.paused = true);
         }
@@ -692,9 +705,15 @@ impl Library {
         settings: &mut LibrarySettings,
         history: &History,
         active: bool,
+        leaf: bool,
     ) -> Outcome {
         let mut outcome = Outcome::default();
         self.frame += 1;
+        match &mut self.leafing {
+            Some((_, _, here)) if *here && leaf => *here = false,
+            _ => self.leafing = None,
+        }
+        self.may_leaf = leaf;
         self.take_results(ui.ctx());
         let pressed = |key| active && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
         // Taken before the filter field sees them.
@@ -1061,6 +1080,97 @@ impl Library {
         painter.galley(badge.center() - count.size() / 2.0, count, Color32::WHITE);
     }
 
+    /// Shows pages from inside a comic while the pointer moves across its cover at `place`.
+    /// Its left end stands for the cover. Says whether a page is shown.
+    fn leaf_through(
+        &mut self,
+        painter: &egui::Painter,
+        index: usize,
+        place: Rect,
+        pointer: egui::Pos2,
+    ) -> bool {
+        let ctx = painter.ctx();
+        let (id, path) = {
+            let comic = &self.comics[index];
+            (comic.id.clone(), comic.path.clone())
+        };
+        if !self.may_leaf || self.failed.contains_key(&id) {
+            return false;
+        }
+        let now = ctx.input(|i| i.time);
+        let since = match &mut self.leafing {
+            Some((at, since, here)) if *at == id => {
+                *here = true;
+                *since
+            }
+            _ => {
+                self.leafing = Some((id.clone(), now, true));
+                now
+            }
+        };
+        if let Some(at) = self.leaves.iter().position(|(known, _)| *known == id) {
+            if at + 1 != self.leaves.len()
+                && let Some(known) = self.leaves.remove(at)
+            {
+                self.leaves.push_back(known);
+            }
+        } else if now - since >= LEAF_AFTER {
+            let leaves = crate::thumbs::Leaves::spawn(ctx, path, COVER_PIXELS);
+            self.leaves.push_back((id.clone(), leaves));
+            if self.leaves.len() > MOST_LEAVES {
+                self.leaves.pop_front();
+            }
+        } else {
+            let rest = std::time::Duration::from_secs_f64(LEAF_AFTER - (now - since));
+            ctx.request_repaint_after(rest);
+            return false;
+        }
+        let Some((_, leaves)) = self.leaves.back_mut() else {
+            return false;
+        };
+        leaves.take(ctx);
+        if leaves.pages.is_empty() {
+            return false;
+        }
+        let parts = leaves.pages.len() + 1;
+        let part = leaf_at(pointer.x, place, parts);
+        let uv = Rect::from_min_max(egui::Pos2::ZERO, pos2(1.0, 1.0));
+        for (i, (page, texture)) in leaves.pages.iter().enumerate() {
+            let key = egui::Id::unique(("leaf", &id, page));
+            let shown = ctx.animate_bool_with_time(key, part == i + 1, LEAF_SECONDS);
+            if shown <= 0.0 {
+                continue;
+            }
+            let size = texture.size_vec2();
+            let scale = (place.size() / size).min_elem();
+            let rect = Rect::from_center_size(place.center(), size * scale);
+            painter.rect_filled(place, 0.0, BACKGROUND.gamma_multiply(shown));
+            painter.image(texture.id(), rect, uv, Color32::WHITE.gamma_multiply(shown));
+        }
+        // One short line for the cover and for each page.
+        let width = place.width() / parts as f32;
+        for i in 0..parts {
+            let left = place.left() + i as f32 * width;
+            let line = Rect::from_min_size(pos2(left, place.top()), vec2(width, 4.0));
+            let color = if i == part {
+                ACCENT
+            } else {
+                Color32::from_black_alpha(150)
+            };
+            painter.rect_filled(line.shrink2(vec2(1.0, 0.0)), 0.0, color);
+        }
+        if part > 0 {
+            let (page, _) = &leaves.pages[part - 1];
+            let font = FontId::proportional(12.0);
+            let text = painter.layout_no_wrap(format!("Page {}", page + 1), font, Color32::WHITE);
+            let size = text.size() + vec2(10.0, 4.0);
+            let badge = Align2::RIGHT_TOP.align_size_within_rect(size, place.shrink(6.0));
+            painter.rect_filled(badge, 4.0, Color32::from_black_alpha(190));
+            painter.galley(badge.center() - text.size() / 2.0, text, Color32::WHITE);
+        }
+        part > 0
+    }
+
     fn draw_covers(
         &mut self,
         ui: &mut egui::Ui,
@@ -1139,7 +1249,11 @@ impl Library {
                 painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
             }
             let hovered = response.hovered() && active;
+            let mut leafed = false;
             if hovered {
+                if let (Item::Comic { index, .. }, Some(pointer)) = (item, response.hover_pos()) {
+                    leafed = self.leaf_through(&painter, *index, place, pointer);
+                }
                 let stroke = Stroke::new(2.0, Color32::WHITE);
                 painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1161,7 +1275,10 @@ impl Library {
                     }
                     let comic = &self.comics[*index];
                     let failure = self.failed.get(&comic.id);
-                    response.on_hover_ui(|ui| describe(ui, comic, progress, failure));
+                    // The description would lie over the pages.
+                    if !leafed {
+                        response.on_hover_ui(|ui| describe(ui, comic, progress, failure));
+                    }
                 }
             }
         }
@@ -1181,6 +1298,12 @@ impl Library {
             ui.ctx().request_repaint();
         }
     }
+}
+
+/// Which of `parts` equal parts of a cover is under the pointer.
+fn leaf_at(x: f32, place: Rect, parts: usize) -> usize {
+    let along = (x - place.left()) / place.width().max(1.0);
+    ((along * parts as f32).max(0.0) as usize).min(parts.saturating_sub(1))
 }
 
 /// A name in two lines at most.
@@ -1380,6 +1503,13 @@ mod tests {
         assert_eq!(progress(9, 9, 20), Some(0.5));
         assert_eq!(progress(18, 18, 20), Some(1.0));
         assert_eq!(progress(5, 5, 0), None);
+    }
+
+    #[test]
+    fn moving_across_a_cover_leafs_through_the_comic() {
+        let place = Rect::from_min_size(pos2(100.0, 0.0), vec2(120.0, 180.0));
+        let parts = [99.0, 101.0, 121.0, 159.0, 219.0, 230.0].map(|x| leaf_at(x, place, 6));
+        assert_eq!(parts, [0, 0, 1, 2, 5, 5]);
     }
 
     #[test]

@@ -8,7 +8,7 @@
 pub mod ahead;
 mod cache;
 #[cfg(feature = "llama")]
-mod llm;
+pub(crate) mod llm;
 #[cfg(feature = "onnx")]
 mod local;
 #[cfg(feature = "onnx")]
@@ -440,7 +440,7 @@ pub(crate) fn read_offline(
         }
         if reading.bubbles.is_empty() {
             return Err(
-                "This looks like Japanese: download the Japanese add-on in Settings → Translation, or \
+                "This looks like Japanese: download the Japanese add-on in Settings > Translation, or \
                  choose the comic language there."
                     .into(),
             );

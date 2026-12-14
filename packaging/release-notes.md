@@ -9,6 +9,7 @@ For Windows 10 and 11 (64-bit): download the `.zip` below, extract all of it to 
 - **Guided reading** panel by panel, with a choice of panel detectors, a spoiler cover and enlarged speech balloons
 - **Translation** of pages, offline on your computer or with online services
 - **Library** with covers, folders and a filter, plus a bird's-eye view of all pages and a pinboard
+- **Windows of their own** for the bird's-eye view, the pinboard and the X-ray view, for a second monitor
 - **Reading stats** with calendar, goals, records and finished series
 - **X-ray, cut-outs and cards** to look things up, cut out figures and make pictures to share
 - **Color filters** for color blindness and high contrast, and a depth effect
@@ -18,5 +19,5 @@ For Windows 10 and 11 (64-bit): download the `.zip` below, extract all of it to 
 The [README](https://github.com/szegi/Paneltrail#readme) shows every feature in a short recording.
 
 ### Good to know
-- Models are downloaded only when you choose them. Some have their own terms, and two are for non-commercial use only. See [Models](https://github.com/szegi/Paneltrail#models).
+- Models are downloaded only when you choose them, and checked with SHA-256. Settings lists them and can delete them. Some have their own terms, and two are for non-commercial use only. See [Models](https://github.com/szegi/Paneltrail#models).
 - Online translators receive the text or the picture of the page.

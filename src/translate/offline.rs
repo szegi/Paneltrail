@@ -45,7 +45,7 @@ impl OfflinePack {
         match self {
             Self::Opus(i) => {
                 let (source, target, _) = models::OPUS_MT[i as usize];
-                format!("OPUS-MT {source}→{target}")
+                format!("OPUS-MT {source}-{target}")
             }
             Self::Nllb => "NLLB-200".into(),
             Self::M2m100 => "M2M100".into(),
@@ -97,7 +97,7 @@ impl Engine {
         }
         let missing = || {
             format!(
-                "OPUS-MT has no model for {source}→{target}. It translates Polish, Spanish, German, French, \
+                "OPUS-MT has no model for {source}-{target}. It translates Polish, Spanish, German, French, \
                  Italian and Japanese to English, and English to Spanish, German, French and Italian; \
                  choose NLLB-200 or M2M100 for other pairs."
             )
@@ -265,7 +265,7 @@ pub fn translate(
 #[cfg_attr(not(any(feature = "onnx", feature = "llama")), allow(dead_code))]
 fn not_installed(pack: OfflinePack) -> String {
     format!(
-        "{} is not downloaded yet; download it in Settings → Translation.",
+        "{} is not downloaded yet; download it in Settings > Translation.",
         pack.label()
     )
 }

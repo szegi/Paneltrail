@@ -99,6 +99,75 @@ impl Thumbs {
     }
 }
 
+/// A few pages from inside a comic, small, for a look at its drawings without opening it.
+pub struct Leaves {
+    ready: Receiver<(usize, egui::ColorImage)>,
+    stop: Arc<AtomicBool>,
+    /// Page numbers and pictures, as far as they are there.
+    pub pages: Vec<(usize, egui::TextureHandle)>,
+}
+
+impl Drop for Leaves {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Spread over the comic, but not up to its end, which may give it away.
+const LEAVES: [f32; 5] = [0.12, 0.28, 0.44, 0.6, 0.76];
+
+/// The pages to show of a comic with `total` pages; never the cover.
+fn leaves(total: usize) -> Vec<usize> {
+    let mut pages: Vec<usize> = LEAVES
+        .iter()
+        .map(|share| ((total as f32 * share).round() as usize).max(1))
+        .filter(|page| *page < total)
+        .collect();
+    pages.dedup();
+    pages
+}
+
+impl Leaves {
+    /// Starts loading; nothing is stored, and dropping it stops the work.
+    pub fn spawn(ctx: &egui::Context, path: PathBuf, height: u32) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, ready) = mpsc::channel();
+        let (stopped, ctx) = (stop.clone(), ctx.clone());
+        thread::spawn(move || {
+            let Ok(archive) = crate::loader::guarded(|| ComicArchive::open(&path)) else {
+                return;
+            };
+            for index in leaves(archive.page_count()) {
+                if stopped.load(Ordering::Relaxed) {
+                    return;
+                }
+                let page = crate::loader::guarded(|| archive.decode_page(index));
+                let Ok(page) = page else { continue };
+                let page = page.thumbnail(height * 2, height).into_rgba8();
+                let page = crate::cutouts::to_color_image(&page);
+                if tx.send((index, page)).is_err() {
+                    return;
+                }
+                ctx.request_repaint();
+            }
+        });
+        Self {
+            ready,
+            stop,
+            pages: Vec::new(),
+        }
+    }
+
+    pub fn take(&mut self, ctx: &egui::Context) {
+        while let Ok((page, picture)) = self.ready.try_recv() {
+            let options =
+                egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear));
+            let texture = ctx.load_texture(format!("leaf_{page}"), picture, options);
+            self.pages.push((page, texture));
+        }
+    }
+}
+
 fn make(page: &RgbaImage, total: usize) -> Thumb {
     let (width, height) = (page.width().max(1) as f32, page.height().max(1) as f32);
     let share = ALL_PIXELS / total.max(1) as f32;
@@ -182,6 +251,14 @@ mod tests {
             let level = if edge { frame } else { inside };
             Rgba([level, level, level, 255])
         })
+    }
+
+    #[test]
+    fn leaves_come_from_inside_the_comic() {
+        assert_eq!(leaves(100), [12, 28, 44, 60, 76]);
+        assert_eq!(leaves(4), [1, 2, 3]);
+        assert!(leaves(1).is_empty());
+        assert!(leaves(0).is_empty());
     }
 
     #[test]

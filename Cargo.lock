@@ -2918,6 +2918,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sevenz-rust2",
+ "sha2",
  "tokenizers",
  "unrar",
  "ureq",

@@ -32,7 +32,7 @@ const BACKGROUND: Color32 = Color32::from_gray(58);
 const READER_BACKGROUND: Color32 = Color32::from_gray(20);
 const EMPTY_PAGE: Color32 = Color32::from_gray(80);
 const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
-const MARK: Color32 = Color32::from_rgb(90, 200, 255);
+pub const MARK: Color32 = Color32::from_rgb(90, 200, 255);
 
 /// Where each page lies on the sheet.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -206,6 +206,40 @@ pub struct Outcome {
     pub sharp: Option<Vec<usize>>,
     /// The page under the pointer, or chosen with the keys.
     pub pointed: Option<usize>,
+    /// Move to a window of its own, or back.
+    pub switch: bool,
+}
+
+/// Pages that stand out, for the page slider.
+#[derive(Debug, Default, PartialEq)]
+pub struct Landmarks {
+    /// Scans of two pages in one picture.
+    pub spreads: Vec<usize>,
+    /// Pages with black edges among white ones or the other way around, often flashbacks.
+    pub other_edges: Vec<usize>,
+    /// The edges of those are black.
+    pub black: bool,
+}
+
+/// A picture this much wider than the usual page of its comic shows two pages.
+const SPREAD: f32 = 1.6;
+
+/// `pages` has the shape (width by height) and the edges of each.
+fn landmarks(pages: &[(usize, f32, Edges)]) -> Landmarks {
+    let mut shapes: Vec<f32> = pages.iter().map(|p| p.1).collect();
+    shapes.sort_by(f32::total_cmp);
+    let usual = shapes.get(shapes.len() / 2).copied().unwrap_or(1.0);
+    let marked = rarer_edges(pages.iter().map(|p| p.2));
+    let pick = |wanted: &dyn Fn(&(usize, f32, Edges)) -> bool| {
+        let mut picked: Vec<usize> = pages.iter().filter(|p| wanted(p)).map(|p| p.0).collect();
+        picked.sort_unstable();
+        picked
+    };
+    Landmarks {
+        spreads: pick(&|p| p.1 > usual * SPREAD),
+        other_edges: pick(&|p| Some(p.2) == marked),
+        black: marked == Some(Edges::Dark),
+    }
 }
 
 #[derive(Default)]
@@ -222,6 +256,10 @@ pub struct Overview {
     cursor: usize,
     /// Zoom of the reader when the view was opened.
     start_zoom: f32,
+    /// Drawn in a window of its own.
+    outside: bool,
+    /// The page being read when that was drawn last.
+    followed: usize,
     thumbs: Option<Thumbs>,
     small: HashMap<usize, Small>,
     failed: Vec<usize>,
@@ -251,6 +289,17 @@ impl Overview {
         self.take_thumbs(ctx);
     }
 
+    /// What stands out among all pages, once all of them were looked at.
+    pub fn landmarks(&self, total: usize) -> Option<Landmarks> {
+        if self.small.is_empty() || self.small.len() + self.failed.len() < total {
+            return None;
+        }
+        let look =
+            |(page, small): (&usize, &Small)| (*page, small.texture.aspect_ratio(), small.edges);
+        let pages: Vec<_> = self.small.iter().map(look).collect();
+        Some(landmarks(&pages))
+    }
+
     /// The small picture of a page, once it is made.
     pub fn picture(&self, page: usize) -> Option<&TextureHandle> {
         self.small.get(&page).map(|small| &small.texture)
@@ -273,7 +322,30 @@ impl Overview {
         self.goal = None;
         self.whole = true;
         self.cursor = page;
+        self.outside = false;
         self.start_zoom = zoom;
+    }
+
+    /// Closes at once, so that the sheet can be drawn elsewhere.
+    pub fn close(&mut self) {
+        self.open = false;
+        self.leaving = None;
+        self.camera = None;
+        self.goal = None;
+        self.outside = false;
+    }
+
+    /// To be called before drawing the sheet in a window of its own: its picked page goes along
+    /// with the one being read.
+    pub fn follow(&mut self, current: usize) {
+        if !std::mem::replace(&mut self.outside, true) || self.camera.is_none() {
+            self.whole = true;
+            self.start_zoom = 1.0;
+            (self.cursor, self.followed) = (current, current);
+        } else if self.followed != current {
+            self.followed = current;
+            self.pick(current);
+        }
     }
 
     /// Zooms in on a page and closes there.
@@ -536,7 +608,7 @@ impl Overview {
         if let Some(page) = hovered.filter(|_| !response.dragged() && tile < PREVIEW_BELOW) {
             response.on_hover_ui_at_pointer(|ui| self.describe(ui, page));
         }
-        self.draw_footer(ui, footer, total, current, marked, active);
+        outcome.switch = self.draw_footer(ui, footer, total, current, marked, active);
         (window, outcome)
     }
 
@@ -574,7 +646,7 @@ impl Overview {
         current: usize,
         marked: Option<Edges>,
         active: bool,
-    ) {
+    ) -> bool {
         ui.painter()
             .rect_filled(footer, 0.0, Color32::from_black_alpha(215));
         let inside = footer.shrink2(vec2(12.0, 6.0));
@@ -583,6 +655,7 @@ impl Overview {
             .filter(|p| marked.is_some() && self.small.get(p).map(|s| s.edges) == marked)
             .collect();
         let mut jump = None;
+        let mut switch = false;
         ui.scope_builder(egui::UiBuilder::new().max_rect(text), |ui| {
             ui.visuals_mut().override_text_color = Some(Color32::from_gray(215));
             ui.horizontal(|ui| {
@@ -612,7 +685,30 @@ impl Overview {
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label("Scroll to zoom, drag to move, click a page to read it");
+                    let (text, hint) = if self.outside {
+                        (
+                            "Back to the main window",
+                            "Show all pages in the main window again",
+                        )
+                    } else {
+                        (
+                            "Own window",
+                            "Keep all pages in a window of their own, for example on a second monitor",
+                        )
+                    };
+                    let text = egui::RichText::new(text).color(Color32::from_gray(20));
+                    let button = egui::Button::new(text)
+                        .small()
+                        .fill(Color32::from_gray(200));
+                    switch = ui.add(button).on_hover_text(hint).clicked();
+                    // Not on top of the numbers on the left.
+                    let help = "Scroll to zoom, drag to move, click a page to read it";
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    let painter = ui.painter();
+                    let galley = painter.layout_no_wrap(help.to_owned(), font, Color32::WHITE);
+                    if ui.available_width() > galley.size().x {
+                        ui.label(help);
+                    }
                 });
             });
         });
@@ -679,6 +775,7 @@ impl Overview {
                 ui.weak("Top: page colors. Bottom: number of panels.");
             });
         }
+        switch
     }
 
     /// Moves to a page, and closer if the pages are tiny.
@@ -715,6 +812,22 @@ mod tests {
         min: pos2(0.0, 30.0),
         max: pos2(1200.0, 830.0),
     };
+
+    #[test]
+    fn spreads_and_unusual_edges_stand_out() {
+        let page = |i: usize| match i {
+            4 => (i, 1.31, Edges::Mixed),
+            6 | 7 => (i, 0.66, Edges::Dark),
+            _ => (i, 0.64, Edges::Light),
+        };
+        let found = landmarks(&(0..12).map(page).collect::<Vec<_>>());
+        assert_eq!(found.spreads, [4]);
+        assert_eq!(found.other_edges, [6, 7]);
+        assert!(found.black);
+        // Where every page is wide, none of them stands out.
+        let wide: Vec<_> = (0..5).map(|i| (i, 1.5, Edges::Light)).collect();
+        assert_eq!(landmarks(&wide), Landmarks::default());
+    }
 
     #[test]
     fn all_pages_fit_into_the_window() {

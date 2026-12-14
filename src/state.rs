@@ -67,6 +67,8 @@ pub struct AppSettings {
     pub cover_unread: bool,
     pub cover: crate::fog::Cover,
     pub cover_strength: f32,
+    /// Dragging wipes the cover off.
+    pub cover_scratch: bool,
     /// Shift near things in the pictures against far ones with the pointer.
     pub depth_effect: bool,
     pub depth_strength: f32,
@@ -78,6 +80,8 @@ pub struct AppSettings {
     pub card: crate::cards::CardSettings,
     /// Covers of all comics in a folder.
     pub library: crate::library::LibrarySettings,
+    /// Views with a window of their own.
+    pub windows: crate::side::Places,
 }
 
 impl Default for AppSettings {
@@ -107,6 +111,7 @@ impl Default for AppSettings {
             cover_unread: false,
             cover: crate::fog::Cover::Blur,
             cover_strength: 0.5,
+            cover_scratch: false,
             depth_effect: false,
             depth_strength: 0.5,
             bubble_pop: false,
@@ -114,6 +119,7 @@ impl Default for AppSettings {
             pop_zoom: 2.2,
             card: crate::cards::CardSettings::default(),
             library: crate::library::LibrarySettings::default(),
+            windows: crate::side::Places::default(),
         }
     }
 }

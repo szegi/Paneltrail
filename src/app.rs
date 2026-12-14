@@ -55,6 +55,77 @@ struct XrayPopup {
     result: Option<Result<crate::xray::XrayResult, String>>,
 }
 
+enum XrayChoice {
+    Retry,
+    /// Move the answer to a window of its own, or back.
+    Switch,
+}
+
+/// The answer about something in the picture. `own` is whether it has a window to itself.
+fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<XrayChoice> {
+    let mut choice = None;
+    match &popup.result {
+        None => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Looking at it...");
+            });
+        }
+        Some(Err(message)) => {
+            ui.colored_label(egui::Color32::LIGHT_RED, message);
+            if ui.small_button("Retry").clicked() {
+                choice = Some(XrayChoice::Retry);
+            }
+        }
+        Some(Ok(found)) => {
+            ui.heading(&found.name);
+            ui.label(&found.description);
+            if !found.details.is_empty() {
+                ui.separator();
+                if own {
+                    ui.label(&found.details);
+                } else {
+                    egui::ScrollArea::vertical()
+                        .max_height(220.0)
+                        .show(ui, |ui| ui.label(&found.details));
+                }
+            }
+            if let Some(error) = &found.lookup_error {
+                ui.label(
+                    egui::RichText::new(error)
+                        .small()
+                        .color(egui::Color32::LIGHT_RED),
+                );
+            }
+            for source in &found.sources {
+                ui.hyperlink_to(egui::RichText::new(&source.title).small(), &source.url);
+            }
+            if !found.search_query.is_empty() {
+                ui.hyperlink_to(
+                    format!("Search Google for \"{}\"", found.search_query),
+                    crate::xray::google_search_url(&found.search_query),
+                );
+            }
+        }
+    }
+    ui.add_space(4.0);
+    let (text, hint) = if own {
+        (
+            "Back to the page",
+            "Show the answer beside the picture again",
+        )
+    } else {
+        (
+            "Own window",
+            "Keep the answers in a window of their own, for example on a second monitor",
+        )
+    };
+    if ui.small_button(text).on_hover_text(hint).clicked() {
+        choice = Some(XrayChoice::Switch);
+    }
+    choice
+}
+
 enum ModelList {
     Loading,
     Ready(Vec<String>),
@@ -115,6 +186,9 @@ pub struct CbzApp {
     /// Chapters marked in the comic's own description.
     bookmarks: Vec<(usize, String)>,
     pins: pins::Pinboard,
+    overview_window: crate::side::Window,
+    pins_window: crate::side::Window,
+    xray_window: crate::side::Window,
     /// The page to pin as soon as it is known what is on screen.
     pin_asked: Option<usize>,
     /// The pin just jumped to, framed on the page for a moment, and since when it shows.
@@ -160,6 +234,7 @@ pub struct CbzApp {
     /// The page last written to disk, and when the reader moved on from it.
     saved_place: (usize, Option<f64>),
     downloads: HashMap<Downloadable, DownloadState>,
+    model_list: crate::downloads::Manager,
     extract_mode: bool,
     /// The extraction in flight: request id, page, clicks, and the object it refines.
     extract_pending: Option<(
@@ -192,6 +267,10 @@ pub struct CbzApp {
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
     fog: fog::Renderer,
+    /// Where the cover was wiped off, for the panels found by the detector.
+    scratches: HashMap<(usize, DetectorKind), fog::Scratches>,
+    /// The pointer is wiping; where it was in the last frame.
+    wiping: Option<egui::Pos2>,
     /// Depth of the pages around the reader and when it was found.
     depths: HashMap<(usize, DetectorKind), Result<(egui::TextureHandle, f64), String>>,
     /// The page whose depth is being measured.
@@ -254,6 +333,13 @@ impl CbzApp {
             past_the_end: false,
             bookmarks: Vec::new(),
             pins: pins::Pinboard::default(),
+            overview_window: crate::side::Window::new(
+                "overview",
+                "Paneltrail: all pages",
+                [1100.0, 800.0],
+            ),
+            pins_window: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
+            xray_window: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
             pin_asked: None,
             pin_shown: None,
             left_for_pin: None,
@@ -285,6 +371,7 @@ impl CbzApp {
             history: state.history,
             saved_place: (0, None),
             downloads: HashMap::new(),
+            model_list: crate::downloads::Manager::default(),
             extract_mode: false,
             extract_pending: None,
             extract_error: None,
@@ -304,6 +391,8 @@ impl CbzApp {
             progress: fog::Progress::default(),
             cover_on,
             fog: fog::Renderer::default(),
+            scratches: HashMap::new(),
+            wiping: None,
             depths: HashMap::new(),
             depth_pending: None,
             parallax: parallax::Renderer::default(),
@@ -367,6 +456,7 @@ impl CbzApp {
         self.past_the_end = false;
         self.bookmarks.clear();
         self.pins.turn_to(&path);
+        self.xray_popup = None;
         self.pin_asked = None;
         self.pin_shown = None;
         self.left_for_pin = None;
@@ -389,6 +479,8 @@ impl CbzApp {
         self.pops.clear();
         self.comic_title = None;
         self.progress = fog::Progress::new(self.history.reached_of(&path));
+        self.scratches.clear();
+        self.wiping = None;
         self.translations.clear();
         self.translations_requested.clear();
         self.balloons.clear();
@@ -577,11 +669,14 @@ impl CbzApp {
             // Switched on just now: what comes next is to be hidden, even if it was opened
             // some time before.
             self.progress = fog::Progress::new(page);
+            self.scratches.clear();
         }
         self.cover_on = self.settings.cover_unread;
         self.progress.visit(page, self.step_size());
         if !self.guided {
-            self.progress.note(page, 1);
+            // With the wiping, the first panel is a surprise as well.
+            let free = !(self.settings.cover_unread && self.settings.cover_scratch);
+            self.progress.note(page, usize::from(free));
         } else if self.pending_stop.is_none() {
             match self.guided_place {
                 guided::Place::Opening => {}
@@ -639,6 +734,7 @@ impl CbzApp {
             return;
         }
         let ctx = painter.ctx();
+        let scratches = self.scratches.get(&(page, self.settings.detector));
         let fade = |panel: usize, covered: bool| {
             let id = egui::Id::unique(("cover", self.generation, page, panel));
             ctx.animate_bool_with_time(id, covered, fog::FADE_SECONDS)
@@ -646,9 +742,11 @@ impl CbzApp {
         let panels: Vec<(NormRect, f32)> = match self.stops_for(page) {
             Some(stops) => {
                 let clear = self.progress.clear(page, stops.len());
+                let wiped = |i: usize| scratches.is_some_and(|s| s.is_open(i));
                 // Without their padding, so that no edge of a covered panel stays clear.
                 let panels = stops.iter().map(guided::core).enumerate();
-                panels.map(|(i, r)| (r, fade(i, i >= clear))).collect()
+                let covered = |i: usize| i >= clear && !wiped(i);
+                panels.map(|(i, r)| (r, fade(i, covered(i)))).collect()
             }
             // Until the panels are found, any of the page may be a spoiler.
             None if self.progress.clear(page, 1) == 0 || page >= self.progress.reached() => {
@@ -665,7 +763,82 @@ impl CbzApp {
             &panels,
             self.settings.cover,
             self.settings.cover_strength,
+            scratches.and_then(fog::Scratches::texture),
         );
+    }
+
+    /// Whether dragging over the pages wipes the cover off.
+    fn can_wipe(&self) -> bool {
+        self.settings.cover_unread
+            && self.settings.cover_scratch
+            && !self.guided
+            && !self.picking()
+            && !self.overview.is_open()
+            && self.total_pages > 0
+            && self.visible_pages().into_iter().any(|page| {
+                self.stops_for(page).is_none_or(|stops| {
+                    let scratches = self.scratches.get(&(page, self.settings.detector));
+                    let open = |i: usize| scratches.is_some_and(|s| s.is_open(i));
+                    (self.progress.clear(page, stops.len())..stops.len()).any(|i| !open(i))
+                })
+            })
+    }
+
+    /// Wipes the cover off along the way of the pointer. A panel opens once most of it is clear.
+    fn wipe(
+        &mut self,
+        painter: &egui::Painter,
+        response: &egui::Response,
+        drawn: &[(usize, egui::Rect)],
+    ) {
+        let kind = self.settings.detector;
+        // Two fingers zoom.
+        let fingers = response.ctx.multi_touch().is_some();
+        if let (Some(from), Some(to)) = (self.wiping, response.interact_pointer_pos())
+            && !fingers
+        {
+            self.wiping = Some(to);
+            for &(page, rect) in drawn {
+                if !rect.expand(fog::FINGER).contains(to) && !rect.contains(from) {
+                    continue;
+                }
+                let panels: Option<Vec<NormRect>> = self
+                    .stops_for(page)
+                    .map(|stops| stops.iter().map(guided::core).collect());
+                let scratches = self
+                    .scratches
+                    .entry((page, kind))
+                    .or_insert_with(|| fog::Scratches::new(rect.aspect_ratio()));
+                let radius = fog::FINGER / rect.width().max(1.0);
+                scratches.rub(to_page(from, rect), to_page(to, rect), radius);
+                if let Some(panels) = panels {
+                    scratches.open_wiped(&panels);
+                }
+                scratches.upload(&response.ctx, page);
+            }
+        } else if self.wiping.is_some() {
+            self.wiping = None;
+        }
+        // Panels opened this way count as read once all before them are.
+        for &(page, _) in drawn {
+            let (Some(stops), Some(scratches)) =
+                (self.stops_for(page), self.scratches.get(&(page, kind)))
+            else {
+                continue;
+            };
+            let mut clear = self.progress.clear(page, stops.len());
+            while clear < stops.len() && scratches.is_open(clear) {
+                clear += 1;
+                self.progress.note(page, clear);
+            }
+        }
+        if let Some(pointer) = response.hover_pos().or(self.wiping)
+            && self.can_wipe()
+            && drawn.iter().any(|(_, rect)| rect.contains(pointer))
+        {
+            let ring = egui::Stroke::new(1.5, egui::Color32::from_white_alpha(150));
+            painter.circle_stroke(pointer, fog::FINGER, ring);
+        }
     }
 
     /// Asks for the depth of one page at a time: the visible ones, then the next.
@@ -734,6 +907,11 @@ impl CbzApp {
                 .on_hover_text(cover.description());
         }
         ui.add(percent_slider(&mut self.settings.cover_strength));
+        ui.checkbox(&mut self.settings.cover_scratch, "Scratch to reveal")
+            .on_hover_text(
+                "Wipe the cover off with a pen, a finger or the mouse. A click still uncovers the \
+                 next panel. Ctrl + drag moves the page. Not in the guided view.",
+            );
         let passed = self.progress.reached();
         if self.total_pages > 0
             && ui
@@ -745,6 +923,7 @@ impl CbzApp {
                 .clicked()
         {
             self.progress = fog::Progress::new(self.current_page);
+            self.scratches.clear();
         }
         if let Some(error) = self.fog.error() {
             ui.colored_label(
@@ -950,7 +1129,7 @@ impl CbzApp {
             || self.pan != egui::Vec2::ZERO
             || self.dialog_open()
             || self.picking()
-            || self.xray_popup.is_some();
+            || (self.xray_popup.is_some() && !self.settings.windows.xray.own);
         if busy {
             self.overview_since = None;
             return;
@@ -1074,8 +1253,11 @@ impl CbzApp {
         };
         let panels: Vec<NormRect> = stops.iter().map(guided::core).collect();
         let (x, y) = place.center();
-        fog::panel_at(&panels, x, y)
-            .is_some_and(|panel| panel >= self.progress.clear(page, panels.len()))
+        let scratches = self.scratches.get(&(page, self.settings.detector));
+        fog::panel_at(&panels, x, y).is_some_and(|panel| {
+            panel >= self.progress.clear(page, panels.len())
+                && !scratches.is_some_and(|s| s.is_open(panel))
+        })
     }
 
     /// Whether a click on the page was about a balloon to enlarge.
@@ -1493,7 +1675,7 @@ impl CbzApp {
                 total: self.total_pages,
                 page: self.current_page,
                 step: self.step_size(),
-                sharp: if self.overview.is_open() {
+                sharp: if self.overview.is_open() || self.overview_window.is_open() {
                     self.sharp_pages.clone()
                 } else {
                     Vec::new()
@@ -1712,7 +1894,7 @@ impl CbzApp {
                 }
                 Action::ToggleAbout => self.show_about = true,
                 Action::ToggleReading => self.open_habits(),
-                Action::ToggleOverview => self.open_overview = true,
+                Action::ToggleOverview => self.toggle_overview(),
                 Action::Pin => self.ask_for_pin(),
                 Action::TogglePinboard => self.open_pinboard(),
                 Action::ToggleLibrary => self.open_library(ctx),
@@ -1726,7 +1908,7 @@ impl CbzApp {
                         // Only the balloon goes back.
                     } else if self.past_the_end {
                         self.past_the_end = false;
-                    } else if self.xray_popup.is_some() {
+                    } else if self.xray_popup.is_some() && !self.settings.windows.xray.own {
                         self.xray_popup = None;
                     } else if self.card_mode {
                         self.card_mode = false;
@@ -1764,9 +1946,11 @@ impl CbzApp {
 
     fn draw_library(&mut self, ui: &mut egui::Ui) {
         let active = !self.dialog_open();
-        let outcome = self
-            .library
-            .show(ui, &mut self.settings.library, &self.history, active);
+        // Pages from inside a comic would be spoilers.
+        let leaf = !self.settings.cover_unread;
+        let outcome =
+            self.library
+                .show(ui, &mut self.settings.library, &self.history, active, leaf);
         if let Some(area) = outcome.area {
             self.filter_colors(&ui.painter_at(area), area);
         }
@@ -1930,9 +2114,15 @@ impl CbzApp {
         let can_pan = match self.settings.pan_mode {
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if self.xray_mode || self.card_mode => ctrl_held,
+            _ if self.wiping.is_some() => false,
+            _ if self.can_wipe() => ctrl_held,
             PanMode::CtrlDrag => ctrl_held,
             PanMode::Drag => true,
         };
+        if response.drag_started() && !can_pan && self.can_wipe() {
+            // From where it was pressed, not from where that became a drag.
+            self.wiping = ui.input(|i| i.pointer.press_origin());
+        }
         if response.dragged() && can_pan {
             self.pan += response.drag_delta();
         }
@@ -2074,6 +2264,9 @@ impl CbzApp {
                 self.shift_layers(&painter, page, page_rect, now);
                 self.cover_unread(&painter, page, page_rect);
             }
+            if self.settings.cover_scratch && self.settings.cover_unread {
+                self.wipe(&painter, &response, &drawn);
+            }
             if self.settings.cover_unread && !self.picking() && !pop_clicked {
                 if response.clicked() {
                     self.forward(now);
@@ -2210,12 +2403,116 @@ impl CbzApp {
     /// turns to the next or previous one. `content` is where that page or panel is drawn.
     // ---- Bird's-eye view ---------------------------------------------------------------
 
+    fn toggle_overview(&mut self) {
+        if !self.settings.windows.overview.own {
+            self.open_overview = true;
+        } else if self.overview_window.is_open() {
+            self.close_overview_window();
+        } else {
+            self.overview_window.open();
+        }
+    }
+
+    fn close_overview_window(&mut self) {
+        self.overview_window.close();
+        self.overview.close();
+        self.sharp_pages.clear();
+    }
+
+    /// Moves the sheet from the main window to its own one or back.
+    fn switch_overview(&mut self) {
+        let own = !self.settings.windows.overview.own;
+        self.settings.windows.overview.own = own;
+        if own {
+            self.overview.close();
+            self.overview_window.open();
+        } else {
+            self.close_overview_window();
+            self.open_overview = self.total_pages > 0;
+        }
+    }
+
+    fn draw_overview_window(&mut self, ctx: &egui::Context) {
+        if !self.overview_window.is_open() {
+            return;
+        }
+        if let Some(path) = &self.current_file {
+            self.overview
+                .prepare(ctx, path, self.total_pages, self.current_page);
+        }
+        // Taken out while they are drawn, which needs the rest of the program.
+        let nothing = crate::side::Window::new("", "", [0.0; 2]);
+        let mut window = std::mem::replace(&mut self.overview_window, nothing);
+        let mut sheet = std::mem::take(&mut self.overview);
+        let mut place = self.settings.windows.overview;
+        let outcome = window.show(ctx, &mut place, true, |ui| {
+            let pressed = |key| ui.input(|i| i.key_pressed(key));
+            let close = pressed(egui::Key::Escape) || pressed(egui::Key::B);
+            if self.total_pages == 0 {
+                ui.centered_and_justified(|ui| ui.label("No comic is open."));
+                return (crate::overview::Outcome::default(), close);
+            }
+            sheet.follow(self.current_page);
+            let onwards = if self.rtl_mode { -1 } else { 1 };
+            for (key, pages, rows) in [
+                (egui::Key::ArrowLeft, -onwards, 0),
+                (egui::Key::ArrowRight, onwards, 0),
+                (egui::Key::ArrowUp, 0, -1),
+                (egui::Key::ArrowDown, 0, 1),
+            ] {
+                if pressed(key) {
+                    sheet.step(pages, rows);
+                }
+            }
+            let enter = pressed(egui::Key::Enter).then(|| sheet.cursor());
+            let (area, mut outcome) = sheet.show(
+                ui,
+                self.total_pages,
+                self.current_page,
+                self.rtl_mode,
+                &self.textures,
+                true,
+            );
+            self.filter_colors(&ui.painter_at(area), area);
+            outcome.open = outcome.open.or(enter);
+            if !ui.input(|i| i.pointer.has_pointer()) {
+                // The page picked with the keys does not count while nobody is here.
+                outcome.pointed = None;
+            }
+            (outcome, close)
+        });
+        self.overview = sheet;
+        self.overview_window = window;
+        self.settings.windows.overview = place;
+        let Some((outcome, close)) = outcome else {
+            self.close_overview_window();
+            return;
+        };
+        if let Some(sharp) = outcome.sharp {
+            self.sharp_pages = sharp;
+        }
+        if let (Some(page), Some(path)) = (outcome.pointed, &self.current_file) {
+            self.shelf.point_at(path, self.normalize_page(page));
+        }
+        if let Some(page) = outcome.open {
+            self.library.close();
+            self.go_to_page(page);
+            crate::side::focus_reader(ctx);
+        }
+        if outcome.switch {
+            self.switch_overview();
+            crate::side::focus_reader(ctx);
+        } else if close {
+            self.close_overview_window();
+        }
+    }
+
     fn enter_overview(&mut self, ctx: &egui::Context) {
         let Some(path) = self.current_file.clone() else {
             return;
         };
         self.xray_mode = false;
-        self.xray_popup = None;
+        self.drop_xray_answer();
         self.extract_mode = false;
         self.card_mode = false;
         self.overview
@@ -2265,7 +2562,9 @@ impl CbzApp {
         let painter = ui.painter_at(area);
         self.filter_colors(&painter, area);
         self.draw_color_filter_name(&painter, area, now);
-        if let Some(page) = outcome.open {
+        if outcome.switch {
+            self.switch_overview();
+        } else if let Some(page) = outcome.open {
             self.leave_overview(page);
         } else {
             if let Some(sharp) = outcome.sharp {
@@ -2313,7 +2612,7 @@ impl CbzApp {
         self.extract_error = None;
         if self.extract_mode {
             self.xray_mode = false;
-            self.xray_popup = None;
+            self.drop_xray_answer();
             self.card_mode = false;
         }
     }
@@ -2328,7 +2627,7 @@ impl CbzApp {
         self.card_error = None;
         if self.card_mode {
             self.xray_mode = false;
-            self.xray_popup = None;
+            self.drop_xray_answer();
             self.extract_mode = false;
         }
     }
@@ -2474,6 +2773,13 @@ impl CbzApp {
             .extract(self.generation, self.xray_requests, page, prompts);
     }
 
+    /// The answer goes away with the mode, but stays in a window of its own.
+    fn drop_xray_answer(&mut self) {
+        if !self.settings.windows.xray.own {
+            self.xray_popup = None;
+        }
+    }
+
     fn toggle_xray(&mut self) {
         self.xray_mode = !self.xray_mode;
         if self.xray_mode {
@@ -2481,7 +2787,7 @@ impl CbzApp {
             self.card_mode = false;
         }
         if !self.xray_mode {
-            self.xray_popup = None;
+            self.drop_xray_answer();
         }
     }
 
@@ -2521,6 +2827,9 @@ impl CbzApp {
         let Some(popup) = &self.xray_popup else {
             return;
         };
+        if self.settings.windows.xray.own && !self.xray_mode {
+            return;
+        }
         let Some(&(_, page_rect)) = drawn.iter().find(|(p, _)| *p == popup.page) else {
             return;
         };
@@ -2548,6 +2857,9 @@ impl CbzApp {
             }
         };
 
+        if self.settings.windows.xray.own {
+            return;
+        }
         let screen = painter.clip_rect();
         let width = 340.0;
         let x = if spot.x + 24.0 + width < screen.max.x {
@@ -2560,7 +2872,7 @@ impl CbzApp {
             (screen.max.y - 200.0).max(screen.min.y + 8.0),
         );
         let mut close = false;
-        let mut retry = false;
+        let mut choice = None;
         egui::Area::new(egui::Id::unique("xray_popup"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(x, y))
@@ -2575,58 +2887,58 @@ impl CbzApp {
                             }
                         });
                     });
-                    match &popup.result {
-                        None => {
-                            ui.horizontal(|ui| {
-                                ui.spinner();
-                                ui.label("Looking at it...");
-                            });
-                        }
-                        Some(Err(message)) => {
-                            ui.colored_label(egui::Color32::LIGHT_RED, message);
-                            if ui.small_button("Retry").clicked() {
-                                retry = true;
-                            }
-                        }
-                        Some(Ok(found)) => {
-                            ui.heading(&found.name);
-                            ui.label(&found.description);
-                            if !found.details.is_empty() {
-                                ui.separator();
-                                egui::ScrollArea::vertical()
-                                    .max_height(220.0)
-                                    .show(ui, |ui| {
-                                        ui.label(&found.details);
-                                    });
-                            }
-                            if let Some(error) = &found.lookup_error {
-                                ui.label(
-                                    egui::RichText::new(error)
-                                        .small()
-                                        .color(egui::Color32::LIGHT_RED),
-                                );
-                            }
-                            for source in &found.sources {
-                                ui.hyperlink_to(
-                                    egui::RichText::new(&source.title).small(),
-                                    &source.url,
-                                );
-                            }
-                            if !found.search_query.is_empty() {
-                                ui.hyperlink_to(
-                                    format!("Search Google for \"{}\"", found.search_query),
-                                    crate::xray::google_search_url(&found.search_query),
-                                );
-                            }
-                        }
-                    }
+                    choice = draw_xray_answer(ui, popup, false);
                 });
             });
         if close {
             self.xray_popup = None;
-        } else if retry {
-            let (page, target) = (popup.page, popup.target);
-            self.start_xray(page, target);
+        } else if let Some(choice) = choice {
+            self.act_on_xray(choice);
+        }
+    }
+
+    fn act_on_xray(&mut self, choice: XrayChoice) {
+        match choice {
+            XrayChoice::Retry => {
+                if let Some(popup) = &self.xray_popup {
+                    let (page, target) = (popup.page, popup.target);
+                    self.start_xray(page, target);
+                }
+            }
+            XrayChoice::Switch => {
+                self.settings.windows.xray.own = !self.settings.windows.xray.own;
+                self.xray_window.close();
+            }
+        }
+    }
+
+    fn draw_xray_window(&mut self, ctx: &egui::Context) {
+        let own = self.settings.windows.xray.own;
+        let Some(popup) = self.xray_popup.as_ref().filter(|_| own) else {
+            self.xray_window.close();
+            return;
+        };
+        self.xray_window.open();
+        let place = &mut self.settings.windows.xray;
+        // Opens without taking the keys away from the page.
+        let answer = self.xray_window.show(ctx, place, false, |ui| {
+            let margin = egui::Frame::new().inner_margin(12.0);
+            let scroll = egui::ScrollArea::vertical().auto_shrink(false);
+            let answer = margin.show(ui, |ui| {
+                scroll
+                    .show(ui, |ui| draw_xray_answer(ui, popup, true))
+                    .inner
+            });
+            let close = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            (answer.inner, close)
+        });
+        match answer {
+            None | Some((_, true)) => {
+                self.xray_popup = None;
+                self.xray_window.close();
+            }
+            Some((Some(choice), _)) => self.act_on_xray(choice),
+            Some((None, _)) => {}
         }
     }
 
@@ -3446,7 +3758,7 @@ impl CbzApp {
         let note = match engine {
             Engine::OpusMt => {
                 "OPUS-MT: one small model per language pair, the fastest and the most literal. Other pairs \
-                 go through English (Polish → German uses pl→en, then en→de)."
+                 go through English (Polish to German uses pl-en, then en-de)."
             }
             Engine::Nllb => {
                 "NLLB-200 (Meta, non-commercial licence): 200 languages in any direction."
@@ -3499,16 +3811,32 @@ impl CbzApp {
                     .on_hover_text(sources.join("\n"))
                     .clicked()
                 {
-                    self.downloads.insert(
-                        item,
-                        DownloadState::Running {
-                            received: 0,
-                            total: item.bytes(),
-                        },
-                    );
-                    self.analyzer.download(item);
+                    self.start_download(item);
                 }
             }
+        }
+    }
+
+    fn start_download(&mut self, item: Downloadable) {
+        self.downloads.insert(
+            item,
+            DownloadState::Running {
+                received: 0,
+                total: item.bytes(),
+            },
+        );
+        self.analyzer.download(item);
+    }
+
+    fn draw_model_list(&mut self, ui: &mut egui::Ui) {
+        let running = |state: &DownloadState| matches!(state, DownloadState::Running { .. });
+        let busy = self.downloads.values().any(running);
+        if let Some(item) = self.model_list.show(ui, &self.settings, busy) {
+            self.start_download(item);
+        }
+        let active: Vec<Downloadable> = self.downloads.keys().copied().collect();
+        for item in active {
+            self.draw_download_button(ui, item);
         }
     }
 
@@ -3620,6 +3948,10 @@ impl CbzApp {
         egui::CollapsingHeader::new("X-ray view")
             .default_open(true)
             .show(ui, |ui| self.draw_xray_settings(ui));
+
+        egui::CollapsingHeader::new("Downloaded models")
+            .default_open(true)
+            .show(ui, |ui| self.draw_model_list(ui));
     }
 
     fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
@@ -3942,7 +4274,7 @@ impl CbzApp {
             egui::RichText::new(
                 "Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline \
                  reader) and any of the offline translators, which handle \
-                 many languages. The ⟳ \
+                 many languages. The Refresh \
                  button lists the models your key or server offers. Translations are cached per comic, \
                  so each page is only sent once. Keys are stored in config/paneltrail_state.json.",
             )
@@ -4254,6 +4586,31 @@ impl CbzApp {
             let x = x_of(*page as f32);
             painter.circle_filled(egui::pos2(x, y), 3.5, ui.visuals().weak_text_color());
         }
+        let marks = self.slider_marks();
+        let page_width = line.span() / last.max(1.0);
+        for &page in &marks.spreads {
+            // Two small pages side by side, above the line.
+            for side in [-2.5, 2.5] {
+                let center = egui::pos2(x_of(page as f32) + side, y - 7.0);
+                let size = egui::vec2(4.0, 5.0);
+                let half = egui::Rect::from_center_size(center, size);
+                painter.rect_filled(half, 0.0, ui.visuals().weak_text_color());
+            }
+        }
+        for &page in &marks.other_edges {
+            // Neighbours grow together into one bar below the line.
+            let size = egui::vec2(page_width.max(3.0), 3.0);
+            let center = egui::pos2(x_of(page as f32), y + 6.0);
+            let bar = egui::Rect::from_center_size(center, size);
+            painter.rect_filled(bar, 0.0, crate::overview::MARK);
+        }
+        for page in self.pins.pages() {
+            let (x, top) = (x_of(page as f32), y - 9.0);
+            let points = [(-4.0, 0.0), (4.0, 0.0), (0.0, 7.0)];
+            let points = points.map(|(dx, dy)| egui::pos2(x + dx, top + dy));
+            let edge = egui::Stroke::new(1.0, egui::Color32::from_black_alpha(160));
+            painter.add(egui::Shape::convex_polygon(points.to_vec(), ACCENT, edge));
+        }
         painter.circle_filled(egui::pos2(here, y), 6.0, ACCENT);
 
         let (held, let_go) = ui.input(|i| (i.pointer.any_down(), i.pointer.any_released()));
@@ -4285,6 +4642,20 @@ impl CbzApp {
             }
         }
         resp.dragged()
+    }
+
+    /// The pages to mark on the slider. What is still hidden as a spoiler gets no mark.
+    fn slider_marks(&self) -> crate::overview::Landmarks {
+        let mut marks = self
+            .overview
+            .landmarks(self.total_pages)
+            .unwrap_or_default();
+        if self.settings.cover_unread {
+            marks.spreads.retain(|page| self.progress.opened(*page));
+            let opened = |page: &usize| self.progress.opened(*page);
+            marks.other_edges.retain(opened);
+        }
+        marks
     }
 
     /// After a jump the cards stay folded until the pointer moves again, so that the page can
@@ -4349,6 +4720,17 @@ impl CbzApp {
             if let Some((_, chapter)) = self.bookmarks.iter().rev().find(|(at, _)| *at <= page) {
                 text += &format!(" · {chapter}");
             }
+            let marks = self.slider_marks();
+            if marks.spreads.contains(&page) {
+                text += " · two pages in one";
+            }
+            if marks.other_edges.contains(&page) {
+                let color = if marks.black { "black" } else { "white" };
+                text += &format!(" · {color} edges");
+            }
+            if self.pins.pages().any(|pinned| pinned == page) {
+                text += " · pinned";
+            }
             let shown = self.accordion.opening();
             let font = egui::FontId::proportional(15.0);
             let color = egui::Color32::WHITE.gamma_multiply(shown);
@@ -4372,6 +4754,15 @@ impl CbzApp {
     }
 
     fn open_pinboard(&mut self) {
+        if self.settings.windows.pins.own {
+            if self.pins_window.is_open() {
+                self.close_pins_window();
+            } else {
+                self.pins_window.open();
+                self.pins.set_outside(true);
+            }
+            return;
+        }
         if self.total_pages > 0 && !self.pins.is_open() {
             self.show_settings = false;
             self.show_about = false;
@@ -4540,7 +4931,55 @@ impl CbzApp {
         board.show_popup(ctx, top, &filter);
         let choice = board.show(ctx, !self.overview.is_open(), self.left_for_pin, &filter);
         self.pins = board;
+        self.act_on_pins(choice);
+    }
+
+    fn close_pins_window(&mut self) {
+        self.pins_window.close();
+        self.pins.set_outside(false);
+    }
+
+    fn draw_pins_window(&mut self, ctx: &egui::Context) {
+        if !self.pins_window.is_open() {
+            return;
+        }
+        // Taken out while they are drawn, which needs the rest of the program.
+        let nothing = crate::side::Window::new("", "", [0.0; 2]);
+        let mut window = std::mem::replace(&mut self.pins_window, nothing);
+        let mut board = std::mem::take(&mut self.pins);
+        let mut place = self.settings.windows.pins;
+        let can_add = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let shown = window.show(ctx, &mut place, true, |ui| {
+            let typing = board.typing_outside();
+            let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
+            let choice = board.show_outside(ui, can_add, self.left_for_pin, &filter);
+            let pressed = |key| ui.input(|i| i.key_pressed(key));
+            let close = pressed(egui::Key::Escape) || pressed(egui::Key::J);
+            (choice, close && !typing && !board.typing_outside())
+        });
+        self.pins = board;
+        self.pins_window = window;
+        self.settings.windows.pins = place;
+        match shown {
+            None | Some((None, true)) => self.close_pins_window(),
+            Some((None, false)) => {}
+            Some((choice, _)) => {
+                self.library.close();
+                self.act_on_pins(choice);
+                crate::side::focus_reader(ctx);
+            }
+        }
+    }
+
+    fn act_on_pins(&mut self, choice: Option<pins::Choice>) {
         match choice {
+            Some(pins::Choice::Switch) => {
+                let own = !self.settings.windows.pins.own;
+                // Closes the one it is in.
+                self.close_pins_window();
+                self.settings.windows.pins.own = own;
+                self.open_pinboard();
+            }
             Some(pins::Choice::Jump(pin)) => self.jump_to_pin(&pin),
             Some(pins::Choice::Add) => self.ask_for_pin(),
             Some(pins::Choice::Back) => {
@@ -4789,7 +5228,10 @@ self.pins.close();
                         self.toggle_guided();
                     }
                     if ui
-                        .selectable_label(self.overview.is_open(), "Overview")
+                        .selectable_label(
+                            self.overview.is_open() || self.overview_window.is_open(),
+                            "Overview",
+                        )
                         .on_hover_text(format!(
                             "Bird's-eye view of all pages ({})",
                             hotkeys::primary_label(Action::ToggleOverview)
@@ -4800,7 +5242,7 @@ self.pins.close();
                         if self.overview.is_open() {
                             self.leave_overview(self.current_page);
                         } else {
-                            self.open_overview = true;
+                            self.toggle_overview();
                         }
                     }
                     if ui
@@ -5048,6 +5490,9 @@ self.pins.close();
         self.habits
             .show(&ctx, &self.reading.log, comic, &mut self.settings);
         self.draw_pins(&ctx);
+        self.draw_overview_window(&ctx);
+        self.draw_pins_window(&ctx);
+        self.draw_xray_window(&ctx);
         self.watch_reading(&ctx);
         self.draw_end_note(&ctx);
         self.arrange_pages(&ctx);
@@ -5060,6 +5505,7 @@ self.pins.close();
             self.parallax.destroy(gl);
             self.ghost.destroy(gl);
         }
+        self.pins.set_outside(false);
         self.pins.close();
         self.reading.end_visit();
         self.save_state();
@@ -5341,7 +5787,7 @@ fn model_picker(
     ui.vertical(|ui| {
         ui.horizontal(|ui| {
             ui.add(egui::TextEdit::singleline(model).desired_width(220.0));
-            ui.menu_button("▾", |ui| {
+            ui.menu_button("...", |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt(id)
                     .max_height(320.0)
@@ -5363,7 +5809,7 @@ fn model_picker(
             .response
             .on_hover_text("Pick a model");
             fetch = ui
-                .small_button("⟳")
+                .small_button("Refresh")
                 .on_hover_text("Ask the provider which models are available")
                 .clicked();
         });

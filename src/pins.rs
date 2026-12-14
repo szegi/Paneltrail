@@ -99,9 +99,13 @@ pub struct Pinboard {
     work: Option<Sender<(Place, Pin)>>,
     ready: (Sender<Picture>, Receiver<Picture>),
     open: bool,
+    /// The board is in a window of its own and does not close with the others.
+    outside: bool,
     popup: Option<Popup>,
     /// The note being typed.
     draft: Option<(u64, String)>,
+    /// It is typed in another window than the page.
+    draft_outside: bool,
     /// Can be put back until the board is closed.
     removed: Option<Pin>,
 }
@@ -116,8 +120,10 @@ impl Default for Pinboard {
             work: None,
             ready: channel(),
             open: false,
+            outside: false,
             popup: None,
             draft: None,
+            draft_outside: false,
             removed: None,
         }
     }
@@ -129,6 +135,8 @@ pub enum Choice {
     /// Pin what is on screen behind the board.
     Add,
     Back,
+    /// Move the board to a window of its own, or back.
+    Switch,
 }
 
 impl Pinboard {
@@ -140,6 +148,7 @@ impl Pinboard {
 
     fn turn_to_at(&mut self, comic: &Path, folder: &Path) {
         self.close();
+        self.forget_removed();
         self.popup = None;
         self.pictures.clear();
         self.asked.clear();
@@ -155,13 +164,23 @@ impl Pinboard {
         self.pins.len()
     }
 
+    /// Every page with something pinned on it.
+    pub fn pages(&self) -> impl Iterator<Item = usize> {
+        self.pins.iter().flat_map(|pin| &pin.parts).map(|p| p.page)
+    }
+
     pub fn is_open(&self) -> bool {
         self.open
     }
 
     /// Whether keys belong to a note.
     pub fn typing(&self) -> bool {
-        self.draft.is_some()
+        self.draft.is_some() && !self.draft_outside
+    }
+
+    /// Whether a note is being typed in the board's own window.
+    pub fn typing_outside(&self) -> bool {
+        self.draft.is_some() && self.draft_outside
     }
 
     pub fn open(&mut self) {
@@ -172,12 +191,30 @@ impl Pinboard {
     /// Puts the board away. Anything removed is gone for good then.
     pub fn close(&mut self) {
         self.keep_note();
-        self.forget_removed();
-        if std::mem::take(&mut self.open) {
-            // Dozens of pictures would stay in graphics memory.
-            let pictures = std::mem::take(&mut self.pictures);
-            // Those still on their way are not asked for twice.
-            self.asked.retain(|id| !pictures.contains_key(id));
+        let open = std::mem::take(&mut self.open);
+        if !self.outside {
+            self.forget_removed();
+            if open {
+                self.drop_pictures();
+            }
+        }
+    }
+
+    /// Dozens of pictures would stay in graphics memory.
+    fn drop_pictures(&mut self) {
+        let pictures = std::mem::take(&mut self.pictures);
+        // Those still on their way are not asked for twice.
+        self.asked.retain(|id| !pictures.contains_key(id));
+    }
+
+    /// To be called when the board's own window opens or closes.
+    pub fn set_outside(&mut self, outside: bool) {
+        if outside {
+            self.outside = true;
+        } else if std::mem::take(&mut self.outside) {
+            self.keep_note();
+            self.forget_removed();
+            self.drop_pictures();
         }
     }
 
@@ -363,6 +400,7 @@ impl Pinboard {
                 self.keep_note();
             }
             self.draft = Some((pin.id, text));
+            self.draft_outside = ui.ctx().viewport_id() != egui::ViewportId::ROOT;
             if !response.has_focus() {
                 self.keep_note();
             }
@@ -448,46 +486,91 @@ impl Pinboard {
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 ui.set_width(width);
-                ui.horizontal(|ui| {
-                    let key = crate::hotkeys::primary_label(crate::hotkeys::Action::Pin);
-                    ui.label(match self.pins.len() {
-                        0 => format!(
-                            "Nothing pinned in this comic yet. Press {key} while reading to pin \
-                             the panel or view on screen."
-                        ),
-                        1 => "1 pin. Click it to go there.".into(),
-                        n => format!("{n} pins. Click one to go there."),
-                    });
-                    if can_add && ui.button("Pin this view").clicked() {
-                        choice = Some(Choice::Add);
-                    }
-                    if let Some(page) = back
-                        && ui.button(format!("Back to page {}", page + 1)).clicked()
-                    {
-                        choice = Some(Choice::Back);
-                    }
-                    if let Some(pin) = &self.removed {
-                        let undo = format!("Put {} back", pin.title().to_lowercase());
-                        if ui.button(undo).clicked() {
-                            self.put_back();
-                        }
-                    }
-                });
-                ui.add_space(4.0);
-                egui::ScrollArea::vertical()
-                    .max_height(height)
-                    .min_scrolled_height(height)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        // Leaves room for the scroll bar.
-                        if let Some(pin) = self.draw_cards(ui, width - 14.0, filter) {
-                            choice = Some(Choice::Jump(pin));
-                        }
-                    });
+                choice = self.contents(ui, width, height, can_add, back, filter);
             });
         if !open || choice.is_some() {
             self.close();
         }
+        choice
+    }
+
+    /// Draws the board in a window of its own.
+    pub fn show_outside(
+        &mut self,
+        ui: &mut egui::Ui,
+        can_add: bool,
+        back: Option<usize>,
+        filter: &dyn Fn(&egui::Painter, egui::Rect),
+    ) -> Option<Choice> {
+        let margin = egui::Frame::new().inner_margin(10.0);
+        let board = margin.show(ui, |ui| {
+            let size = ui.available_size();
+            let height = (size.y - 34.0).max(60.0);
+            self.contents(ui, size.x, height, can_add, back, filter)
+        });
+        board.inner
+    }
+
+    fn contents(
+        &mut self,
+        ui: &mut egui::Ui,
+        width: f32,
+        height: f32,
+        can_add: bool,
+        back: Option<usize>,
+        filter: &dyn Fn(&egui::Painter, egui::Rect),
+    ) -> Option<Choice> {
+        let mut choice = None;
+        ui.horizontal_wrapped(|ui| {
+            let key = crate::hotkeys::primary_label(crate::hotkeys::Action::Pin);
+            ui.label(match self.pins.len() {
+                0 => format!(
+                    "Nothing pinned in this comic yet. Press {key} while reading to pin \
+                             the panel or view on screen."
+                ),
+                1 => "1 pin. Click it to go there.".into(),
+                n => format!("{n} pins. Click one to go there."),
+            });
+            if can_add && ui.button("Pin this view").clicked() {
+                choice = Some(Choice::Add);
+            }
+            if let Some(page) = back
+                && ui.button(format!("Back to page {}", page + 1)).clicked()
+            {
+                choice = Some(Choice::Back);
+            }
+            if let Some(pin) = &self.removed {
+                let undo = format!("Put {} back", pin.title().to_lowercase());
+                if ui.button(undo).clicked() {
+                    self.put_back();
+                }
+            }
+            let (text, hint) = if self.outside {
+                (
+                    "Back to the main window",
+                    "Show the pins in the main window again",
+                )
+            } else {
+                (
+                    "Own window",
+                    "Keep the pins in a window of their own, for example on a second monitor",
+                )
+            };
+            if ui.button(text).on_hover_text(hint).clicked() {
+                choice = Some(Choice::Switch);
+            }
+        });
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .min_scrolled_height(height)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                // Leaves room for the scroll bar.
+                if let Some(pin) = self.draw_cards(ui, width - 14.0, filter) {
+                    choice = Some(Choice::Jump(pin));
+                }
+            });
         choice
     }
 
