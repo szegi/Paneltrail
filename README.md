@@ -4,16 +4,162 @@ A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP
 
 Komaz is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
 
+> This is a changed version of [foxdie987/komaz](https://github.com/foxdie987/komaz), based on its version 0.2.0. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original.
+
 ## Features
 
-- **Wide Archive & Image Support**: Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip`, and `.rar` archives containing `JPG`, `JPEG`, `PNG`, `WebP`, `GIF`, or `BMP` images. Automatically ignores `__MACOSX/` entries and sorts pages using natural ordering (`natord`).
-- **Reading Modes**:
-  - **Single & Double-Page Spreads**: Switch seamlessly between 1-page and 2-page views.
-  - **LTR & RTL Support**: Flip reading direction for Western comics (Left-to-Right) or manga (Right-to-Left), updating both page layout and navigation controls.
-- **Smooth, Non-Blocking Performance**: A dedicated background worker thread decompresses and decodes images off the UI thread while a sliding-window VRAM cache pre-fetches adjacent pages.
-- **Distraction-Free UI**: Toggleable HUD with a hover-to-reveal button at the top of the screen, fullscreen mode, and hover-only edge navigation arrows.
-- **Flexible Opening**: Open files via the native file dialog, drag-and-drop directly onto the window, pass a file path from the CLI, or associate `.cbz` files with the executable ("Open with").
-- **Zoom & Pan**: Smoothly zoom in/out and drag to pan around high-resolution pages.
+Reading comes first: the toolbar hides with `H`, every tool has a one-letter shortcut, and everything runs on your computer. Nothing goes to the internet unless you download a model, use an online translator, or ask the X-ray view about a picture.
+
+| Read | Find your way | Work with the art | Keep track |
+| :--- | :--- | :--- | :--- |
+| [Pages and spreads](#pages-and-spreads) | [Library](#library) | [Page translation](#page-translation) | [Reading stats](#reading-stats) |
+| [Guided view](#guided-view) | [Bird's-eye view](#birds-eye-view) | [X-ray view](#x-ray-view) | [Pinboard](#pinboard) |
+| [Panel map](#panel-map) | [Accordion page slider](#accordion-page-slider) | [Object extraction](#object-extraction) | [Reading history](#opening-files-and-history) |
+| [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | |
+| [Bubble pop](#bubble-pop) | | [Color vision filters](#color-vision-filters) | |
+| | | [Depth effect](#depth-effect) | |
+
+### Pages and spreads
+
+![Two-page spread, turning pages with a click, and switching to right-to-left](docs/media/pages.gif)
+
+- One page or a two-page spread (`D`), left to right or right to left for manga (`M`).
+- Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
+- Zoom with `Ctrl + Mouse Wheel`, drag to pan. The wheel turns pages; a zoomed-in page scrolls to its edge first.
+- Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
+
+### Guided view
+
+![Reading a page panel by panel](docs/media/guided.gif)
+
+- Press `G` to read panel by panel. Komaz finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back.
+- **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
+- **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
+
+### Panel map
+
+![Jumping between panels with the panel map](docs/media/panels.gif)
+
+Press `P` to see the page with every detected panel outlined and numbered. Click a panel to jump to it, and switch detectors right there to compare them. There is a built-in detector that needs no download, and seven ML models that are downloaded on demand from Hugging Face and run with ONNX Runtime. Panels a model misses are filled in by the built-in detector.
+
+<details>
+<summary>The panel detectors</summary>
+
+| Model | Size | Trained on | Speed (CPU, per page) |
+|---|---|---|---|
+| YOLO26n manga | 10 MB | Manga109 | ~0.16 s |
+| Inkwell YOLOv8n | 12 MB | Western comics and manga | ~0.09 s |
+| YOLOv13n bande dessinée | 10 MB | European comics | ~0.3 s |
+| RF-DETR Medium | 121 MB | manga | ~0.36 s |
+| RT-DETRv2 panels | 82 MB | comics (licence not stated) | ~0.5 s |
+| YOLOv8m Manga109 frames | 104 MB | Manga109 (licence not stated) | ~0.3 s |
+| RF-DETR-Seg 2XL comic layout | 146 MB | 30k manga, webtoon and Western pages (non-commercial) | ~3.8 s |
+
+You can also use your own YOLO model: any `.onnx`/`.ort` export with class 0 = panel. The output layout and input size are read from the model.
+
+</details>
+
+### Spoiler cover
+
+![Uncovering a page panel by panel](docs/media/cover.gif)
+
+Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered.
+
+### Bubble pop
+
+![Speech balloons come forward under the pointer](docs/media/bubble.gif)
+
+Press `U`, then rest the pointer on a speech balloon: only the balloon comes forward enlarged, cut out along its outline, while the art stays as it is. Settings has the size, and can make it wait for a click. It needs a small balloon finder model (44 MB), which is downloaded once.
+
+### Library
+
+![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
+
+Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
+
+![Opening a folder and a comic in the library](docs/media/folders.gif)
+
+"Folders" shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
+
+### Bird's-eye view
+
+![Zooming through all pages of a comic](docs/media/overview.gif)
+
+Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked.
+
+### Accordion page slider
+
+![The page slider fans the pages out like cards](docs/media/accordion.gif)
+
+Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. Chapters from `ComicInfo.xml` are marked on it. Settings can switch back to the plain slider.
+
+### Page translation
+
+![A page translated from English to German, and the original text under the pointer](docs/media/translate.gif)
+
+Press `T` and the translation is written into the comic's own speech balloons: the lettering is painted over in the color of the balloon and the new text follows its shape. Point at a balloon to see the original. The example above was made offline, with the OPUS-MT translator.
+
+- **Offline, with no key**: a balloon detector plus PaddleOCR reads Polish, English and other Latin-script languages, Russian, Ukrainian, Korean and Chinese (about 95 MB); an add-on reads Japanese (140 MB). The text is translated by OPUS-MT (110 MB per language pair), NLLB-200, M2M100, or a small LLM (EuroLLM 1.7B, Gemma 3 1B, Hy-MT2 1.8B).
+- **Online or on your own server**: Claude, Gemini, or any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, OpenRouter, OpenAI, Mistral, Groq, DeepSeek, xAI, Together) reads and translates; DeepL, Google Cloud Translation and LibreTranslate translate.
+- **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
+- **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
+
+See [Translation setup](#translation-setup).
+
+### X-ray view
+
+![Asking what is in the picture](docs/media/xray.gif)
+
+Press `X` and click anything in the picture, or drag over an area. A vision model names and describes it, and the card adds what a lookup finds, with links to the sources. The model can be local (Ollama, LM Studio) or Claude/Gemini. Lookups: Wikipedia (free, no key), Google Search through Gemini, Claude's web search, or the Brave Search API. The example uses the local `gemma3:4b` and Wikipedia. Small models are often wrong about drawings, so take the answer as a hint.
+
+### Object extraction
+
+![Cutting two figures out of a drawing and arranging them](docs/media/extract.gif)
+
+Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
+
+### Social-media cards
+
+![Making a card from a speech balloon](docs/media/card.gif)
+
+Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080) or 9:16 (1080 × 1920) on a blurred background. An optional line says which comic and page it is from. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
+
+### Color vision filters
+
+![Going through the color filters](docs/media/filters.gif)
+
+Press `C` to go through them: daltonization for protanopia, deuteranopia and tritanopia, which moves colors apart that a color-blind reader would confuse, plus high contrast and low saturation. They run on the graphics card, and Settings has the strength.
+
+### Depth effect
+
+![Characters shift against the background](docs/media/depth.gif)
+
+Press `Z` and characters shift a little against the background as you move the mouse, or tilt a tablet that has an accelerometer. Depth Anything V2 Small (27 MB download) works out what is near in every panel, in one to two seconds per page on the CPU.
+
+### Reading stats
+
+![Time left, the reading calendar, milestones and the time of day](docs/media/stats.gif)
+
+Press `S`. The data in the example is made up.
+
+- The time left in the open comic at your own pace, and whether you can finish it before bedtime.
+- A calendar of the past year with pages, finished issues or minutes. Click a day to see its diary: the hours, the comics and the pages read. "Time of day" shows at which hours you read.
+- A weekly goal, a rank, milestones, personal bests, and the folders in which you finished every comic.
+
+Everything is counted in `config/komaz_reading.json` on your computer, and counting can be turned off.
+
+### Pinboard
+
+![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
+
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. Pins are stored in `config/pins` and follow the comic when its file moves to another folder (but not when it is renamed).
+
+### Opening files and history
+
+- Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
+- Open a file with the dialog, drag and drop, a path on the command line, or "Open with".
+- Komaz remembers the page you stopped at in every comic, even after the file moves to another folder. Settings decides whether it asks to continue, continues by itself, or starts fresh.
+- `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
 
 ## Controls & Shortcuts
 
@@ -25,15 +171,34 @@ Komaz is designed for distraction-free reading with asynchronous page decoding, 
 | **First / Last Page** | `Home` / `End` |
 | **Toggle 1-Page / 2-Page Spread** | `D` |
 | **Toggle LTR / RTL Direction** | `M` |
+| **Toggle Guided View** | `G` |
+| **Show / Hide Panel Map** | `P` |
+| **Show / Hide Translation** | `T` |
+| **X-ray View** (click to identify) | `X` |
+| **Extract Objects** (click to cut out) | `E` |
+| **Make a Card** (click a balloon or panel, drag over an area) | `K` |
+| **Next Color Filter** | `C` |
+| **Spoiler Cover** (hide unread panels) | `V` |
+| **Bubble Pop** | `U` |
+| **Depth Effect** (3D layers) | `Z` |
+| **Bird's-Eye View** | `B` |
+| **Pin the Panel or View** | `I` |
+| **Pinboard** | `J` |
+| **Library** | `L` |
+| **Next Comic** in the folder | `N` |
+| **Reading Stats** | `S` |
+| **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
 | **Toggle Fullscreen** | `F` or `F11` |
 | **Toggle HUD** | `H` |
+| **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
+| **Next / Previous Page or Panel** | `Mouse Wheel` (a zoomed-in page scrolls to its edge first) |
 | **Zoom In / Out** | `Ctrl + Mouse Wheel` |
 | **Pan** | Click and Drag |
 | **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
 
 ## Download
 
-Download the latest Windows binary from the [GitHub Releases](https://github.com/foxdie987/komaz/releases/latest) page:
+There is no ready-made download of this version yet, so [build it from source](#building-from-source). The [releases of the original project](https://github.com/foxdie987/komaz/releases/latest) are Windows binaries without the additions described here:
 
 1. Download the `.zip` archive under **Assets**.
 2. Extract `komaz.exe` to any folder.
@@ -44,11 +209,12 @@ Download the latest Windows binary from the [GitHub Releases](https://github.com
 ### Prerequisites
 
 - [Rust](https://www.rust-lang.org/tools/install) (Edition 2024)
+- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows) and libclang. Point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx`.
 
 ### Build & Run
 
 ```bash
-git clone https://github.com/foxdie987/komaz.git
+git clone https://github.com/szegi/komaz.git
 cd komaz
 
 # Build optimized release binary
@@ -65,16 +231,57 @@ cargo run --release -- /path/to/comic.cbz
 
 - `src/main.rs` — Application entry point, CLI argument handling, and `eframe` window configuration.
 - `src/app.rs` — UI state, `egui` rendering (canvas, spreads, HUD, hover arrows), input handling, and VRAM texture caching.
-- `src/loader.rs` — Background worker thread and channel-based message passing for non-blocking archive loading and image decoding.
+- `src/lettering.rs` — Finds speech balloons, paints over their lettering and fits translated text to their shape.
+- `src/gpu.rs` — Runs shaders over what is already on screen; the effects below and the color filters use it.
+- `src/fog.rs` — The spoiler cover: which panels were read, and the blur over the others.
+- `src/depth.rs` — Measures the depth of a page's panels with Depth Anything V2.
+- `src/parallax.rs` — Shifts near against far with the mouse.
+- `src/tilt.rs` — Reads how a tablet is tilted.
+- `src/overview.rs` — The bird's-eye view: layout, camera and strip.
+- `src/thumbs.rs` — Makes the small page pictures for it and the page slider in the background.
+- `src/reading.rs` — Counts pages, finished comics and time per day, keeps the diary of sessions, and estimates the time left.
+- `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
+- `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
+- `src/history.rs` — Remembers the last page of every comic and recognises comics by name and size.
+- `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
+- `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
+- `src/ghost.rs` — The faint next panel beside the current one in the guided view.
+- `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.
-- `src/archive.rs` — ZIP/CBZ archive reader, natural page sorting, and image decoding.
+- `src/archive.rs` — Archive readers (memory-mapped for uncompressed ZIP/CBZ), natural page sorting, `ComicInfo.xml`, and image decoding.
 - `src/state.rs` — manages portable persistence for Komaz's user preferences and reading progress using serde and serde_json.
+- `src/analysis.rs` — Background worker for panel detection, translation and model downloads.
+- `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
+- `src/guided.rs` — Guided-view stops (from detected panels) and the pan/zoom maths.
+- `src/geometry.rs` — Page-normalized rectangles and comic reading order.
+- `src/translate/` — Translation providers (Claude, Gemini, OpenAI-compatible, DeepL, Google, LibreTranslate), the offline reader (`ocr.rs` for PaddleOCR, `local.rs` for Japanese), the offline translators (`seq2seq.rs` for OPUS-MT, NLLB and M2M100, `llm.rs` for the GGUF models), the free web translators (`web.rs`), the order pages are translated in (`ahead.rs`) and the per-comic cache.
+- `src/colorfilter.rs` — The color filters: their color matrices and the OpenGL shader that applies them.
+- `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
+- `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
+- `src/library.rs` — Library: finding comics in a folder, the filter, and making and drawing covers.
+- `src/pins.rs` — Pinboard: storing pins and their pictures, the note window and the grid.
+- `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
+- `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
+- `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
+- `src/models.rs` — Catalogue of downloadable models. Set `KOMAZ_MODELS_DIR` to keep them outside the exe folder.
+
+### Translation setup
+
+Open **Settings → Translation**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/komaz_state.json`.
+
+Build without ONNX Runtime (heuristic detector only) with `cargo build --release --no-default-features`.
 
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
 
+This is a changed version of [Komaz by foxdie987](https://github.com/foxdie987/komaz). Files of the original that were changed say so at the top.
+
 RAR/CBR decompression relies on the UnRAR library, which is distributed under its own restricted license (decompression only; the RAR compression algorithm may not be reimplemented). See [`unrar`](https://crates.io/crates/unrar) for details.
+
+## Comics in the Pictures
+
+The recordings show old comics believed to be in the public domain in the United States: *Eerie* 7 (Avon, 1952), *Secret Romances*, *Darling Love*, *Blue Ribbon Comics*, *U.S. Fighting Air Force*, *Heroes All*, *Topix*, and Thomas Nast's *Christmas Drawings for the Human Race* (1890). They are not part of this repository.
 
 ---
 [![Latest Release](https://img.shields.io/github/v/release/foxdie987/komaz)](https://github.com/foxdie987/komaz/releases/latest)
