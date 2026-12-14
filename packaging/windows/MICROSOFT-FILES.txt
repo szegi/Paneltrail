@@ -6,7 +6,7 @@ Microsoft and are not under the licence of Paneltrail.
 
 - msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll,
   vcomp140.dll: Visual C++ runtime, distributable code of Visual Studio.
-- DirectML.dll 1.15.4: runs the models on the graphics card. Its terms:
+- DirectML.dll 1.15.4: part of ONNX Runtime, which runs the models. Its terms:
 
 
 MICROSOFT SOFTWARE LICENSE TERMS

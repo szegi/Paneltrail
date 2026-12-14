@@ -33,7 +33,7 @@ foreach ($file in 'CRT\msvcp140', 'CRT\msvcp140_1', 'CRT\vcruntime140', 'CRT\vcr
     Copy-Item $found $dir
 }
 
-# Windows 10 has an older DirectML than ONNX Runtime needs.
+# ONNX Runtime is linked with this DirectML, and Windows 10 has an older one.
 $directml = Get-ChildItem $OrtCache -Recurse -Filter DirectML.dll |
     Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $directml) { throw "DirectML.dll not found in $OrtCache" }

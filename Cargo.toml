@@ -31,7 +31,8 @@ serde_json = "1"
 ureq = { version = "3", features = ["json"] }
 base64 = "0.22"
 # ONNX Runtime for the downloadable panel detectors (Inkwell YOLOv8, RF-DETR, custom YOLO).
-ort = { version = "=2.0.0-rc.12", optional = true }
+# Without its `copy-dylibs`, which fails with the folders of newer Cargo versions on Windows with symlinks.
+ort = { version = "=2.0.0-rc.12", optional = true, default-features = false, features = ["std", "ndarray", "tracing", "download-binaries", "tls-native", "api-24"] }
 tokenizers = { version = "0.22", optional = true, default-features = false, features = ["fancy-regex"] }
 whatlang = "0.18"
 # llama.cpp for the GGUF translators; building it needs CMake, a C++ compiler and libclang (LIBCLANG_PATH).
