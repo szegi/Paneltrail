@@ -710,7 +710,7 @@ impl Studio {
     }
 
     fn viewport() -> egui::ViewportId {
-        egui::ViewportId::from_hash_of("komaz_card")
+        egui::ViewportId::from_hash_of("paneltrail_card")
     }
 
     pub fn show_window(&mut self, ctx: &egui::Context, settings: &mut CardSettings) {
@@ -720,7 +720,7 @@ impl Studio {
         let closed = ctx.show_viewport_immediate(
             Self::viewport(),
             egui::ViewportBuilder::default()
-                .with_title("Komaz — card")
+                .with_title("Paneltrail — card")
                 .with_inner_size([980.0, 680.0]),
             |ui, _| {
                 self.ui(ui, settings);

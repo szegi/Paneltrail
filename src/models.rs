@@ -448,9 +448,13 @@ pub fn total_megabytes(packs: &[ModelPack]) -> u64 {
         .div_ceil(1_000_000)
 }
 
-/// `<exe dir>/models`, or `KOMAZ_MODELS_DIR` when set (to share models between builds).
+/// `<exe dir>/models`, or `PANELTRAIL_MODELS_DIR` when set (to share models between builds).
 pub fn models_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("KOMAZ_MODELS_DIR") {
+    // The second name is from before the program was renamed.
+    let dir = ["PANELTRAIL_MODELS_DIR", "KOMAZ_MODELS_DIR"]
+        .iter()
+        .find_map(std::env::var_os);
+    if let Some(dir) = dir {
         return PathBuf::from(dir);
     }
     std::env::current_exe()

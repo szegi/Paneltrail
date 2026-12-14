@@ -1,5 +1,5 @@
 //! Rectangles on a page, measured in shares of its width and height (0..1), and what the rest of
-//! Komaz asks about them: what covers what, and in which order they are read.
+//! Paneltrail asks about them: what covers what, and in which order they are read.
 
 use serde::{Deserialize, Serialize};
 

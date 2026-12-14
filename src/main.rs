@@ -1,4 +1,4 @@
-// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -42,19 +42,20 @@ mod xray;
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
+    state::carry_over_from_komaz();
     // Support opening a CBZ via CLI or Windows "Open with" / drag-onto-exe.
     let initial_file = std::env::args_os().nth(1).map(PathBuf::from);
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Komaz")
+            .with_title("Paneltrail")
             .with_inner_size([1280.0, 900.0])
             .with_drag_and_drop(true),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Komaz",
+        "Paneltrail",
         options,
         Box::new(move |cc| {
             Ok(Box::new(app::CbzApp::new(

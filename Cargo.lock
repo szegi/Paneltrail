@@ -2120,32 +2120,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
-name = "komaz"
-version = "0.2.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "eframe",
- "egui",
- "image",
- "llama-cpp-2",
- "memmap2",
- "natord",
- "ort",
- "quick-xml 0.37.5",
- "rfd",
- "serde",
- "serde_json",
- "sevenz-rust2",
- "tokenizers",
- "unrar",
- "ureq",
- "whatlang",
- "windows",
- "zip",
-]
-
-[[package]]
 name = "kurbo"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2910,6 +2884,32 @@ dependencies = [
  "hmac-sha256",
  "lzma-rust2 0.15.8",
  "ureq",
+]
+
+[[package]]
+name = "paneltrail"
+version = "0.2.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "eframe",
+ "egui",
+ "image",
+ "llama-cpp-2",
+ "memmap2",
+ "natord",
+ "ort",
+ "quick-xml 0.37.5",
+ "rfd",
+ "serde",
+ "serde_json",
+ "sevenz-rust2",
+ "tokenizers",
+ "unrar",
+ "ureq",
+ "whatlang",
+ "windows",
+ "zip",
 ]
 
 [[package]]

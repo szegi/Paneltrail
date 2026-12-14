@@ -1259,7 +1259,7 @@ mod tests {
 
     #[test]
     fn folders_become_one_list() {
-        let root = std::env::temp_dir().join(format!("komaz-library-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("paneltrail-library-{}", std::process::id()));
         let deep = root.join("Nowości (1)").join("DC");
         std::fs::create_dir_all(&deep).unwrap();
         let write = |folder: &Path, name: &str, size: usize| {

@@ -362,11 +362,11 @@ mod tests {
         assert!(blocks[0].texts[0].x0 > blocks[0].texts[1].x0);
     }
 
-    /// `KOMAZ_TEST_JP_PAGE=page.png cargo test offline_reader_on_page -- --ignored --nocapture`
+    /// `PANELTRAIL_TEST_JP_PAGE=page.png cargo test offline_reader_on_page -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn offline_reader_on_page() {
-        let Ok(path) = std::env::var("KOMAZ_TEST_JP_PAGE") else {
+        let Ok(path) = std::env::var("PANELTRAIL_TEST_JP_PAGE") else {
             return;
         };
         let page = image::open(path).unwrap().to_rgba8();

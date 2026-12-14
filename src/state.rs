@@ -1,4 +1,4 @@
-// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 use crate::history::History;
 use crate::panels::DetectorKind;
@@ -128,13 +128,13 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Resolves `<exe_dir>/config/komaz_state.json` for portable storage.
+    /// Resolves `<exe_dir>/config/paneltrail_state.json` for portable storage.
     pub fn path() -> PathBuf {
         let base_dir = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
             .unwrap_or_else(|| PathBuf::from("."));
-        base_dir.join("config").join("komaz_state.json")
+        base_dir.join("config").join("paneltrail_state.json")
     }
 
     /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
@@ -166,7 +166,7 @@ impl AppState {
         state
     }
 
-    /// Writes `komaz_state.json`, creating the `config/` directory if needed.
+    /// Writes `paneltrail_state.json`, creating the `config/` directory if needed.
     pub fn save(&self) {
         let path = Self::path();
         if let Some(parent) = path.parent() {
@@ -178,10 +178,58 @@ impl AppState {
     }
 }
 
+/// The files of Komaz that Paneltrail goes on with, without their first word.
+const CARRIED_OVER: [&str; 3] = ["state.json", "reading.json", "web.json"];
+
+/// Takes over settings and reading stats when Paneltrail is started for the first time where
+/// Komaz was used. The files are copied, so that the old program goes on working.
+pub fn carry_over_from_komaz() {
+    if let Some(folder) = AppState::path().parent() {
+        carry_over(folder);
+    }
+}
+
+fn carry_over(folder: &Path) {
+    for name in CARRIED_OVER {
+        let (old, new) = (
+            folder.join(format!("komaz_{name}")),
+            folder.join(format!("paneltrail_{name}")),
+        );
+        if old.is_file()
+            && !new.exists()
+            && let Err(e) = fs::copy(&old, &new)
+        {
+            eprintln!("Cannot take over {}: {e}", old.display());
+        }
+    }
+}
+
 /// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
 pub fn write_file(path: &Path, text: &str) {
     let draft = path.with_extension("tmp");
     if fs::write(&draft, text).is_ok() {
         let _ = fs::rename(&draft, path);
+    }
+}
+
+#[cfg(test)]
+mod carry_over_tests {
+    use super::*;
+
+    #[test]
+    fn old_files_are_copied_once() {
+        let folder =
+            std::env::temp_dir().join(format!("paneltrail-carry-over-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("komaz_state.json"), "old").unwrap();
+        fs::write(folder.join("komaz_reading.json"), "old").unwrap();
+        fs::write(folder.join("paneltrail_reading.json"), "new").unwrap();
+        carry_over(&folder);
+        let read = |name: &str| fs::read_to_string(folder.join(name)).ok();
+        assert_eq!(read("paneltrail_state.json").as_deref(), Some("old"));
+        assert_eq!(read("paneltrail_reading.json").as_deref(), Some("new"));
+        assert_eq!(read("komaz_state.json").as_deref(), Some("old"));
+        assert_eq!(read("paneltrail_web.json"), None);
+        fs::remove_dir_all(&folder).unwrap();
     }
 }

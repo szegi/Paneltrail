@@ -424,7 +424,9 @@ pub struct Tracker {
 
 impl Tracker {
     pub fn load() -> Self {
-        Self::at(Some(AppState::path().with_file_name("komaz_reading.json")))
+        Self::at(Some(
+            AppState::path().with_file_name("paneltrail_reading.json"),
+        ))
     }
 
     fn at(file: Option<PathBuf>) -> Self {
@@ -464,7 +466,7 @@ impl Tracker {
         }
     }
 
-    /// Changes the log, starting from the file: another komaz window may have written to it.
+    /// Changes the log, starting from the file: another paneltrail window may have written to it.
     fn change<T>(&mut self, change: impl FnOnce(&mut Log) -> T) -> T {
         self.reload();
         let result = change(&mut self.log);
@@ -731,7 +733,8 @@ mod tests {
 
     #[test]
     fn comics_finished_before_the_list_was_kept_are_on_it() {
-        let folder = std::env::temp_dir().join(format!("komaz-finished-{}", std::process::id()));
+        let folder =
+            std::env::temp_dir().join(format!("paneltrail-finished-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let file = folder.join("log.json");
         let old = r#"{"comics":[{"id":"a","read":[],"times":[3.0]},{"id":"b","read":[1],"times":[3.0]}]}"#;
@@ -844,7 +847,8 @@ mod tests {
 
     #[test]
     fn the_log_is_kept_in_its_file() {
-        let folder = std::env::temp_dir().join(format!("komaz-reading-{}", std::process::id()));
+        let folder =
+            std::env::temp_dir().join(format!("paneltrail-reading-{}", std::process::id()));
         let file = folder.join("log.json");
         let mut clock = 0.0;
         // Two windows reading at the same time.

@@ -1,4 +1,4 @@
-//! Standalone translators, run inside Komaz: OPUS-MT, NLLB-200 and M2M100 through ONNX,
+//! Standalone translators, run inside Paneltrail: OPUS-MT, NLLB-200 and M2M100 through ONNX,
 //! and EuroLLM, Gemma 3 1B and Hy-MT2 as GGUF files through a built-in llama.cpp.
 
 use super::turns::Turn;
@@ -317,7 +317,7 @@ fn seq2seq_translate(
     _target: &str,
     _turn: &Turn,
 ) -> Result<Vec<String>, String> {
-    Err("Offline translation needs Komaz built with the `onnx` feature.".into())
+    Err("Offline translation needs Paneltrail built with the `onnx` feature.".into())
 }
 
 #[cfg(feature = "llama")]
@@ -359,7 +359,7 @@ fn llm_translate(
     _target: &str,
     _turn: &Turn,
 ) -> Result<Vec<String>, String> {
-    Err("EuroLLM, Gemma 3 and Hy-MT2 need Komaz built with the `llama` feature.".into())
+    Err("EuroLLM, Gemma 3 and Hy-MT2 need Paneltrail built with the `llama` feature.".into())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -553,7 +553,7 @@ mod tests {
         assert_eq!(clean("   ", "Cześć"), "Cześć");
     }
 
-    /// `KOMAZ_MODELS_DIR=... cargo test offline_translators -- --ignored --nocapture`
+    /// `PANELTRAIL_MODELS_DIR=... cargo test offline_translators -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn offline_translators() {

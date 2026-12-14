@@ -14,7 +14,7 @@ pub fn agent() -> &'static ureq::Agent {
             .user_agent(if cfg!(test) {
                 "comic-reader-test/1.0"
             } else {
-                concat!("komaz/", env!("CARGO_PKG_VERSION"))
+                concat!("paneltrail/", env!("CARGO_PKG_VERSION"))
             })
             .build()
             .into()

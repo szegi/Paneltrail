@@ -128,7 +128,7 @@ impl Window {
                         ui.checkbox(&mut settings.track_reading, "Keep count of what I read")
                             .on_hover_text(
                                 "Pages, finished comics and reading time are written to \
-                                 config/komaz_reading.json next to the program and sent nowhere.",
+                                 config/paneltrail_reading.json next to the program and sent nowhere.",
                             );
                     });
                 // In a row of its own height, or it would take all the room the window may have.

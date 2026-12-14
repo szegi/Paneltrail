@@ -1,10 +1,10 @@
-# Komaz
+# Paneltrail
 
 A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP`, and `RAR` archives, built with Rust and [`egui`](https://github.com/emilk/egui).
 
-Komaz is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
+Paneltrail is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
 
-> This is a changed version of [foxdie987/komaz](https://github.com/foxdie987/komaz), based on its version 0.2.0. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original.
+> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
 
 ## Features
 
@@ -32,7 +32,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Reading a page panel by panel](docs/media/guided.gif)
 
-- Press `G` to read panel by panel. Komaz finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back.
+- Press `G` to read panel by panel. Paneltrail finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back.
 - **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
 - **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
 
@@ -146,7 +146,7 @@ Press `S`. The data in the example is made up.
 - A calendar of the past year with pages, finished issues or minutes. Click a day to see its diary: the hours, the comics and the pages read. "Time of day" shows at which hours you read.
 - A weekly goal, a rank, milestones, personal bests, and the folders in which you finished every comic.
 
-Everything is counted in `config/komaz_reading.json` on your computer, and counting can be turned off.
+Everything is counted in `config/paneltrail_reading.json` on your computer, and counting can be turned off.
 
 ### Pinboard
 
@@ -158,7 +158,7 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with".
-- Komaz remembers the page you stopped at in every comic, even after the file moves to another folder. Settings decides whether it asks to continue, continues by itself, or starts fresh.
+- Paneltrail remembers the page you stopped at in every comic, even after the file moves to another folder. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
 
 ## Controls & Shortcuts
@@ -198,11 +198,9 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 ## Download
 
-There is no ready-made download of this version yet, so [build it from source](#building-from-source). The [releases of the original project](https://github.com/foxdie987/komaz/releases/latest) are Windows binaries without the additions described here:
+There is no ready-made download yet, so [build it from source](#building-from-source).
 
-1. Download the `.zip` archive under **Assets**.
-2. Extract `komaz.exe` to any folder.
-3. Run `komaz.exe`.
+**Coming from Komaz?** Put `paneltrail.exe` in the same folder as `komaz.exe`. At its first start it copies your settings, reading history and stats, and it goes on using the `models` folder and the pins, covers and translations in `config`. The old program keeps working.
 
 ## Building from Source
 
@@ -214,8 +212,8 @@ There is no ready-made download of this version yet, so [build it from source](#
 ### Build & Run
 
 ```bash
-git clone https://github.com/szegi/komaz.git
-cd komaz
+git clone https://github.com/szegi/Paneltrail.git
+cd Paneltrail
 
 # Build optimized release binary
 cargo build --release
@@ -249,7 +247,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.
 - `src/archive.rs` — Archive readers (memory-mapped for uncompressed ZIP/CBZ), natural page sorting, `ComicInfo.xml`, and image decoding.
-- `src/state.rs` — manages portable persistence for Komaz's user preferences and reading progress using serde and serde_json.
+- `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
 - `src/analysis.rs` — Background worker for panel detection, translation and model downloads.
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
 - `src/guided.rs` — Guided-view stops (from detected panels) and the pan/zoom maths.
@@ -263,26 +261,57 @@ cargo run --release -- /path/to/comic.cbz
 - `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
 - `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
-- `src/models.rs` — Catalogue of downloadable models. Set `KOMAZ_MODELS_DIR` to keep them outside the exe folder.
+- `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the exe folder.
 
 ### Translation setup
 
-Open **Settings → Translation**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/komaz_state.json`.
+Open **Settings → Translation**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
 
 Build without ONNX Runtime (heuristic detector only) with `cargo build --release --no-default-features`.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Paneltrail is licensed under the [Apache License 2.0](LICENSE) and comes without any warranty.
 
-This is a changed version of [Komaz by foxdie987](https://github.com/foxdie987/komaz). Files of the original that were changed say so at the top.
+- **Original project**: it is based on [Komaz](https://github.com/foxdie987/komaz) by foxdie987, also under the Apache License 2.0. Files of the original that were changed say so at the top. See [NOTICE](NOTICE).
+- **Libraries**: all of them and their licence texts are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+- **RAR archives** are opened with the UnRAR library by Alexander Roshal, which has its own licence: it may be used to handle RAR archives, but not to develop a RAR compatible archiver or to re-create the RAR compression algorithm.
 
-RAR/CBR decompression relies on the UnRAR library, which is distributed under its own restricted license (decompression only; the RAR compression algorithm may not be reimplemented). See [`unrar`](https://crates.io/crates/unrar) for details.
+### Models
+
+No model is part of this repository. Paneltrail downloads one from Hugging Face only when you ask for it, and the licence of its author applies to it. **Some do not allow commercial use, and for two the author states no licence.**
+
+| Model | Used for | Licence |
+|---|---|---|
+| [YOLO26n manga](https://huggingface.co/mednasserallah/manga-panel-detector-yolo26n-onnx) | panels | Apache-2.0 |
+| [Inkwell YOLOv8n](https://huggingface.co/cedarrapidsboy/inkwell-panel-models) | panels | AGPL-3.0 |
+| [YOLOv13n bande dessinée](https://huggingface.co/Gunnm92/comic-panel-bubble-detection-yolo13n) | panels | Apache-2.0 |
+| [RF-DETR Medium](https://huggingface.co/forkger/manga-panel-rfdetr) | panels | Apache-2.0 |
+| [RT-DETRv2 panels](https://huggingface.co/binglehaepi/panel-rtdetr) | panels | not stated |
+| [YOLOv8m Manga109](https://huggingface.co/jongkook90/yolov8_comicbook) | panels | not stated |
+| [RF-DETR-Seg 2XL comic layout](https://huggingface.co/meangrinch/rfdetr-seg-2xlarge-comic-layout) | panels | academic and **non-commercial** use only |
+| [Comic text and bubble detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector) | balloons | Apache-2.0 |
+| [PP-OCRv5 mobile](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx) | reading text | Apache-2.0 |
+| [Manga OCR 2025](https://huggingface.co/l0wgear/manga-ocr-2025-onnx) | reading Japanese | Apache-2.0 (stated for the [original](https://huggingface.co/jzhang533/manga-ocr-base-2025)) |
+| [OPUS-MT](https://huggingface.co/Helsinki-NLP) | translation | Apache-2.0 or CC-BY-4.0, depending on the languages |
+| [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M) | translation | CC-BY-NC-4.0, **non-commercial** |
+| [M2M100](https://huggingface.co/facebook/m2m100_418M) | translation | MIT |
+| [EuroLLM 1.7B](https://huggingface.co/utter-project/EuroLLM-1.7B-Instruct) | translation | Apache-2.0 |
+| [Gemma 3 1B](https://huggingface.co/google/gemma-3-1b-it) | translation | [Gemma terms of use](https://ai.google.dev/gemma/terms) |
+| [Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF) | translation | Apache-2.0 |
+| [MobileSAM](https://huggingface.co/Acly/MobileSAM) | cutting out objects | MIT |
+| [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) | depth effect | Apache-2.0 |
+
+This is how the authors stated their licences in December 2026. Check the linked pages before you use a model for anything but private reading.
+
+### Online services and your comics
+
+- Online translators and lookups send the text or the picture of the page to the service you chose, and its terms and privacy rules apply. The key-free Google and Microsoft translators use unofficial addresses. Paneltrail is not connected with any of these companies. Their names are trademarks of their owners and only say what works with it.
+- Paneltrail brings no comics along. Cards, cut-outs and translations can contain protected work, so check that you may share them before you do.
 
 ## Comics in the Pictures
 
 The recordings show old comics believed to be in the public domain in the United States: *Eerie* 7 (Avon, 1952), *Secret Romances*, *Darling Love*, *Blue Ribbon Comics*, *U.S. Fighting Air Force*, *Heroes All*, *Topix*, and Thomas Nast's *Christmas Drawings for the Human Race* (1890). They are not part of this repository.
 
 ---
-[![Latest Release](https://img.shields.io/github/v/release/foxdie987/komaz)](https://github.com/foxdie987/komaz/releases/latest)
-[![License](https://img.shields.io/github/license/foxdie987/komaz)](https://github.com/foxdie987/komaz?tab=Apache-2.0-1-ov-file)
+[![License](https://img.shields.io/github/license/szegi/Paneltrail)](LICENSE)

@@ -136,7 +136,7 @@ pub enum Engine {
     MicrosoftWeb,
     /// MyMemory's public API: no key, a small daily allowance.
     MyMemory,
-    /// Offline translators, run inside Komaz.
+    /// Offline translators, run inside Paneltrail.
     OpusMt,
     Nllb,
     M2m100,
@@ -455,7 +455,7 @@ pub(crate) fn read_offline(
     _rtl: bool,
     _language: Option<&str>,
 ) -> Result<Vec<TranslatedBubble>, String> {
-    Err("The offline reader needs Komaz built with the `onnx` feature.".into())
+    Err("The offline reader needs Paneltrail built with the `onnx` feature.".into())
 }
 
 /// Mostly letters, not punctuation or digits.

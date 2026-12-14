@@ -539,10 +539,10 @@ mod tests {
     /// Saves real pages with their lettering removed, to look at.
     #[cfg(feature = "onnx")]
     #[test]
-    #[ignore = "needs the models, KOMAZ_TEST_COMIC and KOMAZ_TEST_OUT"]
+    #[ignore = "needs the models, PANELTRAIL_TEST_COMIC and PANELTRAIL_TEST_OUT"]
     fn blank_balloons_on_comic() {
-        let comic = std::env::var("KOMAZ_TEST_COMIC").unwrap();
-        let out = std::path::PathBuf::from(std::env::var("KOMAZ_TEST_OUT").unwrap());
+        let comic = std::env::var("PANELTRAIL_TEST_COMIC").unwrap();
+        let out = std::path::PathBuf::from(std::env::var("PANELTRAIL_TEST_OUT").unwrap());
         let archive = crate::archive::ComicArchive::open(std::path::Path::new(&comic)).unwrap();
         for index in 0..4 {
             let mut page = archive.load_page(index).unwrap();

@@ -1,0 +1,23 @@
+Paneltrail
+Copyright 2026 szegi and the Paneltrail contributors
+
+Paneltrail is based on Komaz 0.2.0 (https://github.com/foxdie987/komaz),
+Copyright foxdie987 and the Komaz contributors,
+licensed under the Apache License, Version 2.0.
+
+Komaz was changed and extended for Paneltrail. Files of the original that
+were changed say so at the top; README.md, CODE_OF_CONDUCT.md and Cargo.lock
+were changed too. Paneltrail is an independent project. It is
+not made, checked or endorsed by the author of Komaz.
+
+Paneltrail uses the UnRAR library, Copyright Alexander Roshal, to open RAR
+and CBR archives. UnRAR source code may be used in any software to handle RAR
+archives without limitations free of charge, but cannot be used to develop RAR
+(WinRAR) compatible archiver and to re-create RAR compression algorithm, which
+is proprietary. Distribution of modified UnRAR source code in separate form or
+as a part of other software is permitted, provided that full text of this
+paragraph, starting from "UnRAR source code" words, is included in license, or
+in documentation if license is not available, and in source code comments of
+resulting package.
+
+The other libraries and their licences are listed in THIRD-PARTY-LICENSES.md.

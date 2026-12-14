@@ -201,7 +201,7 @@ impl Pinboard {
         }
     }
 
-    /// Changes the pins, starting from the file: another komaz window may have written to it.
+    /// Changes the pins, starting from the file: another paneltrail window may have written to it.
     fn change(&mut self, change: impl FnOnce(&mut Vec<Pin>)) {
         self.reload();
         change(&mut self.pins);
@@ -663,7 +663,7 @@ mod tests {
 
     #[test]
     fn pins_are_kept_for_each_comic() {
-        let folder = std::env::temp_dir().join(format!("komaz-pins-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("paneltrail-pins-{}", std::process::id()));
         let ctx = egui::Context::default();
         let mut board = Pinboard::default();
         board.turn_to_at(Path::new("one.cbz"), &folder);

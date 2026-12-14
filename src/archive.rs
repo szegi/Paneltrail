@@ -1,4 +1,4 @@
-// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -717,7 +717,8 @@ mod tests {
 
     impl Folder {
         fn new(name: &str) -> Self {
-            let path = std::env::temp_dir().join(format!("komaz-{name}-{}", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("paneltrail-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&path).unwrap();
             Self(path)
         }
@@ -748,7 +749,7 @@ mod tests {
 
     #[test]
     fn an_empty_file_is_named_as_such() {
-        let name = format!("komaz-empty-{}.cbz", std::process::id());
+        let name = format!("paneltrail-empty-{}.cbz", std::process::id());
         let path = std::env::temp_dir().join(name);
         File::create(&path).unwrap();
         let error = ComicArchive::open(&path).err();
@@ -811,12 +812,12 @@ mod tests {
         );
     }
 
-    /// Set KOMAZ_TEST_COMIC to any comic; its pages are packed again in a temporary folder.
+    /// Set PANELTRAIL_TEST_COMIC to any comic; its pages are packed again in a temporary folder.
     #[test]
-    #[ignore = "measures speed, needs KOMAZ_TEST_COMIC"]
+    #[ignore = "measures speed, needs PANELTRAIL_TEST_COMIC"]
     fn speed_of_stored_pages() {
         use std::time::{Duration, Instant};
-        let comic = std::env::var("KOMAZ_TEST_COMIC").unwrap();
+        let comic = std::env::var("PANELTRAIL_TEST_COMIC").unwrap();
         let mut files = Vec::new();
         ComicArchive::read_all(Path::new(&comic), 0, &mut |page, file| {
             files.push((format!("{page:03}.jpg"), file.to_vec()));

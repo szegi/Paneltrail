@@ -96,7 +96,7 @@ impl DetectorKind {
             ),
             Self::InkwellYolov8 => (
                 "Inkwell YOLOv8n",
-                "Small, fast model trained on Western comics and manga.",
+                "Small, fast model trained on Western comics and manga. The model is under the AGPL-3.0.",
                 Some(models::INKWELL),
                 Some(YoloAnchors {
                     side: 640,
@@ -245,14 +245,14 @@ impl PanelDetectors {
         _custom_model: Option<&PathBuf>,
     ) -> Result<Vec<NormRect>, String> {
         Err(format!(
-            "{} needs Komaz built with the `onnx` feature.",
+            "{} needs Paneltrail built with the `onnx` feature.",
             kind.label()
         ))
     }
 }
 
 /// Manual end-to-end check on a real comic, downloading the models:
-/// `KOMAZ_TEST_COMIC=path/to/comic.cbz cargo test detectors_on_real_comic -- --ignored --nocapture`
+/// `PANELTRAIL_TEST_COMIC=path/to/comic.cbz cargo test detectors_on_real_comic -- --ignored --nocapture`
 #[cfg(all(test, feature = "onnx"))]
 mod real_comic {
     use super::*;
@@ -260,7 +260,7 @@ mod real_comic {
     #[test]
     #[ignore]
     fn detectors_on_real_comic() {
-        let Ok(comic) = std::env::var("KOMAZ_TEST_COMIC") else {
+        let Ok(comic) = std::env::var("PANELTRAIL_TEST_COMIC") else {
             return;
         };
         let archive = crate::archive::ComicArchive::open(std::path::Path::new(&comic)).unwrap();

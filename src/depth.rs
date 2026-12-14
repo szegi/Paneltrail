@@ -234,18 +234,18 @@ mod model {
         }
     }
 
-    /// `KOMAZ_TEST_COMIC=... KOMAZ_MODELS_DIR=... cargo test depth_of_real_comic -- --ignored --nocapture`
+    /// `PANELTRAIL_TEST_COMIC=... PANELTRAIL_MODELS_DIR=... cargo test depth_of_real_comic -- --ignored --nocapture`
     #[cfg(test)]
     #[test]
     #[ignore]
     fn depth_of_real_comic() {
-        let Ok(comic) = std::env::var("KOMAZ_TEST_COMIC") else {
+        let Ok(comic) = std::env::var("PANELTRAIL_TEST_COMIC") else {
             return;
         };
         let archive = crate::archive::ComicArchive::open(std::path::Path::new(&comic)).unwrap();
         let mut detectors = crate::panels::PanelDetectors::new();
         let mut model = Model::default();
-        let out = std::env::temp_dir().join("komaz_depth");
+        let out = std::env::temp_dir().join("paneltrail_depth");
         std::fs::create_dir_all(&out).unwrap();
         for index in 0..6 {
             let Ok(page) = archive.load_page(index) else {

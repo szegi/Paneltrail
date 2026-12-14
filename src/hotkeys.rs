@@ -1,4 +1,4 @@
-// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {

@@ -469,7 +469,7 @@ mod tests {
 
     #[test]
     fn a_run_needs_every_comic_of_the_folder() {
-        let folder = std::env::temp_dir().join(format!("komaz-runs-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("paneltrail-runs-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("more")).unwrap();
         let mut finished = BTreeSet::new();
         for (name, size) in [("one.cbz", 1), ("two.CBR", 2), ("notes.txt", 3)] {

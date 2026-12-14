@@ -238,10 +238,10 @@ impl Board {
         if !self.open {
             return;
         }
-        let title = format!("Komaz — cut-outs ({})", self.items.len());
+        let title = format!("Paneltrail — cut-outs ({})", self.items.len());
         let size = [1100.0, 760.0];
         let closed = ctx.show_viewport_immediate(
-            egui::ViewportId::from_hash_of("komaz_cutouts"),
+            egui::ViewportId::from_hash_of("paneltrail_cutouts"),
             egui::ViewportBuilder::default()
                 .with_title(title)
                 .with_inner_size(size),
@@ -618,7 +618,7 @@ fn save(image: &RgbaImage, path: &Path) -> String {
 }
 
 pub fn save_temp(image: &RgbaImage, name: &str) -> Result<PathBuf, String> {
-    let dir = std::env::temp_dir().join("komaz-cutouts");
+    let dir = std::env::temp_dir().join("paneltrail-cutouts");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

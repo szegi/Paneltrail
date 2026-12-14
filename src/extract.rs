@@ -228,18 +228,18 @@ mod tests {
         assert!(cut_out(&page, &[false; 16]).is_err());
     }
 
-    /// `KOMAZ_TEST_COMIC=... cargo test extract_on_real_comic -- --ignored --nocapture`
+    /// `PANELTRAIL_TEST_COMIC=... cargo test extract_on_real_comic -- --ignored --nocapture`
     #[cfg(feature = "onnx")]
     #[test]
     #[ignore]
     fn extract_on_real_comic() {
-        let Ok(comic) = std::env::var("KOMAZ_TEST_COMIC") else {
+        let Ok(comic) = std::env::var("PANELTRAIL_TEST_COMIC") else {
             return;
         };
         let archive = crate::archive::ComicArchive::open(std::path::Path::new(&comic)).unwrap();
         let page = archive.load_page(0).unwrap();
         let mut segmenter = Segmenter::default();
-        let out = std::env::temp_dir().join("komaz_cutouts");
+        let out = std::env::temp_dir().join("paneltrail_cutouts");
         std::fs::create_dir_all(&out).unwrap();
         for (i, (x, y)) in [(0.5f32, 0.35f32), (0.12, 0.2), (0.75, 0.25)]
             .into_iter()

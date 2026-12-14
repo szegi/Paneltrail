@@ -1,4 +1,4 @@
-// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 use crate::accordion::{self, Accordion};
 use crate::analysis::{AnalysisEvent, Analyzer, Downloadable};
@@ -1536,7 +1536,9 @@ impl CbzApp {
             }
         }
         if let Some(title) = self.new_title.take() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{title} — Komaz")));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!(
+                "{title} — Paneltrail"
+            )));
         }
         if self.next_comic.is_none()
             && let Some(path) = &self.current_file
@@ -3434,7 +3436,8 @@ impl CbzApp {
                 "EuroLLM: a small LLM for the EU languages, run with the built-in llama.cpp."
             }
             Engine::Gemma3Local => {
-                "Gemma 3 1B: Google's smallest Gemma, any language, built-in llama.cpp."
+                "Gemma 3 1B: Google's smallest Gemma, any language, built-in llama.cpp. Google's \
+                 Gemma terms of use apply."
             }
             _ => "Hy-MT2 (Tencent): a translation model for 33 languages, built-in llama.cpp.",
         };
@@ -3921,7 +3924,7 @@ impl CbzApp {
                  reader) and any of the offline translators, which handle \
                  many languages. The ⟳ \
                  button lists the models your key or server offers. Translations are cached per comic, \
-                 so each page is only sent once. Keys are stored in config/komaz_state.json.",
+                 so each page is only sent once. Keys are stored in config/paneltrail_state.json.",
             )
             .small()
             .weak(),
@@ -4047,13 +4050,13 @@ impl CbzApp {
         let mut open = self.show_about;
         let mut close_clicked = false;
 
-        egui::Window::new("About Komaz")
+        egui::Window::new("About Paneltrail")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
-                ui.heading("Komaz");
+                ui.heading("Paneltrail");
                 ui.horizontal(|ui| {
                     ui.strong(format!("Version {}", env!("CARGO_PKG_VERSION")));
                 });
@@ -4064,15 +4067,32 @@ impl CbzApp {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    ui.label("Find Komaz useful? Consider leaving a star on");
+                    ui.label("Find Paneltrail useful? Consider leaving a star on");
                     ui.hyperlink_to("GitHub", GITHUB_URL);
                     ui.label("!");
+                });
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.label("Based on");
+                    ui.hyperlink_to("Komaz", "https://github.com/foxdie987/komaz");
+                    ui.label("by foxdie987, changed and extended. An independent project under the");
+                    ui.hyperlink_to("Apache License 2.0", format!("{GITHUB_URL}/blob/main/LICENSE"));
+                    ui.label("without any warranty.");
+                    ui.label("Opens RAR archives with UnRAR by Alexander Roshal.");
+                    ui.hyperlink_to(
+                        "All libraries and licences",
+                        format!("{GITHUB_URL}/blob/main/THIRD-PARTY-LICENSES.md"),
+                    );
                 });
 
                 ui.separator();
                 ui.strong("Hotkeys");
                 ui.add_space(4.0);
 
+                // The rest of the window needs about this much.
+                let height = (ui.ctx().content_rect().height() - 290.0).max(120.0);
+                egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 egui::Grid::new("about_hotkeys")
                     .num_columns(2)
                     .striped(true)
@@ -4087,6 +4107,7 @@ impl CbzApp {
                             ui.end_row();
                         }
                     });
+                });
 
                 ui.add_space(8.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -4906,7 +4927,7 @@ self.pins.close();
                     if ui
                         .button("About")
                         .on_hover_text(format!(
-                            "About Komaz & hotkeys ({})",
+                            "About Paneltrail & hotkeys ({})",
                             hotkeys::primary_label(Action::ToggleAbout)
                         ))
                         .clicked()

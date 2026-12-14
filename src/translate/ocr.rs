@@ -401,12 +401,12 @@ mod tests {
         assert_eq!(ordered[2][1], 20.0);
     }
 
-    /// `KOMAZ_TEST_COMIC=... cargo test offline_reader_on_comic -- --ignored --nocapture`
+    /// `PANELTRAIL_TEST_COMIC=... cargo test offline_reader_on_comic -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn offline_reader_on_comic() {
         use crate::translate::{Engine, Reader, TranslationSettings, translate_page};
-        let Ok(comic) = std::env::var("KOMAZ_TEST_COMIC") else {
+        let Ok(comic) = std::env::var("PANELTRAIL_TEST_COMIC") else {
             return;
         };
         let archive = crate::archive::ComicArchive::open(std::path::Path::new(&comic)).unwrap();

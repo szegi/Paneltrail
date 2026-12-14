@@ -550,7 +550,7 @@ impl Worker {
 
     #[cfg(not(feature = "onnx"))]
     fn find_balloons(&mut self, _image: &RgbaImage) -> Result<Vec<NormRect>, String> {
-        Err("Finding balloons needs Komaz built with the `onnx` feature.".into())
+        Err("Finding balloons needs Paneltrail built with the `onnx` feature.".into())
     }
 
     fn measure_depth(
@@ -574,7 +574,7 @@ impl Worker {
             #[cfg(not(feature = "onnx"))]
             let result = image.and_then(|_| {
                 let _ = panels;
-                Err("The depth effect needs Komaz built with the `onnx` feature.".into())
+                Err("The depth effect needs Paneltrail built with the `onnx` feature.".into())
             });
             let _ = events.send(AnalysisEvent::Depth {
                 generation,
@@ -605,7 +605,7 @@ impl Worker {
         _image: &RgbaImage,
         _prompts: &[crate::extract::Prompt],
     ) -> Result<crate::extract::Cutout, String> {
-        Err("Object extraction needs Komaz built with the `onnx` feature.".into())
+        Err("Object extraction needs Paneltrail built with the `onnx` feature.".into())
     }
 
     fn translate(

@@ -661,11 +661,11 @@ mod tests {
         }
     }
 
-    /// Live run against a local Ollama: `KOMAZ_TEST_COMIC=... cargo test xray_on_real_comic -- --ignored --nocapture`
+    /// Live run against a local Ollama: `PANELTRAIL_TEST_COMIC=... cargo test xray_on_real_comic -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn xray_on_real_comic() {
-        let Ok(comic) = std::env::var("KOMAZ_TEST_COMIC") else {
+        let Ok(comic) = std::env::var("PANELTRAIL_TEST_COMIC") else {
             return;
         };
         let archive = crate::archive::ComicArchive::open(std::path::Path::new(&comic)).unwrap();

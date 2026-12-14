@@ -1,4 +1,4 @@
-// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 //! Decodes pages in the background, the most wanted ones first. The app keeps handing over the
 //! list of all pages it would like to have, so a jump never waits behind older requests.
@@ -312,7 +312,7 @@ mod tests {
 
     /// Two small comics in a folder of their own.
     fn folder(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("komaz-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("paneltrail-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         for comic in ["1.cbz", "2.cbz"] {
             let file = std::fs::File::create(folder.join(comic)).unwrap();
