@@ -37,10 +37,10 @@ jobs:
           cache-directories: .ort
 
       - name: Test
-        run: cargo test --release --locked
+        run: .github/run.ps1 cargo test --release --locked
 
       - name: Build
-        run: cargo build --release --locked
+        run: .github/run.ps1 cargo build --release --locked
 
       - name: Pack
         run: packaging\windows\pack.ps1
