@@ -1,0 +1,1416 @@
+//! The library: the covers of all comics in a folder and the folders inside it, as one sheet that
+//! can be filtered, or folder by folder.
+
+use crate::archive::{ComicArchive, is_supported_archive};
+use crate::history::{History, id_of};
+use crate::state::AppState;
+use egui::{Align2, Color32, FontId, Key, Rect, Stroke, StrokeKind, TextureHandle, Vec2};
+use egui::{pos2, vec2};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
+
+/// Height of a stored cover in pixels.
+const COVER_PIXELS: u32 = 420;
+/// Width of a place for a cover by its height.
+const SHAPE: f32 = 0.66;
+pub const HEIGHTS: std::ops::RangeInclusive<f32> = 90.0..=420.0;
+const GAP: f32 = 14.0;
+const CAPTION: f32 = 34.0;
+/// Covers shown smaller than this have no name below them.
+const CAPTION_FROM: f32 = 130.0;
+const THREADS: usize = 3;
+/// Covers kept in graphics memory beyond those on screen.
+const MOST_TEXTURES: usize = 400;
+const UPLOADS_PER_FRAME: usize = 6;
+
+const BACKGROUND: Color32 = Color32::from_gray(58);
+const EMPTY_COVER: Color32 = Color32::from_gray(80);
+const FOLDER: Color32 = Color32::from_rgb(112, 101, 80);
+const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Order {
+    Name,
+    Newest,
+    LastRead,
+}
+
+impl Order {
+    const ALL: [Self; 3] = [Self::Name, Self::Newest, Self::LastRead];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Name => "By name",
+            Self::Newest => "Newest first",
+            Self::LastRead => "Last read first",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LibrarySettings {
+    pub folder: Option<PathBuf>,
+    pub order: Order,
+    /// Height of the covers on screen.
+    pub height: f32,
+    /// Shows one folder at a time instead of all comics at once.
+    pub by_folder: bool,
+}
+
+impl Default for LibrarySettings {
+    fn default() -> Self {
+        Self {
+            folder: None,
+            order: Order::Name,
+            height: 220.0,
+            by_folder: false,
+        }
+    }
+}
+
+/// Which comics are listed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Shown {
+    #[default]
+    All,
+    Unread,
+    Started,
+    Finished,
+}
+
+impl Shown {
+    const ALL: [(Self, &'static str); 4] = [
+        (Self::All, "All"),
+        (Self::Unread, "Unread"),
+        (Self::Started, "Started"),
+        (Self::Finished, "Finished"),
+    ];
+}
+
+#[derive(Clone, Debug)]
+struct Comic {
+    path: PathBuf,
+    /// The same as in the history.
+    id: String,
+    title: String,
+    /// The title and folder as the filter sees them.
+    key: String,
+    /// The folder within the library; empty for the library's own folder.
+    folder: PathBuf,
+    size: u64,
+    added: Option<SystemTime>,
+    /// An ordinary zip, rar or 7z file, which may hold anything.
+    unsure: bool,
+    /// Where else the same file is.
+    copies: Vec<PathBuf>,
+}
+
+impl Comic {
+    /// Every file with this comic, and its folder within the library `root`.
+    fn places<'a>(&'a self, root: &'a Path) -> impl Iterator<Item = (&'a Path, &'a Path)> {
+        let copies = self.copies.iter().map(move |path| {
+            let folder = path.parent().unwrap_or(path);
+            (path.as_path(), folder.strip_prefix(root).unwrap_or(folder))
+        });
+        std::iter::once((self.path.as_path(), self.folder.as_path())).chain(copies)
+    }
+}
+
+/// What lies on the sheet.
+#[derive(Clone, Debug)]
+enum Item {
+    Folder(Folder),
+    Comic {
+        index: usize,
+        progress: Option<f32>,
+        /// Which of its copies this is.
+        path: PathBuf,
+    },
+}
+
+#[derive(Clone, Debug)]
+struct Folder {
+    /// Within the library.
+    path: PathBuf,
+    name: String,
+    /// The listed comics in it and in the folders inside it.
+    comics: Vec<usize>,
+    finished: usize,
+}
+
+/// How far a comic was read, from 0 to 1; `None` if it was not.
+fn progress(page: usize, reached: usize, total: usize) -> Option<f32> {
+    if total == 0 || (page == 0 && reached == 0) {
+        return None;
+    }
+    // Two pages may be open side by side.
+    if page + 2 >= total {
+        return Some(1.0);
+    }
+    Some((page + 1) as f32 / total as f32)
+}
+
+/// Lower case without accents, and with single spaces for everything that is not a letter or
+/// digit: so "lek" finds "Lęk", and "red skull" finds "Red.Skull".
+fn fold(text: &str) -> String {
+    let mut folded = String::with_capacity(text.len());
+    for c in text.chars().flat_map(char::to_lowercase) {
+        let c = match c {
+            'ą' | 'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' => 'a',
+            'ć' | 'ç' | 'č' => 'c',
+            'ę' | 'è' | 'é' | 'ê' | 'ë' | 'ě' => 'e',
+            'ì' | 'í' | 'î' | 'ï' => 'i',
+            'ł' => 'l',
+            'ń' | 'ñ' | 'ň' => 'n',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ø' => 'o',
+            'ř' => 'r',
+            'ś' | 'š' => 's',
+            'ù' | 'ú' | 'û' | 'ü' | 'ů' => 'u',
+            'ý' | 'ÿ' => 'y',
+            'ź' | 'ż' | 'ž' => 'z',
+            // Marks of letters that are written in two parts.
+            '\u{300}'..='\u{36f}' => continue,
+            c if c.is_alphanumeric() => c,
+            _ => ' ',
+        };
+        if c != ' ' || !folded.ends_with(' ') {
+            folded.push(c);
+        }
+    }
+    folded.trim().to_owned()
+}
+
+/// File names often have dots or underscores for spaces.
+fn title_of(name: &str) -> String {
+    let stem = Path::new(name).file_stem().unwrap_or_default();
+    let stem = stem.to_string_lossy();
+    if stem.contains(' ') {
+        return stem.into_owned();
+    }
+    stem.replace(['.', '_'], " ").trim().to_owned()
+}
+
+/// All comics in a folder and the folders inside it, each file once.
+fn scan(root: &Path) -> Result<Vec<Comic>, String> {
+    let mut comics: Vec<Comic> = Vec::new();
+    let mut place: HashMap<String, usize> = HashMap::new();
+    let mut folders = VecDeque::from([root.to_owned()]);
+    while let Some(folder) = folders.pop_front() {
+        let files = match std::fs::read_dir(&folder) {
+            Ok(files) => files,
+            Err(e) if folder == root => return Err(format!("Cannot read this folder: {e}")),
+            Err(_) => continue,
+        };
+        let within = folder.strip_prefix(root).unwrap_or(&folder);
+        let within = within.to_owned();
+        let within_key = fold(&within.to_string_lossy());
+        for file in files.flatten() {
+            // Links are not followed: they may lead in a circle.
+            let Ok(kind) = file.file_type() else { continue };
+            let path = file.path();
+            if kind.is_dir() {
+                folders.push_back(path);
+                continue;
+            }
+            if !kind.is_file() || !is_supported_archive(&path) {
+                continue;
+            }
+            let Ok(data) = file.metadata() else { continue };
+            let name = file.file_name().to_string_lossy().into_owned();
+            let id = id_of(&name, data.len());
+            if let Some(&at) = place.get(&id) {
+                comics[at].copies.push(path);
+                comics[at].key += &format!(" {within_key}");
+                continue;
+            }
+            place.insert(id.clone(), comics.len());
+            let title = title_of(&name);
+            let extension = path.extension().unwrap_or_default().to_string_lossy();
+            comics.push(Comic {
+                key: format!("{} {within_key}", fold(&title)),
+                unsure: !extension.to_ascii_lowercase().starts_with("cb"),
+                path,
+                id,
+                title,
+                folder: within.clone(),
+                size: data.len(),
+                added: data.created().or_else(|_| data.modified()).ok(),
+                copies: Vec::new(),
+            });
+        }
+    }
+    comics.sort_by(|a, b| natord::compare_ignore_case(&a.title, &b.title));
+    Ok(comics)
+}
+
+// ---- Covers ------------------------------------------------------------------------------
+
+#[derive(Clone)]
+struct Job {
+    id: String,
+    path: PathBuf,
+    /// Its picture is needed now, not only its file for later.
+    show: bool,
+}
+
+#[derive(Default)]
+struct Queue {
+    visible: Vec<Job>,
+    /// The covers of all others, made while there is nothing better to do.
+    rest: VecDeque<Job>,
+    /// Being made, or finished but not yet picked up.
+    busy: HashSet<String>,
+    paused: bool,
+    closed: bool,
+}
+
+impl Queue {
+    fn next(&mut self) -> Option<Job> {
+        if self.paused {
+            return None;
+        }
+        let job = loop {
+            let job = if self.visible.is_empty() {
+                self.rest.pop_front()?
+            } else {
+                self.visible.remove(0)
+            };
+            if !self.busy.contains(&job.id) {
+                break job;
+            }
+        };
+        self.busy.insert(job.id.clone());
+        Some(job)
+    }
+}
+
+type Shared = Arc<(Mutex<Queue>, Condvar)>;
+type Made = (String, Result<Option<egui::ColorImage>, String>);
+
+/// Makes covers in the background; dropping it stops the work.
+struct Covers {
+    shared: Shared,
+    ready: Receiver<Made>,
+}
+
+fn lock(shared: &Shared) -> MutexGuard<'_, Queue> {
+    shared.0.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Covers {
+    fn spawn(ctx: &egui::Context) -> Self {
+        let shared = Shared::default();
+        let (done, ready) = mpsc::channel();
+        for _ in 0..THREADS {
+            let (shared, done, ctx) = (shared.clone(), done.clone(), ctx.clone());
+            std::thread::spawn(move || work(&shared, &done, &ctx));
+        }
+        Self { shared, ready }
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Queue)) {
+        change(&mut lock(&self.shared));
+        self.shared.1.notify_all();
+    }
+}
+
+impl Drop for Covers {
+    fn drop(&mut self) {
+        self.change(|queue| queue.closed = true);
+    }
+}
+
+fn work(shared: &Shared, done: &Sender<Made>, ctx: &egui::Context) {
+    loop {
+        let mut queue = lock(shared);
+        let job = loop {
+            if queue.closed {
+                return;
+            }
+            match queue.next() {
+                Some(job) => break job,
+                None => {
+                    let waiting = shared.1.wait(queue);
+                    queue = waiting.unwrap_or_else(PoisonError::into_inner);
+                }
+            }
+        };
+        drop(queue);
+        let file = cover_folder().join(format!("{}.jpg", job.id));
+        let cover = crate::loader::guarded(|| cover(&job.path, &file, job.show));
+        if done.send((job.id, cover)).is_err() {
+            return;
+        }
+        ctx.request_repaint();
+    }
+}
+
+fn cover_folder() -> PathBuf {
+    AppState::path().with_file_name("covers")
+}
+
+/// The small picture of a comic's first page, from `file` or else from the comic itself.
+fn cover(comic: &Path, file: &Path, show: bool) -> Result<Option<egui::ColorImage>, String> {
+    if file.is_file() {
+        if !show {
+            return Ok(None);
+        }
+        if let Ok(cover) = image::open(file) {
+            let cover = cover.into_rgba8();
+            return Ok(Some(crate::cutouts::to_color_image(&cover)));
+        }
+    }
+    let page = image::load_from_memory(&ComicArchive::cover_file(comic)?)
+        .map_err(|e| format!("The first page cannot be shown: {e}"))?;
+    let cover = page.thumbnail(COVER_PIXELS * 2, COVER_PIXELS).into_rgb8();
+    // Without the file it is made again next time.
+    let _ = store(&cover, file);
+    let cover = show.then(|| image::DynamicImage::from(cover).into_rgba8());
+    Ok(cover.map(|cover| crate::cutouts::to_color_image(&cover)))
+}
+
+fn store(cover: &image::RgbImage, file: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let draft = file.with_extension("tmp");
+    let mut out = std::fs::File::create(&draft)?;
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88).encode_image(cover)?;
+    drop(out);
+    std::fs::rename(&draft, file)?;
+    Ok(())
+}
+
+// ---- The sheet ---------------------------------------------------------------------------
+
+/// Where each cover lies on the sheet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Sheet {
+    columns: usize,
+    cover: Vec2,
+    cell: Vec2,
+    left: f32,
+}
+
+impl Sheet {
+    fn new(width: f32, height: f32) -> Self {
+        let caption = if height >= CAPTION_FROM { CAPTION } else { 0.0 };
+        let cover = vec2(height * SHAPE, height);
+        let cell = cover + vec2(GAP, GAP + caption);
+        let columns = (((width - GAP) / cell.x) as usize).max(1);
+        Self {
+            columns,
+            cover,
+            cell,
+            left: ((width - columns as f32 * cell.x + GAP) / 2.0).max(0.0),
+        }
+    }
+
+    fn place(&self, index: usize) -> Rect {
+        let (row, column) = (index / self.columns, index % self.columns);
+        let corner = self.cell * vec2(column as f32, row as f32) + vec2(self.left, GAP);
+        Rect::from_min_size(corner.to_pos2(), self.cover)
+    }
+
+    fn height(&self, comics: usize) -> f32 {
+        comics.div_ceil(self.columns) as f32 * self.cell.y + GAP
+    }
+}
+
+/// What the reader asked for in this frame.
+#[derive(Default)]
+pub struct Outcome {
+    pub open: Option<PathBuf>,
+    pub close: bool,
+    /// Asks for the window to choose the library's folder.
+    pub choose_folder: bool,
+    /// The comic under the pointer.
+    pub pointed: Option<PathBuf>,
+    /// Where the covers are.
+    pub area: Option<Rect>,
+}
+
+#[derive(Default)]
+pub struct Library {
+    open: bool,
+    /// The folder `comics` are from.
+    folder: Option<PathBuf>,
+    comics: Vec<Comic>,
+    scanning: Option<Receiver<Result<Vec<Comic>, String>>>,
+    error: Option<String>,
+    covers: Option<Covers>,
+    /// With the frame each was last drawn in.
+    textures: HashMap<String, (TextureHandle, u64)>,
+    failed: HashMap<String, String>,
+    /// Ordinary archives that turned out to be comics.
+    proven: HashSet<String>,
+    filter: String,
+    shown: Shown,
+    selected: usize,
+    /// The folder that is shown when going folder by folder, within `folder`.
+    at: PathBuf,
+    /// The folder that was left for the one above it.
+    left: Option<PathBuf>,
+    /// The comic to show once the list is there.
+    find: Option<PathBuf>,
+    scroll_to_selected: bool,
+    frame: u64,
+}
+
+impl Library {
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Opens the library at the comic that is being read. Its folder is looked through again
+    /// each time; until that is done the old list is shown.
+    pub fn enter(&mut self, ctx: &egui::Context, folder: Option<&Path>, current: Option<&Path>) {
+        self.open = true;
+        self.find = current.map(Path::to_owned);
+        if let Some(covers) = &self.covers {
+            covers.change(|queue| queue.paused = false);
+        }
+        let Some(folder) = folder else { return };
+        if self.folder.as_deref() != Some(folder) {
+            self.folder = Some(folder.to_owned());
+            self.comics.clear();
+            self.proven.clear();
+            self.selected = 0;
+            self.at = PathBuf::new();
+        }
+        self.failed.clear();
+        self.error = None;
+        let (done, scanning) = mpsc::channel();
+        let (folder, ctx) = (folder.to_owned(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = done.send(scan(&folder));
+            ctx.request_repaint();
+        });
+        self.scanning = Some(scanning);
+    }
+
+    pub fn close(&mut self) {
+        self.open = false;
+        if let Some(covers) = &self.covers {
+            covers.change(|queue| queue.paused = true);
+        }
+    }
+
+    fn take_results(&mut self, ctx: &egui::Context) {
+        if let Some(Ok(result)) = self.scanning.as_ref().map(Receiver::try_recv) {
+            self.scanning = None;
+            match result {
+                Ok(comics) => {
+                    // What may not be a comic comes first: it is not listed before that is known.
+                    let (unsure, sure): (Vec<_>, Vec<_>) = comics.iter().partition(|c| c.unsure);
+                    let job = |c: &&Comic| Job {
+                        id: c.id.clone(),
+                        path: c.path.clone(),
+                        show: false,
+                    };
+                    let rest = unsure.iter().chain(&sure).map(job).collect();
+                    let covers = self.covers.get_or_insert_with(|| Covers::spawn(ctx));
+                    covers.change(|queue| queue.rest = rest);
+                    self.comics = comics;
+                }
+                Err(message) => {
+                    self.comics.clear();
+                    self.error = Some(message);
+                }
+            }
+        }
+        let Some(covers) = &self.covers else { return };
+        let mut uploads = 0;
+        while uploads < UPLOADS_PER_FRAME {
+            let Ok((id, cover)) = covers.ready.try_recv() else {
+                return;
+            };
+            lock(&covers.shared).busy.remove(&id);
+            match cover {
+                Ok(cover) => {
+                    if let Some(cover) = cover {
+                        uploads += 1;
+                        let options = egui::TextureOptions::LINEAR
+                            .with_mipmap_mode(Some(egui::TextureFilter::Linear));
+                        let texture = ctx.load_texture(format!("cover_{id}"), cover, options);
+                        self.textures.insert(id.clone(), (texture, self.frame));
+                    }
+                    self.proven.insert(id);
+                }
+                Err(message) => {
+                    self.failed.insert(id, message);
+                }
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    /// The comics to list, as places in `comics`, and how far each was read.
+    fn listed(&self, history: &History, order: Order) -> Vec<(usize, Option<f32>)> {
+        let read: HashMap<&str, (usize, Option<f32>)> = history
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                (
+                    e.id.as_str(),
+                    (i, progress(e.page, e.reached, e.total_pages)),
+                )
+            })
+            .collect();
+        let filter = fold(&self.filter);
+        let words: Vec<&str> = filter.split(' ').collect();
+        let mut listed: Vec<(usize, Option<f32>)> = self
+            .comics
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.unsure || self.proven.contains(&c.id))
+            .filter(|(_, c)| words.iter().all(|word| c.key.contains(word)))
+            .map(|(i, c)| (i, read.get(c.id.as_str()).and_then(|r| r.1)))
+            .filter(|(_, progress)| match self.shown {
+                Shown::All => true,
+                Shown::Unread => progress.is_none(),
+                Shown::Started => progress.is_some_and(|p| p < 1.0),
+                Shown::Finished => progress.is_some_and(|p| p >= 1.0),
+            })
+            .collect();
+        match order {
+            Order::Name => {}
+            Order::Newest => {
+                listed.sort_by_key(|(i, _)| std::cmp::Reverse(self.comics[*i].added));
+            }
+            Order::LastRead => listed.sort_by_key(|(i, _)| {
+                let read = read.get(self.comics[*i].id.as_str());
+                read.map_or(usize::MAX, |r| r.0)
+            }),
+        }
+        listed
+    }
+
+    /// The listed comics as they lie on the sheet. Going folder by folder, the folders come
+    /// first; what is typed into the filter is looked for in all folders below.
+    fn items(&self, listed: &[(usize, Option<f32>)], settings: &LibrarySettings) -> Vec<Item> {
+        let comic = |index: usize, progress, path: &Path| Item::Comic {
+            index,
+            progress,
+            path: path.to_owned(),
+        };
+        if !settings.by_folder {
+            let flat = |&(index, progress): &(usize, _)| {
+                let path = &self.comics[index].path;
+                comic(index, progress, path)
+            };
+            return listed.iter().map(flat).collect();
+        }
+        let root = self.folder.as_deref().unwrap_or(Path::new(""));
+        let searching = !fold(&self.filter).is_empty();
+        let mut folders: Vec<Folder> = Vec::new();
+        let mut known: HashMap<std::ffi::OsString, usize> = HashMap::new();
+        let mut comics = Vec::new();
+        for &(index, progress) in listed {
+            for (path, folder) in self.comics[index].places(root) {
+                let Ok(below) = folder.strip_prefix(&self.at) else {
+                    continue;
+                };
+                let Some(next) = below.components().next().filter(|_| !searching) else {
+                    comics.push(comic(index, progress, path));
+                    if searching {
+                        break;
+                    }
+                    continue;
+                };
+                let next = next.as_os_str();
+                let at = *known.entry(next.to_owned()).or_insert_with(|| {
+                    folders.push(Folder {
+                        path: self.at.join(next),
+                        name: next.to_string_lossy().into_owned(),
+                        comics: Vec::new(),
+                        finished: 0,
+                    });
+                    folders.len() - 1
+                });
+                let folder = &mut folders[at];
+                // The same comic may be in it twice.
+                if folder.comics.last() != Some(&index) {
+                    folder.comics.push(index);
+                    folder.finished += usize::from(progress.is_some_and(|p| p >= 1.0));
+                }
+            }
+        }
+        // In the other orders the folder with the newest or last read comic already leads.
+        if settings.order == Order::Name {
+            folders.sort_by(|a, b| natord::compare_ignore_case(&a.name, &b.name));
+        }
+        folders
+            .into_iter()
+            .map(Item::Folder)
+            .chain(comics)
+            .collect()
+    }
+
+    /// Shows another folder of the library.
+    fn go_to(&mut self, folder: PathBuf) {
+        self.left = self.at.starts_with(&folder).then(|| self.at.clone());
+        self.at = folder;
+        self.filter.clear();
+        self.selected = 0;
+        self.scroll_to_selected = true;
+    }
+
+    /// Finds the folder of the comic that is being read, once the list is there.
+    fn look_for_folder(&mut self) {
+        if self.scanning.is_some() {
+            return;
+        }
+        let root = self.folder.clone().unwrap_or_default();
+        if let Some(path) = &self.find {
+            let mut places = self.comics.iter().flat_map(|c| c.places(&root));
+            if let Some((_, folder)) = places.find(|(place, _)| place == path) {
+                self.at = folder.to_owned();
+            }
+        }
+        // The folder may be gone by now.
+        let mut places = self.comics.iter().flat_map(|c| c.places(&root));
+        if !places.any(|(_, folder)| folder.starts_with(&self.at)) {
+            self.at = PathBuf::new();
+        }
+    }
+
+    /// Draws the library over the whole page area.
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        settings: &mut LibrarySettings,
+        history: &History,
+        active: bool,
+    ) -> Outcome {
+        let mut outcome = Outcome::default();
+        self.frame += 1;
+        self.take_results(ui.ctx());
+        let pressed = |key| active && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+        // Taken before the filter field sees them.
+        let steps = [
+            (Key::ArrowLeft, -1, 0),
+            (Key::ArrowRight, 1, 0),
+            (Key::ArrowUp, 0, -1),
+            (Key::ArrowDown, 0, 1),
+            (Key::PageUp, 0, -3),
+            (Key::PageDown, 0, 3),
+        ]
+        .map(|(key, by, rows)| if pressed(key) { (by, rows) } else { (0, 0) });
+        let enter = pressed(Key::Enter);
+        let above = (settings.by_folder && self.filter.is_empty())
+            .then(|| self.at.parent().map(Path::to_owned))
+            .flatten();
+        if let Some(above) = &above
+            && pressed(Key::Backspace)
+        {
+            self.go_to(above.clone());
+        } else if pressed(Key::Escape) {
+            if let Some(above) = above {
+                self.go_to(above);
+            } else if self.filter.is_empty() {
+                outcome.close = true;
+            } else {
+                self.filter.clear();
+                self.selected = 0;
+                self.scroll_to_selected = true;
+            }
+        }
+
+        if settings.by_folder {
+            self.look_for_folder();
+        }
+        let items = self.items(&self.listed(history, settings.order), settings);
+        self.draw_bar(ui, settings, comics_in(&items), active, &mut outcome);
+        // The bar may have changed what is listed.
+        let items = self.items(&self.listed(history, settings.order), settings);
+        self.selected = self.selected.min(items.len().saturating_sub(1));
+        let mut show = None;
+        if self.scanning.is_none()
+            && let Some(wanted) = self.find.take()
+        {
+            show = items.iter().position(|item| match item {
+                Item::Folder(_) => false,
+                Item::Comic { index, path, .. } => {
+                    *path == wanted || self.comics[*index].copies.contains(&wanted)
+                }
+            });
+        } else if let Some(left) = self.left.take() {
+            show = items.iter().position(|item| match item {
+                Item::Folder(folder) => left.starts_with(&folder.path),
+                Item::Comic { .. } => false,
+            });
+        }
+        if let Some(at) = show {
+            self.selected = at;
+            self.scroll_to_selected = true;
+        }
+
+        let window = ui.available_rect_before_wrap();
+        outcome.area = Some(window);
+        ui.painter().rect_filled(window, 0.0, BACKGROUND);
+        if items.is_empty() {
+            self.draw_empty(ui, window, settings, &mut outcome);
+            return outcome;
+        }
+
+        let pinch = ui.input(|i| i.zoom_delta());
+        let before = Sheet::new(window.width(), settings.height);
+        if active && pinch != 1.0 && ui.rect_contains_pointer(window) {
+            settings.height = (settings.height * pinch).clamp(*HEIGHTS.start(), *HEIGHTS.end());
+        }
+        let sheet = Sheet::new(window.width(), settings.height);
+        for (by, rows) in steps.into_iter().filter(|step| *step != (0, 0)) {
+            let by: isize = by + rows * sheet.columns as isize;
+            let last = items.len() as isize - 1;
+            self.selected = (self.selected as isize + by).clamp(0, last) as usize;
+            self.scroll_to_selected = true;
+        }
+        let mut go = None;
+        if enter {
+            match &items[self.selected] {
+                Item::Folder(folder) => go = Some(folder.path.clone()),
+                Item::Comic { path, .. } => outcome.open = Some(path.clone()),
+            }
+        }
+
+        // Every folder keeps its own place.
+        let scroll_id = egui::Id::unique("library_sheet").with((settings.by_folder, &self.at));
+        let mut scroll = egui::ScrollArea::vertical()
+            .id_salt(scroll_id)
+            .auto_shrink(false)
+            .scroll_source(egui::scroll_area::ScrollSource::ALL);
+        if sheet != before {
+            // The comic at the top stays there.
+            let offset_id = scroll_id.with("offset");
+            let offset: f32 = ui.data(|d| d.get_temp(offset_id)).unwrap_or(0.0);
+            let row = (offset / before.cell.y).floor();
+            let first = row as usize * before.columns;
+            let rest = (offset / before.cell.y).fract() * sheet.cell.y;
+            let offset = (first / sheet.columns) as f32 * sheet.cell.y + rest;
+            scroll = scroll.vertical_scroll_offset(offset);
+        }
+        let output = scroll.show_viewport(ui, |ui, viewport| {
+            self.draw_covers(ui, viewport, &sheet, &items, active, &mut outcome);
+        });
+        let offset = output.state.clamped_offset().y;
+        ui.data_mut(|d| d.insert_temp(scroll_id.with("offset"), offset));
+        if let Some(folder) = go {
+            self.go_to(folder);
+            ui.ctx().request_repaint();
+        }
+        outcome
+    }
+
+    fn draw_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        settings: &mut LibrarySettings,
+        listed: usize,
+        active: bool,
+        outcome: &mut Outcome,
+    ) {
+        let frame = egui::Frame::side_top_panel(ui.style());
+        frame.show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                let field = egui::TextEdit::singleline(&mut self.filter)
+                    .hint_text("Filter by name or folder")
+                    .desired_width(240.0);
+                let field = ui.add_enabled(settings.folder.is_some(), field);
+                if field.changed() {
+                    self.selected = 0;
+                    self.scroll_to_selected = true;
+                }
+                // Typing filters right away.
+                if active && ui.memory(|m| m.focused().is_none()) {
+                    field.request_focus();
+                }
+                for (shown, label) in Shown::ALL {
+                    if ui.selectable_label(self.shown == shown, label).clicked() {
+                        self.shown = shown;
+                        self.selected = 0;
+                        self.scroll_to_selected = true;
+                    }
+                }
+                ui.separator();
+                for (by_folder, label, about) in [
+                    (
+                        false,
+                        "Flat",
+                        "All comics at once, whatever folder they are in",
+                    ),
+                    (
+                        true,
+                        "Folders",
+                        "Folder by folder; Esc or Backspace goes one up",
+                    ),
+                ] {
+                    let picked = ui
+                        .selectable_value(&mut settings.by_folder, by_folder, label)
+                        .on_hover_text(about);
+                    if picked.changed() {
+                        self.go_to(PathBuf::new());
+                    }
+                }
+                egui::ComboBox::from_id_salt("library_order")
+                    .selected_text(settings.order.label())
+                    .width(120.0)
+                    .show_ui(ui, |ui| {
+                        for order in Order::ALL {
+                            let picked =
+                                ui.selectable_value(&mut settings.order, order, order.label());
+                            if picked.changed() {
+                                self.selected = 0;
+                                self.scroll_to_selected = true;
+                            }
+                        }
+                    });
+                let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
+                ui.add(size)
+                    .on_hover_text("Size of the covers (Ctrl + Scroll)");
+                let sure = |c: &&Comic| !c.unsure || self.proven.contains(&c.id);
+                let all = self.comics.iter().filter(sure).count();
+                let copies: usize = self.comics.iter().map(|c| c.copies.len()).sum();
+                let mut count = if listed == all {
+                    format!("{all} comics")
+                } else {
+                    format!("{listed} of {all} comics")
+                };
+                if self.scanning.is_some() {
+                    count = format!("{count}, looking for more...");
+                }
+                let count = ui.label(count);
+                if copies > 0 {
+                    count.on_hover_text(format!(
+                        "{copies} more files are copies of these and not listed twice"
+                    ));
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Close").on_hover_text("Esc").clicked() {
+                        outcome.close = true;
+                    }
+                    let folder = settings.folder.as_deref().map(|folder| {
+                        let name = folder.file_name().unwrap_or(folder.as_os_str());
+                        (name.to_string_lossy(), folder.display().to_string())
+                    });
+                    if let Some((name, whole)) = folder {
+                        let button = egui::Button::new(format!("Folder: {name}")).truncate();
+                        outcome.choose_folder |= ui
+                            .add(button)
+                            .on_hover_text(format!("{whole}\nClick to choose another folder"))
+                            .clicked();
+                    }
+                });
+            });
+            if settings.by_folder && settings.folder.is_some() {
+                self.draw_path(ui);
+            }
+        });
+    }
+
+    /// The way to the folder that is shown; a click goes back to a folder above.
+    fn draw_path(&mut self, ui: &mut egui::Ui) {
+        let mut go = None;
+        ui.horizontal_wrapped(|ui| {
+            let up = ui.add_enabled(self.at.parent().is_some(), egui::Button::new("Up"));
+            if up.on_hover_text("Esc or Backspace").clicked() {
+                go = self.at.parent().map(Path::to_owned);
+            }
+            let root = self.folder.as_deref().unwrap_or(Path::new(""));
+            let name = root.file_name().unwrap_or(root.as_os_str());
+            let mut way = vec![(name.to_string_lossy().into_owned(), PathBuf::new())];
+            for part in self.at.components() {
+                let path = way[way.len() - 1].1.join(part);
+                way.push((part.as_os_str().to_string_lossy().into_owned(), path));
+            }
+            let here = way.len() - 1;
+            for (i, (name, path)) in way.into_iter().enumerate() {
+                if i > 0 {
+                    ui.weak("/");
+                }
+                let name = printable(ui.ctx(), &name);
+                if i == here {
+                    ui.strong(name);
+                } else if ui.button(name).clicked() {
+                    go = Some(path);
+                }
+            }
+        });
+        if let Some(folder) = go {
+            self.go_to(folder);
+        }
+    }
+
+    fn draw_empty(
+        &self,
+        ui: &mut egui::Ui,
+        window: Rect,
+        settings: &LibrarySettings,
+        outcome: &mut Outcome,
+    ) {
+        let text = if settings.folder.is_none() {
+            "Choose the folder with your comics. Comics in the folders inside it are listed too."
+        } else if let Some(error) = &self.error {
+            error
+        } else if self.scanning.is_some() {
+            "Looking for comics..."
+        } else if self.comics.is_empty() {
+            "There are no comics in this folder."
+        } else {
+            "No comic fits the filter."
+        };
+        let lost = settings.folder.is_none() || self.error.is_some();
+        ui.vertical_centered(|ui| {
+            ui.add_space(window.height() * 0.4);
+            let text = egui::RichText::new(text).size(18.0);
+            ui.label(text.color(Color32::from_gray(220)));
+            ui.add_space(12.0);
+            if lost && ui.button("Choose folder...").clicked() {
+                outcome.choose_folder = true;
+            }
+        });
+    }
+
+    /// Draws a cover as large as fits at the bottom of `place`. Returns where it is.
+    fn draw_cover(
+        &mut self,
+        painter: &egui::Painter,
+        index: usize,
+        place: Rect,
+        wanted: &mut Vec<Job>,
+    ) -> Rect {
+        let comic = &self.comics[index];
+        if let Some((texture, used)) = self.textures.get_mut(&comic.id) {
+            *used = self.frame;
+            let size = texture.size_vec2();
+            let scale = (place.size() / size).min_elem();
+            let rect = Align2::CENTER_BOTTOM.align_size_within_rect(size * scale, place);
+            let uv = Rect::from_min_max(egui::Pos2::ZERO, pos2(1.0, 1.0));
+            painter.image(texture.id(), rect, uv, Color32::WHITE);
+            return rect;
+        }
+        painter.rect_filled(place, 0.0, EMPTY_COVER);
+        if let Some(error) = self.failed.get(&comic.id) {
+            let empty = error.contains(crate::archive::EMPTY_FILE);
+            let text = if empty {
+                "Empty file"
+            } else {
+                "Cannot be read"
+            };
+            let font = FontId::proportional(12.0);
+            let text = painter.layout(text.into(), font, Color32::LIGHT_GRAY, f32::INFINITY);
+            if text.size().x <= place.width() {
+                let corner = place.center() - text.size() / 2.0;
+                painter.galley(corner, text, Color32::LIGHT_GRAY);
+            }
+        } else {
+            wanted.push(Job {
+                id: comic.id.clone(),
+                path: comic.path.clone(),
+                show: true,
+            });
+        }
+        place
+    }
+
+    /// Draws a folder with the first covers in it.
+    fn draw_folder(
+        &mut self,
+        painter: &egui::Painter,
+        folder: &Folder,
+        place: Rect,
+        wanted: &mut Vec<Job>,
+    ) {
+        let edge = (place.height() * 0.03).clamp(3.0, 10.0);
+        let tab = vec2(place.width() * 0.45, edge * 3.0);
+        painter.rect_filled(Rect::from_min_size(place.min, tab), edge, FOLDER);
+        let body = place.with_min_y(place.top() + edge * 1.5);
+        painter.rect_filled(body, edge, FOLDER);
+        let inside = body.shrink(edge);
+        let half = (inside.size() - Vec2::splat(edge)) / 2.0;
+        let readable = |i: &&usize| !self.failed.contains_key(&self.comics[**i].id);
+        let first: Vec<usize> = folder
+            .comics
+            .iter()
+            .filter(readable)
+            .take(4)
+            .copied()
+            .collect();
+        for (i, index) in first.into_iter().enumerate() {
+            let step = vec2((i % 2) as f32, (i / 2) as f32) * (half + Vec2::splat(edge));
+            let place = Rect::from_min_size(inside.min + step, half);
+            self.draw_cover(painter, index, place, wanted);
+        }
+        let font = FontId::proportional(13.0);
+        let count = folder.comics.len().to_string();
+        let count = painter.layout_no_wrap(count, font, Color32::WHITE);
+        let size = count.size() + vec2(12.0, 4.0);
+        let badge = Align2::RIGHT_BOTTOM.align_size_within_rect(size, inside);
+        painter.rect_filled(badge, 4.0, Color32::from_black_alpha(210));
+        painter.galley(badge.center() - count.size() / 2.0, count, Color32::WHITE);
+    }
+
+    fn draw_covers(
+        &mut self,
+        ui: &mut egui::Ui,
+        viewport: Rect,
+        sheet: &Sheet,
+        items: &[Item],
+        active: bool,
+        outcome: &mut Outcome,
+    ) {
+        ui.set_height(sheet.height(items.len()));
+        let origin = ui.max_rect().min.to_vec2();
+        let painter = ui.painter().clone();
+        let rows = |y: f32| (y / sheet.cell.y).max(0.0) as usize;
+        let first = rows(viewport.top()) * sheet.columns;
+        let last = ((rows(viewport.bottom()) + 1) * sheet.columns).min(items.len());
+        let mut wanted = Vec::new();
+        let mut go = None;
+        for (at, item) in items.iter().enumerate().take(last).skip(first) {
+            let place = sheet.place(at).translate(origin);
+            let (rect, progress, title, id) = match item {
+                Item::Folder(folder) => {
+                    self.draw_folder(&painter, folder, place, &mut wanted);
+                    let read = folder.finished as f32 / folder.comics.len().max(1) as f32;
+                    let read = (folder.finished > 0).then_some(read);
+                    (place, read, &folder.name, egui::Id::unique(&folder.path))
+                }
+                Item::Comic {
+                    index,
+                    progress,
+                    path,
+                } => {
+                    let rect = self.draw_cover(&painter, *index, place, &mut wanted);
+                    let title = &self.comics[*index].title;
+                    (rect, *progress, title, egui::Id::unique(path))
+                }
+            };
+            if let Some(progress) = progress {
+                let line = Rect::from_min_max(rect.left_bottom() - vec2(0.0, 5.0), rect.max);
+                painter.rect_filled(line, 0.0, Color32::from_black_alpha(190));
+                let done = line.with_max_x(line.left() + line.width() * progress);
+                painter.rect_filled(done, 0.0, ACCENT);
+            }
+            let captions = sheet.cell.y > sheet.cover.y + GAP;
+            // Small covers speak for themselves, folders do not.
+            if captions || matches!(item, Item::Folder(_)) {
+                let mut text = caption(&painter, title, place.width());
+                if text.elided && matches!(item, Item::Folder(_)) {
+                    // The number that tells folders apart is often at the end.
+                    let letters: Vec<char> = title.chars().collect();
+                    let most = (1..letters.len())
+                        .collect::<Vec<_>>()
+                        .partition_point(|keep| {
+                            let shorter = without_middle(&letters, *keep);
+                            !caption(&painter, &shorter, place.width()).elided
+                        });
+                    text = caption(&painter, &without_middle(&letters, most), place.width());
+                }
+                let mut top = pos2(place.center().x, place.bottom() + 4.0);
+                if !captions {
+                    top.y = place.center().y - text.size().y / 2.0;
+                    let back = Rect::from_center_size(
+                        place.center(),
+                        vec2(place.width(), text.size().y + 6.0),
+                    );
+                    painter.rect_filled(back, 0.0, Color32::from_black_alpha(200));
+                }
+                painter.galley(top, text, Color32::WHITE);
+            }
+            let response = ui.interact(
+                place,
+                ui.scope_id().with(("item", id)),
+                egui::Sense::click(),
+            );
+            if at == self.selected {
+                let stroke = Stroke::new(3.0, ACCENT);
+                painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
+            }
+            let hovered = response.hovered() && active;
+            if hovered {
+                let stroke = Stroke::new(2.0, Color32::WHITE);
+                painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            let clicked = response.clicked() && active;
+            match item {
+                Item::Folder(folder) => {
+                    if clicked {
+                        go = Some(folder.path.clone());
+                    }
+                    response.on_hover_ui(|ui| describe_folder(ui, folder));
+                }
+                Item::Comic { index, path, .. } => {
+                    if hovered {
+                        outcome.pointed = Some(path.clone());
+                    }
+                    if clicked {
+                        outcome.open = Some(path.clone());
+                    }
+                    let comic = &self.comics[*index];
+                    let failure = self.failed.get(&comic.id);
+                    response.on_hover_ui(|ui| describe(ui, comic, progress, failure));
+                }
+            }
+        }
+        if std::mem::take(&mut self.scroll_to_selected) {
+            let place = sheet.place(self.selected).translate(origin);
+            let place = place.with_max_y(place.top() + sheet.cell.y).expand(GAP);
+            ui.scroll_to_rect(place, None);
+        }
+        if let Some(covers) = &self.covers {
+            covers.change(|queue| queue.visible = wanted);
+        }
+        if self.textures.len() > MOST_TEXTURES {
+            self.textures.retain(|_, (_, used)| *used == self.frame);
+        }
+        if let Some(folder) = go {
+            self.go_to(folder);
+            ui.ctx().request_repaint();
+        }
+    }
+}
+
+/// A name in two lines at most.
+fn caption(painter: &egui::Painter, name: &str, width: f32) -> Arc<egui::Galley> {
+    let font = FontId::proportional(12.0);
+    let color = Color32::from_gray(225);
+    let name = printable(painter.ctx(), name);
+    let mut job = egui::text::LayoutJob::simple(name, font, color, width);
+    job.wrap.max_rows = 2;
+    job.wrap.break_anywhere = false;
+    job.halign = egui::Align::Center;
+    painter.layout_job(job)
+}
+
+/// The first and last letters, `keep` together.
+fn without_middle(letters: &[char], keep: usize) -> String {
+    let (start, end) = (keep.div_ceil(2), letters.len() - keep / 2);
+    let start: String = letters[..start].iter().collect();
+    let end: String = letters[end..].iter().collect();
+    format!("{}…{}", start.trim_end(), end.trim_start())
+}
+
+/// Without the signs that the font does not have, which would show as boxes.
+fn printable(ctx: &egui::Context, name: &str) -> String {
+    let font = FontId::proportional(12.0);
+    ctx.fonts_mut(|fonts| {
+        name.chars()
+            .filter(|c| fonts.has_glyph(&font, *c))
+            .collect()
+    })
+}
+
+/// The comics on the sheet and in its folders, each counted once.
+fn comics_in(items: &[Item]) -> usize {
+    let mut comics = HashSet::new();
+    for item in items {
+        match item {
+            Item::Folder(folder) => comics.extend(&folder.comics),
+            Item::Comic { index, .. } => {
+                comics.insert(index);
+            }
+        }
+    }
+    comics.len()
+}
+
+fn describe_folder(ui: &mut egui::Ui, folder: &Folder) {
+    ui.set_max_width(420.0);
+    ui.strong(printable(ui.ctx(), &folder.name));
+    let comics = folder.comics.len();
+    let noun = if comics == 1 { "comic" } else { "comics" };
+    ui.label(format!("{comics} {noun}, {} finished", folder.finished));
+}
+
+fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Option<&String>) {
+    ui.set_max_width(420.0);
+    ui.strong(&comic.title);
+    if !comic.folder.as_os_str().is_empty() {
+        ui.label(format!("In {}", comic.folder.display()));
+    }
+    let read = match progress {
+        None => "not read yet".to_owned(),
+        Some(p) if p >= 1.0 => "finished".to_owned(),
+        Some(p) => format!("{:.0}% read", (p * 100.0).max(1.0)),
+    };
+    ui.label(format!("{:.0} MB, {read}", comic.size as f64 / 1e6));
+    if !comic.copies.is_empty() {
+        let copies = comic.copies.len();
+        let noun = if copies == 1 { "copy" } else { "copies" };
+        ui.label(format!("{copies} more {noun} in other folders"));
+    }
+    if let Some(failure) = failure {
+        ui.label(failure);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folders_become_one_list() {
+        let root = std::env::temp_dir().join(format!("komaz-library-{}", std::process::id()));
+        let deep = root.join("Nowości (1)").join("DC");
+        std::fs::create_dir_all(&deep).unwrap();
+        let write = |folder: &Path, name: &str, size: usize| {
+            std::fs::write(folder.join(name), vec![0; size]).unwrap();
+        };
+        write(&root, "Saga 10.cbz", 5);
+        write(&root, "Saga 2.CBR", 5);
+        write(&root, "notes.txt", 5);
+        write(&deep, "Red.Skull.01.cbr", 7);
+        write(&deep, "Saga 2.CBR", 5);
+        // The same name, but another file.
+        write(&deep, "Saga 10.cbz", 6);
+        write(&deep, "pack.rar", 6);
+        let mut library = Library {
+            comics: scan(&root).unwrap(),
+            ..Library::default()
+        };
+        let titles = |library: &Library| -> Vec<String> {
+            let listed = library.listed(&History::default(), Order::Name);
+            let title = |(i, _): &(usize, _)| library.comics[*i].title.clone();
+            listed.iter().map(title).collect()
+        };
+        let all = ["Red Skull 01", "Saga 2", "Saga 10", "Saga 10"];
+        assert_eq!(titles(&library), all);
+        library.proven = library.comics.iter().map(|c| c.id.clone()).collect();
+        assert_eq!(titles(&library)[0], "pack");
+        library.filter = "SKULL red".into();
+        assert_eq!(titles(&library), ["Red Skull 01"]);
+        library.filter = "nowosci saga".into();
+        // A copy counts too.
+        assert_eq!(titles(&library), ["Saga 2", "Saga 10"]);
+        let copies: usize = library.comics.iter().map(|c| c.copies.len()).sum();
+        assert_eq!(copies, 1);
+
+        library.filter.clear();
+        library.folder = Some(root.clone());
+        let mut settings = LibrarySettings {
+            by_folder: true,
+            ..LibrarySettings::default()
+        };
+        let show = |library: &Library, settings: &LibrarySettings| -> Vec<String> {
+            let listed = library.listed(&History::default(), settings.order);
+            let items = library.items(&listed, settings);
+            let name = |item: &Item| match item {
+                Item::Folder(folder) => format!("{}/{}", folder.name, folder.comics.len()),
+                Item::Comic { path, .. } => path
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+            };
+            items.iter().map(name).collect()
+        };
+        let top = ["Nowości (1)/4", "Saga 2.CBR", "Saga 10.cbz"];
+        assert_eq!(show(&library, &settings), top);
+        library.go_to("Nowości (1)".into());
+        assert_eq!(show(&library, &settings), ["DC/4"]);
+        library.go_to(Path::new("Nowości (1)").join("DC"));
+        // The copy is shown here as well.
+        assert_eq!(show(&library, &settings).len(), 4);
+        assert!(show(&library, &settings).contains(&"Nowości (1)/DC/Saga 2.CBR".into()));
+        library.go_to("Nowości (1)".into());
+        assert_eq!(library.left, Some(Path::new("Nowości (1)").join("DC")));
+        library.filter = "saga".into();
+        let found = ["Nowości (1)/DC/Saga 2.CBR", "Nowości (1)/DC/Saga 10.cbz"];
+        assert_eq!(show(&library, &settings), found);
+        library.find = Some(deep.join("Saga 2.CBR"));
+        library.look_for_folder();
+        assert_eq!(library.at, Path::new("Nowości (1)").join("DC"));
+        (library.find, library.at) = (None, "gone".into());
+        library.look_for_folder();
+        assert_eq!(library.at, PathBuf::new());
+        library.filter.clear();
+        settings.by_folder = false;
+        assert_eq!(show(&library, &settings).len(), 5);
+
+        let mut history = History::default();
+        history.visit(&deep.join("Red.Skull.01.cbr"), 4, 20);
+        history.visit(&root.join("Saga 10.cbz"), 19, 20);
+        library.filter.clear();
+        for (shown, count) in [
+            (Shown::Unread, 3),
+            (Shown::Started, 1),
+            (Shown::Finished, 1),
+        ] {
+            library.shown = shown;
+            assert_eq!(library.listed(&history, Order::Name).len(), count);
+        }
+        library.shown = Shown::All;
+        let first = library.listed(&history, Order::LastRead)[0].0;
+        assert_eq!(library.comics[first].path, root.join("Saga 10.cbz"));
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(scan(&root).is_err());
+    }
+
+    #[test]
+    fn the_filter_ignores_accents_and_dots() {
+        assert_eq!(fold("Żółw_i.Łoś (2) #4"), "zolw i los 2 4");
+        assert_eq!(fold("Cà et là"), "ca et la");
+        assert_eq!(title_of("Flash.v2.51.cbz"), "Flash v2 51");
+        assert_eq!(title_of("Dr. Who 1.cbz"), "Dr. Who 1");
+    }
+
+    #[test]
+    fn long_names_keep_both_ends() {
+        let letters: Vec<char> = "Nowości komiksowe (10)".chars().collect();
+        assert_eq!(without_middle(&letters, 9), "Nowoś…(10)");
+        assert_eq!(without_middle(&letters, 0), "…");
+    }
+
+    #[test]
+    fn progress_tells_unread_from_finished() {
+        assert_eq!(progress(0, 0, 20), None);
+        assert_eq!(progress(9, 9, 20), Some(0.5));
+        assert_eq!(progress(18, 18, 20), Some(1.0));
+        assert_eq!(progress(5, 5, 0), None);
+    }
+
+    #[test]
+    fn covers_do_not_overlap() {
+        for (width, height) in [(1500.0, 220.0), (700.0, 90.0), (100.0, 420.0)] {
+            let sheet = Sheet::new(width, height);
+            let places: Vec<Rect> = (0..40).map(|i| sheet.place(i)).collect();
+            for (i, a) in places.iter().enumerate() {
+                assert!(sheet.columns == 1 || a.right() <= width);
+                assert!(a.bottom() <= sheet.height(40));
+                assert!(places[..i].iter().all(|b| !a.intersects(*b)));
+            }
+        }
+    }
+
+    #[test]
+    fn visible_covers_are_made_first() {
+        let job = |id: &str| Job {
+            id: id.into(),
+            path: PathBuf::new(),
+            show: true,
+        };
+        let mut queue = Queue {
+            visible: vec![job("c")],
+            rest: ["a", "c", "b"].map(job).into(),
+            ..Queue::default()
+        };
+        let mut order = Vec::new();
+        while let Some(job) = queue.next() {
+            order.push(job.id);
+        }
+        // Nothing is made twice at the same time.
+        assert_eq!(order, ["c", "a", "b"]);
+        queue.rest.push_back(job("d"));
+        queue.paused = true;
+        assert!(queue.next().is_none());
+    }
+}

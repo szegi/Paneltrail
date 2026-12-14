@@ -1,159 +1,405 @@
-use crate::archive::{ComicArchive, ComicInfo};
-use std::collections::VecDeque;
-use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread;
+// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
 
-enum WorkerCmd {
-    Open { generation: u64, path: PathBuf },
-    LoadPage { generation: u64, index: usize },
+//! Decodes pages in the background, the most wanted ones first. The app keeps handing over the
+//! list of all pages it would like to have, so a jump never waits behind older requests.
+
+use crate::archive::{ComicArchive, ComicInfo, next_in_folder};
+use std::collections::{HashSet, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
+
+const MOST_THREADS: usize = 3;
+/// Comics kept open besides those that pages are wanted from.
+const COMICS_KEPT: usize = 1;
+
+/// A page of any comic, also of one that is not open.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PageId {
+    pub comic: Arc<Path>,
+    pub page: usize,
 }
 
-pub enum WorkerEvent {
-    Opened {
-        generation: u64,
-        path: PathBuf,
-        total_pages: usize,
-        comic_info: Option<ComicInfo>,
-    },
-    PageReady {
-        generation: u64,
-        index: usize,
-        image: egui::ColorImage,
-    },
-    OpenError {
-        generation: u64,
-        message: String,
-    },
-    PageError {
-        generation: u64,
-        index: usize,
-        message: String,
-    },
+/// Tells whether a file was changed since.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stamp(Option<(u64, SystemTime)>);
+
+impl Stamp {
+    pub fn of(path: &Path) -> Self {
+        let data = std::fs::metadata(path).ok();
+        Self(data.and_then(|d| Some((d.len(), d.modified().ok()?))))
+    }
 }
 
-impl WorkerEvent {
-    pub fn generation(&self) -> u64 {
-        match self {
-            Self::Opened { generation, .. }
-            | Self::PageReady { generation, .. }
-            | Self::OpenError { generation, .. }
-            | Self::PageError { generation, .. } => *generation,
+/// What is known about a comic once its archive was opened.
+#[derive(Clone)]
+pub struct Opened {
+    pub total_pages: usize,
+    pub info: Option<ComicInfo>,
+    pub stamp: Stamp,
+}
+
+pub enum Event {
+    Opened(Arc<Path>, Opened),
+    OpenError(Arc<Path>, String),
+    /// The comic that comes after another one in its folder.
+    Following(Arc<Path>, PathBuf),
+    Page(PageId, Result<egui::ColorImage, String>),
+}
+
+#[derive(Default)]
+struct State {
+    /// The most wanted page comes first.
+    wanted: Vec<PageId>,
+    /// So many at the start of `wanted` are on screen or about to be.
+    urgent: usize,
+    /// Being decoded, or finished but not yet picked up.
+    busy: HashSet<PageId>,
+    opening: HashSet<Arc<Path>>,
+    /// Open archives, the last used one at the end.
+    comics: Vec<(Arc<Path>, Arc<ComicArchive>)>,
+    /// Threads at work on something that is not urgent.
+    speculating: usize,
+    /// Threads at work on something urgent.
+    rushing: usize,
+    finished: VecDeque<Event>,
+    closed: bool,
+}
+
+enum Job {
+    Open(Arc<Path>),
+    Page(PageId, Arc<ComicArchive>),
+}
+
+impl State {
+    /// The next thing to do, and whether it is only done in advance.
+    fn next_job(&mut self, threads: usize) -> Option<(Job, bool)> {
+        for (i, id) in self.wanted.iter().enumerate() {
+            let early = i >= self.urgent;
+            // The page on screen gets the machine for itself, and one thread stays free for
+            // whatever the reader does next.
+            let full = threads > 1 && self.speculating >= threads - 1;
+            if early && (self.rushing > 0 || full) {
+                return None;
+            }
+            if self.busy.contains(id) || self.opening.contains(&id.comic) {
+                continue;
+            }
+            let id = id.clone();
+            let job = match self.comics.iter().position(|(path, _)| *path == id.comic) {
+                Some(at) => {
+                    let comic = self.comics.remove(at);
+                    let archive = comic.1.clone();
+                    self.comics.push(comic);
+                    self.busy.insert(id.clone());
+                    Job::Page(id, archive)
+                }
+                None => {
+                    self.opening.insert(id.comic.clone());
+                    Job::Open(id.comic)
+                }
+            };
+            self.speculating += usize::from(early);
+            self.rushing += usize::from(!early);
+            return Some((job, early));
         }
+        None
+    }
+
+    /// Closes archives that nothing is wanted from, apart from the last few.
+    fn close_unused(&mut self) {
+        let wanted = &self.wanted;
+        let unused = |path: &Arc<Path>| !wanted.iter().any(|id| id.comic == *path);
+        let mut spare = self.comics.iter().filter(|c| unused(&c.0)).count();
+        self.comics.retain(|(path, _)| {
+            let close = spare > COMICS_KEPT && unused(path);
+            spare -= usize::from(close);
+            !close
+        });
+    }
+}
+
+struct Shared {
+    state: Mutex<State>,
+    wake: Condvar,
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 pub struct PageLoader {
-    cmd_tx: Sender<WorkerCmd>,
-    event_rx: Receiver<WorkerEvent>,
+    shared: Arc<Shared>,
 }
 
 impl PageLoader {
     pub fn spawn(ctx: egui::Context) -> Self {
-        let (cmd_tx, cmd_rx) = mpsc::channel::<WorkerCmd>();
-        let (event_tx, event_rx) = mpsc::channel::<WorkerEvent>();
-
-        thread::spawn(move || {
-            let mut archive: Option<ComicArchive> = None;
-            let mut current_gen: u64 = 0;
-            let mut pending: VecDeque<WorkerCmd> = VecDeque::new();
-
-            loop {
-                if pending.is_empty() {
-                    match cmd_rx.recv() {
-                        Ok(cmd) => pending.push_back(cmd),
-                        Err(_) => break,
-                    }
-                }
-
-                // Drain any commands that arrived while we were busy decoding.
-                while let Ok(cmd) = cmd_rx.try_recv() {
-                    pending.push_back(cmd);
-                }
-
-                // If a newer Open is queued, discard all older commands ahead of it.
-                if let Some(last_open) = pending
-                    .iter()
-                    .rposition(|c| matches!(c, WorkerCmd::Open { .. }))
-                {
-                    pending.drain(..last_open);
-                }
-
-                let Some(cmd) = pending.pop_front() else {
-                    continue;
-                };
-
-                match cmd {
-                    WorkerCmd::Open { generation, path } => {
-                        current_gen = generation;
-                        match ComicArchive::open(&path) {
-                            Ok(opened) => {
-                                let total_pages = opened.page_count();
-                                let comic_info = opened.comic_info().cloned();
-                                archive = Some(opened);
-                                let _ = event_tx.send(WorkerEvent::Opened {
-                                    generation,
-                                    path,
-                                    total_pages,
-                                    comic_info,
-                                });
-                            }
-                            Err(message) => {
-                                archive = None;
-                                let _ = event_tx.send(WorkerEvent::OpenError {
-                                    generation,
-                                    message,
-                                });
-                            }
-                        }
-                    }
-                    WorkerCmd::LoadPage { generation, index } => {
-                        if generation != current_gen {
-                            continue;
-                        }
-                        if let Some(cbz) = archive.as_mut() {
-                            match cbz.load_page(index) {
-                                Ok(rgba) => {
-                                    let size = [rgba.width() as usize, rgba.height() as usize];
-                                    let image = egui::ColorImage::from_rgba_unmultiplied(
-                                        size,
-                                        rgba.as_raw(),
-                                    );
-                                    let _ = event_tx.send(WorkerEvent::PageReady {
-                                        generation,
-                                        index,
-                                        image,
-                                    });
-                                }
-                                Err(message) => {
-                                    let _ = event_tx.send(WorkerEvent::PageError {
-                                        generation,
-                                        index,
-                                        message,
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Wake the UI thread as soon as work completes.
-                ctx.request_repaint();
-            }
+        let threads = std::thread::available_parallelism()
+            .map_or(2, |n| n.get() / 2)
+            .clamp(1, MOST_THREADS);
+        let shared = Arc::new(Shared {
+            state: Mutex::default(),
+            wake: Condvar::new(),
         });
-
-        Self { cmd_tx, event_rx }
+        for _ in 0..threads {
+            let (shared, ctx) = (shared.clone(), ctx.clone());
+            std::thread::spawn(move || work(&shared, threads, &ctx));
+        }
+        Self { shared }
     }
 
-    pub fn open(&self, generation: u64, path: PathBuf) {
-        let _ = self.cmd_tx.send(WorkerCmd::Open { generation, path });
+    /// Replaces the list of wanted pages, the most wanted ones first. Those already being
+    /// worked on are finished in any case.
+    pub fn want(&self, pages: Vec<PageId>, urgent: usize) {
+        let mut state = self.shared.lock();
+        if state.wanted == pages && state.urgent == urgent {
+            return;
+        }
+        state.wanted = pages;
+        state.urgent = urgent;
+        state.close_unused();
+        drop(state);
+        self.shared.wake.notify_all();
     }
 
-    pub fn request_page(&self, generation: u64, index: usize) {
-        let _ = self.cmd_tx.send(WorkerCmd::LoadPage { generation, index });
+    /// Closes a comic whose file was changed.
+    pub fn forget(&self, comic: &Path) {
+        self.shared
+            .lock()
+            .comics
+            .retain(|(path, _)| **path != *comic);
     }
 
-    pub fn poll_events(&self) -> Vec<WorkerEvent> {
-        self.event_rx.try_iter().collect()
+    /// What was finished since the last call; also says whether there is more. Handing a page
+    /// to the graphics card takes a moment, so pages made in advance come one at a time.
+    pub fn poll(&self, on_screen: impl Fn(&PageId) -> bool) -> (Vec<Event>, bool) {
+        let mut state = self.shared.lock();
+        let (mut events, mut later) = (Vec::new(), VecDeque::new());
+        let mut early = 0;
+        while let Some(event) = state.finished.pop_front() {
+            if let Event::Page(id, _) = &event {
+                if !on_screen(id) {
+                    early += 1;
+                    if early > 1 {
+                        later.push_back(event);
+                        continue;
+                    }
+                }
+                state.busy.remove(id);
+                // The app has it now, whatever its last list says.
+                if let Some(at) = state.wanted.iter().position(|w| w == id) {
+                    state.wanted.remove(at);
+                    state.urgent -= usize::from(at < state.urgent);
+                }
+            }
+            events.push(event);
+        }
+        let more = !later.is_empty();
+        state.finished = later;
+        (events, more)
+    }
+}
+
+impl Drop for PageLoader {
+    fn drop(&mut self) {
+        self.shared.lock().closed = true;
+        self.shared.wake.notify_all();
+    }
+}
+
+fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
+    loop {
+        let (job, early) = {
+            let mut state = shared.lock();
+            loop {
+                if state.closed {
+                    return;
+                }
+                if let Some(job) = state.next_job(threads) {
+                    break job;
+                }
+                state = shared
+                    .wake
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
+        };
+        let event = match job {
+            Job::Open(path) => {
+                let stamp = Stamp::of(&path);
+                let result = guarded(|| ComicArchive::open(&path));
+                let mut state = shared.lock();
+                state.opening.remove(&path);
+                match result {
+                    Ok(archive) => {
+                        let archive = Arc::new(archive);
+                        state.comics.push((path.clone(), archive.clone()));
+                        drop(state);
+                        // Its pages can be decoded by now.
+                        shared.wake.notify_all();
+                        let opened = Opened {
+                            total_pages: archive.page_count(),
+                            info: archive.comic_info().cloned(),
+                            stamp,
+                        };
+                        // Listing a large folder can take longer than opening the comic.
+                        shared
+                            .lock()
+                            .finished
+                            .push_back(Event::Opened(path.clone(), opened));
+                        ctx.request_repaint();
+                        next_in_folder(&path).map(|next| Event::Following(path, next))
+                    }
+                    Err(message) => {
+                        // Not tried again until the app asks for it.
+                        state.wanted.retain(|id| id.comic != path);
+                        state.urgent = state.urgent.min(state.wanted.len());
+                        Some(Event::OpenError(path, message))
+                    }
+                }
+            }
+            Job::Page(id, archive) => {
+                let image = guarded(|| Ok(to_color_image(archive.decode_page(id.page)?)));
+                Some(Event::Page(id, image))
+            }
+        };
+        let mut state = shared.lock();
+        state.speculating -= usize::from(early);
+        state.rushing -= usize::from(!early);
+        state.finished.extend(event);
+        drop(state);
+        // Others may have held back because of this one.
+        shared.wake.notify_all();
+        ctx.request_repaint();
+    }
+}
+
+/// A damaged file may make a decoder panic; that must not cost us the thread.
+pub fn guarded<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("The file is damaged.".into()))
+}
+
+/// Pages without transparency, nearly all of them, go straight into egui's format.
+fn to_color_image(image: image::DynamicImage) -> egui::ColorImage {
+    let size = [image.width() as usize, image.height() as usize];
+    match image {
+        image::DynamicImage::ImageRgb8(rgb) => {
+            let pixels = rgb.as_raw().chunks_exact(3);
+            let pixels = pixels.map(|p| egui::Color32::from_rgb(p[0], p[1], p[2]));
+            egui::ColorImage::new(size, pixels.collect())
+        }
+        image::DynamicImage::ImageLuma8(gray) => {
+            let pixels = gray.as_raw().iter().map(|&v| egui::Color32::from_gray(v));
+            egui::ColorImage::new(size, pixels.collect())
+        }
+        other => egui::ColorImage::from_rgba_unmultiplied(size, other.into_rgba8().as_raw()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(comic: &str, page: usize) -> PageId {
+        PageId {
+            comic: Path::new(comic).into(),
+            page,
+        }
+    }
+
+    /// Two small comics in a folder of their own.
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("komaz-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        for comic in ["1.cbz", "2.cbz"] {
+            let file = std::fs::File::create(folder.join(comic)).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            for page in 0..6 {
+                let options = zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Stored);
+                zip.start_file(format!("{page}.png"), options).unwrap();
+                let picture = image::RgbImage::from_pixel(30, 40, image::Rgb([page as u8; 3]));
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                picture
+                    .write_to(&mut bytes, image::ImageFormat::Png)
+                    .unwrap();
+                std::io::Write::write_all(&mut zip, bytes.get_ref()).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+        folder
+    }
+
+    #[test]
+    fn the_newest_wishes_come_first() {
+        let mut state = State {
+            wanted: vec![id("a", 7), id("a", 8), id("a", 9), id("b", 0)],
+            urgent: 1,
+            ..State::default()
+        };
+        assert!(matches!(state.next_job(3), Some((Job::Open(p), false)) if *p == *Path::new("a")));
+        // Nothing in advance before the page on screen is there.
+        assert!(state.next_job(3).is_none());
+        state.rushing = 0;
+        // Nothing from `a` while it is being opened.
+        assert!(matches!(state.next_job(3), Some((Job::Open(p), true)) if *p == *Path::new("b")));
+        assert_eq!(state.speculating, 1);
+        assert!(state.next_job(3).is_none());
+        // Two at work in advance: the third thread waits for something urgent.
+        state.speculating = 2;
+        state.opening.clear();
+        state.urgent = 0;
+        assert!(state.next_job(3).is_none());
+        state.urgent = 1;
+        assert!(state.next_job(3).is_some());
+    }
+
+    #[test]
+    fn pages_of_several_comics_arrive_once_each() {
+        let folder = folder("loader");
+        let path = |name: &str| folder.join(name).to_string_lossy().into_owned();
+        let (one, two) = (path("1.cbz"), path("2.cbz"));
+        let loader = PageLoader::spawn(egui::Context::default());
+        let mut wanted: Vec<_> = (0..6).map(|page| id(&one, page)).collect();
+        wanted.push(id(&two, 0));
+        wanted.push(id(&path("missing.cbz"), 0));
+        loader.want(wanted.clone(), 1);
+
+        let (mut pages, mut opened, mut failed) = (Vec::new(), Vec::new(), 0);
+        let mut following = Vec::new();
+        let start = std::time::Instant::now();
+        while pages.len() < 7 || failed == 0 {
+            assert!(start.elapsed().as_secs() < 20, "{pages:?}");
+            let (events, _) = loader.poll(|id| id.page == 0);
+            let early = events.iter();
+            let early = early.filter(|e| matches!(e, Event::Page(id, _) if id.page > 0));
+            assert!(early.count() <= 1);
+            for event in events {
+                match event {
+                    Event::Opened(_, comic) => opened.push(comic),
+                    Event::OpenError(..) => failed += 1,
+                    Event::Following(_, next) => following.push(next),
+                    Event::Page(id, image) => {
+                        let level = id.page as u8;
+                        let gray = egui::Color32::from_gray(level);
+                        assert_eq!(image.unwrap().pixels[0], gray);
+                        pages.push(id);
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(loader.poll(|_| true).0.is_empty());
+        let unique: HashSet<_> = pages.iter().cloned().collect();
+        assert_eq!(unique.len(), 7);
+        assert_eq!(opened.len(), 2);
+        assert!(opened.iter().all(|c| c.total_pages == 6));
+        assert_eq!(following, [PathBuf::from(&two)]);
+        drop(loader);
+        let _ = std::fs::remove_dir_all(folder);
     }
 }

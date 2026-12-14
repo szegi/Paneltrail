@@ -1,3 +1,5 @@
+// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Open,
@@ -11,6 +13,22 @@ pub enum Action {
     ToggleFullscreen,
     ToggleSettings,
     ToggleAbout,
+    ToggleGuided,
+    TogglePanelMap,
+    ToggleTranslation,
+    ToggleXray,
+    ToggleExtract,
+    ToggleCard,
+    NextColorFilter,
+    ToggleCover,
+    ToggleDepth,
+    ToggleBubblePop,
+    ToggleReading,
+    ToggleOverview,
+    Pin,
+    TogglePinboard,
+    ToggleLibrary,
+    NextComic,
     Escape,
 }
 
@@ -57,6 +75,102 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::M],
         ctrl: false,
         description: "Toggle Manga Right-to-Left (RTL)",
+    },
+    Keybind {
+        action: Action::ToggleGuided,
+        keys: &[egui::Key::G],
+        ctrl: false,
+        description: "Toggle guided view (panel by panel)",
+    },
+    Keybind {
+        action: Action::TogglePanelMap,
+        keys: &[egui::Key::P],
+        ctrl: false,
+        description: "Show / Hide panel map",
+    },
+    Keybind {
+        action: Action::ToggleTranslation,
+        keys: &[egui::Key::T],
+        ctrl: false,
+        description: "Show / Hide page translation",
+    },
+    Keybind {
+        action: Action::ToggleXray,
+        keys: &[egui::Key::X],
+        ctrl: false,
+        description: "X-ray view: click anything to learn what it is",
+    },
+    Keybind {
+        action: Action::ToggleExtract,
+        keys: &[egui::Key::E],
+        ctrl: false,
+        description: "Extract objects: click to cut out, Shift+click to add, right-click to remove",
+    },
+    Keybind {
+        action: Action::ToggleCard,
+        keys: &[egui::Key::K],
+        ctrl: false,
+        description: "Make a card: click a balloon or panel, or drag over an area, for a 16:9 or 9:16 picture",
+    },
+    Keybind {
+        action: Action::NextColorFilter,
+        keys: &[egui::Key::C],
+        ctrl: false,
+        description: "Next color filter (color blindness, high contrast, low saturation)",
+    },
+    Keybind {
+        action: Action::ToggleCover,
+        keys: &[egui::Key::V],
+        ctrl: false,
+        description: "Spoiler cover: hide panels until you step forward to them",
+    },
+    Keybind {
+        action: Action::ToggleBubblePop,
+        keys: &[egui::Key::U],
+        ctrl: false,
+        description: "Bubble pop: enlarge the speech balloon under the pointer",
+    },
+    Keybind {
+        action: Action::ToggleDepth,
+        keys: &[egui::Key::Z],
+        ctrl: false,
+        description: "Depth effect: pictures get 3D layers that follow the mouse",
+    },
+    Keybind {
+        action: Action::ToggleOverview,
+        keys: &[egui::Key::B],
+        ctrl: false,
+        description: "Bird's-eye view of all pages",
+    },
+    Keybind {
+        action: Action::Pin,
+        keys: &[egui::Key::I],
+        ctrl: false,
+        description: "Pin the current panel or view to the pinboard",
+    },
+    Keybind {
+        action: Action::TogglePinboard,
+        keys: &[egui::Key::J],
+        ctrl: false,
+        description: "Pinboard: pictures of what you pinned, to jump back to",
+    },
+    Keybind {
+        action: Action::ToggleLibrary,
+        keys: &[egui::Key::L],
+        ctrl: false,
+        description: "Library: covers of all comics in a folder, with a filter",
+    },
+    Keybind {
+        action: Action::NextComic,
+        keys: &[egui::Key::N],
+        ctrl: false,
+        description: "Open the next comic in the folder",
+    },
+    Keybind {
+        action: Action::ToggleReading,
+        keys: &[egui::Key::S],
+        ctrl: false,
+        description: "Reading stats: time left, bedtime and calendar",
     },
     Keybind {
         action: Action::ToggleHud,
@@ -152,7 +266,7 @@ pub fn primary_label(action: Action) -> String {
 pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static str)> {
     let mut rows = vec![(
         "Left / Right".to_string(),
-        "Previous / Next page (flips in RTL)",
+        "Previous / Next page, or panel in guided view or with the spoiler cover (flips in RTL)",
     )];
 
     for kb in KEYBINDS {
@@ -171,6 +285,10 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
             "Previous / Next page (flips in RTL)",
         ));
     }
+    rows.push((
+        "Scroll".to_string(),
+        "Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)",
+    ));
     rows.push(("Ctrl + Scroll".to_string(), "Zoom in / out"));
     let pan_key = if ctrl_pan {
         "Ctrl + Mouse Drag"

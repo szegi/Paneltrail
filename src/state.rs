@@ -1,6 +1,11 @@
+// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+
+use crate::history::History;
+use crate::panels::DetectorKind;
+use crate::translate::TranslationSettings;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PanMode {
@@ -28,7 +33,51 @@ pub struct AppSettings {
     pub pan_mode: PanMode,
     pub page_nav_mode: PageNavMode,
     pub always_show_slider: bool,
+    /// Fan the pages out over the page slider.
+    pub accordion: bool,
     pub resume_mode: ResumeMode,
+    /// Panel detector used by the guided view and the panel map.
+    pub detector: DetectorKind,
+    /// Whether the guided view shows the whole page around its panels.
+    pub guided_pacing: crate::guided::Pacing,
+    /// With the overviews: small panels read together, tall ones in two halves.
+    pub regroup_panels: bool,
+    /// Show the next panel faintly beside the current one.
+    pub ghost_panel: bool,
+    pub ghost_strength: f32,
+    /// Model file for `DetectorKind::CustomYolo`.
+    pub custom_model: Option<PathBuf>,
+    pub translation: TranslationSettings,
+    /// How many pages after the current one are translated in advance.
+    pub translate_ahead: usize,
+    /// X-ray view: describe and look up what the reader clicks.
+    pub xray: crate::xray::XraySettings,
+    /// Count pages, finished comics and reading time.
+    pub track_reading: bool,
+    /// Tell whether the open comic can be finished before `bedtime`.
+    pub bedtime_on: bool,
+    /// Minutes since midnight.
+    pub bedtime: u16,
+    pub weekly_goal: crate::rewards::Goal,
+    /// Daltonization and other colour changes to the pages.
+    pub color_filter: crate::colorfilter::ColorFilter,
+    /// 0 leaves the colours alone, 1 is the full filter.
+    pub color_filter_strength: f32,
+    /// Cover the panels of a page that were not read yet.
+    pub cover_unread: bool,
+    pub cover: crate::fog::Cover,
+    pub cover_strength: f32,
+    /// Shift near things in the pictures against far ones with the pointer.
+    pub depth_effect: bool,
+    pub depth_strength: f32,
+    /// Enlarge the speech balloon under the pointer.
+    pub bubble_pop: bool,
+    pub pop_trigger: crate::pop::Trigger,
+    pub pop_zoom: f32,
+    /// Social-media cards.
+    pub card: crate::cards::CardSettings,
+    /// Covers of all comics in a folder.
+    pub library: crate::library::LibrarySettings,
 }
 
 impl Default for AppSettings {
@@ -38,7 +87,33 @@ impl Default for AppSettings {
             pan_mode: PanMode::CtrlDrag,
             page_nav_mode: PageNavMode::ClickZones,
             always_show_slider: false,
+            accordion: true,
             resume_mode: ResumeMode::Prompt,
+            detector: DetectorKind::Heuristic,
+            guided_pacing: crate::guided::Pacing::Panels,
+            regroup_panels: true,
+            ghost_panel: true,
+            ghost_strength: 0.5,
+            custom_model: None,
+            xray: crate::xray::XraySettings::default(),
+            translation: TranslationSettings::default(),
+            translate_ahead: 10,
+            track_reading: true,
+            bedtime_on: true,
+            bedtime: 23 * 60,
+            weekly_goal: crate::rewards::Goal::default(),
+            color_filter: crate::colorfilter::ColorFilter::Off,
+            color_filter_strength: 1.0,
+            cover_unread: false,
+            cover: crate::fog::Cover::Blur,
+            cover_strength: 0.5,
+            depth_effect: false,
+            depth_strength: 0.5,
+            bubble_pop: false,
+            pop_trigger: crate::pop::Trigger::Hover,
+            pop_zoom: 2.2,
+            card: crate::cards::CardSettings::default(),
+            library: crate::library::LibrarySettings::default(),
         }
     }
 }
@@ -49,6 +124,7 @@ pub struct AppState {
     pub settings: AppSettings,
     pub last_file: Option<PathBuf>,
     pub last_page: usize,
+    pub history: History,
 }
 
 impl AppState {
@@ -81,6 +157,12 @@ impl AppState {
             state.last_page = 0;
             state.save();
         }
+        // Saved before every comic had its own place.
+        if state.history.entries.is_empty()
+            && let Some(file) = &state.last_file
+        {
+            state.history.visit(file, state.last_page, 0);
+        }
         state
     }
 
@@ -91,7 +173,15 @@ impl AppState {
             let _ = fs::create_dir_all(parent);
         }
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = fs::write(&path, json);
+            write_file(&path, &json);
         }
+    }
+}
+
+/// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
+pub fn write_file(path: &Path, text: &str) {
+    let draft = path.with_extension("tmp");
+    if fs::write(&draft, text).is_ok() {
+        let _ = fs::rename(&draft, path);
     }
 }

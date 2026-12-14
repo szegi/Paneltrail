@@ -1,10 +1,43 @@
+// This file was changed in this fork of Komaz (https://github.com/foxdie987/komaz).
+
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accordion;
+mod analysis;
 mod app;
 mod archive;
+mod cards;
+mod colorfilter;
+mod cutouts;
+mod depth;
+mod extract;
+mod fog;
+mod geometry;
+mod ghost;
+mod gpu;
+mod guided;
+mod habits;
+mod history;
 mod hotkeys;
+mod http;
+mod lettering;
+mod library;
 mod loader;
+mod models;
+mod overview;
+mod panels;
+mod parallax;
+mod pins;
+mod pop;
+mod reading;
+mod rewards;
+mod shelf;
 mod state;
+mod thumbs;
+mod tilt;
+mod translate;
+mod wheel;
+mod xray;
 
 use std::path::PathBuf;
 
@@ -15,7 +48,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Komaz")
-            .with_inner_size([1200.0, 900.0])
+            .with_inner_size([1280.0, 900.0])
             .with_drag_and_drop(true),
         ..Default::default()
     };
