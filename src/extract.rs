@@ -22,6 +22,23 @@ pub struct Cutout {
     pub image: RgbaImage,
     /// Where it sits on the page.
     pub rect: NormRect,
+    /// A small picture of the page around it, for the blurred background of a card.
+    pub around: Option<RgbaImage>,
+}
+
+/// The surroundings of an object, in few pixels.
+fn surroundings(page: &RgbaImage, rect: &NormRect) -> RgbaImage {
+    const SIDE: u32 = 256;
+    let (w, h) = (page.width() as f32, page.height() as f32);
+    let (wide, tall) = (rect.x1 - rect.x0, rect.y1 - rect.y0);
+    let area = rect.inflate(0.5 * wide.max(tall)).clamped();
+    let (x, y) = ((area.x0 * w) as u32, (area.y0 * h) as u32);
+    let width = (((area.x1 - area.x0) * w) as u32).max(1);
+    let height = (((area.y1 - area.y0) * h) as u32).max(1);
+    let part = image::imageops::crop_imm(page, x, y, width, height).to_image();
+    let shrink = (SIDE as f32 / width.max(height) as f32).min(1.0);
+    let side = |v: u32| ((v as f32 * shrink) as u32).max(1);
+    image::imageops::thumbnail(&part, side(width), side(height))
 }
 
 /// Builds the cut-out from a mask (`true` = object) the size of the page.
@@ -66,14 +83,16 @@ pub fn cut_out(page: &RgbaImage, mask: &[bool]) -> Result<Cutout, String> {
         }
     }
     let (fw, fh) = (w as f32, h as f32);
+    let rect = NormRect::new(
+        x0 as f32 / fw,
+        y0 as f32 / fh,
+        x1 as f32 / fw,
+        y1 as f32 / fh,
+    );
     Ok(Cutout {
         image,
-        rect: NormRect::new(
-            x0 as f32 / fw,
-            y0 as f32 / fh,
-            x1 as f32 / fw,
-            y1 as f32 / fh,
-        ),
+        around: Some(surroundings(page, &rect)),
+        rect,
     })
 }
 

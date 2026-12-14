@@ -1,7 +1,7 @@
 //! What the reading log adds up to: the reader's rank, milestones, finished folders, personal
 //! bests and the goal for the week.
 
-use crate::history::id_of;
+use crate::identity::comic_id_of;
 use crate::reading::{Day, Log};
 use chrono::{Datelike, Days, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
 use serde::{Deserialize, Serialize};
@@ -141,7 +141,7 @@ pub fn completed_run(folder: &Path, finished: &BTreeSet<String>) -> Option<usize
         }
         let data = file.metadata().ok()?;
         if data.is_file() {
-            let id = id_of(&file.file_name().to_string_lossy(), data.len());
+            let id = comic_id_of(&path, &file.file_name().to_string_lossy(), data.len());
             if !finished.contains(&id) {
                 return None;
             }
@@ -475,9 +475,9 @@ mod tests {
         for (name, size) in [("one.cbz", 1), ("two.CBR", 2), ("notes.txt", 3)] {
             std::fs::write(folder.join(name), vec![0; size]).unwrap();
         }
-        finished.insert(id_of("one.cbz", 1));
+        finished.insert(comic_id_of(Path::new("one.cbz"), "one.cbz", 1));
         assert_eq!(completed_run(&folder, &finished), None);
-        finished.insert(id_of("two.CBR", 2));
+        finished.insert(comic_id_of(Path::new("two.CBR"), "two.CBR", 2));
         assert_eq!(completed_run(&folder, &finished), Some(2));
         std::fs::remove_file(folder.join("two.CBR")).unwrap();
         assert_eq!(completed_run(&folder, &finished), None, "one is no series");

@@ -3,7 +3,7 @@
 
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
-use crate::history::comic_id;
+use crate::identity::comic_id;
 use crate::state::{AppState, write_file};
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};

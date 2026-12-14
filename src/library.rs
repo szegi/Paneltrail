@@ -2,7 +2,8 @@
 //! can be filtered, or folder by folder.
 
 use crate::archive::{ComicArchive, is_supported_archive};
-use crate::history::{History, id_of};
+use crate::history::History;
+use crate::identity::{self, comic_id_of};
 use crate::state::AppState;
 use egui::{Align2, Color32, FontId, Key, Rect, Stroke, StrokeKind, TextureHandle, Vec2};
 use egui::{pos2, vec2};
@@ -222,7 +223,7 @@ fn scan(root: &Path) -> Result<Vec<Comic>, String> {
             }
             let Ok(data) = file.metadata() else { continue };
             let name = file.file_name().to_string_lossy().into_owned();
-            let id = id_of(&name, data.len());
+            let id = comic_id_of(&path, &name, data.len());
             if let Some(&at) = place.get(&id) {
                 comics[at].copies.push(path);
                 comics[at].key += &format!(" {within_key}");
@@ -488,7 +489,10 @@ impl Library {
         let (done, scanning) = mpsc::channel();
         let (folder, ctx) = (folder.to_owned(), ctx.clone());
         std::thread::spawn(move || {
-            let _ = done.send(scan(&folder));
+            let comics = scan(&folder);
+            let paths = comics.iter().flatten().map(|comic| comic.path.clone());
+            identity::learn(paths.collect());
+            let _ = done.send(comics);
             ctx.request_repaint();
         });
         self.scanning = Some(scanning);

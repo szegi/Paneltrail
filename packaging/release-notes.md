@@ -12,6 +12,7 @@ For Windows 10 and 11 (64-bit): download the `.zip` below, extract all of it to 
 - **Reading stats** with calendar, goals, records and finished series
 - **X-ray, cut-outs and cards** to look things up, cut out figures and make pictures to share
 - **Color filters** for color blindness and high contrast, and a depth effect
+- Comics keep their place, pins and translations when their files are **renamed or tagged**
 - Faster page jumps, and the next comic in a folder with one key
 
 The [README](https://github.com/szegi/Paneltrail#readme) shows every feature in a short recording.

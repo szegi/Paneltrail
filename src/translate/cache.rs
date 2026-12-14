@@ -2,7 +2,7 @@
 //! so a page is only paid for once per reader/engine/language combination.
 
 use super::PageTranslation;
-use crate::history;
+use crate::identity;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,9 +15,9 @@ pub struct TranslationCache {
 impl TranslationCache {
     pub fn for_comic(comic: &Path) -> Self {
         let folder = crate::state::AppState::path().with_file_name("translations");
-        let file = folder.join(format!("{}.json", history::comic_id(comic)));
+        let file = folder.join(format!("{}.json", identity::comic_id(comic)));
         // Files from before comics were recognised by name and size.
-        let by_path = history::fnv1a(comic.to_string_lossy().as_bytes());
+        let by_path = identity::fnv1a(comic.to_string_lossy().as_bytes());
         let old_file = folder.join(format!("{by_path:016x}.json"));
         let entries = [&file, &old_file]
             .into_iter()

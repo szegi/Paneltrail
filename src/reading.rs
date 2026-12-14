@@ -1,7 +1,7 @@
 //! Keeps count of what was read each day and when, and how long pages take, and works out from that how
 //! much time the rest of a comic needs. Everything stays in a file next to the settings.
 
-use crate::history::comic_id;
+use crate::identity::comic_id;
 use crate::rewards::{self, Bests, Milestone, News, Run};
 use crate::state::{AppState, write_file};
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike};
@@ -427,6 +427,11 @@ impl Tracker {
         Self::at(Some(
             AppState::path().with_file_name("paneltrail_reading.json"),
         ))
+    }
+
+    /// Ids of all comics read to the end.
+    pub fn finished(&self) -> impl Iterator<Item = &String> {
+        self.log.finished.iter()
     }
 
     fn at(file: Option<PathBuf>) -> Self {

@@ -1,7 +1,8 @@
 //! Social-media cards: a panel or a speech balloon, cleanly cropped, on a blurred copy of its
-//! surroundings, in 16:9 or 9:16 and with an optional line saying where it is from.
+//! surroundings, in 16:9 or 9:16 and with an optional line saying where it is from. Cut-out
+//! objects can stand in front of it, or on a card of their own.
 
-use crate::cutouts::{open_path, save_temp, to_color_image};
+use crate::cutouts::{Board, Item, open_path, save_temp, to_color_image};
 use crate::geometry::NormRect;
 use crate::lettering::{label, main_color};
 use image::RgbaImage;
@@ -103,10 +104,12 @@ impl Pick {
 
 /// The pictures a card is made of.
 pub struct Source {
-    page: usize,
+    page: Option<usize>,
     /// Cut out along its outline where possible.
     balloon: Option<RgbaImage>,
     panel: RgbaImage,
+    /// The panel is only there for the background.
+    bare: bool,
 }
 
 impl Source {
@@ -120,9 +123,29 @@ impl Source {
             Pick::Area(area) => (None, crop(page, area)),
         };
         Self {
-            page: index,
+            page: Some(index),
             balloon,
             panel,
+            bare: false,
+        }
+    }
+
+    /// Nothing but the background for a cut-out object.
+    fn behind(item: &Item) -> Self {
+        let panel = item.cutout.around.clone().unwrap_or_else(|| {
+            let mut own = item.cutout.image.clone();
+            for p in own.pixels_mut() {
+                let cover = f32::from(p.0[3]) / 255.0;
+                let on_gray = |v: u8| (f32::from(v) * cover + 110.0 * (1.0 - cover)) as u8;
+                p.0 = [on_gray(p.0[0]), on_gray(p.0[1]), on_gray(p.0[2]), 255];
+            }
+            own
+        });
+        Self {
+            page: item.page,
+            balloon: None,
+            panel,
+            bare: true,
         }
     }
 }
@@ -400,14 +423,32 @@ fn cut_balloon_within(
     Some((cut, area, !cut_off))
 }
 
-/// How the picture sits on the card.
+/// How a picture sits on the card.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Layout {
-    format: Format,
     /// 1 fits it into the card with a margin around it.
     zoom: f32,
     /// Distance of its middle from the card's, as a share of the card.
     offset: [f32; 2],
+}
+
+impl Layout {
+    const START: Self = Self {
+        zoom: 1.0,
+        offset: [0.0; 2],
+    };
+
+    /// The sides of the picture on a card of `w` by `h` pixels: left, top, right and bottom.
+    fn place(&self, picture: &RgbaImage, format: Format, w: f32, h: f32) -> [f32; 4] {
+        let enlarged = fitted(picture, format) * self.zoom * w / format.size()[0] as f32;
+        let (dw, dh) = (
+            picture.width() as f32 * enlarged,
+            picture.height() as f32 * enlarged,
+        );
+        let left = w * (0.5 + self.offset[0]) - dw / 2.0;
+        let top = h * (0.5 + self.offset[1]) - dh / 2.0;
+        [left, top, left + dw, top + dh]
+    }
 }
 
 /// A line of text as a mask, one byte per pixel.
@@ -437,29 +478,27 @@ fn filling(picture: &RgbaImage, format: Format) -> f32 {
     ((w / pw).max(h / ph) / fitted(picture, format)).clamp(*ZOOM.start(), *ZOOM.end())
 }
 
-/// Draws the card at `scale` of its full size.
+/// Draws the card at `scale` of its full size, the last picture in front.
 fn compose(
-    picture: &RgbaImage,
+    pictures: &[(&RgbaImage, Layout)],
     surroundings: &RgbaImage,
-    layout: &Layout,
+    format: Format,
     scale: f32,
     line: Option<&Line>,
 ) -> RgbaImage {
-    let size = layout.format.size();
-    let [w, h] = size.map(|v| ((v as f32 * scale).round() as u32).max(1));
+    let [w, h] = format
+        .size()
+        .map(|v| ((v as f32 * scale).round() as u32).max(1));
     let mut card = backdrop(surroundings, w, h);
-
-    let enlarged = fitted(picture, layout.format) * layout.zoom * scale;
-    let (dw, dh) = (
-        picture.width() as f32 * enlarged,
-        picture.height() as f32 * enlarged,
-    );
-    let left = w as f32 * (0.5 + layout.offset[0]) - dw / 2.0;
-    let top = h as f32 * (0.5 + layout.offset[1]) - dh / 2.0;
-    // Only the part that is on the card is enlarged.
-    let (x0, x1) = (left.max(0.0).round(), (left + dw).min(w as f32).round());
-    let (y0, y1) = (top.max(0.0).round(), (top + dh).min(h as f32).round());
-    if x1 > x0 && y1 > y0 {
+    for (picture, layout) in pictures {
+        let [left, top, right, bottom] = layout.place(picture, format, w as f32, h as f32);
+        let (dw, dh) = (right - left, bottom - top);
+        // Only the part that is on the card is enlarged.
+        let (x0, x1) = (left.max(0.0).round(), right.min(w as f32).round());
+        let (y0, y1) = (top.max(0.0).round(), bottom.min(h as f32).round());
+        if x1 <= x0 || y1 <= y0 {
+            continue;
+        }
         let part = NormRect::new(
             (x0 - left) / dw,
             (y0 - top) / dh,
@@ -467,19 +506,37 @@ fn compose(
             (y1 - top) / dh,
         );
         let shown = crop(picture, &part.clamped());
-        let shown = imageops::resize(
-            &shown,
-            (x1 - x0) as u32,
-            (y1 - y0) as u32,
-            FilterType::CatmullRom,
-        );
+        let shown = resize(shown, (x1 - x0) as u32, (y1 - y0) as u32);
         cast_shadow(&mut card, &shown, x0 as u32, y0 as u32);
         imageops::overlay(&mut card, &shown, x0 as i64, y0 as i64);
     }
     if let Some(line) = line {
-        write_line(&mut card, line, layout.format, scale);
+        write_line(&mut card, line, format, scale);
     }
     card
+}
+
+/// Resizes a picture without the colors of transparent pixels getting into its edges.
+fn resize(mut picture: RgbaImage, w: u32, h: u32) -> RgbaImage {
+    let clear = picture.pixels().any(|p| p.0[3] < 255);
+    if clear {
+        for p in picture.pixels_mut() {
+            let alpha = u32::from(p.0[3]);
+            for c in 0..3 {
+                p.0[c] = ((u32::from(p.0[c]) * alpha + 127) / 255) as u8;
+            }
+        }
+    }
+    let mut resized = imageops::resize(&picture, w, h, FilterType::CatmullRom);
+    if clear {
+        for p in resized.pixels_mut() {
+            let alpha = u32::from(p.0[3]).max(1);
+            for c in 0..3 {
+                p.0[c] = ((u32::from(p.0[c]) * 255 + alpha / 2) / alpha).min(255) as u8;
+            }
+        }
+    }
+    resized
 }
 
 /// A blurred, slightly darkened copy of `picture` that covers the card.
@@ -671,11 +728,28 @@ fn file_name(citation: &str, format: Format) -> String {
     format!("{} {}.png", name.trim(), format.label().replace(':', "x"))
 }
 
-struct Preview {
+/// A cut-out object on the card.
+struct Figure {
+    id: u64,
+    /// Already turned around if `flipped`.
+    image: RgbaImage,
+    flipped: bool,
+    layout: Layout,
+}
+
+/// All that the look of a card depends on, except its pictures.
+#[derive(Clone, PartialEq)]
+struct Look {
+    format: Format,
     layout: Layout,
     balloon: bool,
+    figures: Vec<(u64, bool, Layout)>,
     line: Option<String>,
     scale: f32,
+}
+
+struct Preview {
+    look: Look,
     texture: egui::TextureHandle,
 }
 
@@ -687,8 +761,13 @@ pub struct Studio {
     /// Show the balloon alone rather than its panel.
     balloon: bool,
     citation: String,
-    zoom: f32,
-    offset: [f32; 2],
+    /// Of the panel or balloon.
+    layout: Option<Layout>,
+    /// In front of it, the last one foremost.
+    figures: Vec<Figure>,
+    next_figure: u64,
+    /// The figure being changed; otherwise the panel or balloon is.
+    active: Option<u64>,
     preview: Option<Preview>,
     message: Option<String>,
 }
@@ -704,16 +783,66 @@ impl Studio {
             balloon: source.balloon.is_some(),
             source: Some(source),
             citation,
-            zoom: 1.0,
             ..Self::default()
         };
+    }
+
+    /// Puts a cut-out object on the open card, or on a new one of its own.
+    pub fn add_cutout(&mut self, ctx: &egui::Context, item: &Item) {
+        /// Leaves something to see of the picture behind it.
+        const BESIDE: f32 = 0.7;
+
+        if !self.open {
+            self.start(ctx, Source::behind(item), item.citation.clone());
+        } else {
+            ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+        }
+        let alone = self.figures.is_empty() && self.picture().is_none();
+        self.next_figure += 1;
+        self.figures.push(Figure {
+            id: self.next_figure,
+            image: item.cutout.image.clone(),
+            flipped: false,
+            layout: Layout {
+                zoom: if alone { 1.0 } else { BESIDE },
+                ..Layout::START
+            },
+        });
+        self.active = Some(self.next_figure);
+        self.message = None;
+    }
+
+    fn active_figure(&mut self) -> Option<&mut Figure> {
+        let id = self.active?;
+        self.figures.iter_mut().find(|f| f.id == id)
+    }
+
+    fn remove_figure(&mut self, id: u64) {
+        self.figures.retain(|f| f.id != id);
+        self.active = None;
+    }
+
+    /// How the picture sits that is being changed.
+    fn layout_mut(&mut self) -> &mut Layout {
+        let at = self
+            .active
+            .and_then(|id| self.figures.iter().position(|f| f.id == id));
+        match at {
+            Some(at) => &mut self.figures[at].layout,
+            None => self.layout.get_or_insert(Layout::START),
+        }
     }
 
     fn viewport() -> egui::ViewportId {
         egui::ViewportId::from_hash_of("paneltrail_card")
     }
 
-    pub fn show_window(&mut self, ctx: &egui::Context, settings: &mut CardSettings) {
+    pub fn show_window(
+        &mut self,
+        ctx: &egui::Context,
+        settings: &mut CardSettings,
+        cutouts: &mut Board,
+    ) {
         if !self.open {
             return;
         }
@@ -723,7 +852,7 @@ impl Studio {
                 .with_title("Paneltrail — card")
                 .with_inner_size([980.0, 680.0]),
             |ui, _| {
-                self.ui(ui, settings);
+                self.ui(ui, settings, cutouts);
                 ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
             },
         );
@@ -731,22 +860,44 @@ impl Studio {
             self.open = false;
             // The pictures are large.
             self.source = None;
+            self.figures.clear();
             self.preview = None;
         }
     }
 
+    /// The panel or balloon.
     fn picture(&self) -> Option<&RgbaImage> {
-        let source = self.source.as_ref()?;
+        let source = self.source.as_ref().filter(|s| !s.bare)?;
         let balloon = source.balloon.as_ref().filter(|_| self.balloon);
         Some(balloon.unwrap_or(&source.panel))
     }
 
-    fn layout(&self, format: Format) -> Layout {
-        Layout {
-            format,
-            zoom: self.zoom,
-            offset: self.offset,
-        }
+    /// Everything in front of the background, from back to front.
+    fn pictures(&self) -> Vec<(&RgbaImage, Layout)> {
+        let picture = self
+            .picture()
+            .map(|p| (p, self.layout.unwrap_or(Layout::START)));
+        picture
+            .into_iter()
+            .chain(self.figures.iter().map(|f| (&f.image, f.layout)))
+            .collect()
+    }
+
+    /// The foremost figure at a point of the card, where it is not transparent.
+    fn figure_at(&self, format: Format, x: f32, y: f32) -> Option<u64> {
+        let [w, h] = format.size().map(|v| v as f32);
+        let found = self.figures.iter().rev().find(|figure| {
+            let [left, top, right, bottom] = figure.layout.place(&figure.image, format, w, h);
+            let (u, v) = (
+                (x * w - left) / (right - left),
+                (y * h - top) / (bottom - top),
+            );
+            let (iw, ih) = (figure.image.width() as f32, figure.image.height() as f32);
+            (0.0..1.0).contains(&u)
+                && (0.0..1.0).contains(&v)
+                && figure.image.get_pixel((u * iw) as u32, (v * ih) as u32).0[3] > 0
+        });
+        found.map(|figure| figure.id)
     }
 
     fn line_text(&self, settings: &CardSettings) -> Option<String> {
@@ -766,24 +917,32 @@ impl Studio {
             .and_then(|text| draw_line(ctx, &text, LINE_SIZE * scale, widest));
         let source = self.source.as_ref()?;
         Some(compose(
-            self.picture()?,
+            &self.pictures(),
             &source.panel,
-            &self.layout(settings.format),
+            settings.format,
             scale,
             line.as_ref(),
         ))
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings) {
+    fn ui(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings, cutouts: &mut Board) {
         let ctx = ui.ctx().clone();
+        if let Some(id) = self.active
+            && !ctx.text_edit_focused()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete))
+        {
+            self.remove_figure(id);
+        }
         egui::Panel::top("card_toolbar").show(ui, |ui| {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 for format in Format::ALL {
                     let choice = ui.selectable_value(&mut settings.format, format, format.label());
                     if choice.on_hover_text(format.description()).clicked() {
-                        self.zoom = 1.0;
-                        self.offset = [0.0; 2];
+                        self.layout = None;
+                        for figure in &mut self.figures {
+                            figure.layout.offset = [0.0; 2];
+                        }
                     }
                 }
                 ui.separator();
@@ -792,13 +951,12 @@ impl Studio {
                     ui.selectable_value(&mut self.balloon, true, "Balloon");
                     ui.selectable_value(&mut self.balloon, false, "Whole panel");
                     if before != self.balloon {
-                        self.zoom = 1.0;
-                        self.offset = [0.0; 2];
+                        self.layout = None;
                     }
                     ui.separator();
                 }
                 ui.add(
-                    egui::Slider::new(&mut self.zoom, ZOOM)
+                    egui::Slider::new(&mut self.layout_mut().zoom, ZOOM)
                         .logarithmic(true)
                         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
                         .custom_parser(|s| {
@@ -811,18 +969,26 @@ impl Studio {
                     .on_hover_text("All of the picture, on its blurred copy")
                     .clicked()
                 {
-                    self.zoom = 1.0;
-                    self.offset = [0.0; 2];
+                    *self.layout_mut() = Layout::START;
                 }
                 if ui
                     .button("Fill")
                     .on_hover_text("Crop the picture to the shape of the card")
                     .clicked()
-                    && let Some(picture) = self.picture()
                 {
-                    self.zoom = filling(picture, settings.format);
-                    self.offset = [0.0; 2];
+                    let format = settings.format;
+                    let zoom = match self.active_figure() {
+                        Some(figure) => Some(filling(&figure.image, format)),
+                        None => self.picture().map(|picture| filling(picture, format)),
+                    };
+                    if let Some(zoom) = zoom {
+                        *self.layout_mut() = Layout {
+                            zoom,
+                            ..Layout::START
+                        };
+                    }
                 }
+                self.figure_buttons(ui, cutouts);
             });
             ui.horizontal_wrapped(|ui| {
                 ui.checkbox(&mut settings.citation, "Citation:")
@@ -858,12 +1024,63 @@ impl Studio {
                 }
             });
             let message = self.message.as_deref();
-            let hint = "Drag the picture to move it, scroll to resize it.";
+            let hint = if self.figures.is_empty() {
+                "Drag the picture to move it, scroll to resize it."
+            } else {
+                "Click a cut-out to select it. Drag to move, scroll to resize, Delete removes it."
+            };
             ui.label(egui::RichText::new(message.unwrap_or(hint)).small().weak());
         });
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
             .show(ui, |ui| self.draw_preview(ui, settings));
+    }
+
+    fn figure_buttons(&mut self, ui: &mut egui::Ui, cutouts: &mut Board) {
+        if cutouts.items.is_empty() && self.figures.is_empty() {
+            return;
+        }
+        ui.separator();
+        let ctx = ui.ctx().clone();
+        ui.add_enabled_ui(!cutouts.items.is_empty(), |ui| {
+            ui.menu_button("Add cut-out", |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(400.0)
+                    .show(ui, |ui| {
+                        for item in &mut cutouts.items {
+                            let texture = item.texture(&ctx).clone();
+                            let size = texture.size_vec2();
+                            let fit = (64.0 / size.x.max(size.y)).min(1.0);
+                            let picture = egui::Image::new((texture.id(), size * fit));
+                            let label = format!("#{} · {}", item.id, item.origin());
+                            let button = egui::Button::image_and_text(picture, label);
+                            if ui.add(button).clicked() {
+                                self.add_cutout(&ctx, item);
+                                ui.close();
+                            }
+                        }
+                    });
+            })
+            .response
+            .on_hover_text("Put an object you extracted (E) in front of the picture");
+        });
+        let Some(id) = self.active else { return };
+        if ui.button("Flip").clicked()
+            && let Some(figure) = self.active_figure()
+        {
+            imageops::flip_horizontal_in_place(&mut figure.image);
+            figure.flipped = !figure.flipped;
+        }
+        if self.figures.len() > 1
+            && ui.button("Front").clicked()
+            && let Some(at) = self.figures.iter().position(|f| f.id == id)
+        {
+            let figure = self.figures.remove(at);
+            self.figures.push(figure);
+        }
+        if ui.button("Remove").on_hover_text("Delete key").clicked() {
+            self.remove_figure(id);
+        }
     }
 
     fn draw_preview(&mut self, ui: &mut egui::Ui, settings: &CardSettings) {
@@ -878,45 +1095,65 @@ impl Studio {
             ui.scope_id().with("card_preview"),
             egui::Sense::click_and_drag(),
         );
+        let pressed = ui.input(|i| i.pointer.press_origin());
+        if (response.drag_started() || response.clicked())
+            && let Some(at) = pressed.or(response.interact_pointer_pos())
+        {
+            let at = (at - frame.min) / frame.size();
+            self.active = self.figure_at(settings.format, at.x, at.y);
+        }
         if response.dragged() {
             let moved = response.drag_delta() / frame.size();
             // Its middle stays on the card, so it cannot get lost.
-            self.offset[0] = (self.offset[0] + moved.x).clamp(-0.5, 0.5);
-            self.offset[1] = (self.offset[1] + moved.y).clamp(-0.5, 0.5);
+            let offset = &mut self.layout_mut().offset;
+            offset[0] = (offset[0] + moved.x).clamp(-0.5, 0.5);
+            offset[1] = (offset[1] + moved.y).clamp(-0.5, 0.5);
         }
         if response.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             let scroll = ui.input(|i| i.smooth_scroll_delta().y);
             if scroll != 0.0 {
-                let zoom = self.zoom * (scroll * 0.002).exp();
-                self.zoom = zoom.clamp(*ZOOM.start(), *ZOOM.end());
+                let zoom = &mut self.layout_mut().zoom;
+                *zoom = (*zoom * (scroll * 0.002).exp()).clamp(*ZOOM.start(), *ZOOM.end());
             }
         }
 
         let scale = (points * ctx.pixels_per_point()).min(1.0);
-        let layout = self.layout(settings.format);
-        let line = self.line_text(settings);
-        let current = self.preview.as_ref().is_some_and(|p| {
-            p.layout == layout && p.balloon == self.balloon && p.line == line && p.scale == scale
-        });
+        let look = Look {
+            format: settings.format,
+            layout: self.layout.unwrap_or(Layout::START),
+            balloon: self.balloon,
+            figures: (self.figures.iter())
+                .map(|f| (f.id, f.flipped, f.layout))
+                .collect(),
+            line: self.line_text(settings),
+            scale,
+        };
+        let current = self.preview.as_ref().is_some_and(|p| p.look == look);
         if !current && let Some(card) = self.render(&ctx, settings, scale) {
             let texture = ctx.load_texture(
                 "card_preview",
                 to_color_image(&card),
                 egui::TextureOptions::LINEAR,
             );
-            self.preview = Some(Preview {
-                layout,
-                balloon: self.balloon,
-                line,
-                scale,
-                texture,
-            });
+            self.preview = Some(Preview { look, texture });
         }
         if let Some(preview) = &self.preview {
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter()
                 .image(preview.texture.id(), frame, uv, egui::Color32::WHITE);
+        }
+        if let Some(figure) = self.active_figure() {
+            let size = frame.size();
+            let [x0, y0, x1, y1] =
+                (figure.layout).place(&figure.image, settings.format, size.x, size.y);
+            let area = egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
+            ui.painter_at(frame).rect_stroke(
+                area.translate(frame.min.to_vec2()),
+                0.0,
+                egui::Stroke::new(1.5, egui::Color32::from_rgb(255, 170, 40)),
+                egui::StrokeKind::Inside,
+            );
         }
     }
 
@@ -924,7 +1161,8 @@ impl Studio {
         let fallback = self
             .source
             .as_ref()
-            .map_or_else(String::new, |s| format!("card p{}", s.page + 1));
+            .and_then(|s| s.page)
+            .map_or_else(|| "card".into(), |page| format!("card p{}", page + 1));
         let name = if self.citation.trim().is_empty() {
             &fallback
         } else {
@@ -1070,12 +1308,8 @@ mod tests {
     fn cards_have_the_right_size_and_show_all_of_the_picture() {
         let picture = RgbaImage::from_pixel(300, 200, RED);
         for format in Format::ALL {
-            let mut layout = Layout {
-                format,
-                zoom: 1.0,
-                offset: [0.0; 2],
-            };
-            let card = compose(&picture, &picture, &layout, 1.0, None);
+            let mut layout = Layout::START;
+            let card = compose(&[(&picture, layout)], &picture, format, 1.0, None);
             let [w, h] = format.size();
             assert_eq!(card.dimensions(), (w, h));
             assert_eq!(*card.get_pixel(w / 2, h / 2), RED);
@@ -1084,7 +1318,7 @@ mod tests {
             assert!(card.pixels().all(|p| p.0[3] == 255));
 
             layout.zoom = filling(&picture, format);
-            let card = compose(&picture, &picture, &layout, 0.25, None);
+            let card = compose(&[(&picture, layout)], &picture, format, 0.25, None);
             assert_eq!(*card.get_pixel(0, 0), RED);
         }
     }
@@ -1093,13 +1327,67 @@ mod tests {
     fn a_picture_can_hang_over_the_edge() {
         let picture = RgbaImage::from_pixel(300, 200, RED);
         for offset in [[0.5, 0.5], [-0.5, -0.5]] {
-            let layout = Layout {
-                format: Format::Wide,
-                zoom: 4.0,
-                offset,
-            };
-            compose(&picture, &picture, &layout, 0.3, None);
+            let layout = Layout { zoom: 4.0, offset };
+            compose(&[(&picture, layout)], &picture, Format::Wide, 0.3, None);
         }
+    }
+
+    #[test]
+    fn cut_outs_stand_in_front_of_the_panel() {
+        let mut board = Board::default();
+        // A white bar on a transparent background whose hidden color is black.
+        let mut image = RgbaImage::new(90, 90);
+        fill(&mut image, [30, 0, 60, 90], WHITE);
+        let cutout = crate::extract::Cutout {
+            image,
+            rect: NormRect::FULL,
+            around: None,
+        };
+        board.put(4, Vec::new(), cutout, None, "Comic · p. 5".into());
+        let ctx = egui::Context::default();
+        let format = Format::Wide;
+        let render = |studio: &Studio| {
+            let source = studio.source.as_ref().unwrap();
+            compose(&studio.pictures(), &source.panel, format, 0.5, None)
+        };
+
+        // In front of a panel.
+        let mut studio = Studio::default();
+        let area = Pick::Area(NormRect::new(0.1, 0.1, 0.4, 0.4));
+        let source = Source::cut(&page(), 0, &area);
+        studio.start(&ctx, source, "Other · p. 1".into());
+        studio.add_cutout(&ctx, &board.items[0]);
+        assert_eq!((studio.pictures().len(), studio.active), (2, Some(1)));
+        assert_eq!(studio.citation, "Other · p. 1");
+        let card = render(&studio);
+        assert_eq!(*card.get_pixel(480, 270), WHITE);
+        // Beside the bar the panel shows through.
+        let figure = &studio.figures[0];
+        let [x0, _, x1, _] = figure.layout.place(&figure.image, format, 960.0, 540.0);
+        let beside = (x0 + (x1 - x0) * 0.2) as u32;
+        let through = card.get_pixel(beside, 270).0;
+        assert!(through[0] > through[1], "{through:?}");
+        assert_eq!(studio.figure_at(format, 0.5, 0.5), Some(1));
+        assert_eq!(studio.figure_at(format, beside as f32 / 960.0, 0.5), None);
+
+        // On a card of its own.
+        let mut studio = Studio::default();
+        studio.add_cutout(&ctx, &board.items[0]);
+        assert_eq!(studio.pictures().len(), 1);
+        assert_eq!(studio.citation, "Comic · p. 5");
+        assert_eq!(*render(&studio).get_pixel(480, 270), WHITE);
+        studio.remove_figure(1);
+        assert!(studio.pictures().is_empty() && studio.open);
+    }
+
+    #[test]
+    fn edges_keep_their_color_when_resized() {
+        let mut picture = RgbaImage::new(40, 40);
+        fill(&mut picture, [10, 10, 30, 30], WHITE);
+        let resized = resize(picture, 133, 133);
+        let edge: Vec<_> = resized.pixels().filter(|p| p.0[3] > 8).collect();
+        assert!(edge.len() > 60 * 60);
+        assert!(edge.iter().all(|p| p.0[0] >= 235), "a dark rim");
     }
 
     #[test]

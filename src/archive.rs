@@ -659,6 +659,23 @@ fn bookmark(tag: &quick_xml::events::BytesStart) -> Option<(usize, String)> {
     Some((value("Image")?.parse().ok()?, name))
 }
 
+/// Checksum and size of every page of a ZIP archive, without reading the pages.
+pub fn page_checksums(path: &Path) -> Option<Vec<(u32, u64)>> {
+    if !matches!(detect_format(path), Ok(ArchiveFormat::Zip)) {
+        return None;
+    }
+    let mut archive = ZipArchive::new(BufReader::new(File::open(path).ok()?)).ok()?;
+    let mut pages = Vec::new();
+    for i in 0..archive.len() {
+        let entry = archive.by_index_raw(i).ok()?;
+        let name = String::from_utf8_lossy(entry.name_raw());
+        if !entry.is_dir() && !is_ignored_path(&name) && is_supported_image(&name) {
+            pages.push((entry.crc32(), entry.size()));
+        }
+    }
+    (!pages.is_empty()).then_some(pages)
+}
+
 pub fn is_supported_archive(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())

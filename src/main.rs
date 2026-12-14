@@ -20,6 +20,7 @@ mod habits;
 mod history;
 mod hotkeys;
 mod http;
+mod identity;
 mod lettering;
 mod library;
 mod loader;

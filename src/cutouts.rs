@@ -23,6 +23,8 @@ pub struct Item {
     pub page: Option<usize>,
     pub prompts: Vec<Prompt>,
     pub cutout: Cutout,
+    /// The comic and the page it is from, for a card; empty for a pasted picture.
+    pub citation: String,
     texture: Option<egui::TextureHandle>,
     /// Shown on the composition canvas.
     pub on_canvas: bool,
@@ -33,7 +35,7 @@ pub struct Item {
 }
 
 impl Item {
-    fn texture(&mut self, ctx: &egui::Context) -> &egui::TextureHandle {
+    pub fn texture(&mut self, ctx: &egui::Context) -> &egui::TextureHandle {
         self.texture.get_or_insert_with(|| {
             let mut image = std::borrow::Cow::Borrowed(&self.cutout.image);
             // A pasted picture may be larger than the graphics card takes.
@@ -60,7 +62,7 @@ impl Item {
     }
 
     /// Where it is from, for the reader.
-    fn origin(&self) -> String {
+    pub fn origin(&self) -> String {
         match self.page {
             Some(page) => format!("page {}", page + 1),
             None => "pasted".into(),
@@ -97,6 +99,10 @@ pub struct Board {
     canvas: [u32; 2],
     background: Background,
     message: Option<String>,
+    /// Goes on a card.
+    for_card: Option<u64>,
+    /// Whether a card is open that it can go on.
+    card_open: bool,
 }
 
 impl Default for Board {
@@ -109,6 +115,8 @@ impl Default for Board {
             canvas: [1600, 1200],
             background: Background::Transparent,
             message: None,
+            for_card: None,
+            card_open: false,
         }
     }
 }
@@ -119,7 +127,14 @@ impl Board {
     }
 
     /// Adds a new cut-out, or replaces `replace` (refined with more clicks).
-    pub fn put(&mut self, page: usize, prompts: Vec<Prompt>, cutout: Cutout, replace: Option<u64>) {
+    pub fn put(
+        &mut self,
+        page: usize,
+        prompts: Vec<Prompt>,
+        cutout: Cutout,
+        replace: Option<u64>,
+        citation: String,
+    ) {
         let fit = self.fit_scale(&cutout.image);
         if let Some(item) = replace.and_then(|id| self.items.iter_mut().find(|i| i.id == id)) {
             item.prompts = prompts;
@@ -128,7 +143,7 @@ impl Board {
             item.scale = item.scale.min(fit);
             return;
         }
-        self.add(Some(page), prompts, cutout);
+        self.add(Some(page), prompts, cutout, citation);
         self.open = true;
     }
 
@@ -147,12 +162,19 @@ impl Board {
         let cutout = Cutout {
             image,
             rect: NormRect::FULL,
+            around: None,
         };
-        let id = self.add(None, Vec::new(), cutout);
+        let id = self.add(None, Vec::new(), cutout, String::new());
         self.message = Some(format!("#{id} pasted from the clipboard."));
     }
 
-    fn add(&mut self, page: Option<usize>, prompts: Vec<Prompt>, cutout: Cutout) -> u64 {
+    fn add(
+        &mut self,
+        page: Option<usize>,
+        prompts: Vec<Prompt>,
+        cutout: Cutout,
+        citation: String,
+    ) -> u64 {
         let offset = 40.0 * (self.items.len() % 8) as f32;
         let scale = self.fit_scale(&cutout.image);
         let item = Item {
@@ -160,6 +182,7 @@ impl Board {
             page,
             prompts,
             cutout,
+            citation,
             texture: None,
             on_canvas: true,
             pos: egui::pos2(60.0 + offset, 60.0 + offset),
@@ -233,11 +256,12 @@ impl Board {
         }
     }
 
-    /// The board in its own native window.
-    pub fn show_window(&mut self, ctx: &egui::Context) {
+    /// The board in its own native window. Returns an object that is to go on a card.
+    pub fn show_window(&mut self, ctx: &egui::Context, card_open: bool) -> Option<&Item> {
         if !self.open {
-            return;
+            return None;
         }
+        self.card_open = card_open;
         let title = format!("Paneltrail — cut-outs ({})", self.items.len());
         let size = [1100.0, 760.0];
         let closed = ctx.show_viewport_immediate(
@@ -252,6 +276,16 @@ impl Board {
         );
         if closed {
             self.open = false;
+        }
+        let id = self.for_card.take()?;
+        self.items.iter().find(|i| i.id == id)
+    }
+
+    fn card_hint(&self) -> &'static str {
+        if self.card_open {
+            "Add it to the open card"
+        } else {
+            "Make a 16:9 or 9:16 card with it, on a blurred picture of where it is from"
         }
     }
 
@@ -351,6 +385,7 @@ impl Board {
                 );
                 ui.separator();
                 let mut remove = None;
+                let card_hint = self.card_hint();
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for item in &mut self.items {
                         let selected = self.active == Some(item.id);
@@ -418,6 +453,13 @@ impl Board {
                                                     Err(e) => e,
                                                 },
                                             );
+                                        }
+                                        if ui
+                                            .small_button("Card")
+                                            .on_hover_text(card_hint)
+                                            .clicked()
+                                        {
+                                            self.for_card = Some(item.id);
                                         }
                                         if ui.small_button("x").on_hover_text("Remove").clicked() {
                                             remove = Some(item.id);
@@ -517,6 +559,7 @@ impl Board {
                 .show(&ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
                         ui.horizontal(|ui| {
+                            let card_hint = self.card_hint();
                             let item = &mut self.items[index];
                             ui.label(format!("#{}", item.id));
                             ui.add(
@@ -533,6 +576,8 @@ impl Board {
                             } else if ui.small_button("Back").clicked() {
                                 let item = self.items.remove(index);
                                 self.items.insert(0, item);
+                            } else if ui.small_button("Card").on_hover_text(card_hint).clicked() {
+                                self.for_card = Some(self.items[index].id);
                             } else if ui.small_button("Hide").clicked() {
                                 self.items[index].on_canvas = false;
                             } else if ui
@@ -678,8 +723,10 @@ mod tests {
             Cutout {
                 image,
                 rect: NormRect::FULL,
+                around: None,
             },
             None,
+            String::new(),
         );
         board.items[0].pos = egui::pos2(5.0, 6.0);
         board.items[0].scale = 2.0;
@@ -739,10 +786,11 @@ mod tests {
         let cut = |w| Cutout {
             image: RgbaImage::new(w, 5),
             rect: NormRect::FULL,
+            around: None,
         };
-        board.put(3, Vec::new(), cut(5), None);
+        board.put(3, Vec::new(), cut(5), None, String::new());
         let id = board.items[0].id;
-        board.put(3, Vec::new(), cut(9), Some(id));
+        board.put(3, Vec::new(), cut(9), Some(id), String::new());
         assert_eq!(board.items.len(), 1);
         assert_eq!(board.items[0].cutout.image.width(), 9);
         assert_eq!(board.last_on_page(3).map(|i| i.id), Some(id));

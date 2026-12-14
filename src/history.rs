@@ -1,5 +1,6 @@
 //! Remembers which comics were read and where reading stopped.
 
+use crate::identity::comic_id;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -9,7 +10,7 @@ const MOST_COMICS: usize = 200;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub path: PathBuf,
-    /// Recognises the comic after its file moves; see [`comic_id`].
+    /// Recognises the comic after its file is moved or renamed; see [`comic_id`].
     pub id: String,
     pub page: usize,
     pub total_pages: usize,
@@ -87,25 +88,6 @@ impl History {
             .find(|e| e.id == id)
             .map_or(0, |e| e.page)
     }
-}
-
-/// Identifies a comic by its file name and size, so moving it to another folder keeps its
-/// place and its translations.
-pub fn comic_id(path: &Path) -> String {
-    let name = path.file_name().unwrap_or(path.as_os_str());
-    let size = std::fs::metadata(path).map_or(0, |m| m.len());
-    id_of(&name.to_string_lossy(), size)
-}
-
-/// The same for a file whose name and size are known.
-pub fn id_of(name: &str, size: u64) -> String {
-    format!("{:016x}", fnv1a(format!("{name}|{size}").as_bytes()))
-}
-
-pub fn fnv1a(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &b| {
-        (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-    })
 }
 
 #[cfg(test)]

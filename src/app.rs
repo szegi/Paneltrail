@@ -9,6 +9,7 @@ use crate::geometry::NormRect;
 use crate::ghost;
 use crate::guided;
 use crate::hotkeys::{self, Action};
+use crate::identity;
 use crate::library::Library;
 use crate::loader::{Event, Opened, PageId};
 use crate::panels::DetectorKind;
@@ -316,6 +317,14 @@ impl CbzApp {
             model_list_rx,
         };
 
+        let read = &app.history.entries;
+        identity::start(
+            (read.iter().map(|e| &e.id))
+                .chain(app.reading.finished())
+                .cloned(),
+            read.iter().map(|e| e.path.clone()).collect(),
+        );
+
         if let Some(path) = initial_file {
             app.open_file(path);
         } else if let Some((path, page)) = resume_target {
@@ -329,6 +338,7 @@ impl CbzApp {
     }
 
     fn open_file(&mut self, path: PathBuf) {
+        identity::meet(&path);
         let page = self.history.page_of(&path);
         self.open_file_at(path, page);
     }
@@ -337,6 +347,7 @@ impl CbzApp {
         if self.current_file.is_some() {
             self.save_state();
         }
+        identity::meet(&path);
         self.library.close();
         self.generation = self.generation.wrapping_add(1);
         // What is on screen now stays at hand for going back.
@@ -1423,7 +1434,12 @@ impl CbzApp {
                         && let Some((_, page, prompts, replace, _)) = self.extract_pending.take()
                     {
                         match result {
-                            Ok(cutout) => self.cutouts.put(page, prompts, cutout, replace),
+                            Ok(cutout) => {
+                                let path = self.current_file.clone().unwrap_or_default();
+                                let title = self.comic_title.as_deref();
+                                let citation = cards::citation(title, &path, page);
+                                self.cutouts.put(page, prompts, cutout, replace, citation);
+                            }
                             Err(message) => self.extract_error = Some(message),
                         }
                     }
@@ -1758,6 +1774,7 @@ impl CbzApp {
             if self.current_file.as_ref() == Some(&path) {
                 self.library.close();
             } else {
+                identity::meet(&path);
                 let page = self.history.start_of(&path);
                 self.open_file_at(path, page);
             }
@@ -3022,7 +3039,10 @@ impl CbzApp {
                     self.shelf.point_at(&entry.path, entry.page);
                 }
                 if button.clicked() {
-                    open = Some((entry.path.clone(), entry.page));
+                    let renamed = (!entry.path.exists())
+                        .then(|| identity::renamed_to(&entry.path, &entry.id))
+                        .flatten();
+                    open = Some((renamed.unwrap_or_else(|| entry.path.clone()), entry.page));
                 }
             });
         }
@@ -4634,8 +4654,11 @@ impl eframe::App for CbzApp {
         self.handle_input(&ctx);
         self.request_analysis();
         self.save_place(&ctx);
-        self.cutouts.show_window(&ctx);
-        self.card_studio.show_window(&ctx, &mut self.settings.card);
+        if let Some(item) = self.cutouts.show_window(&ctx, self.card_studio.open) {
+            self.card_studio.add_cutout(&ctx, item);
+        }
+        self.card_studio
+            .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
 
         // The bird's-eye view has its own strip to slide along.
         let has_slider =
