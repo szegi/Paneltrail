@@ -198,7 +198,13 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 ## Download
 
-There is no ready-made download yet, so [build it from source](#building-from-source).
+For Windows 10 and 11 (64-bit):
+
+1. Download the `.zip` from the [latest release](https://github.com/szegi/Paneltrail/releases/latest).
+2. Extract all of it to a folder where you may write, because Paneltrail keeps its settings there.
+3. Run `paneltrail.exe`. It is not signed, so Windows may ask once whether you trust it.
+
+For other systems, [build it from source](#building-from-source).
 
 **Coming from Komaz?** Put `paneltrail.exe` in the same folder as `komaz.exe`. At its first start it copies your settings, reading history and stats, and it goes on using the `models` folder and the pins, covers and translations in `config`. The old program keeps working.
 
