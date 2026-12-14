@@ -896,8 +896,10 @@ impl Library {
                         }
                     });
                 let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
-                ui.add(size)
-                    .on_hover_text("Size of the covers (Ctrl + Scroll)");
+                ui.add(size).on_hover_text(format!(
+                    "Size of the covers ({} + Scroll)",
+                    crate::hotkeys::CTRL
+                ));
                 let sure = |c: &&Comic| !c.unsure || self.proven.contains(&c.id);
                 let all = self.comics.iter().filter(sure).count();
                 let copies: usize = self.comics.iter().map(|c| c.copies.len()).sum();

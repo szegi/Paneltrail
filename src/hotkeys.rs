@@ -210,6 +210,13 @@ pub const KEYBINDS: &[Keybind] = &[
     },
 ];
 
+/// What the key that egui calls `command` is named: on a Mac, Ctrl and a click is a right click.
+pub const CTRL: &str = if cfg!(target_os = "macos") {
+    "Cmd"
+} else {
+    "Ctrl"
+};
+
 /// Polls all triggered actions for the current frame, including RTL-aware arrow keys.
 pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
     let has_widget_focus = ctx.memory(|m| m.focused().is_some());
@@ -218,7 +225,7 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
         let mut actions = Vec::new();
 
         // Arrow keys flip direction in Manga RTL mode.
-        if !i.modifiers.ctrl {
+        if !i.modifiers.command {
             if i.key_pressed(egui::Key::ArrowRight) {
                 actions.push(if rtl_mode {
                     Action::PrevPage
@@ -243,7 +250,7 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
                 i.key_pressed(k)
             });
 
-            if i.modifiers.ctrl == kb.ctrl && pressed && !actions.contains(&kb.action) {
+            if i.modifiers.command == kb.ctrl && pressed && !actions.contains(&kb.action) {
                 actions.push(kb.action);
             }
         }
@@ -289,13 +296,13 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
         "Scroll".to_string(),
         "Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)",
     ));
-    rows.push(("Ctrl + Scroll".to_string(), "Zoom in / out"));
+    rows.push((format!("{CTRL} + Scroll"), "Zoom in / out"));
     let pan_key = if ctrl_pan {
-        "Ctrl + Mouse Drag"
+        format!("{CTRL} + Mouse Drag")
     } else {
-        "Mouse Drag"
+        "Mouse Drag".to_string()
     };
-    rows.push((pan_key.to_string(), "Pan"));
+    rows.push((pan_key, "Pan"));
     rows
 }
 
@@ -308,7 +315,7 @@ fn format_key(key: egui::Key, ctrl: bool) -> String {
         _ => key.name(),
     };
     if ctrl {
-        format!("Ctrl+{name}")
+        format!("{CTRL}+{name}")
     } else {
         name.to_string()
     }

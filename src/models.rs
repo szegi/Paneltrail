@@ -462,7 +462,7 @@ pub fn total_megabytes(packs: &[ModelPack]) -> u64 {
         .div_ceil(1_000_000)
 }
 
-/// `<exe dir>/models`, or `PANELTRAIL_MODELS_DIR` when set (to share models between builds).
+/// `models` in the folder for data, or `PANELTRAIL_MODELS_DIR` when set (to share models between builds).
 pub fn models_dir() -> PathBuf {
     // The second name is from before the program was renamed.
     let dir = ["PANELTRAIL_MODELS_DIR", "KOMAZ_MODELS_DIR"]
@@ -471,11 +471,7 @@ pub fn models_dir() -> PathBuf {
     if let Some(dir) = dir {
         return PathBuf::from(dir);
     }
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("models")
+    crate::state::data_dir().join("models")
 }
 
 fn hexadecimal(hash: Sha256) -> String {

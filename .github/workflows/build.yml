@@ -1,5 +1,5 @@
-# Tests every push and packs the Windows zip.
-# A tag such as v0.3.0 also puts that zip on a draft release.
+# Tests every push and packs the program for Windows, Linux and macOS.
+# A tag such as v0.3.0 also puts the packages on a draft release.
 name: Build
 
 on:
@@ -51,9 +51,85 @@ jobs:
           path: target/publish/*.zip
           if-no-files-found: error
 
+  linux:
+    # Not an older one: ONNX Runtime needs its C++ library.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ORT_CACHE_DIR: ${{ github.workspace }}/.ort
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install what is missing
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev libssl-dev xvfb imagemagick \
+            libgl1 libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-directories: .ort
+
+      - name: Test
+        run: .github/run.ps1 cargo test --release --locked
+
+      - name: Build
+        run: .github/run.ps1 cargo build --release --locked
+
+      - name: Pack
+        run: .github/run.ps1 bash packaging/pack.sh
+
+      - name: Start it
+        run: .github/run.ps1 xvfb-run -a -s '-screen 0 1400x1000x24' bash packaging/start-check.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Paneltrail-linux-x64
+          path: target/publish/*.tar.gz
+          if-no-files-found: error
+
+  macos:
+    # Apple silicon only: there is no ONNX Runtime to download for Intel Macs.
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      ORT_CACHE_DIR: ${{ github.workspace }}/.ort
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-directories: .ort
+
+      - name: Test
+        run: .github/run.ps1 cargo test --release --locked
+
+      - name: Build
+        run: .github/run.ps1 cargo build --release --locked
+
+      - name: Pack
+        run: .github/run.ps1 bash packaging/pack.sh
+
+      - name: Start it
+        run: .github/run.ps1 bash packaging/start-check.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Paneltrail-macos-arm64
+          path: target/publish/*.zip
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: windows
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,9 +141,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: Paneltrail-windows-x64
-      - name: Put the zip on a draft release
+          merge-multiple: true
+      - name: Put the packages on a draft release
         run: |
           gh release view "$TAG" > /dev/null 2>&1 ||
             gh release create "$TAG" --draft --verify-tag --title "Paneltrail ${TAG#v}" --notes-file packaging/release-notes.md
-          gh release upload "$TAG" ./*.zip --clobber
+          gh release upload "$TAG" ./Paneltrail-v*.zip ./Paneltrail-v*.tar.gz --clobber

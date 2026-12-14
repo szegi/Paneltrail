@@ -163,7 +163,7 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 ### Opening files and history
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
-- Open a file with the dialog, drag and drop, a path on the command line, or "Open with".
+- Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
 
@@ -204,13 +204,13 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 ## Download
 
-For Windows 10 and 11 (64-bit):
+Get the file for your system from the [latest release](https://github.com/szegi/Paneltrail/releases/latest):
 
-1. Download the `.zip` from the [latest release](https://github.com/szegi/Paneltrail/releases/latest).
-2. Extract all of it to a folder where you may write, because Paneltrail keeps its settings there.
-3. Run `paneltrail.exe`. It is not signed, so Windows may ask once whether you trust it.
+- **Windows 10 and 11 (64-bit)**, `windows-x64.zip`: extract all of it to a folder where you may write, because Paneltrail keeps its settings there, and run `paneltrail.exe`. It is not signed, so Windows may ask once whether you trust it.
+- **Linux (64-bit, about as new as Ubuntu 24.04)**, `linux-x64.tar.gz`: extract it and run `./paneltrail`. Settings stay in that folder, or go to `~/.local/share/paneltrail` if you may not write there.
+- **Macs with Apple silicon (macOS 14 or newer)**, `macos-arm64.zip`: move `Paneltrail.app` to your Applications. It is not signed by Apple, so macOS blocks it at first: choose "Open Anyway" in System Settings under Privacy & Security. Settings are kept in `~/Library/Application Support/Paneltrail`. Use `Cmd` where this page says `Ctrl`.
 
-For other systems, [build it from source](#building-from-source).
+Linux and macOS are new and have hardly been tried on real computers. Tilting a tablet for the depth effect and reading straight from the memory-mapped archive work on Windows only, and on a Mac a comic cannot be opened with "Open With" yet. For Intel Macs, [build it from source](#building-from-source) without ONNX Runtime.
 
 **Coming from Komaz?** Put `paneltrail.exe` in the same folder as `komaz.exe`. At its first start it copies your settings, reading history and stats, and it goes on using the `models` folder and the pins, covers and translations in `config`. The old program keeps working.
 
@@ -219,7 +219,7 @@ For other systems, [build it from source](#building-from-source).
 ### Prerequisites
 
 - [Rust](https://www.rust-lang.org/tools/install) (Edition 2024)
-- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows) and libclang. Point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx`.
+- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows, Xcode's command line tools on a Mac) and libclang. On Ubuntu: `sudo apt install build-essential cmake pkg-config libclang-dev libssl-dev`. On Windows: point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx`.
 
 ### Build & Run
 
@@ -277,7 +277,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
 - `src/downloads.rs` — The list of downloaded models in Settings: sizes, checking and deleting.
 - `src/models.sha256` — The SHA-256 checksums of all models.
-- `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the exe folder.
+- `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the program's folder.
 
 ### Translation setup
 

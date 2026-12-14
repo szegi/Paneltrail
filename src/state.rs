@@ -6,6 +6,7 @@ use crate::translate::TranslationSettings;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PanMode {
@@ -124,6 +125,47 @@ impl Default for AppSettings {
     }
 }
 
+/// The folder that holds `config` and `models`: the one of the program, so that it can be carried
+/// along. On a Mac an app cannot keep files in itself, and on Linux the program may lie where the
+/// user cannot write; then it is the folder the system has for this.
+pub fn data_dir() -> &'static Path {
+    static FOLDER: OnceLock<PathBuf> = OnceLock::new();
+    FOLDER.get_or_init(|| {
+        let beside = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| PathBuf::from("."));
+        if cfg!(windows) || (!is_in_app(&beside) && can_write(&beside)) {
+            return beside;
+        }
+        let variable = |name| std::env::var_os(name).map(PathBuf::from);
+        own_folder(variable("HOME"), variable("XDG_DATA_HOME")).unwrap_or(beside)
+    })
+}
+
+fn is_in_app(folder: &Path) -> bool {
+    folder.ends_with("Contents/MacOS")
+}
+
+fn can_write(folder: &Path) -> bool {
+    let trial = folder.join(format!(".paneltrail-{}", std::process::id()));
+    let written = fs::write(&trial, "").is_ok();
+    let _ = fs::remove_file(&trial);
+    written
+}
+
+fn own_folder(home: Option<PathBuf>, data: Option<PathBuf>) -> Option<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return Some(home?.join("Library/Application Support/Paneltrail"));
+    }
+    // A relative path is to be ignored.
+    let data = data.filter(|folder| folder.is_absolute());
+    Some(
+        data.or_else(|| Some(home?.join(".local/share")))?
+            .join("paneltrail"),
+    )
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppState {
@@ -134,13 +176,9 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Resolves `<exe_dir>/config/paneltrail_state.json` for portable storage.
+    /// `config/paneltrail_state.json` in the [`data_dir`].
     pub fn path() -> PathBuf {
-        let base_dir = std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
-            .unwrap_or_else(|| PathBuf::from("."));
-        base_dir.join("config").join("paneltrail_state.json")
+        data_dir().join("config").join("paneltrail_state.json")
     }
 
     /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
@@ -215,6 +253,30 @@ pub fn write_file(path: &Path, text: &str) {
     let draft = path.with_extension("tmp");
     if fs::write(&draft, text).is_ok() {
         let _ = fs::rename(&draft, path);
+    }
+}
+
+#[cfg(test)]
+mod data_dir_tests {
+    use super::*;
+
+    #[test]
+    fn apps_keep_their_files_outside() {
+        assert!(is_in_app(Path::new(
+            "/Applications/Paneltrail.app/Contents/MacOS"
+        )));
+        assert!(!is_in_app(Path::new("/home/me/Paneltrail")));
+        assert!(can_write(&std::env::temp_dir()));
+        assert!(!can_write(Path::new("/no/such/folder")));
+    }
+
+    #[test]
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn linux_has_a_folder_for_files_of_programs() {
+        let own = |data: &str| own_folder(Some("/home/me".into()), Some(data.into()));
+        assert_eq!(own("/data"), Some("/data/paneltrail".into()));
+        assert_eq!(own("data"), Some("/home/me/.local/share/paneltrail".into()));
+        assert_eq!(own_folder(None, None), None);
     }
 }
 

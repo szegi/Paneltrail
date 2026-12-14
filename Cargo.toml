@@ -46,6 +46,10 @@ llama-cpp-2 = { version = "0.1.161", optional = true }
 # The accelerometer of tablets, for the depth effect (eframe brings the same version along).
 windows = { version = "0.62", features = ["Devices_Sensors", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Memory", "Win32_System_Threading"] }
 
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+# The two kinds of windows on Linux.
+eframe = { version = "0.37", default-features = false, features = ["x11", "wayland"] }
+
 [features]
 default = ["onnx", "llama"]
 # Build without it (`--no-default-features`) for a heuristic-only detector and a smaller binary.

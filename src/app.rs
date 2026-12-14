@@ -8,7 +8,7 @@ use crate::fog;
 use crate::geometry::NormRect;
 use crate::ghost;
 use crate::guided;
-use crate::hotkeys::{self, Action};
+use crate::hotkeys::{self, Action, CTRL};
 use crate::identity;
 use crate::library::Library;
 use crate::loader::{Event, Opened, PageId};
@@ -908,10 +908,10 @@ impl CbzApp {
         }
         ui.add(percent_slider(&mut self.settings.cover_strength));
         ui.checkbox(&mut self.settings.cover_scratch, "Scratch to reveal")
-            .on_hover_text(
+            .on_hover_text(format!(
                 "Wipe the cover off with a pen, a finger or the mouse. A click still uncovers the \
-                 next panel. Ctrl + drag moves the page. Not in the guided view.",
-            );
+                 next panel. {CTRL} + drag moves the page. Not in the guided view."
+            ));
         let passed = self.progress.reached();
         if self.total_pages > 0
             && ui
@@ -1990,9 +1990,11 @@ impl CbzApp {
             let rect = ui.max_rect();
             ui.vertical_centered(|ui| {
                 ui.add_space((rect.height() * 0.42).max(20.0));
-                let msg = self.status_msg.as_deref().unwrap_or(
-                    "Drop a comic archive (.cbz, .cbr, .cb7) here or press Ctrl+O to open",
-                );
+                let msg = self.status_msg.clone().unwrap_or_else(|| {
+                    format!(
+                        "Drop a comic archive (.cbz, .cbr, .cb7) here or press {CTRL}+O to open"
+                    )
+                });
                 ui.label(
                     egui::RichText::new(msg)
                         .size(18.0)
@@ -2110,7 +2112,7 @@ impl CbzApp {
             ui.ctx().memory_mut(|m| m.surrender_focus(id));
         }
 
-        let ctrl_held = ui.input(|i| i.modifiers.ctrl);
+        let ctrl_held = ui.input(|i| i.modifiers.command);
         let can_pan = match self.settings.pan_mode {
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if self.xray_mode || self.card_mode => ctrl_held,
@@ -2399,8 +2401,6 @@ impl CbzApp {
         }
     }
 
-    /// Mouse wheel over the page: scrolls a zoomed-in page (or panel) up to its edge, then
-    /// turns to the next or previous one. `content` is where that page or panel is drawn.
     // ---- Bird's-eye view ---------------------------------------------------------------
 
     fn toggle_overview(&mut self) {
@@ -2576,6 +2576,8 @@ impl CbzApp {
         }
     }
 
+    /// Mouse wheel over the page: scrolls a zoomed-in page (or panel) up to its edge, then
+    /// turns to the next or previous one. `content` is where that page or panel is drawn.
     fn handle_wheel(&mut self, ui: &egui::Ui, rect: egui::Rect, content: egui::Rect) {
         if self.dialog_open() || !ui.rect_contains_pointer(rect) {
             return;
@@ -4042,12 +4044,12 @@ impl CbzApp {
             self.fetch_models(source, ui.ctx());
         }
         ui.label(
-            egui::RichText::new(
-                "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it (Ctrl+drag pans). Free and local: Ollama \
+            egui::RichText::new(format!(
+                "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
                  with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
                  takes new users, so Google results come through Gemini's Google Search tool. The card \
                  always has a link that opens the search in your browser. Keys are shared with Translation.",
-            )
+            ))
             .small()
             .weak(),
         );
@@ -4314,7 +4316,7 @@ impl CbzApp {
                             ui.radio_value(
                                 &mut self.settings.pan_mode,
                                 PanMode::CtrlDrag,
-                                "Ctrl + Mouse Drag",
+                                format!("{CTRL} + Mouse Drag"),
                             );
                             ui.radio_value(
                                 &mut self.settings.pan_mode,
@@ -5325,7 +5327,7 @@ self.pins.close();
 
                     if ui
                         .button("-")
-                        .on_hover_text("Zoom out (Ctrl + Scroll)")
+                        .on_hover_text(format!("Zoom out ({CTRL} + Scroll)"))
                         .clicked()
                     {
                         self.apply_zoom(0.8);
@@ -5343,7 +5345,7 @@ self.pins.close();
                     }
                     if ui
                         .button("+")
-                        .on_hover_text("Zoom in (Ctrl + Scroll)")
+                        .on_hover_text(format!("Zoom in ({CTRL} + Scroll)"))
                         .clicked()
                     {
                         self.apply_zoom(1.25);

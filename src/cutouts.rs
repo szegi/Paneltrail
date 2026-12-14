@@ -320,7 +320,10 @@ impl Board {
                 }
                 if ui
                     .button("Paste")
-                    .on_hover_text("Adds a picture from the clipboard (Ctrl+V)")
+                    .on_hover_text(format!(
+                        "Adds a picture from the clipboard ({}+V)",
+                        crate::hotkeys::CTRL
+                    ))
                     .clicked()
                 {
                     // Stays only if nothing arrives.
@@ -375,11 +378,12 @@ impl Board {
             .show(ui, |ui| {
                 ui.label(egui::RichText::new("Objects").strong());
                 ui.label(
-                    egui::RichText::new(
+                    egui::RichText::new(format!(
                         "In the reader press E, then click an object. Shift+click adds to the last \
-                         object, right-click removes a part of it. Ctrl+V pastes a picture, Delete \
+                         object, right-click removes a part of it. {}+V pastes a picture, Delete \
                          removes the selected one.",
-                    )
+                        crate::hotkeys::CTRL,
+                    ))
                     .small()
                     .weak(),
                 );

@@ -1,7 +1,11 @@
-Paneltrail is a fast comic reader for Windows with guided reading, translation and a library. It is based on [Komaz](https://github.com/foxdie987/komaz) by foxdie987 and is an independent project. This is the first release under the new name.
+Paneltrail is a fast comic reader for Windows, Linux and macOS with guided reading, translation and a library. It is based on [Komaz](https://github.com/foxdie987/komaz) by foxdie987 and is an independent project. This is the first release under the new name.
 
 ### Download
-For Windows 10 and 11 (64-bit): download the `.zip` below, extract all of it to a folder where you may write, and run `paneltrail.exe`. It is not signed, so Windows may warn at the first start.
+- **Windows 10 and 11 (64-bit)**: download `windows-x64.zip`, extract all of it to a folder where you may write, and run `paneltrail.exe`. It is not signed, so Windows may warn at the first start.
+- **Linux (64-bit, about as new as Ubuntu 24.04)**: extract `linux-x64.tar.gz` and run `./paneltrail`.
+- **Macs with Apple silicon (macOS 14 or newer)**: move `Paneltrail.app` from `macos-arm64.zip` to your Applications. At the first start macOS blocks it, because it is not signed by Apple: choose "Open Anyway" in System Settings under Privacy & Security.
+
+The Linux and macOS versions are new and have hardly been tried on real computers, so reports are welcome.
 
 **Coming from Komaz?** Extract the files into the folder of `komaz.exe`. Your settings and reading stats are copied at the first start, and the old files stay as they are.
 
