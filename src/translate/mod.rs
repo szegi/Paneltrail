@@ -383,6 +383,9 @@ pub struct TranslatedBubble {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PageTranslation {
     pub bubbles: Vec<TranslatedBubble>,
+    /// The page was already in the language to translate into, and was left as it is.
+    #[serde(default)]
+    pub untouched: bool,
 }
 
 /// Reads and translates every balloon on a page. Blocking; run it off the UI thread.
@@ -410,9 +413,22 @@ pub fn translate_page(
         .filter(|b| is_speech(&b.original))
         .collect();
     if one_shot || read.is_empty() {
-        return Ok(PageTranslation { bubbles: read });
+        return Ok(PageTranslation {
+            bubbles: read,
+            untouched: false,
+        });
     }
     let originals: Vec<String> = read.iter().map(|b| b.original.clone()).collect();
+    if settings.engine.is_offline() || settings.engine.is_free_web() {
+        // A page already in the language to translate into is left as it is.
+        let source = offline::source_language(settings, &originals).ok();
+        if source.is_some() && source.as_deref() == iso_code(&settings.target_language) {
+            return Ok(PageTranslation {
+                bubbles: Vec::new(),
+                untouched: true,
+            });
+        }
+    }
     let translated = providers::translate_texts(&originals, settings, turn)?;
     if translated.len() != originals.len() {
         return Err(format!(
@@ -428,6 +444,7 @@ pub fn translate_page(
             .zip(translated)
             .map(|(b, translation)| TranslatedBubble { translation, ..b })
             .collect(),
+        untouched: false,
     })
 }
 

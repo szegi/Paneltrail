@@ -1,5 +1,5 @@
 # Makes an MSIX package for the Microsoft Store from a folder that pack.ps1 made, such as
-# target/publish/Paneltrail-Store-v0.3.0-windows-x64.
+# target/publish/Paneltrail-Store-v0.4.0-windows-x64.
 #
 # Without the identity from Partner Center (Product identity) it uses stand-ins: such a package
 # is only for trying out. -TestSign signs it with a certificate made on the spot and puts the
