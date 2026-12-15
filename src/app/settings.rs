@@ -1,7 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The settings window and its tabs.
 
-use super::{CbzApp, StopTarget, model_picker, room_beside};
+use super::settings_models::model_picker;
+use super::{CbzApp, StopTarget, room_beside};
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::hotkeys::{self, Action, CTRL};

@@ -19,6 +19,7 @@ use crate::pop;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use crate::translate::{ModelSource, PageTranslation};
+use settings_models::{DownloadState, ModelList, ModelListReply};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -66,19 +67,6 @@ enum StopTarget {
     /// The panel that fills this area.
     At(NormRect),
     Panel(usize),
-}
-
-enum ModelList {
-    Loading,
-    Ready(Vec<String>),
-    Failed(String),
-}
-
-type ModelListReply = (ModelSource, Result<Vec<String>, String>);
-
-enum DownloadState {
-    Running { received: u64, total: u64 },
-    Failed(String),
 }
 
 /// How close the middle mouse button brings a page.
@@ -980,71 +968,6 @@ fn fitted_galley(
         }
     }
     layout(low)
-}
-
-/// A model name field with a pick list (fetched from the provider when available) and a
-/// refresh button. Returns true when the user asks to fetch the provider's list.
-fn model_picker(
-    ui: &mut egui::Ui,
-    id: &str,
-    model: &mut String,
-    suggested: &[&str],
-    fetched: Option<&ModelList>,
-) -> bool {
-    let mut fetch = false;
-    ui.vertical(|ui| {
-        ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(model).desired_width(220.0));
-            ui.menu_button("...", |ui| {
-                egui::ScrollArea::vertical()
-                    .id_salt(id)
-                    .max_height(320.0)
-                    .show(ui, |ui| {
-                        let names: Vec<&str> = match fetched {
-                            Some(ModelList::Ready(names)) => {
-                                names.iter().map(String::as_str).collect()
-                            }
-                            _ => suggested.to_vec(),
-                        };
-                        for name in names {
-                            if ui.selectable_label(model == name, name).clicked() {
-                                *model = name.to_string();
-                                ui.close();
-                            }
-                        }
-                    });
-            })
-            .response
-            .on_hover_text("Pick a model");
-            fetch = ui
-                .small_button("Refresh")
-                .on_hover_text("Ask the provider which models are available")
-                .clicked();
-        });
-        match fetched {
-            Some(ModelList::Loading) => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(egui::RichText::new("Fetching models...").small());
-                });
-            }
-            Some(ModelList::Ready(names)) => {
-                ui.label(
-                    egui::RichText::new(format!("{} models available", names.len()))
-                        .small()
-                        .weak(),
-                );
-            }
-            Some(ModelList::Failed(message)) => {
-                ui.colored_label(
-                    egui::Color32::LIGHT_RED,
-                    egui::RichText::new(message).small(),
-                );
-            }
-            None => {}
-        }
-    });
-    fetch
 }
 
 #[cfg(test)]
