@@ -824,7 +824,9 @@ mod tests {
                 events,
                 ..Default::default()
             };
-            let _ = ctx.run_ui(input, |ui| board.take_keys(ui.ctx()));
+            let mut output = ctx.run_ui(input, |ui| board.take_keys(ui.ctx()));
+            // Nothing paints here, which egui checks in debug builds.
+            output.textures_delta.clear();
         };
         let delete = || egui::Event::Key {
             key: egui::Key::Delete,

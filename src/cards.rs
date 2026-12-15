@@ -1422,9 +1422,11 @@ mod tests {
     fn the_citation_is_drawn_with_the_fonts_of_the_app() {
         let ctx = egui::Context::default();
         let mut drawn = None;
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             drawn = draw_line(ui.ctx(), "Zażółć #3 · p. 12", 30.0, 1000.0);
         });
+        // Nothing paints here, which egui checks in debug builds.
+        output.textures_delta.clear();
         let line = drawn.expect("text");
         assert!(line.width > 150 && line.height >= 30);
         assert!(line.cover.iter().filter(|c| **c > 200).count() > 300);

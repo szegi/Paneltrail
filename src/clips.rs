@@ -1149,11 +1149,13 @@ mod video {
 
     pub struct File {
         ffmpeg: Child,
+        /// What ffmpeg says went wrong, read as it comes so that its pipe never fills up.
+        errors: Option<std::thread::JoinHandle<String>>,
     }
 
     impl File {
         pub fn create(path: &Path, w: u32, h: u32, per_second: u32) -> Result<Self, String> {
-            let ffmpeg = Command::new("ffmpeg")
+            let mut ffmpeg = Command::new("ffmpeg")
                 .args([
                     "-y",
                     "-loglevel",
@@ -1176,10 +1178,21 @@ mod video {
                 .arg(path)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
+                .stderr(Stdio::piped())
                 .spawn()
                 .map_err(|_| "videos need ffmpeg. Install it, or save a GIF".to_owned())?;
-            Ok(Self { ffmpeg })
+            let mut stderr = ffmpeg.stderr.take();
+            let errors = std::thread::spawn(move || {
+                let mut text = String::new();
+                if let Some(stderr) = &mut stderr {
+                    let _ = std::io::Read::read_to_string(stderr, &mut text);
+                }
+                text
+            });
+            Ok(Self {
+                ffmpeg,
+                errors: Some(errors),
+            })
         }
 
         pub fn add(&mut self, frame: &RgbaImage) -> Result<(), String> {
@@ -1191,9 +1204,15 @@ mod video {
 
         pub fn finish(mut self) -> Result<(), String> {
             drop(self.ffmpeg.stdin.take());
-            match self.ffmpeg.wait() {
+            let status = self.ffmpeg.wait();
+            let errors = self.errors.take().and_then(|e| e.join().ok());
+            let errors = errors.unwrap_or_default();
+            match status {
                 Ok(status) if status.success() => Ok(()),
-                Ok(status) => Err(format!("ffmpeg ended with {status}")),
+                Ok(status) => match errors.lines().map(str::trim).rfind(|l| !l.is_empty()) {
+                    Some(said) => Err(format!("ffmpeg ended with {status}: {said}")),
+                    None => Err(format!("ffmpeg ended with {status}")),
+                },
                 Err(e) => Err(e.to_string()),
             }
         }
