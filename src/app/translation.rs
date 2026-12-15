@@ -1,7 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Translating pages: asking for translations ahead of the reader, and lettering them over the page.
 
-use super::{CbzApp, paint_balloon};
+use super::CbzApp;
+use super::balloon_text::paint_balloon;
 use crate::geometry::NormRect;
 use crate::translate;
 
