@@ -5,6 +5,7 @@
 //! Paneltrail comes with no repository. Many sources lead to sites that publish comics without
 //! the permission of those who made them, so which ones to add is left to the user.
 
+mod covers;
 pub mod fetch;
 mod host;
 pub mod repo;
@@ -20,6 +21,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use types::{Chapter, Listing, Manga, MangaPageResult};
 
 type Settings = BTreeMap<String, serde_json::Value>;
+
+/// Sources asked at the same time by the search of all sources.
+const GLOBAL_AT_ONCE: usize = 4;
+/// Titles shown for each source there.
+const GLOBAL_SHOWN: usize = 8;
 
 /// What is kept between runs, in `config/paneltrail_online.json`.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -129,6 +135,14 @@ enum Done {
     },
     Details(String, Box<Result<Manga, String>>),
     Progress(String),
+    /// What one source found in the search of all sources.
+    FoundIn {
+        turn: u64,
+        id: String,
+        result: Result<MangaPageResult, String>,
+    },
+    /// The search of all sources is over.
+    SearchedAll(u64),
     Saved {
         result: Result<PathBuf, String>,
         open: bool,
@@ -254,6 +268,7 @@ fn with_source<T>(
 enum Tab {
     #[default]
     Browse,
+    SearchAll,
     Sources,
     Repositories,
 }
@@ -271,6 +286,8 @@ pub struct Online {
     pub open: bool,
     config: OnlineConfig,
     worker: Option<(Sender<Job>, Receiver<Done>)>,
+    /// Saves chapters, so that browsing goes on meanwhile.
+    saver: Option<(Sender<Job>, Receiver<Done>)>,
     tab: Tab,
     repo_input: String,
     repos: Vec<(String, Result<Repo, String>)>,
@@ -291,6 +308,13 @@ pub struct Online {
     details_loading: bool,
     busy: Option<String>,
     note: Option<String>,
+    covers: covers::Covers,
+    global_query: String,
+    global_turn: u64,
+    /// What each source found, in the order of the sources; none while it looks.
+    global: Vec<(String, Option<Result<MangaPageResult, String>>)>,
+    global_answers: Option<Receiver<Done>>,
+    global_running: bool,
 }
 
 impl Default for Online {
@@ -299,6 +323,7 @@ impl Default for Online {
             open: false,
             config: OnlineConfig::load(),
             worker: None,
+            saver: None,
             tab: Tab::default(),
             repo_input: String::new(),
             repos: Vec::new(),
@@ -318,6 +343,12 @@ impl Default for Online {
             details_loading: false,
             busy: None,
             note: None,
+            covers: covers::Covers::default(),
+            global_query: String::new(),
+            global_turn: 0,
+            global: Vec::new(),
+            global_answers: None,
+            global_running: false,
         }
     }
 }
@@ -406,24 +437,101 @@ impl Online {
         self.busy = Some(format!("Saving {} chapter(s)…", chapters.len()));
         self.note = None;
         let folder = self.config.folder();
-        self.send(
-            ctx,
-            Job::Save {
-                source,
-                settings,
-                manga,
-                chapters,
-                folder,
-                open,
-            },
-        );
+        let (jobs, _) = self.saver.get_or_insert_with(|| spawn_worker(ctx.clone()));
+        let _ = jobs.send(Job::Save {
+            source,
+            settings,
+            manga,
+            chapters,
+            folder,
+            open,
+        });
+    }
+
+    /// Asks every installed source at once, a few at a time, each on a thread of its own.
+    fn search_all(&mut self, ctx: &egui::Context) {
+        let query = self.global_query.trim().to_string();
+        if query.is_empty() || self.installed.is_empty() {
+            return;
+        }
+        self.global_turn += 1;
+        let turn = self.global_turn;
+        let sources: Vec<(Installed, Settings)> = self
+            .installed
+            .iter()
+            .map(|s| (s.clone(), self.settings_of(s)))
+            .collect();
+        self.global = sources
+            .iter()
+            .map(|(s, _)| (s.info.id.clone(), None))
+            .collect();
+        self.global_running = true;
+        let (sender, answers) = channel();
+        self.global_answers = Some(answers);
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            use std::sync::atomic::{AtomicUsize, Ordering};
+            let next = AtomicUsize::new(0);
+            std::thread::scope(|scope| {
+                for _ in 0..GLOBAL_AT_ONCE.min(sources.len()) {
+                    let (next, sources, sender, ctx, query) =
+                        (&next, &sources, sender.clone(), &ctx, &query);
+                    scope.spawn(move || {
+                        while let Some((source, settings)) =
+                            sources.get(next.fetch_add(1, Ordering::Relaxed))
+                        {
+                            let result = Source::load(&source.folder, settings)
+                                .and_then(|mut s| s.search(query, 1));
+                            let _ = sender.send(Done::FoundIn {
+                                turn,
+                                id: source.info.id.clone(),
+                                result,
+                            });
+                            ctx.request_repaint();
+                        }
+                    });
+                }
+            });
+            let _ = sender.send(Done::SearchedAll(turn));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Shows a title found by the search of all sources in its own source.
+    fn open_found(&mut self, ctx: &egui::Context, id: String, manga: Manga) {
+        let entries = self
+            .global
+            .iter()
+            .find(|(source, _)| *source == id)
+            .and_then(|(_, r)| r.as_ref()?.as_ref().ok())
+            .map(|found| (found.entries.clone(), found.has_next_page));
+        self.tab = Tab::Browse;
+        self.current = Some(id);
+        self.listings.clear();
+        self.listing = None;
+        self.query = self.global_query.trim().to_string();
+        self.turn += 1;
+        self.finding = false;
+        self.page = 1;
+        let (results, has_next) = entries.unwrap_or_default();
+        self.results = results;
+        self.has_next = has_next;
+        self.note = None;
+        if let Some(source) = self.current_source() {
+            let settings = self.settings_of(&source);
+            self.send(ctx, Job::Listings { source, settings });
+        }
+        self.pick(ctx, manga);
     }
 
     fn take_answers(&mut self, outcome: &mut Outcome) {
-        let Some((_, done)) = &self.worker else {
-            return;
-        };
-        let answers: Vec<Done> = done.try_iter().collect();
+        let mut answers: Vec<Done> = Vec::new();
+        for (_, done) in [&self.worker, &self.saver].into_iter().flatten() {
+            answers.extend(done.try_iter());
+        }
+        if let Some(done) = &self.global_answers {
+            answers.extend(done.try_iter());
+        }
         for answer in answers {
             match answer {
                 Done::Repos(repos) => {
@@ -473,6 +581,18 @@ impl Online {
                     }
                 }
                 Done::Progress(text) => self.busy = Some(text),
+                Done::FoundIn { turn, id, result } => {
+                    if turn == self.global_turn
+                        && let Some(slot) = self.global.iter_mut().find(|(s, _)| *s == id)
+                    {
+                        slot.1 = Some(result);
+                    }
+                }
+                Done::SearchedAll(turn) => {
+                    if turn == self.global_turn {
+                        self.global_running = false;
+                    }
+                }
                 Done::Saved { result, open, left } => {
                     if left == 0 {
                         self.busy = None;
@@ -498,6 +618,7 @@ impl Online {
     pub fn show_window(&mut self, ctx: &egui::Context) -> Outcome {
         let mut outcome = Outcome::default();
         self.take_answers(&mut outcome);
+        self.covers.take_answers(ctx);
         if !self.open {
             return outcome;
         }
@@ -510,6 +631,7 @@ impl Online {
                 ui.horizontal(|ui| {
                     for (tab, name) in [
                         (Tab::Browse, "Browse"),
+                        (Tab::SearchAll, "Search all"),
                         (Tab::Sources, "Sources"),
                         (Tab::Repositories, "Repositories"),
                     ] {
@@ -530,6 +652,7 @@ impl Online {
                 ui.separator();
                 match self.tab {
                     Tab::Browse => self.draw_browse(ui, ctx),
+                    Tab::SearchAll => self.draw_search_all(ui, ctx),
                     Tab::Sources => self.draw_sources(ui, ctx),
                     Tab::Repositories => self.draw_repos(ui, ctx),
                 }
@@ -786,9 +909,25 @@ impl Online {
                 egui::ScrollArea::vertical()
                     .id_salt("online_results_list")
                     .show(ui, |ui| {
+                        let headers = self
+                            .current_source()
+                            .map(|s| source::plain_request(&s.info, "").headers);
                         for manga in &self.results {
                             let on = self.picked.as_ref().is_some_and(|p| p.key == manga.key);
-                            if ui.selectable_label(on, &manga.title).clicked() {
+                            let clicked = ui
+                                .horizontal(|ui| {
+                                    let cover = self.covers.show(
+                                        ui,
+                                        ctx,
+                                        manga.cover.as_deref(),
+                                        headers.as_deref().unwrap_or_default(),
+                                        egui::vec2(36.0, 52.0),
+                                    );
+                                    let label = ui.selectable_label(on, &manga.title);
+                                    cover.clicked() || label.clicked()
+                                })
+                                .inner;
+                            if clicked {
                                 pick = Some(manga.clone());
                             }
                         }
@@ -802,14 +941,29 @@ impl Online {
                     });
             });
         egui::CentralPanel::default().show(ui, |ui| {
-            let Some(manga) = &self.picked else {
+            let Some(manga) = self.picked.clone() else {
                 ui.label(egui::RichText::new("Pick a title to see its chapters.").weak());
                 return;
             };
-            ui.heading(&manga.title);
-            if let Some(authors) = &manga.authors {
-                ui.label(authors.join(", "));
-            }
+            ui.horizontal(|ui| {
+                let headers = self
+                    .current_source()
+                    .map(|s| source::plain_request(&s.info, "").headers)
+                    .unwrap_or_default();
+                self.covers.show(
+                    ui,
+                    ctx,
+                    manga.cover.as_deref(),
+                    &headers,
+                    egui::vec2(90.0, 130.0),
+                );
+                ui.vertical(|ui| {
+                    ui.heading(&manga.title);
+                    if let Some(authors) = &manga.authors {
+                        ui.label(authors.join(", "));
+                    }
+                });
+            });
             if self.details_loading {
                 ui.spinner();
                 return;
@@ -878,6 +1032,102 @@ impl Online {
         }
         if let Some((chapters, open)) = save {
             self.save(ctx, chapters, open);
+        }
+    }
+
+    fn draw_search_all(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if self.installed.is_empty() {
+            ui.label("Install a source first, from the Sources tab.");
+            return;
+        }
+        let mut go = false;
+        ui.horizontal(|ui| {
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut self.global_query)
+                    .hint_text("A title, in every installed source")
+                    .desired_width(320.0),
+            );
+            go |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            go |= ui.button("Search all").clicked();
+            if self.global_running {
+                ui.spinner();
+                let done = self.global.iter().filter(|(_, r)| r.is_some()).count();
+                ui.label(format!("{done} of {} sources", self.global.len()));
+            }
+        });
+        if go {
+            self.search_all(ctx);
+        }
+        ui.separator();
+        let mut open = None;
+        egui::ScrollArea::vertical()
+            .id_salt("online_search_all")
+            .show(ui, |ui| {
+                // Sources that found something first, then the rest.
+                let mut order: Vec<usize> = (0..self.global.len()).collect();
+                order.sort_by_key(|&i| match &self.global[i].1 {
+                    Some(Ok(found)) if !found.entries.is_empty() => 0,
+                    None => 1,
+                    _ => 2,
+                });
+                for index in order {
+                    let (id, result) = &self.global[index];
+                    let Some(source) = self.installed.iter().find(|s| &s.info.id == id) else {
+                        continue;
+                    };
+                    let headers = source::plain_request(&source.info, "").headers;
+                    let languages = source.info.languages.iter().take(3).cloned();
+                    let languages: Vec<String> = languages.collect();
+                    ui.horizontal(|ui| {
+                        ui.strong(&source.info.name);
+                        ui.label(egui::RichText::new(languages.join(", ")).weak());
+                        match result {
+                            None => {
+                                ui.spinner();
+                            }
+                            Some(Ok(found)) => {
+                                let more = if found.has_next_page { "+" } else { "" };
+                                ui.label(format!("{}{more} found", found.entries.len()));
+                            }
+                            Some(Err(e)) => {
+                                ui.label(egui::RichText::new(e).weak());
+                            }
+                        }
+                    });
+                    if let Some(Ok(found)) = result {
+                        ui.horizontal_wrapped(|ui| {
+                            for manga in found.entries.iter().take(GLOBAL_SHOWN) {
+                                let clicked = ui
+                                    .vertical(|ui| {
+                                        ui.set_width(84.0);
+                                        let cover = self.covers.show(
+                                            ui,
+                                            ctx,
+                                            manga.cover.as_deref(),
+                                            &headers,
+                                            egui::vec2(84.0, 120.0),
+                                        );
+                                        let title = ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(&manga.title).small(),
+                                            )
+                                            .truncate()
+                                            .sense(egui::Sense::click()),
+                                        );
+                                        cover.clicked() || title.clicked()
+                                    })
+                                    .inner;
+                                if clicked {
+                                    open = Some((id.clone(), manga.clone()));
+                                }
+                            }
+                        });
+                    }
+                    ui.add_space(8.0);
+                }
+            });
+        if let Some((id, manga)) = open {
+            self.open_found(ctx, id, manga);
         }
     }
 

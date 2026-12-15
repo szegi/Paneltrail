@@ -148,7 +148,7 @@ pub struct ImageRequest {
     pub headers: Vec<(String, String)>,
 }
 
-fn plain_request(info: &SourceInfo, url: &str) -> ImageRequest {
+pub fn plain_request(info: &SourceInfo, url: &str) -> ImageRequest {
     let mut headers = vec![(
         "User-Agent".to_string(),
         host::libs::DEFAULT_USER_AGENT.to_string(),
@@ -428,6 +428,17 @@ impl Source {
             });
         env.store.remove(request_rid);
         let mut request = request.unwrap_or_else(plain);
+        if let Some(base) = self.file.info.base_url()
+            && !request
+                .headers
+                .iter()
+                .any(|(k, _)| k.eq_ignore_ascii_case("referer"))
+        {
+            request.headers.push((
+                "Referer".to_string(),
+                format!("{}/", base.trim_end_matches('/')),
+            ));
+        }
         if !request
             .headers
             .iter()

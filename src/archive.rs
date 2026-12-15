@@ -21,6 +21,8 @@ pub struct ComicInfo {
     pub title: Option<String>,
     /// Chapters and other marked pages: the page, counted from 0, and what it is called.
     pub bookmarks: Vec<(usize, String)>,
+    /// Marked as a manga read from right to left (`<Manga>YesAndRightToLeft</Manga>`).
+    pub right_to_left: bool,
 }
 
 impl ComicInfo {
@@ -713,6 +715,7 @@ fn parse_comic_info(bytes: &[u8]) -> Option<ComicInfo> {
                             "Series" => info.series = Some(value.to_string()),
                             "Number" => info.number = Some(value.to_string()),
                             "Title" => info.title = Some(value.to_string()),
+                            "Manga" => info.right_to_left = value == "YesAndRightToLeft",
                             _ => {}
                         }
                     }
@@ -730,6 +733,7 @@ fn parse_comic_info(bytes: &[u8]) -> Option<ComicInfo> {
     if info.series.is_some()
         || info.number.is_some()
         || info.title.is_some()
+        || info.right_to_left
         || !info.bookmarks.is_empty()
     {
         Some(info)

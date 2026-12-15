@@ -1471,14 +1471,14 @@ impl Library {
                     if ui.button("Close").on_hover_text("Esc").clicked() {
                         outcome.close = true;
                     }
-                    if cfg!(feature = "online")
-                        && ui
-                            .button("Online...")
-                            .on_hover_text(
-                                "Find manga through Aidoku sources from repositories you add, \
+                    #[cfg(feature = "online")]
+                    if ui
+                        .button("Online...")
+                        .on_hover_text(
+                            "Find manga through Aidoku sources from repositories you add, \
                                  and save chapters here to read",
-                            )
-                            .clicked()
+                        )
+                        .clicked()
                     {
                         outcome.online = true;
                     }

@@ -6,7 +6,12 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Pictures fetched at the same time.
-const AT_ONCE: usize = 4;
+const AT_ONCE: usize = 2;
+/// The pause each fetching thread makes between two pictures, so that sites do not answer
+/// "too many requests".
+const PACE: std::time::Duration = std::time::Duration::from_millis(350);
+/// The longest wait a site may ask for before a picture is tried again.
+const LONGEST_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// A picture, once it was fetched or failed.
 type Fetched = Option<Result<Vec<u8>, String>>;
@@ -79,6 +84,7 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(usize, usize)) -> Result<Vec<V
                     };
                     let failed = result.is_err();
                     results.lock().unwrap()[index] = Some(result);
+                    std::thread::sleep(PACE);
                     done.fetch_add(1, Ordering::Relaxed);
                     let _ = sender.send(());
                     if failed {
@@ -109,10 +115,12 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(usize, usize)) -> Result<Vec<V
 
 fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, String> {
     let mut last_error = String::new();
-    // Picture servers drop a request now and then.
-    for attempt in 0..3 {
+    let mut wait = std::time::Duration::ZERO;
+    // Picture servers drop a request now and then, or ask to slow down.
+    for attempt in 0..5u32 {
         if attempt > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(800 * attempt));
+            let backoff = std::time::Duration::from_millis(1000 * u64::from(attempt));
+            std::thread::sleep(wait.max(backoff).min(LONGEST_WAIT));
         }
         let mut call = super::host::agent().get(&request.url);
         for (name, value) in &request.headers {
@@ -131,11 +139,30 @@ fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, String> {
                 }
                 return Ok(bytes);
             }
-            Ok(response) => last_error = format!("The site answered {}", response.status()),
+            Ok(response) => {
+                let status = response.status();
+                last_error = format!("The site answered {status}");
+                let busy = status.as_u16() == 429 || status.as_u16() == 503;
+                if !busy && status.is_client_error() {
+                    // Missing or forbidden: asking again does not help.
+                    return Err(last_error);
+                }
+                wait = retry_after(response.headers()).unwrap_or_default();
+            }
             Err(e) => last_error = e.to_string(),
         }
     }
     Err(last_error)
+}
+
+/// How long a site asked to wait, if it said so in seconds.
+fn retry_after(headers: &ureq::http::HeaderMap) -> Option<std::time::Duration> {
+    let value = headers.get("retry-after")?.to_str().ok()?;
+    value
+        .trim()
+        .parse::<u64>()
+        .ok()
+        .map(std::time::Duration::from_secs)
 }
 
 fn from_zip(
@@ -304,6 +331,17 @@ fn write_cbz(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_how_long_to_wait() {
+        let mut headers = ureq::http::HeaderMap::new();
+        assert_eq!(retry_after(&headers), None);
+        headers.insert("Retry-After", "7".parse().unwrap());
+        assert_eq!(
+            retry_after(&headers),
+            Some(std::time::Duration::from_secs(7))
+        );
+    }
 
     #[test]
     fn names_fit_every_system() {

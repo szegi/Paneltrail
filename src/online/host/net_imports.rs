@@ -66,6 +66,9 @@ pub fn init(mut env: FunctionEnvMut<WasmEnv>, method: u8) -> FFIResult {
         .store(StoreItem::Request(Box::new(request)))
 }
 fn common_send(env: &mut FunctionEnvMut<WasmEnv>, rid: Rid) -> FFIResult {
+    if let Some(limit) = env.data_mut().rate_limit.as_mut() {
+        limit.wait_for_turn();
+    }
     let Some(request) = env
         .data_mut()
         .store
@@ -358,6 +361,16 @@ pub fn html(mut env: FunctionEnvMut<WasmEnv>, rid: Rid) -> FFIResult {
         .store(StoreItem::HtmlDocument(document))
 }
 
-pub fn set_rate_limit(_env: FunctionEnvMut<WasmEnv>, _permits: i32, _period: i32, _unit: i32) {
-    // leaving this function unimplemented for now
+pub fn set_rate_limit(mut env: FunctionEnvMut<WasmEnv>, permits: i32, period: i32, unit: i32) {
+    let seconds = match unit {
+        1 => 60,
+        2 => 3600,
+        _ => 1,
+    };
+    let period = std::time::Duration::from_secs(period.max(0) as u64 * seconds);
+    env.data_mut().rate_limit = (permits > 0 && !period.is_zero()).then(|| super::env::RateLimit {
+        permits: permits as usize,
+        period,
+        sent: Default::default(),
+    });
 }

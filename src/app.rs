@@ -166,6 +166,9 @@ pub struct CbzApp {
     current_page: usize,
     spread_mode: SpreadMode,
     rtl_mode: bool,
+    /// Right to left was turned on because the comic says it is read so, and goes off again for
+    /// one that does not.
+    rtl_from_comic: bool,
     show_hud: bool,
     show_about: bool,
     settings: AppSettings,
@@ -358,6 +361,7 @@ impl CbzApp {
             resume_target: None,
             spread_mode: SpreadMode::Single,
             rtl_mode: false,
+            rtl_from_comic: false,
             show_hud: true,
             settings: state.settings,
             show_settings: false,
@@ -2146,6 +2150,14 @@ impl CbzApp {
             return;
         };
         self.comic_title = comic.info.as_ref().and_then(|info| info.header_label());
+        let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
+        if right_to_left && !self.rtl_mode {
+            self.rtl_mode = true;
+            self.rtl_from_comic = true;
+        } else if !right_to_left && self.rtl_from_comic {
+            self.rtl_mode = false;
+            self.rtl_from_comic = false;
+        }
         self.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.bookmarks.retain(|(page, _)| *page < comic.total_pages);
         self.new_title = self
@@ -2318,7 +2330,10 @@ impl CbzApp {
                 Action::ToggleDepth => {
                     self.settings.depth_effect = !self.settings.depth_effect;
                 }
-                Action::ToggleRtl => self.rtl_mode = !self.rtl_mode,
+                Action::ToggleRtl => {
+                    self.rtl_mode = !self.rtl_mode;
+                    self.rtl_from_comic = false;
+                }
                 Action::ToggleHud => self.toggle_hud(),
                 Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
                 Action::ToggleSettings => {
@@ -6994,6 +7009,7 @@ const LETTERING_FONT: &str = "lettering";
 /// Letters balloons with the system's Comic Sans where there is one, else egui's own font.
 fn install_lettering_font(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
+    crate::fonts::add_fallbacks(&mut fonts);
     let mut family = fonts.families[&egui::FontFamily::Proportional].clone();
     let file = std::env::var_os("WINDIR")
         .map(|dir| std::path::Path::new(&dir).join("Fonts").join("comic.ttf"))

@@ -16,6 +16,7 @@ mod downloads;
 mod dragout;
 mod extract;
 mod fog;
+mod fonts;
 mod geometry;
 mod ghost;
 mod gpu;

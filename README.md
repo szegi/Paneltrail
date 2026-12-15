@@ -126,9 +126,13 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 
-Under **Browse**, pick a source, then one of its lists or a search, and a title. **Read** saves a chapter as a CBZ with a ComicInfo.xml and opens it; **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
+**Search all** looks for a title in every installed source at once and shows what each found, with covers; a click opens the title in its source. Under **Browse**, pick a source, then one of its lists or a search, and a title. **Read** saves a chapter as a CBZ with a ComicInfo.xml and opens it; **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
+
+Pictures are fetched two at a time with a short pause, the pace a source asks for is kept, and a site that says it is busy is waited for. Manga marked as read from right to left turn on right to left when opened. Saving goes on while you browse.
 
 Not yet there: filters, the settings of a source other than its language, the home page of a source, logging in, and the few sources that draw their pages on a canvas or run scripts in a web view.
+
+Builds without the `online` feature, such as the one for the Microsoft Store (`cargo build --release --no-default-features --features onnx,llama`, made by the `windows-store` job of the GitHub build), hold nothing of reading online. Installed from a package, Paneltrail keeps its files in `%LOCALAPPDATA%\Paneltrail`.
 
 ### Bird's-eye view
 

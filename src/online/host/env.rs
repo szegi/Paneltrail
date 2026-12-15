@@ -27,6 +27,40 @@ pub struct WasmEnv {
     pub store: GlobalStore,
     pub defaults: UserDefaults,
     pub stdout: String,
+    /// The pace a source asked its requests to keep.
+    pub rate_limit: Option<RateLimit>,
+}
+
+/// At most `permits` requests in each `period`; one more waits for the oldest to age out.
+#[derive(Debug, Clone)]
+pub struct RateLimit {
+    pub permits: usize,
+    pub period: std::time::Duration,
+    pub sent: std::collections::VecDeque<std::time::Instant>,
+}
+
+impl RateLimit {
+    pub fn wait_for_turn(&mut self) {
+        if self.permits == 0 {
+            return;
+        }
+        let now = std::time::Instant::now();
+        while self
+            .sent
+            .front()
+            .is_some_and(|t| now.duration_since(*t) >= self.period)
+        {
+            self.sent.pop_front();
+        }
+        if self.sent.len() >= self.permits
+            && let Some(oldest) = self.sent.front()
+        {
+            let wait = self.period.saturating_sub(now.duration_since(*oldest));
+            std::thread::sleep(wait.min(std::time::Duration::from_secs(120)));
+            self.sent.pop_front();
+        }
+        self.sent.push_back(std::time::Instant::now());
+    }
 }
 
 impl WasmEnv {
@@ -36,6 +70,7 @@ impl WasmEnv {
             store: GlobalStore::new(),
             defaults: UserDefaults::new(),
             stdout: String::new(),
+            rate_limit: None,
         }
     }
 
