@@ -29,6 +29,9 @@ pub enum Action {
     TogglePinboard,
     ToggleLibrary,
     NextComic,
+    TurnPage,
+    JumpBack,
+    JumpOnwards,
     Escape,
 }
 
@@ -167,6 +170,12 @@ pub const KEYBINDS: &[Keybind] = &[
         description: "Open the next comic in the folder",
     },
     Keybind {
+        action: Action::TurnPage,
+        keys: &[egui::Key::R],
+        ctrl: false,
+        description: "Turn the page by 90° until Paneltrail is closed; the file stays as it is",
+    },
+    Keybind {
         action: Action::ToggleReading,
         keys: &[egui::Key::S],
         ctrl: false,
@@ -217,6 +226,13 @@ pub const CTRL: &str = if cfg!(target_os = "macos") {
     "Ctrl"
 };
 
+/// What the key that egui calls `alt` is named.
+pub const ALT: &str = if cfg!(target_os = "macos") {
+    "Option"
+} else {
+    "Alt"
+};
+
 /// Polls all triggered actions for the current frame, including RTL-aware arrow keys.
 pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
     let has_widget_focus = ctx.memory(|m| m.focused().is_some());
@@ -224,8 +240,17 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
     ctx.input(|i| {
         let mut actions = Vec::new();
 
+        // As in a web browser, also with the side buttons of a mouse.
+        let alt = i.modifiers.alt && !i.modifiers.command;
+        let side = |button| i.pointer.button_pressed(button);
+        if (alt && i.key_pressed(egui::Key::ArrowLeft)) || side(egui::PointerButton::Extra1) {
+            actions.push(Action::JumpBack);
+        }
+        if (alt && i.key_pressed(egui::Key::ArrowRight)) || side(egui::PointerButton::Extra2) {
+            actions.push(Action::JumpOnwards);
+        }
         // Arrow keys flip direction in Manga RTL mode.
-        if !i.modifiers.command {
+        if !i.modifiers.command && !i.modifiers.alt {
             if i.key_pressed(egui::Key::ArrowRight) {
                 actions.push(if rtl_mode {
                     Action::PrevPage
@@ -286,6 +311,10 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
         rows.push((keys, kb.description));
     }
 
+    rows.push((
+        format!("{ALT}+Left / {ALT}+Right"),
+        "Back to the page you jumped from, and forth again",
+    ));
     if click_zones {
         rows.push((
             "Click Left / Right".to_string(),

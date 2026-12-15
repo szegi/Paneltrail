@@ -25,7 +25,11 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`).
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
-- Zoom with `Ctrl + Mouse Wheel`, drag to pan. The wheel turns pages; a zoomed-in page scrolls to its edge first.
+- Zoom with `Ctrl + Mouse Wheel`, drag to pan. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
+- After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
+- **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
+- **Tablets**: hold a finger on the page for a half circle of buttons around your thumb: guided view, translation, spoiler cover, pin, library and toolbar. Slide onto one and let go, or let go and tap.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
 
 ### Guided view
@@ -35,6 +39,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Press `G` to read panel by panel. Paneltrail finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back.
 - **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
 - **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
+- **Arrow**: where the next panel is not the one beside or the first below, as in columns, a small arrow at the edge of the panel points to it.
 
 ### Panel map
 
@@ -79,6 +84,8 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on). Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
+A row at the top holds up to five comics you began and did not finish, with the page you are on, wherever their files are. One click changes between them.
+
 ![Opening a folder and a comic in the library](docs/media/folders.gif)
 
 "Folders" shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
@@ -95,7 +102,7 @@ Press `B`, or keep zooming out, to see every page of the comic on one sheet that
 
 ![The page slider fans the pages out like cards](docs/media/accordion.gif)
 
-Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. Chapters from `ComicInfo.xml` are marked on it, and so are double-page spreads (two small blocks), pages with unusual edges, often flashbacks (a blue line), and pages with pins (an orange triangle). Spreads and edges are found while the small pictures of the pages are made, so they appear a moment after the slider or the bird's-eye view is first used. Under the spoiler cover only the pages you have read are marked. Settings can switch back to the plain slider.
+Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. The mouse wheel over the strip moves the cards by one page per notch, and a click opens the one in the middle. Chapters from `ComicInfo.xml` are marked on it, and so are double-page spreads (two small blocks), pages with unusual edges, often flashbacks (a blue line), and pages with pins (an orange triangle). Spreads and edges are found while the small pictures of the pages are made, so they appear a moment after the slider or the bird's-eye view is first used. Under the spoiler cover only the pages you have read are marked. Settings can switch back to the plain slider.
 
 ### Page translation
 
@@ -194,6 +201,9 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 | **Next Comic** in the folder | `N` |
 | **Reading Stats** | `S` |
 | **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
+| **Turn the Page by 90°** (until you close Paneltrail) | `R` |
+| **Back / Forth after a Jump** | `Alt + Left` / `Alt + Right`, or the side buttons of the mouse |
+| **Menu around the Thumb** | Hold a finger on the page |
 | **Toggle Fullscreen** | `F` or `F11` |
 | **Toggle HUD** | `H` |
 | **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
@@ -257,6 +267,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/identity.rs` — Recognises comics whose files were moved, renamed or tagged, by their fingerprints.
 - `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
+- `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.

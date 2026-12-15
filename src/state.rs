@@ -83,6 +83,7 @@ pub struct AppSettings {
     pub library: crate::library::LibrarySettings,
     /// Views with a window of their own.
     pub windows: crate::side::Places,
+    pub comfort: crate::comfort::Comfort,
 }
 
 impl Default for AppSettings {
@@ -121,6 +122,7 @@ impl Default for AppSettings {
             card: crate::cards::CardSettings::default(),
             library: crate::library::LibrarySettings::default(),
             windows: crate::side::Places::default(),
+            comfort: crate::comfort::Comfort::default(),
         }
     }
 }

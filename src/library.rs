@@ -32,6 +32,10 @@ const LEAF_AFTER: f64 = 0.12;
 /// Comics whose inside pages are kept.
 const MOST_LEAVES: usize = 12;
 const LEAF_SECONDS: f32 = 0.1;
+/// The row of comics that are being read.
+const MOST_BEGUN: usize = 5;
+const BEGUN_HEIGHT: f32 = 84.0;
+const BEGUN_WIDTHS: std::ops::RangeInclusive<f32> = 190.0..=330.0;
 
 const BACKGROUND: Color32 = Color32::from_gray(58);
 const EMPTY_COVER: Color32 = Color32::from_gray(80);
@@ -428,6 +432,34 @@ impl Sheet {
     }
 }
 
+/// A comic in the row at the top.
+struct Begun {
+    path: PathBuf,
+    id: String,
+    title: String,
+    page: usize,
+    total: usize,
+}
+
+/// The comics for the row at the top, wherever they are. `is_there` is asked about few files.
+fn begun(history: &History, is_there: impl Fn(&Path) -> bool) -> Vec<Begun> {
+    let unfinished = history.entries.iter().filter(|e| {
+        let read = progress(e.page, e.reached, e.total_pages);
+        read.is_some_and(|read| read < 1.0)
+    });
+    unfinished
+        .filter(|e| is_there(&e.path))
+        .take(MOST_BEGUN)
+        .map(|e| Begun {
+            path: e.path.clone(),
+            id: e.id.clone(),
+            title: title_of(&e.name()),
+            page: e.page,
+            total: e.total_pages,
+        })
+        .collect()
+}
+
 /// What the reader asked for in this frame.
 #[derive(Default)]
 pub struct Outcome {
@@ -472,6 +504,10 @@ pub struct Library {
     leaves: VecDeque<(String, crate::thumbs::Leaves)>,
     /// The cover under the pointer, since when, and whether it was there in this frame.
     leafing: Option<(String, f64, bool)>,
+    /// Comics that were begun but not finished, the last read first.
+    begun: Vec<Begun>,
+    /// Covers needed in this frame that are not there yet.
+    wanted: Vec<Job>,
 }
 
 impl Library {
@@ -481,8 +517,15 @@ impl Library {
 
     /// Opens the library at the comic that is being read. Its folder is looked through again
     /// each time; until that is done the old list is shown.
-    pub fn enter(&mut self, ctx: &egui::Context, folder: Option<&Path>, current: Option<&Path>) {
+    pub fn enter(
+        &mut self,
+        ctx: &egui::Context,
+        folder: Option<&Path>,
+        current: Option<&Path>,
+        history: &History,
+    ) {
         self.open = true;
+        self.begun = begun(history, Path::is_file);
         self.find = current.map(Path::to_owned);
         if let Some(covers) = &self.covers {
             covers.change(|queue| queue.paused = false);
@@ -706,6 +749,7 @@ impl Library {
         history: &History,
         active: bool,
         leaf: bool,
+        row: bool,
     ) -> Outcome {
         let mut outcome = Outcome::default();
         self.frame += 1;
@@ -775,10 +819,15 @@ impl Library {
             self.scroll_to_selected = true;
         }
 
+        let whole = ui.available_rect_before_wrap();
+        outcome.area = Some(whole);
+        ui.painter().rect_filled(whole, 0.0, BACKGROUND);
+        if row && !self.begun.is_empty() && self.filter.is_empty() && self.shown == Shown::All {
+            self.draw_begun(ui, active, &mut outcome);
+        }
         let window = ui.available_rect_before_wrap();
-        outcome.area = Some(window);
-        ui.painter().rect_filled(window, 0.0, BACKGROUND);
         if items.is_empty() {
+            self.ask_for_covers();
             self.draw_empty(ui, window, settings, &mut outcome);
             return outcome;
         }
@@ -940,6 +989,70 @@ impl Library {
         });
     }
 
+    /// The comics that are being read, to change between them with one click.
+    fn draw_begun(&mut self, ui: &mut egui::Ui, active: bool, outcome: &mut Outcome) {
+        self.covers.get_or_insert_with(|| Covers::spawn(ui.ctx()));
+        let begun = std::mem::take(&mut self.begun);
+        let width = ui.available_width() - GAP;
+        let least = BEGUN_WIDTHS.start() + GAP;
+        let count = ((width / least) as usize).clamp(1, begun.len());
+        let each = (width / count as f32 - GAP).min(*BEGUN_WIDTHS.end());
+        let size = vec2(ui.available_width(), BEGUN_HEIGHT + 2.0 * GAP);
+        let (strip, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        let painter = ui.painter_at(strip);
+        painter.rect_filled(strip, 0.0, Color32::from_gray(44));
+        for (i, comic) in begun.iter().take(count).enumerate() {
+            let corner = strip.min + vec2(GAP + i as f32 * (each + GAP), GAP);
+            let card = Rect::from_min_size(corner, vec2(each, BEGUN_HEIGHT));
+            let id = ui.scope_id().with(("begun", &comic.id));
+            let response = ui.interact(card, id, egui::Sense::click());
+            let hovered = response.hovered() && active;
+            let back = if hovered { 84 } else { 66 };
+            painter.rect_filled(card, 4.0, Color32::from_gray(back));
+            let place = Rect::from_min_size(card.min, vec2(BEGUN_HEIGHT * SHAPE, BEGUN_HEIGHT));
+            self.draw_cover(&painter, &comic.id, &comic.path, place);
+            let beside = card.with_min_x(place.right()).shrink2(vec2(9.0, 7.0));
+            let name = printable(ui.ctx(), &comic.title);
+            let font = FontId::proportional(13.0);
+            let mut job = egui::text::LayoutJob::simple(name, font, Color32::WHITE, beside.width());
+            job.wrap.max_rows = 2;
+            painter.galley(beside.min, painter.layout_job(job), Color32::WHITE);
+            let line = beside.with_min_y(beside.bottom() - 5.0);
+            painter.text(
+                line.left_top() - vec2(0.0, 5.0),
+                Align2::LEFT_BOTTOM,
+                format!("Page {} of {}", comic.page + 1, comic.total),
+                FontId::proportional(12.0),
+                Color32::from_gray(190),
+            );
+            let read = (comic.page + 1) as f32 / comic.total.max(1) as f32;
+            painter.rect_filled(line, 2.0, Color32::from_black_alpha(150));
+            let done = line.with_max_x(line.left() + line.width() * read.min(1.0));
+            painter.rect_filled(done, 2.0, ACCENT);
+            if hovered {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                outcome.pointed = Some(comic.path.clone());
+            }
+            if response.clicked() && active {
+                outcome.open = Some(comic.path.clone());
+            }
+            response.on_hover_ui(|ui| {
+                ui.set_max_width(420.0);
+                ui.strong(printable(ui.ctx(), &comic.title));
+                ui.label(comic.path.display().to_string());
+            });
+        }
+        self.begun = begun;
+    }
+
+    /// Lets the covers of this frame be made before all others.
+    fn ask_for_covers(&mut self) {
+        let wanted = std::mem::take(&mut self.wanted);
+        if let Some(covers) = &self.covers {
+            covers.change(|queue| queue.visible = wanted);
+        }
+    }
+
     /// The way to the folder that is shown; a click goes back to a folder above.
     fn draw_path(&mut self, ui: &mut egui::Ui) {
         let mut go = None;
@@ -1004,15 +1117,8 @@ impl Library {
     }
 
     /// Draws a cover as large as fits at the bottom of `place`. Returns where it is.
-    fn draw_cover(
-        &mut self,
-        painter: &egui::Painter,
-        index: usize,
-        place: Rect,
-        wanted: &mut Vec<Job>,
-    ) -> Rect {
-        let comic = &self.comics[index];
-        if let Some((texture, used)) = self.textures.get_mut(&comic.id) {
+    fn draw_cover(&mut self, painter: &egui::Painter, id: &str, path: &Path, place: Rect) -> Rect {
+        if let Some((texture, used)) = self.textures.get_mut(id) {
             *used = self.frame;
             let size = texture.size_vec2();
             let scale = (place.size() / size).min_elem();
@@ -1022,7 +1128,7 @@ impl Library {
             return rect;
         }
         painter.rect_filled(place, 0.0, EMPTY_COVER);
-        if let Some(error) = self.failed.get(&comic.id) {
+        if let Some(error) = self.failed.get(id) {
             let empty = error.contains(crate::archive::EMPTY_FILE);
             let text = if empty {
                 "Empty file"
@@ -1036,23 +1142,23 @@ impl Library {
                 painter.galley(corner, text, Color32::LIGHT_GRAY);
             }
         } else {
-            wanted.push(Job {
-                id: comic.id.clone(),
-                path: comic.path.clone(),
+            self.wanted.push(Job {
+                id: id.to_owned(),
+                path: path.to_owned(),
                 show: true,
             });
         }
         place
     }
 
+    fn draw_cover_of(&mut self, painter: &egui::Painter, index: usize, place: Rect) -> Rect {
+        let comic = &self.comics[index];
+        let (id, path) = (comic.id.clone(), comic.path.clone());
+        self.draw_cover(painter, &id, &path, place)
+    }
+
     /// Draws a folder with the first covers in it.
-    fn draw_folder(
-        &mut self,
-        painter: &egui::Painter,
-        folder: &Folder,
-        place: Rect,
-        wanted: &mut Vec<Job>,
-    ) {
+    fn draw_folder(&mut self, painter: &egui::Painter, folder: &Folder, place: Rect) {
         let edge = (place.height() * 0.03).clamp(3.0, 10.0);
         let tab = vec2(place.width() * 0.45, edge * 3.0);
         painter.rect_filled(Rect::from_min_size(place.min, tab), edge, FOLDER);
@@ -1071,7 +1177,7 @@ impl Library {
         for (i, index) in first.into_iter().enumerate() {
             let step = vec2((i % 2) as f32, (i / 2) as f32) * (half + Vec2::splat(edge));
             let place = Rect::from_min_size(inside.min + step, half);
-            self.draw_cover(painter, index, place, wanted);
+            self.draw_cover_of(painter, index, place);
         }
         let font = FontId::proportional(13.0);
         let count = folder.comics.len().to_string();
@@ -1188,13 +1294,12 @@ impl Library {
         let rows = |y: f32| (y / sheet.cell.y).max(0.0) as usize;
         let first = rows(viewport.top()) * sheet.columns;
         let last = ((rows(viewport.bottom()) + 1) * sheet.columns).min(items.len());
-        let mut wanted = Vec::new();
         let mut go = None;
         for (at, item) in items.iter().enumerate().take(last).skip(first) {
             let place = sheet.place(at).translate(origin);
             let (rect, progress, title, id) = match item {
                 Item::Folder(folder) => {
-                    self.draw_folder(&painter, folder, place, &mut wanted);
+                    self.draw_folder(&painter, folder, place);
                     let read = folder.finished as f32 / folder.comics.len().max(1) as f32;
                     let read = (folder.finished > 0).then_some(read);
                     (place, read, &folder.name, egui::Id::unique(&folder.path))
@@ -1204,7 +1309,7 @@ impl Library {
                     progress,
                     path,
                 } => {
-                    let rect = self.draw_cover(&painter, *index, place, &mut wanted);
+                    let rect = self.draw_cover_of(&painter, *index, place);
                     let title = &self.comics[*index].title;
                     (rect, *progress, title, egui::Id::unique(path))
                 }
@@ -1289,9 +1394,7 @@ impl Library {
             let place = place.with_max_y(place.top() + sheet.cell.y).expand(GAP);
             ui.scroll_to_rect(place, None);
         }
-        if let Some(covers) = &self.covers {
-            covers.change(|queue| queue.visible = wanted);
-        }
+        self.ask_for_covers();
         if self.textures.len() > MOST_TEXTURES {
             self.textures.retain(|_, (_, used)| *used == self.frame);
         }
@@ -1505,6 +1608,23 @@ mod tests {
         assert_eq!(progress(9, 9, 20), Some(0.5));
         assert_eq!(progress(18, 18, 20), Some(1.0));
         assert_eq!(progress(5, 5, 0), None);
+    }
+
+    #[test]
+    fn the_row_at_the_top_has_unfinished_comics_only() {
+        let mut history = History::default();
+        for i in 0..7 {
+            history.visit(Path::new(&format!("a/Begun_{i}.cbz")), 4, 20);
+        }
+        history.visit(Path::new("a/finished.cbz"), 19, 20);
+        history.visit(Path::new("a/unread.cbz"), 0, 20);
+        history.visit(Path::new("a/gone.cbz"), 4, 20);
+        let begun = begun(&history, |path| !path.ends_with("gone.cbz"));
+        let titles: Vec<&str> = begun.iter().map(|b| b.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Begun 6", "Begun 5", "Begun 4", "Begun 3", "Begun 2"]
+        );
     }
 
     #[test]

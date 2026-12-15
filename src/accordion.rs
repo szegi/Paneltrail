@@ -111,7 +111,7 @@ impl Accordion {
             return None;
         }
         let goal = if aimed { detent(aim.at) } else { aim.at };
-        (self.at, self.speed) = spring(self.at, self.speed, goal, seconds);
+        (self.at, self.speed) = spring(self.at, self.speed, goal, seconds, PULL, BRAKE);
         self.at = self.at.clamp(-0.4, total as f32 - 0.6);
         if before != (self.at, self.open) {
             painter.ctx().request_repaint();
@@ -181,13 +181,20 @@ fn detent(at: f32) -> f32 {
     page + 4.0 * off * off * off
 }
 
-/// One step of a spring from `at` to `goal`.
-fn spring(mut at: f32, mut speed: f32, goal: f32, seconds: f32) -> (f32, f32) {
+/// One step of a spring from `at` to `goal`: how hard it pulls, and how much it is slowed down.
+pub fn spring(
+    mut at: f32,
+    mut speed: f32,
+    goal: f32,
+    seconds: f32,
+    pull: f32,
+    brake: f32,
+) -> (f32, f32) {
     // Small steps keep it calm on slow screens.
     const STEPS: usize = 8;
     let step = seconds / STEPS as f32;
     for _ in 0..STEPS {
-        speed += ((goal - at) * PULL - speed * BRAKE) * step;
+        speed += ((goal - at) * pull - speed * brake) * step;
         at += speed * step;
     }
     if (goal - at).abs() < 0.002 && speed.abs() < 0.02 {
@@ -352,7 +359,7 @@ mod tests {
         for seconds in [1.0 / 144.0, 1.0 / 60.0, 0.05] {
             let (mut at, mut speed, mut most, mut time) = (0.0, 0.0, 0.0f32, 0.0);
             while (at, speed) != (10.0, 0.0) {
-                (at, speed) = spring(at, speed, 10.0, seconds);
+                (at, speed) = spring(at, speed, 10.0, seconds, PULL, BRAKE);
                 most = most.max(at);
                 time += seconds;
                 assert!(time < 1.2);

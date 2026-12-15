@@ -4,6 +4,7 @@ use crate::accordion::{self, Accordion};
 use crate::analysis::{AnalysisEvent, Analyzer, Downloadable};
 use crate::archive::is_supported_archive;
 use crate::cards;
+use crate::comfort;
 use crate::fog;
 use crate::geometry::NormRect;
 use crate::ghost;
@@ -45,6 +46,7 @@ enum StopTarget {
     Last,
     /// The panel that fills this area.
     At(NormRect),
+    Panel(usize),
 }
 
 /// An X-ray question about one spot on a page, and its answer once it arrives.
@@ -170,8 +172,25 @@ pub struct CbzApp {
     /// Escape was pressed while dragging along the strip.
     scrub_cancelled: bool,
     ghost: ghost::Renderer,
+    /// What the reader asked for; `glide` is on its way there.
     zoom: f32,
     pan: egui::Vec2,
+    glide: comfort::Glide,
+    /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
+    glide_on: Option<(u64, usize, bool, u8)>,
+    /// The page is being dragged along.
+    panning: bool,
+    jumps: comfort::Jumps,
+    /// Where the plain slider was taken hold of.
+    slid_from: Option<comfort::Spot>,
+    /// The page chosen with the wheel over the slider, and where the pointer was.
+    wheeled: Option<(f32, egui::Pos2)>,
+    wheeled_part: f32,
+    rest: comfort::Rest,
+    bar_height: f32,
+    thumb_menu: comfort::ThumbMenu,
+    /// Quarter turns of pages, until the program is closed.
+    turned: HashMap<PathBuf, HashMap<usize, u8>>,
     fullscreen_fallback: bool,
     status_msg: Option<String>,
     textures: HashMap<usize, egui::TextureHandle>,
@@ -324,6 +343,17 @@ impl CbzApp {
             show_about: false,
             zoom: 1.0,
             pan: egui::Vec2::ZERO,
+            glide: comfort::Glide::default(),
+            glide_on: None,
+            panning: false,
+            jumps: comfort::Jumps::default(),
+            slid_from: None,
+            wheeled: None,
+            wheeled_part: 0.0,
+            rest: comfort::Rest::default(),
+            bar_height: 30.0,
+            thumb_menu: comfort::ThumbMenu::default(),
+            turned: HashMap::new(),
             fullscreen_fallback: false,
             status_msg: None,
             textures: HashMap::new(),
@@ -460,6 +490,10 @@ impl CbzApp {
         self.pin_asked = None;
         self.pin_shown = None;
         self.left_for_pin = None;
+        self.jumps = comfort::Jumps::default();
+        self.slid_from = None;
+        self.wheeled = None;
+        self.thumb_menu.close();
         self.page_errors.clear();
         self.overview.clear();
         self.current_file = None;
@@ -561,6 +595,97 @@ impl CbzApp {
             self.pending_stop = Some(StopTarget::First);
             self.view_from = NormRect::FULL;
             self.view_to = NormRect::FULL;
+        }
+    }
+
+    /// Goes to a page the reader picked, and remembers the way back.
+    fn jump_to_page(&mut self, page: usize) {
+        if self.total_pages > 0 && self.normalize_page(page) != self.current_page {
+            self.jumps.leave(self.spot());
+        }
+        self.go_to_page(page);
+    }
+
+    /// Where the reader is.
+    fn spot(&self) -> comfort::Spot {
+        let panel = match self.guided_place {
+            guided::Place::Panel(i) if self.guided && self.pending_stop.is_none() => Some(i),
+            _ => None,
+        };
+        comfort::Spot {
+            page: self.current_page,
+            panel,
+        }
+    }
+
+    fn jump_back(&mut self, onwards: bool) {
+        let here = self.spot();
+        let spot = if onwards {
+            self.jumps.onwards(here)
+        } else {
+            self.jumps.back(here)
+        };
+        let Some(spot) = spot else { return };
+        self.go_to_page(spot.page);
+        if let Some(panel) = spot.panel.filter(|_| self.guided) {
+            self.pending_stop = Some(StopTarget::Panel(panel));
+        }
+    }
+
+    fn quarters(&self, page: usize) -> u8 {
+        let comic = self.current_file.as_ref();
+        let pages = comic.and_then(|comic| self.turned.get(comic));
+        pages.and_then(|pages| pages.get(&page)).map_or(0, |q| *q)
+    }
+
+    /// Turns the page under the pointer, or else the current one.
+    fn turn_page(&mut self, ctx: &egui::Context) {
+        let Some(comic) = self.current_file.clone().filter(|_| self.total_pages > 0) else {
+            return;
+        };
+        let mut page = self.current_page;
+        let pages = self.visible_pages();
+        if let (&[first, second], Some(at)) = (&pages[..], ctx.input(|i| i.pointer.hover_pos())) {
+            let right = at.x > ctx.content_rect().center().x;
+            page = if right != self.rtl_mode {
+                second
+            } else {
+                first
+            };
+        }
+        let quarters = self
+            .turned
+            .entry(comic)
+            .or_default()
+            .entry(page)
+            .or_default();
+        *quarters = (*quarters + 1) % 4;
+        self.reset_view();
+        if self.guided {
+            self.guided_place = guided::Place::Panel(0);
+            self.whole_page = false;
+            self.pending_stop = Some(StopTarget::First);
+            self.view_from = NormRect::FULL;
+            self.view_to = NormRect::FULL;
+        }
+    }
+
+    /// One frame of the way to the zoom and place asked for. Another page is there at once.
+    fn glide(&mut self, ctx: &egui::Context) {
+        let pages = self.visible_pages();
+        let turns = pages
+            .iter()
+            .fold(0, |all, page| all * 4 + self.quarters(*page));
+        let double = self.spread_mode == SpreadMode::Double;
+        let on = Some((self.generation, self.current_page, double, turns));
+        if self.glide_on != on || !self.settings.comfort.smooth {
+            self.glide_on = on;
+            self.glide.jump(self.zoom, self.pan);
+            return;
+        }
+        let seconds = ctx.input(|i| i.stable_dt).min(0.05);
+        if self.glide.step(self.zoom, self.pan, seconds) {
+            ctx.request_repaint();
         }
     }
 
@@ -728,6 +853,35 @@ impl CbzApp {
         );
     }
 
+    /// An arrow towards the next panel, where that is not the one beside or below.
+    fn draw_next_arrow(
+        &self,
+        painter: &egui::Painter,
+        canvas: egui::Rect,
+        page_rect: egui::Rect,
+        view: egui::Rect,
+        now: f64,
+    ) {
+        if !self.settings.comfort.next_arrow || self.whole_page {
+            return;
+        }
+        let (guided::Place::Panel(panel), Some(stops)) =
+            (self.guided_place, self.stops_for(self.current_page))
+        else {
+            return;
+        };
+        if !comfort::is_unusual(&stops, panel, self.rtl_mode) {
+            return;
+        }
+        let next = guided::core(&stops[panel + 1]).on_screen(page_rect);
+        let since = now - self.view_anim_start - f64::from(guided::TRANSITION_SECONDS);
+        let shown = (since / ghost::FADE_SECONDS).clamp(0.0, 1.0) as f32;
+        if shown < 1.0 {
+            painter.ctx().request_repaint();
+        }
+        comfort::draw_arrow(painter, canvas, view, next.center(), guided::ease(shown));
+    }
+
     /// Covers the panels of a page that were not read yet.
     fn cover_unread(&self, painter: &egui::Painter, page: usize, page_rect: egui::Rect) {
         if !self.settings.cover_unread {
@@ -763,7 +917,9 @@ impl CbzApp {
             &panels,
             self.settings.cover,
             self.settings.cover_strength,
-            scratches.and_then(fog::Scratches::texture),
+            scratches
+                .filter(|_| self.quarters(page) == 0)
+                .and_then(fog::Scratches::texture),
         );
     }
 
@@ -776,11 +932,13 @@ impl CbzApp {
             && !self.overview.is_open()
             && self.total_pages > 0
             && self.visible_pages().into_iter().any(|page| {
-                self.stops_for(page).is_none_or(|stops| {
-                    let scratches = self.scratches.get(&(page, self.settings.detector));
-                    let open = |i: usize| scratches.is_some_and(|s| s.is_open(i));
-                    (self.progress.clear(page, stops.len())..stops.len()).any(|i| !open(i))
-                })
+                // The wiping does not know about turned pages.
+                self.quarters(page) == 0
+                    && self.stops_for(page).is_none_or(|stops| {
+                        let scratches = self.scratches.get(&(page, self.settings.detector));
+                        let open = |i: usize| scratches.is_some_and(|s| s.is_open(i));
+                        (self.progress.clear(page, stops.len())..stops.len()).any(|i| !open(i))
+                    })
             })
     }
 
@@ -1005,7 +1163,11 @@ impl CbzApp {
     }
 
     /// Ordered guided stops for a page, or `None` while its panels are still being detected.
+    /// A turned page is a single picture: its panels lie on their side.
     fn stops_for(&self, page: usize) -> Option<Vec<NormRect>> {
+        if self.quarters(page) != 0 {
+            return Some(vec![NormRect::FULL]);
+        }
         let Ok(panels) = self.panels.get(&(page, self.settings.detector))? else {
             return Some(vec![NormRect::FULL]);
         };
@@ -1078,6 +1240,7 @@ impl CbzApp {
                 }
                 return;
             }
+            StopTarget::Panel(panel) => guided::Place::Panel(panel),
             StopTarget::First => guided::Place::first(pacing, &stops),
             StopTarget::Last => guided::Place::last(pacing, &stops),
         };
@@ -1148,7 +1311,7 @@ impl CbzApp {
     fn pick_stop(&mut self, page: usize, index: usize, now: f64) {
         self.enter_guided();
         if page != self.current_page {
-            self.go_to_page(page);
+            self.jump_to_page(page);
         }
         self.set_stop(index, now);
     }
@@ -1861,8 +2024,8 @@ impl CbzApp {
                 Action::Open => self.pick_file(),
                 Action::NextPage => self.forward(now),
                 Action::PrevPage => self.backward(now),
-                Action::FirstPage => self.go_to_page(0),
-                Action::LastPage if self.total_pages > 0 => self.go_to_page(self.total_pages - 1),
+                Action::FirstPage => self.jump_to_page(0),
+                Action::LastPage if self.total_pages > 0 => self.jump_to_page(self.total_pages - 1),
                 Action::LastPage => {}
                 Action::ToggleSpread if self.guided => {}
                 Action::ToggleSpread => self.toggle_spread_mode(),
@@ -1886,7 +2049,7 @@ impl CbzApp {
                     self.settings.depth_effect = !self.settings.depth_effect;
                 }
                 Action::ToggleRtl => self.rtl_mode = !self.rtl_mode,
-                Action::ToggleHud => self.show_hud = !self.show_hud,
+                Action::ToggleHud => self.toggle_hud(),
                 Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
                 Action::ToggleSettings => {
                     self.show_settings = true;
@@ -1899,11 +2062,16 @@ impl CbzApp {
                 Action::TogglePinboard => self.open_pinboard(),
                 Action::ToggleLibrary => self.open_library(ctx),
                 Action::NextComic => self.open_next_comic(),
+                Action::TurnPage => self.turn_page(ctx),
+                Action::JumpBack => self.jump_back(false),
+                Action::JumpOnwards => self.jump_back(true),
                 Action::Escape => {
                     if self.dragging_slider {
                         self.scrub_cancelled = true;
                     } else if self.pins.close_popup() {
                         // Only the question for a note goes away.
+                    } else if self.thumb_menu.close() {
+                        // Only the menu goes away.
                     } else if self.pops.close() {
                         // Only the balloon goes back.
                     } else if self.past_the_end {
@@ -1941,6 +2109,7 @@ impl CbzApp {
             ctx,
             self.settings.library.folder.as_deref(),
             self.current_file.as_deref(),
+            &self.history,
         );
     }
 
@@ -1948,9 +2117,15 @@ impl CbzApp {
         let active = !self.dialog_open();
         // Pages from inside a comic would be spoilers.
         let leaf = !self.settings.cover_unread;
-        let outcome =
-            self.library
-                .show(ui, &mut self.settings.library, &self.history, active, leaf);
+        let row = self.settings.comfort.reading_row;
+        let outcome = self.library.show(
+            ui,
+            &mut self.settings.library,
+            &self.history,
+            active,
+            leaf,
+            row,
+        );
         if let Some(area) = outcome.area {
             self.filter_colors(&ui.painter_at(area), area);
         }
@@ -2113,7 +2288,21 @@ impl CbzApp {
         }
 
         let ctrl_held = ui.input(|i| i.modifiers.command);
+        // A finger resting on the page opens the menu around it, instead of going back.
+        let thumb = self.settings.comfort.thumb_menu && !self.picking();
+        if thumb
+            && response.long_touched()
+            && let Some(at) = response.interact_pointer_pos()
+        {
+            self.thumb_menu.open(at, Self::now(ui.ctx()));
+        }
+        let back_clicked = if thumb {
+            response.clicked_by(egui::PointerButton::Secondary)
+        } else {
+            response.secondary_clicked()
+        };
         let can_pan = match self.settings.pan_mode {
+            _ if self.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if self.xray_mode || self.card_mode => ctrl_held,
             _ if self.wiping.is_some() => false,
@@ -2121,17 +2310,26 @@ impl CbzApp {
             PanMode::CtrlDrag => ctrl_held,
             PanMode::Drag => true,
         };
-        if response.drag_started() && !can_pan && self.can_wipe() {
+        if response.drag_started() && !can_pan && !self.thumb_menu.is_open() && self.can_wipe() {
             // From where it was pressed, not from where that became a drag.
             self.wiping = ui.input(|i| i.pointer.press_origin());
         }
         if response.dragged() && can_pan {
+            if !self.panning {
+                // Takes hold of a page that is still moving.
+                self.pan = self.glide.pan();
+            }
+            self.panning = true;
             self.pan += response.drag_delta();
+            self.glide.carry(response.drag_delta());
         }
+        self.glide(ui.ctx());
+        let (zoom, pan) = (self.glide.zoom(), self.glide.pan());
 
-        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         let painter = ui.painter_at(rect);
         let now = Self::now(ui.ctx());
+        // The same for turned pages, which nothing but the cover can be drawn on.
+        let mut drawn_turned: Vec<(usize, egui::Rect)> = Vec::new();
         // (page index, where the whole page is drawn on screen)
         let mut drawn: Vec<(usize, egui::Rect)> = Vec::new();
         if self.settings.depth_effect {
@@ -2146,17 +2344,22 @@ impl CbzApp {
             self.watch_progress();
             if let Some(tex) = self.textures.get(&self.current_page) {
                 let view = self.animated_view(now);
-                let fitted = guided::page_rect_for_view(view, tex.size_vec2(), rect);
+                let quarters = self.quarters(self.current_page);
+                let size = comfort::turned_size(tex.size_vec2(), quarters);
+                let fitted = guided::page_rect_for_view(view, size, rect);
                 let page_rect = egui::Rect::from_center_size(
-                    rect.center() + (fitted.center() - rect.center()) * self.zoom + self.pan,
-                    fitted.size() * self.zoom,
+                    rect.center() + (fitted.center() - rect.center()) * zoom + pan,
+                    fitted.size() * zoom,
                 );
-                painter.image(tex.id(), page_rect, uv, egui::Color32::WHITE);
-                if self.show_translation {
+                comfort::draw_page(&painter, tex, page_rect, quarters);
+                let plain = quarters == 0;
+                if self.show_translation && plain {
                     // Before the dimming, so balloons of other panels fade with them.
                     self.draw_translation_overlay(ui, &painter, &[(self.current_page, page_rect)]);
                 }
-                self.shift_layers(&painter, self.current_page, page_rect, now);
+                if plain {
+                    self.shift_layers(&painter, self.current_page, page_rect, now);
+                }
                 self.cover_unread(&painter, self.current_page, page_rect);
                 if self.is_animating(now) {
                     ui.ctx().request_repaint();
@@ -2170,13 +2373,15 @@ impl CbzApp {
                     let place = lit.on_screen(page_rect);
                     dim_outside(&painter, rect, place);
                     self.draw_ghost(&painter, rect, page_rect, place, now);
+                    self.draw_next_arrow(&painter, rect, page_rect, place, now);
                 }
-                drawn.push((self.current_page, page_rect));
+                let pages = if plain { &mut drawn } else { &mut drawn_turned };
+                pages.push((self.current_page, page_rect));
                 if self.picking() || pop_clicked {
                     // Clicks ask about (or cut out) the picture instead of turning panels.
                 } else if response.clicked() {
                     self.guided_next(now);
-                } else if response.secondary_clicked() {
+                } else if back_clicked {
                     self.guided_prev(now);
                 }
                 self.pace_overview(ui.ctx(), now);
@@ -2188,12 +2393,16 @@ impl CbzApp {
             match self.spread_mode {
                 SpreadMode::Single => {
                     if let Some(tex) = self.textures.get(&self.current_page) {
-                        let img_size = fit_size(tex.size_vec2(), rect.size()) * self.zoom;
-                        self.pan = clamp_pan(self.pan, img_size, rect.size());
+                        let quarters = self.quarters(self.current_page);
+                        let size = comfort::turned_size(tex.size_vec2(), quarters);
+                        let fitted = fit_size(size, rect.size());
+                        self.pan = clamp_pan(self.pan, fitted * self.zoom, rect.size());
                         let img_rect =
-                            egui::Rect::from_center_size(rect.center() + self.pan, img_size);
-                        painter.image(tex.id(), img_rect, uv, egui::Color32::WHITE);
-                        drawn.push((self.current_page, img_rect));
+                            egui::Rect::from_center_size(rect.center() + pan, fitted * zoom);
+                        comfort::draw_page(&painter, tex, img_rect, quarters);
+                        let plain = quarters == 0;
+                        let pages = if plain { &mut drawn } else { &mut drawn_turned };
+                        pages.push((self.current_page, img_rect));
                     } else {
                         draw_loading(&painter, rect);
                     }
@@ -2213,22 +2422,25 @@ impl CbzApp {
                             };
 
                             let gap = 6.0;
-                            let l_sz = l_tex.size_vec2();
-                            let r_sz = r_tex.size_vec2();
+                            let (l_turns, r_turns) = (self.quarters(l_page), self.quarters(r_page));
+                            let l_sz = comfort::turned_size(l_tex.size_vec2(), l_turns);
+                            let r_sz = comfort::turned_size(r_tex.size_vec2(), r_turns);
 
                             let norm_l_w = l_sz.x / l_sz.y;
                             let norm_r_w = r_sz.x / r_sz.y;
                             let combined_aspect = norm_l_w + norm_r_w;
 
                             let avail = egui::vec2((rect.width() - gap).max(1.0), rect.height());
-                            let base_h = (avail.y).min(avail.x / combined_aspect) * self.zoom;
+                            let fitted_h = (avail.y).min(avail.x / combined_aspect);
+                            let base_h = fitted_h * zoom;
                             let l_draw = egui::vec2(norm_l_w * base_h, base_h);
                             let r_draw = egui::vec2(norm_r_w * base_h, base_h);
                             let total_w = l_draw.x + gap + r_draw.x;
 
-                            self.pan =
-                                clamp_pan(self.pan, egui::vec2(total_w, base_h), rect.size());
-                            let center = rect.center() + self.pan;
+                            let goal_h = fitted_h * self.zoom;
+                            let goal = egui::vec2(combined_aspect * goal_h + gap, goal_h);
+                            self.pan = clamp_pan(self.pan, goal, rect.size());
+                            let center = rect.center() + pan;
                             let left_x = center.x - total_w * 0.5;
                             let top_y = center.y - base_h * 0.5;
 
@@ -2239,18 +2451,27 @@ impl CbzApp {
                                 r_draw,
                             );
 
-                            painter.image(l_tex.id(), l_rect, uv, egui::Color32::WHITE);
-                            painter.image(r_tex.id(), r_rect, uv, egui::Color32::WHITE);
-                            drawn.push((l_page, l_rect));
-                            drawn.push((r_page, r_rect));
+                            comfort::draw_page(&painter, l_tex, l_rect, l_turns);
+                            comfort::draw_page(&painter, r_tex, r_rect, r_turns);
+                            for (page, place, turns) in
+                                [(l_page, l_rect, l_turns), (r_page, r_rect, r_turns)]
+                            {
+                                let plain = turns == 0;
+                                let pages = if plain { &mut drawn } else { &mut drawn_turned };
+                                pages.push((page, place));
+                            }
                         }
                         (Some(first_tex), None) if self.current_page + 1 >= self.total_pages => {
-                            let img_size = fit_size(first_tex.size_vec2(), rect.size()) * self.zoom;
-                            self.pan = clamp_pan(self.pan, img_size, rect.size());
+                            let quarters = self.quarters(self.current_page);
+                            let size = comfort::turned_size(first_tex.size_vec2(), quarters);
+                            let fitted = fit_size(size, rect.size());
+                            self.pan = clamp_pan(self.pan, fitted * self.zoom, rect.size());
                             let img_rect =
-                                egui::Rect::from_center_size(rect.center() + self.pan, img_size);
-                            painter.image(first_tex.id(), img_rect, uv, egui::Color32::WHITE);
-                            drawn.push((self.current_page, img_rect));
+                                egui::Rect::from_center_size(rect.center() + pan, fitted * zoom);
+                            comfort::draw_page(&painter, first_tex, img_rect, quarters);
+                            let plain = quarters == 0;
+                            let pages = if plain { &mut drawn } else { &mut drawn_turned };
+                            pages.push((self.current_page, img_rect));
                         }
                         _ => draw_loading(&painter, rect),
                     }
@@ -2266,13 +2487,16 @@ impl CbzApp {
                 self.shift_layers(&painter, page, page_rect, now);
                 self.cover_unread(&painter, page, page_rect);
             }
+            for &(page, page_rect) in &drawn_turned {
+                self.cover_unread(&painter, page, page_rect);
+            }
             if self.settings.cover_scratch && self.settings.cover_unread {
                 self.wipe(&painter, &response, &drawn);
             }
             if self.settings.cover_unread && !self.picking() && !pop_clicked {
                 if response.clicked() {
                     self.forward(now);
-                } else if response.secondary_clicked() {
+                } else if back_clicked {
                     self.backward(now);
                 }
             }
@@ -2284,11 +2508,30 @@ impl CbzApp {
         if click_zones && !self.picking() && !pop_clicked {
             self.handle_click_zones(ui, rect, &response, ctrl_held);
         }
-        self.pin_what_shows(ui.ctx(), rect, &drawn, now);
+        if drawn.is_empty() {
+            // A turned page is pinned whole.
+            self.pin_turned(ui.ctx(), &drawn_turned);
+        } else {
+            self.pin_what_shows(ui.ctx(), rect, &drawn, now);
+        }
         self.frame_pin(&painter, &drawn, now);
         self.draw_bubble_pop(ui, &painter, &response, &drawn, now);
-        for (_, page_rect) in &drawn {
+        for (_, page_rect) in drawn.iter().chain(&drawn_turned) {
             self.filter_colors(&painter, *page_rect);
+        }
+        if !drawn_turned.is_empty() && (self.show_translation || self.picking()) {
+            let galley = painter.layout_no_wrap(
+                format!(
+                    "Translation and the tools for pictures need a page that is not turned ({} turns it)",
+                    hotkeys::primary_label(Action::TurnPage)
+                ),
+                egui::FontId::proportional(14.0),
+                ACCENT,
+            );
+            let size = galley.size() + egui::vec2(16.0, 8.0);
+            let place = egui::Align2::CENTER_BOTTOM.align_size_within_rect(size, rect.shrink(10.0));
+            painter.rect_filled(place, 4.0, egui::Color32::from_black_alpha(200));
+            painter.galley(place.min + egui::vec2(8.0, 4.0), galley, ACCENT);
         }
         self.draw_color_filter_name(&painter, rect, now);
         if self.xray_mode {
@@ -2342,20 +2585,43 @@ impl CbzApp {
                 },
             );
         }
+        let mut all = drawn.iter().chain(&drawn_turned);
         let content = if self.guided {
             // A panel still sliding in has no edges to scroll to yet.
-            drawn
-                .first()
+            all.next()
                 .filter(|_| !self.is_animating(now))
                 .map(|&(_, page_rect)| self.view_to.on_screen(page_rect))
         } else {
-            drawn.iter().map(|&(_, r)| r).reduce(|a, b| a.union(b))
+            all.map(|&(_, r)| r).reduce(|a, b| a.union(b))
         };
+        // Where it will have come to rest.
+        let content = content.map(|now| {
+            let grown = self.zoom / zoom;
+            let center = rect.center() + (now.center() - rect.center() - pan) * grown + self.pan;
+            egui::Rect::from_center_size(center, now.size() * grown)
+        });
+        if self.panning && !response.dragged() {
+            self.panning = false;
+            if self.settings.comfort.smooth
+                && let Some(content) = content
+            {
+                let speed = ui.input(|i| i.pointer.velocity());
+                let room = [
+                    content.right() - rect.right(),
+                    rect.left() - content.left(),
+                    content.bottom() - rect.bottom(),
+                    rect.top() - content.top(),
+                ];
+                self.pan += self.glide.let_go(speed, room);
+                ui.ctx().request_repaint();
+            }
+        }
         self.handle_wheel(ui, rect, content.unwrap_or(rect));
         self.draw_reading_status(ui, rect);
         // Draw hover-only left/right navigation arrows on top of the canvas.
         if !click_zones {
-            self.draw_nav_arrows(ui, rect, !response.dragged() && !self.dialog_open());
+            let still = !response.dragged() && !self.dialog_open() && !self.rest.is_asleep();
+            self.draw_nav_arrows(ui, rect, still);
         }
     }
 
@@ -2496,7 +2762,7 @@ impl CbzApp {
         }
         if let Some(page) = outcome.open {
             self.library.close();
-            self.go_to_page(page);
+            self.jump_to_page(page);
             crate::side::focus_reader(ctx);
         }
         if outcome.switch {
@@ -2522,7 +2788,7 @@ impl CbzApp {
 
     fn leave_overview(&mut self, page: usize) {
         // Loads the page while the view is still zooming in on it.
-        self.go_to_page(page);
+        self.jump_to_page(page);
         self.overview.leave(page);
     }
 
@@ -2559,6 +2825,8 @@ impl CbzApp {
             &self.textures,
             !self.dialog_open(),
         );
+        // The page comes back as it is meant to be, without another way there.
+        self.glide_on = None;
         let painter = ui.painter_at(area);
         self.filter_colors(&painter, area);
         self.draw_color_filter_name(&painter, area, now);
@@ -3392,11 +3660,7 @@ impl CbzApp {
                 }
             });
         if let Some(page) = target {
-            if self.overview.is_open() {
-                self.leave_overview(page);
-            } else {
-                self.go_to_page(page);
-            }
+            self.turn_to_page(page);
         }
     }
 
@@ -3842,7 +4106,56 @@ impl CbzApp {
         }
     }
 
+    fn draw_comfort_settings(&mut self, ui: &mut egui::Ui) {
+        let comfort = &mut self.settings.comfort;
+        for (on, label, about) in [
+            (
+                &mut comfort.smooth,
+                "Moving and zooming a page slows down softly",
+                "Off, the page stops where it is let go.",
+            ),
+            (
+                &mut comfort.auto_hide,
+                "Hide the toolbar and the pointer after 2 seconds of rest",
+                "The toolbar lies over the page and slides in when the pointer nears the upper edge.",
+            ),
+            (
+                &mut comfort.thumb_menu,
+                "Holding a finger on the page opens a menu around it",
+                "Off, it goes back by one panel in the guided view.",
+            ),
+            (
+                &mut comfort.next_arrow,
+                "Arrow to the next panel in unusual layouts",
+                "In the guided view, where the next panel is not the one beside or the first below.",
+            ),
+            (
+                &mut comfort.slider_wheel,
+                "The wheel over the page slider moves by single pages",
+                "A click opens the page that was picked with the wheel.",
+            ),
+            (
+                &mut comfort.reading_row,
+                "Comics being read at the top of the library",
+                "Up to five that were begun but not finished.",
+            ),
+        ] {
+            ui.checkbox(on, label).on_hover_text(about);
+        }
+        let note = format!(
+            "{} turns a page that was scanned on its side. {}+Left goes back to the page you \
+             jumped from.",
+            hotkeys::primary_label(Action::TurnPage),
+            hotkeys::ALT
+        );
+        ui.label(egui::RichText::new(note).small().weak());
+    }
+
     fn draw_reading_settings(&mut self, ui: &mut egui::Ui) {
+        egui::CollapsingHeader::new("Comfort")
+            .default_open(true)
+            .show(ui, |ui| self.draw_comfort_settings(ui));
+
         egui::CollapsingHeader::new("Color vision & contrast")
             .default_open(true)
             .show(ui, |ui| self.draw_color_filter_choice(ui, true));
@@ -4528,8 +4841,25 @@ impl CbzApp {
         let mut shown = self.current_page + 1;
         let slider = egui::Slider::new(&mut shown, 1..=self.total_pages).show_value(false);
         let resp = ui.add(slider);
+        if resp.drag_started() {
+            self.slid_from = Some(self.spot());
+        }
         if resp.changed() {
             self.go_to_page(shown - 1);
+        }
+        if resp.drag_stopped()
+            && let Some(from) = self.slid_from.take()
+            && from.page != self.current_page
+        {
+            self.jumps.leave(from);
+        }
+        if resp.contains_pointer()
+            && let Some(steps) = self.slider_steps(ui)
+        {
+            self.go_to_page(stepped(self.current_page, steps, self.total_pages));
+        }
+        if resp.changed() {
+            // The page is there already.
         } else if let Some(pos) = resp.hover_pos()
             && let Some(path) = &self.current_file
         {
@@ -4560,15 +4890,40 @@ impl CbzApp {
 
         let line = rect.x_range().shrink(8.0);
         let last = (self.total_pages - 1) as f32;
+        let rtl = self.rtl_mode;
         let x_of = |page: f32| {
             let part = if last > 0.0 { page / last } else { 0.0 };
-            let part = if self.rtl_mode { 1.0 - part } else { part };
+            let part = if rtl { 1.0 - part } else { part };
             egui::lerp(line.min..=line.max, part)
         };
-        let pointed = resp.interact_pointer_pos().or(resp.hover_pos()).map(|pos| {
+        let pointer = resp.interact_pointer_pos().or(resp.hover_pos());
+        let page_at = |pos: egui::Pos2| {
             let part = egui::remap_clamp(pos.x, line, 0.0..=1.0);
-            let part = if self.rtl_mode { 1.0 - part } else { part };
-            (part * last, pos.x.clamp(line.min, line.max))
+            last * if rtl { 1.0 - part } else { part }
+        };
+        // A choice made with the wheel holds until the pointer moves.
+        let moved = |from: egui::Pos2| pointer.is_none_or(|pos| pos.distance(from) > 3.0);
+        if self.wheeled.is_some_and(|(_, from)| moved(from)) {
+            self.wheeled = None;
+        }
+        let wheeled = self.wheeled;
+        if let Some(pos) = pointer
+            && !self.dialog_open()
+            && let Some(steps) = self.slider_steps(ui)
+        {
+            let jumped = self.just_jumped(&resp);
+            let from = match wheeled {
+                Some((page, _)) => page.round() as usize,
+                None if jumped => self.current_page,
+                None => page_at(pos).round() as usize,
+            };
+            let page = stepped(from, steps, self.total_pages);
+            self.wheeled = Some((page as f32, wheeled.map_or(pos, |(_, from)| from)));
+            ui.data_mut(|data| data.remove::<egui::Pos2>(resp.id.with("jumped_at")));
+        }
+        let pointed = pointer.map(|pos| {
+            let at = self.wheeled.map_or_else(|| page_at(pos), |(page, _)| page);
+            (at, pos.x.clamp(line.min, line.max))
         });
 
         let painter = ui.painter();
@@ -4626,15 +4981,18 @@ impl CbzApp {
             if resp.clicked() || resp.drag_stopped() {
                 if !self.scrub_cancelled {
                     self.accordion.release(at.round() as usize);
-                    self.go_to_page(page);
+                    self.jump_to_page(page);
                 }
+                self.wheeled = None;
                 if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
                     let id = resp.id.with("jumped_at");
                     ui.data_mut(|data| data.insert_temp(id, pos));
                 }
             } else if !self.scrub_cancelled && !self.just_jumped(&resp) {
                 // The cards end above the frame around the strip.
-                let docked = self.show_hud && self.settings.always_show_slider;
+                let docked = self.show_hud
+                    && self.settings.always_show_slider
+                    && !self.settings.comfort.auto_hide;
                 let top = rect.top() - if docked { 2.0 } else { 7.0 };
                 let aim = accordion::Aim { at, x, top };
                 self.accordion.point(aim, self.rtl_mode);
@@ -4644,6 +5002,22 @@ impl CbzApp {
             }
         }
         resp.dragged()
+    }
+
+    /// How many pages the wheel goes on over the slider; every notch is one.
+    fn slider_steps(&mut self, ui: &egui::Ui) -> Option<isize> {
+        if !self.settings.comfort.slider_wheel {
+            return None;
+        }
+        let lines = ui.input(|i| crate::wheel::lines(&i.events));
+        if lines * self.wheeled_part < 0.0 {
+            self.wheeled_part = 0.0;
+        }
+        self.wheeled_part += lines;
+        // Notches do not always add up to exactly one.
+        let steps = (self.wheeled_part + self.wheeled_part.signum() * 0.01).trunc();
+        self.wheeled_part -= steps;
+        (steps != 0.0).then_some(-steps as isize)
     }
 
     /// The pages to mark on the slider. What is still hidden as a spoiler gets no mark.
@@ -4807,6 +5181,22 @@ impl CbzApp {
         }
     }
 
+    fn pin_turned(&mut self, ctx: &egui::Context, turned: &[(usize, egui::Rect)]) {
+        let Some(&(page, _)) = turned.first() else {
+            return;
+        };
+        if self.pin_asked.take() != Some(self.current_page) {
+            return;
+        }
+        let read = !self.settings.cover_unread || self.progress.clear(page, 1) > 0;
+        if let Some(texture) = self.textures.get(&page).filter(|_| read) {
+            let size = texture.size_vec2();
+            let area = NormRect::FULL;
+            let part = pins::Part { page, area };
+            self.pins.add(ctx, vec![part], size.x / size.y.max(1.0));
+        }
+    }
+
     /// None while it is not known yet.
     fn parts_on_screen(
         &self,
@@ -4890,7 +5280,7 @@ impl CbzApp {
         if self.overview.is_open() {
             self.leave_overview(page);
         } else {
-            self.go_to_page(page);
+            self.jump_to_page(page);
         }
     }
 
@@ -5086,29 +5476,87 @@ impl CbzApp {
     }
 }
 
-impl eframe::App for CbzApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        let viewport_rect = ui.max_rect();
-        self.handle_worker_events(&ctx);
-        self.handle_analysis_events(&ctx);
-        self.handle_input(&ctx);
-        self.request_analysis();
-        self.save_place(&ctx);
-        if let Some(item) = self.cutouts.show_window(&ctx, self.card_studio.open) {
-            self.card_studio.add_cutout(&ctx, item);
+impl CbzApp {
+    fn toggle_hud(&mut self) {
+        self.show_hud = !self.show_hud;
+        self.rest.show_bar();
+    }
+
+    /// Hides the toolbar and the pointer while nothing moves. Says whether the toolbar lies
+    /// over the page, which keeps its size while the bar comes and goes.
+    fn watch_rest(&mut self, ctx: &egui::Context, window: egui::Rect) -> bool {
+        let reading = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        if !self.settings.comfort.auto_hide || !reading {
+            self.rest = comfort::Rest::default();
+            return false;
         }
-        self.card_studio
-            .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
+        let hold = self.dialog_open()
+            || self.dragging_slider
+            || self.thumb_menu.is_open()
+            || self.pins.typing()
+            || egui::Popup::is_any_open(ctx);
+        let pointer = ctx.input(|i| comfort::Pointer {
+            at: i.pointer.hover_pos(),
+            acts: i.pointer.any_down()
+                || i.pointer.any_released()
+                || i.smooth_scroll_delta() != egui::Vec2::ZERO,
+            hold,
+        });
+        let now = Self::now(ctx);
+        let seconds = ctx.input(|i| i.stable_dt).min(0.05);
+        let again = self
+            .rest
+            .watch(now, seconds, &pointer, window.top(), self.bar_height);
+        if let Some(seconds) = again {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(seconds));
+        }
+        true
+    }
 
-        // The bird's-eye view has its own strip to slide along.
-        let has_slider =
-            self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
-        let dock_slider = self.show_hud && self.settings.always_show_slider && has_slider;
+    /// The toolbar over the page, as much of it as has slid in.
+    fn draw_floating_toolbar(&mut self, ctx: &egui::Context, window: egui::Rect) {
+        let shown = self.rest.shown();
+        if shown <= 0.0 {
+            return;
+        }
+        let corner = window.min - egui::vec2(0.0, self.bar_height * (1.0 - shown));
+        let bar = egui::Area::new(egui::Id::unique("floating_toolbar"))
+            .fixed_pos(corner)
+            .constrain(false)
+            .show(ctx, |ui| {
+                let frame = egui::Frame::side_top_panel(ui.style());
+                frame.show(ui, |ui| {
+                    ui.set_width(window.width() - frame.total_margin().sum().x);
+                    self.draw_toolbar(ui, ctx);
+                });
+            });
+        self.bar_height = bar.response.rect.height();
+    }
 
-        if self.show_hud {
-            egui::Panel::top("top_bar").show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
+    fn draw_thumb_menu(&mut self, ctx: &egui::Context, window: egui::Rect) {
+        let mut menu = std::mem::take(&mut self.thumb_menu);
+        let pick = menu.show(ctx, window, |pick| match pick {
+            comfort::Pick::Guided => self.guided,
+            comfort::Pick::Translate => self.show_translation,
+            comfort::Pick::Cover => self.settings.cover_unread,
+            comfort::Pick::Pin | comfort::Pick::Library => false,
+            comfort::Pick::Toolbar => self.show_hud,
+        });
+        self.thumb_menu = menu;
+        let Some(pick) = pick else { return };
+        match pick {
+            comfort::Pick::Guided => self.toggle_guided(),
+            comfort::Pick::Translate => self.show_translation = !self.show_translation,
+            comfort::Pick::Cover => self.settings.cover_unread = !self.settings.cover_unread,
+            comfort::Pick::Pin => self.ask_for_pin(),
+            comfort::Pick::Library => self.open_library(ctx),
+            comfort::Pick::Toolbar => self.toggle_hud(),
+        }
+        ctx.request_repaint();
+    }
+
+    fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.horizontal_wrapped(|ui| {
                     // Keeps all the buttons on one row in a window of the usual size.
                     ui.spacing_mut().item_spacing.x = 4.0;
                     if ui
@@ -5132,7 +5580,7 @@ impl eframe::App for CbzApp {
                         if self.library.is_open() {
                             self.library.close();
                         } else {
-                            self.open_library(&ctx);
+                            self.open_library(ctx);
                         }
                     }
                     lasting_menu("History").ui(ui, |ui| {
@@ -5361,7 +5809,7 @@ self.pins.close();
                         ))
                         .clicked()
                     {
-                        self.toggle_fullscreen(&ctx);
+                        self.toggle_fullscreen(ctx);
                     }
 
                     if ui
@@ -5418,7 +5866,37 @@ self.pins.close();
                         });
                     } */
                 });
-            });
+    }
+}
+
+impl eframe::App for CbzApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let viewport_rect = ui.max_rect();
+        self.handle_worker_events(&ctx);
+        self.handle_analysis_events(&ctx);
+        self.handle_input(&ctx);
+        self.request_analysis();
+        self.save_place(&ctx);
+        if let Some(item) = self.cutouts.show_window(&ctx, self.card_studio.open) {
+            self.card_studio.add_cutout(&ctx, item);
+        }
+        self.card_studio
+            .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
+
+        // The bird's-eye view has its own strip to slide along.
+        let has_slider =
+            self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let floating = self.watch_rest(&ctx, viewport_rect);
+        let dock_slider =
+            self.show_hud && self.settings.always_show_slider && has_slider && !floating;
+
+        if self.show_hud {
+            if floating {
+                self.draw_floating_toolbar(&ctx, viewport_rect);
+            } else {
+                egui::Panel::top("top_bar").show(ui, |ui| self.draw_toolbar(ui, &ctx));
+            }
 
             if dock_slider {
                 egui::Panel::bottom("bottom_bar").show(ui, |ui| {
@@ -5480,6 +5958,7 @@ self.pins.close();
         }
 
         self.draw_accordion(&ctx, viewport_rect);
+        self.draw_thumb_menu(&ctx, viewport_rect);
 
         self.draw_settings_window(&ctx);
         self.draw_about_window(&ctx);
@@ -5498,6 +5977,9 @@ self.pins.close();
         self.watch_reading(&ctx);
         self.draw_end_note(&ctx);
         self.arrange_pages(&ctx);
+        if self.rest.is_asleep() {
+            ctx.set_cursor_icon(egui::CursorIcon::None);
+        }
     }
 
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
@@ -5519,6 +6001,12 @@ fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
         .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
         .text("Strength")
+}
+
+/// The page so many steps from `page`, within the comic.
+fn stepped(page: usize, steps: isize, total: usize) -> usize {
+    page.saturating_add_signed(steps)
+        .min(total.saturating_sub(1))
 }
 
 /// A point on screen in coordinates of the page drawn at `page_rect`.

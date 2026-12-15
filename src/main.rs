@@ -8,6 +8,7 @@ mod app;
 mod archive;
 mod cards;
 mod colorfilter;
+mod comfort;
 mod cutouts;
 mod depth;
 mod downloads;
