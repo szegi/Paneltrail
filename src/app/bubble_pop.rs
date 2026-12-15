@@ -1,7 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Bubble Pop: balloons that open one at a time.
 
-use super::{CbzApp, around};
+use super::CbzApp;
+use super::drawing::around;
 use crate::fog;
 use crate::geometry::NormRect;
 use crate::guided;

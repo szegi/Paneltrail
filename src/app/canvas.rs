@@ -1,7 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The reading area: drawing the pages and what goes over them.
 
-use super::{ACCENT, CbzApp, MIDDLE_ZOOM, SPREAD_GAP, SpreadMode, dim_outside, fit_size, to_page};
+use super::drawing::{SPREAD_GAP, dim_outside, fit_size, to_page};
+use super::{ACCENT, CbzApp, MIDDLE_ZOOM, SpreadMode};
 use crate::comfort;
 use crate::geometry::NormRect;
 use crate::guided;

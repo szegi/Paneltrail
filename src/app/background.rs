@@ -1,8 +1,9 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Work done away from the window: asking the analyzer for panels, balloons and depth, taking in what it and the page loader send back, and getting pages ready to draw.
 
+use super::drawing::SPREAD_GAP;
 use super::settings_models::{DownloadState, ModelList};
-use super::{BlankBalloon, CbzApp, SPREAD_GAP, SpreadMode, StopTarget};
+use super::{BlankBalloon, CbzApp, SpreadMode, StopTarget};
 use crate::analysis::{AnalysisEvent, Downloadable};
 use crate::cards;
 use crate::loader::{Event, PageId};

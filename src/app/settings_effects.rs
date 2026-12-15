@@ -1,7 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Settings of the effects: spoiler cover, depth, Bubble Pop, ghost, cleanup and colorizing.
 
-use super::{CbzApp, SpreadMode, percent_slider};
+use super::drawing::percent_slider;
+use super::{CbzApp, SpreadMode};
 use crate::analysis::Downloadable;
 use crate::fog;
 use crate::hotkeys::{self, Action, CTRL};

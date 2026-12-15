@@ -1,7 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The spoiler cover over panels not read yet, the ghost of the next panel and the depth effect.
 
-use super::{CbzApp, SpreadMode, to_page};
+use super::drawing::to_page;
+use super::{CbzApp, SpreadMode};
 use crate::analysis::Downloadable;
 use crate::comfort;
 use crate::fog;
