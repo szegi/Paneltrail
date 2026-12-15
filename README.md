@@ -274,7 +274,7 @@ The settings window (`Ctrl + ,`) has the options on tabs and a search field that
 Get the file for your system from the [latest release](https://github.com/szegi/Paneltrail/releases/latest):
 
 - **Windows 10 and 11 (64-bit)**, `windows-x64.zip`: extract all of it to a folder where you may write, because Paneltrail keeps its settings there, and run `paneltrail.exe`. It is not signed, so Windows may ask once whether you trust it.
-- **Linux (64-bit, about as new as Ubuntu 24.04)**, `linux-x64.tar.gz`: extract it and run `./paneltrail`. Settings stay in that folder, or go to `~/.local/share/paneltrail` if you may not write there.
+- **Linux (64-bit, about as new as Ubuntu 24.04)**, `linux-x64.tar.gz`: extract it and run `./paneltrail`. A very small system, such as Ubuntu in WSL, may first need `sudo apt install libgomp1 libxkbcommon-x11-0 zenity`. Settings stay in that folder, or go to `~/.local/share/paneltrail` if you may not write there.
 - **Macs with Apple silicon (macOS 14 or newer)**, `macos-arm64.zip`: move `Paneltrail.app` to your Applications. It is not signed by Apple, so macOS blocks it at first: choose "Open Anyway" in System Settings under Privacy & Security. Settings are kept in `~/Library/Application Support/Paneltrail`. Use `Cmd` where this page says `Ctrl`.
 
 Linux and macOS are new and have hardly been tried on real computers. Tilting a tablet for the depth effect and reading straight from the memory-mapped archive work on Windows only, and on a Mac a comic cannot be opened with "Open With" yet. For Intel Macs, [build it from source](#building-from-source) without ONNX Runtime.
