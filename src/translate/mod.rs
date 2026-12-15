@@ -413,6 +413,13 @@ pub fn translate_page(
         return Ok(PageTranslation { bubbles: read });
     }
     let originals: Vec<String> = read.iter().map(|b| b.original.clone()).collect();
+    if settings.engine.is_offline() || settings.engine.is_free_web() {
+        // A page already in the language to translate into is left as it is.
+        let source = offline::source_language(settings, &originals).ok();
+        if source.is_some() && source.as_deref() == iso_code(&settings.target_language) {
+            return Ok(PageTranslation::default());
+        }
+    }
     let translated = providers::translate_texts(&originals, settings, turn)?;
     if translated.len() != originals.len() {
         return Err(format!(

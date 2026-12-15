@@ -804,7 +804,7 @@ impl CbzApp {
             .unwrap_or_default();
         let on_page = !stops.is_empty();
         let covered = !self.guided
-            && self.settings.cover_unread
+            && self.covering()
             && self.progress.clone().step(&self.panels_on_screen()) == fog::Step::Uncovered;
         let can_prev = self.current_page > 0
             || (on_page && self.guided_place.previous(pacing, &stops).is_some());
@@ -904,17 +904,27 @@ impl CbzApp {
         loop {
             let height = self.scroll_height(self.current_page, width);
             if self.scroll_offset < height || self.current_page + 1 >= self.total_pages {
-                // The end of the last page stays at the bottom of the window at most.
-                let last = self.current_page + 1 >= self.total_pages;
-                if last {
-                    let most = (height - self.scroll_view_height).max(0.0);
-                    self.scroll_offset = self.scroll_offset.min(most);
-                }
                 break;
             }
             self.scroll_offset -= height;
             self.current_page += 1;
         }
+        // The end of the strip stays at the bottom of the window at most, even when the
+        // last pages together are shorter than the window.
+        let wanted = self.scroll_offset + self.scroll_view_height;
+        let mut rest = 0.0;
+        for page in self.current_page..self.total_pages {
+            rest += self.scroll_height(page, width);
+            if rest >= wanted {
+                return;
+            }
+        }
+        self.scroll_offset = rest - self.scroll_view_height;
+        while self.scroll_offset < 0.0 && self.current_page > 0 {
+            self.current_page -= 1;
+            self.scroll_offset += self.scroll_height(self.current_page, width);
+        }
+        self.scroll_offset = self.scroll_offset.max(0.0);
     }
 
     /// Width of the strip in the scroll view.
@@ -977,17 +987,17 @@ impl CbzApp {
             return;
         }
         let page = self.current_page;
-        if self.settings.cover_unread && !self.cover_on {
+        if self.covering() && !self.cover_on {
             // Switched on just now: what comes next is to be hidden, even if it was opened
             // some time before.
             self.progress = fog::Progress::new(page);
             self.scratches.clear();
         }
-        self.cover_on = self.settings.cover_unread;
+        self.cover_on = self.covering();
         self.progress.visit(page, self.step_size());
         if !self.guided {
             // With the wiping, the first panel is a surprise as well.
-            let free = !(self.settings.cover_unread && self.settings.cover_scratch);
+            let free = !(self.covering() && self.settings.cover_scratch);
             self.progress.note(page, usize::from(free));
         } else if self.pending_stop.is_none() {
             match self.guided_place {
@@ -1008,7 +1018,7 @@ impl CbzApp {
         view: egui::Rect,
         now: f64,
     ) {
-        if !self.settings.ghost_panel || self.settings.cover_unread || self.whole_page {
+        if !self.settings.ghost_panel || self.covering() || self.whole_page {
             return;
         }
         let guided::Place::Panel(panel) = self.guided_place else {
@@ -1069,6 +1079,12 @@ impl CbzApp {
         comfort::draw_arrow(painter, canvas, view, next.center(), guided::ease(shown));
     }
 
+    /// Whether the spoiler cover is at work. In the scroll view nothing comes into sight
+    /// before you scroll to it, so there is nothing to hide there.
+    fn covering(&self) -> bool {
+        self.settings.cover_unread && !(self.spread_mode == SpreadMode::Scroll && !self.guided)
+    }
+
     /// Covers the panels of a page that were not read yet.
     fn cover_unread(
         &self,
@@ -1077,7 +1093,7 @@ impl CbzApp {
         page_rect: egui::Rect,
         light: Option<egui::Pos2>,
     ) {
-        if !self.settings.cover_unread {
+        if !self.covering() {
             return;
         }
         let ctx = painter.ctx();
@@ -1142,7 +1158,7 @@ impl CbzApp {
 
     /// Whether dragging over the pages wipes the cover off.
     fn can_wipe(&self) -> bool {
-        self.settings.cover_unread
+        self.covering()
             && self.settings.cover_scratch
             && !self.guided
             && !self.picking()
@@ -1232,7 +1248,7 @@ impl CbzApp {
 
     /// Cuts the visible pages along their paper, for the panels found on them.
     fn cut_along_paper(&mut self, ctx: &egui::Context) {
-        if !self.settings.cover_unread || !self.settings.cover_fit_shape {
+        if !self.covering() || !self.settings.cover_fit_shape {
             return;
         }
         for page in self.visible_pages() {
@@ -1278,7 +1294,7 @@ impl CbzApp {
     /// Where the flashlight shines: the pointer, while it is over a page whose cover it can
     /// lift.
     fn flashlight(&self, ctx: &egui::Context, over: egui::Rect) -> Option<egui::Pos2> {
-        if !self.settings.cover_unread
+        if !self.covering()
             || !self.settings.cover_flashlight
             || self.guided
             || self.picking()
@@ -1381,6 +1397,9 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleCover)
             ),
         );
+        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+            ui.label("Off in the Scroll view: there you see nothing before you scroll to it.");
+        }
         ui.label(
             egui::RichText::new(
                 "The whole page stays in view. Space, a click, the wheel or the arrow uncovers the \
@@ -1720,7 +1739,7 @@ impl CbzApp {
         let visible = self.visible_pages();
         if self.guided
             || self.show_panel_map
-            || self.settings.cover_unread
+            || self.covering()
             || self.settings.depth_effect
             || self.card_mode
             || self.clip_mode
@@ -1735,7 +1754,7 @@ impl CbzApp {
             if self.settings.depth_effect {
                 self.request_depth(&wanted);
             }
-            if self.settings.cover_unread && self.settings.cover_fit_shape {
+            if self.covering() && self.settings.cover_fit_shape {
                 self.request_paper(&wanted);
                 if self.settings.cover_bleed_guard && Downloadable::BalloonFinder.is_installed() {
                     for &page in &wanted {
@@ -1802,7 +1821,7 @@ impl CbzApp {
 
     /// Whether a place on a page lies under the spoiler cover.
     fn is_covered(&self, page: usize, place: &NormRect) -> bool {
-        if !self.settings.cover_unread {
+        if !self.covering() {
             return false;
         }
         let Some(stops) = self.stops_for(page) else {
@@ -2798,7 +2817,7 @@ impl CbzApp {
     fn draw_library(&mut self, ui: &mut egui::Ui) {
         let active = !self.dialog_open() && !self.show_settings;
         // Pages from inside a comic would be spoilers.
-        let leaf = !self.settings.cover_unread;
+        let leaf = !self.covering();
         let row = self.settings.comfort.reading_row;
         let outcome = self.library.show(
             ui,
@@ -3238,10 +3257,10 @@ impl CbzApp {
             for &(page, page_rect) in &drawn_turned {
                 self.cover_unread(&painter, page, page_rect, None);
             }
-            if self.settings.cover_scratch && self.settings.cover_unread {
+            if self.settings.cover_scratch && self.covering() {
                 self.wipe(&painter, &response, &drawn);
             }
-            if self.settings.cover_unread && !self.picking() && !pop_clicked {
+            if self.covering() && !self.picking() && !pop_clicked {
                 if self.reveal_clicked(&response, &drawn) {
                     // The flashlight opened the panel under it.
                 } else if response.clicked() {
@@ -3254,7 +3273,7 @@ impl CbzApp {
         // In the guided view and with the cover, a click anywhere goes on.
         let click_zones = self.settings.page_nav_mode == PageNavMode::ClickZones
             && !self.guided
-            && !self.settings.cover_unread;
+            && !self.covering();
         if click_zones && !self.picking() && !pop_clicked {
             self.handle_click_zones(ui, rect, &response, ctrl_held);
         }
@@ -4135,7 +4154,7 @@ impl CbzApp {
         }
         if self.guided {
             self.guided_next(now);
-        } else if !self.settings.cover_unread
+        } else if !self.covering()
             || self.progress.step(&self.panels_on_screen()) == fog::Step::Turn
         {
             self.next_page();
@@ -4278,7 +4297,7 @@ impl CbzApp {
                 .iter()
                 .any(|page| !self.depths.contains_key(&(*page, kind)));
         let depth_news = measuring || (depth && !depth_model) || depth_failed.is_some();
-        let cover = self.settings.cover_unread && !self.guided;
+        let cover = self.covering() && !self.guided;
         let pop = self.settings.bubble_pop;
         let balloon_model_missing =
             (self.card_mode || pop) && !Downloadable::BalloonFinder.is_installed();
@@ -4359,7 +4378,42 @@ impl CbzApp {
                     }
                     if self.show_translation {
                         let fingerprint = self.settings.translation.fingerprint();
-                        for page in self.visible_pages() {
+                        let pages = self.visible_pages();
+                        // The scroll view can show many slices at once: one line for them all,
+                        // and a row only for a slice that failed.
+                        let compact = self.spread_mode == SpreadMode::Scroll
+                            && !self.guided
+                            && pages.len() > 1;
+                        let mut rows = pages.clone();
+                        if compact {
+                            let mut waiting = 0;
+                            let mut balloons = 0;
+                            let mut failed = None;
+                            for &page in &pages {
+                                match self.translations.get(&(page, fingerprint.clone())) {
+                                    None => waiting += 1,
+                                    Some(Ok(t)) => balloons += t.bubbles.len(),
+                                    Some(Err(_)) => failed = failed.or(Some(page)),
+                                }
+                            }
+                            ui.horizontal(|ui| {
+                                if waiting > 0 {
+                                    ui.spinner();
+                                    ui.label(format!(
+                                        "Translating {waiting} of {} pages in view...",
+                                        pages.len()
+                                    ));
+                                } else {
+                                    ui.label(format!(
+                                        "{balloons} balloon{} translated to {}",
+                                        if balloons == 1 { "" } else { "s" },
+                                        self.settings.translation.target_language
+                                    ));
+                                }
+                            });
+                            rows = failed.into_iter().collect();
+                        }
+                        for page in rows {
                             ui.horizontal(|ui| {
                                 match self.translations.get(&(page, fingerprint.clone())) {
                                     None => {
@@ -4825,7 +4879,7 @@ impl CbzApp {
             "Show the next panel faintly beside the current one",
         );
         ui.indent("ghost", |ui| {
-            let note = if self.settings.cover_unread {
+            let note = if self.covering() {
                 "Off while the spoiler cover is on."
             } else {
                 "Grey, in the empty space beside panels that are narrower than the window."
@@ -4904,7 +4958,10 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleBubblePop)
             ));
         ui.checkbox(&mut self.settings.cover_unread, "Spoiler cover")
-            .on_hover_text("Keep the page whole, but hide panels until you step forward to them");
+            .on_hover_text(
+                "Keep the page whole, but hide panels until you step forward to them. \
+                 Off in the Scroll view.",
+            );
         ui.checkbox(&mut self.settings.depth_effect, "Depth effect")
             .on_hover_text("Characters shift against the background as you move the mouse");
         if Downloadable::Colorizer.is_installed() {
@@ -6302,7 +6359,7 @@ impl CbzApp {
             .overview
             .landmarks(self.total_pages)
             .unwrap_or_default();
-        if self.settings.cover_unread {
+        if self.covering() {
             marks.spreads.retain(|page| self.progress.opened(*page));
             let opened = |page: &usize| self.progress.opened(*page);
             marks.other_edges.retain(opened);
@@ -6344,7 +6401,7 @@ impl CbzApp {
             let size = texture.size_vec2();
             size.x / size.y.max(1.0)
         });
-        let covered = self.settings.cover_unread;
+        let covered = self.covering();
         let filtered = self.settings.color_filter != crate::colorfilter::ColorFilter::Off;
         let area = self.accordion.draw(
             &painter,
@@ -6465,7 +6522,7 @@ impl CbzApp {
         if self.pin_asked.take() != Some(self.current_page) {
             return;
         }
-        let read = !self.settings.cover_unread || self.progress.clear(page, 1) > 0;
+        let read = !self.covering() || self.progress.clear(page, 1) > 0;
         if let Some(texture) = self.textures.get(&page).filter(|_| read) {
             let size = texture.size_vec2();
             let area = NormRect::FULL;
@@ -6496,7 +6553,7 @@ impl CbzApp {
         drawn: &[(usize, egui::Rect)],
         now: f64,
     ) -> Option<Vec<pins::Part>> {
-        if self.settings.cover_unread {
+        if self.covering() {
             // A pin must not show what is still covered: it takes the panel read last.
             let mut covered = false;
             let mut last = None;
@@ -6865,7 +6922,7 @@ impl CbzApp {
         let pick = menu.show(ctx, window, |pick| match pick {
             comfort::Pick::Guided => self.guided,
             comfort::Pick::Translate => self.show_translation,
-            comfort::Pick::Cover => self.settings.cover_unread,
+            comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
             comfort::Pick::Toolbar => self.show_hud,
         });

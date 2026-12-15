@@ -148,8 +148,23 @@ pub fn source_language(settings: &TranslationSettings, texts: &[String]) -> Resu
         return Ok(code.to_string());
     }
     let joined = texts.join("\n");
-    whatlang::detect(&joined)
-        .and_then(|info| iso_639_1(info.lang().code()))
+    // Only languages there is a code for: short English lines otherwise come out as Latin or
+    // Esperanto.
+    let known: Vec<whatlang::Lang> = whatlang::Lang::all()
+        .iter()
+        .copied()
+        .filter(|lang| iso_639_1(lang.code()).is_some())
+        .collect();
+    let detected = whatlang::Detector::with_allowlist(known)
+        .detect(&joined)
+        .filter(|info| info.is_reliable())
+        .and_then(|info| iso_639_1(info.lang().code()));
+    if let Some(code) = detected {
+        return Ok(code.to_string());
+    }
+    // Too little text to tell, such as "HUH?!": most likely the comic is already in the
+    // language to translate into, so the page is left as it is instead of stopping.
+    super::iso_code(&settings.target_language)
         .map(str::to_string)
         .ok_or_else(|| {
             "Cannot tell which language the comic is in; choose the source language in Settings."
@@ -534,6 +549,16 @@ mod tests {
         let texts =
             vec!["Dzień dobry, co tu się dzieje? Nie wiem, ale musimy uciekać!".to_string()];
         assert_eq!(source_language(&settings, &texts).unwrap(), "pl");
+    }
+
+    #[test]
+    fn too_little_text_counts_as_the_target_language() {
+        let settings = TranslationSettings {
+            target_language: "English".into(),
+            ..TranslationSettings::default()
+        };
+        let texts = vec!["HUH?!".to_string()];
+        assert_eq!(source_language(&settings, &texts).unwrap(), "en");
     }
 
     #[test]
