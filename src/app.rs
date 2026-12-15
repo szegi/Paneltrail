@@ -4088,6 +4088,7 @@ impl CbzApp {
             return;
         }
         let mut retry_page = None;
+        let mut open_settings = None;
         // The floating page slider pops up over the bottom of the window; stay clear of it so the
         // buttons here can be clicked.
         let window_bottom = ui.ctx().content_rect().bottom();
@@ -4177,6 +4178,22 @@ impl CbzApp {
                                         if ui.small_button("Retry").clicked() {
                                             retry_page = Some(page);
                                         }
+                                        // The fix is nearly always a setting: one click away.
+                                        if message.contains("Settings")
+                                            && ui
+                                                .small_button("Open Settings")
+                                                .on_hover_text(
+                                                    "Open the settings this message names",
+                                                )
+                                                .clicked()
+                                        {
+                                            open_settings =
+                                                Some(if message.contains("Settings > Models") {
+                                                    crate::options::Tab::Models
+                                                } else {
+                                                    crate::options::Tab::Translation
+                                                });
+                                        }
                                         ui.add(
                                             egui::Label::new(
                                                 egui::RichText::new(format!(
@@ -4199,6 +4216,10 @@ impl CbzApp {
             });
         if let Some(page) = retry_page {
             self.retry_translation(page);
+        }
+        if let Some(tab) = open_settings {
+            self.settings_tab = tab;
+            self.show_settings = true;
         }
     }
 
