@@ -166,12 +166,26 @@ pub fn data_dir() -> &'static Path {
             .ok()
             .and_then(|exe| exe.parent().map(Path::to_path_buf))
             .unwrap_or_else(|| PathBuf::from("."));
+        if cfg!(windows) && is_store_install(&beside) {
+            // A program from the Microsoft Store cannot write where it is installed.
+            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                return PathBuf::from(local).join("Paneltrail");
+            }
+        }
         if cfg!(windows) || (!is_in_app(&beside) && can_write(&beside)) {
             return beside;
         }
         let variable = |name| std::env::var_os(name).map(PathBuf::from);
         own_folder(variable("HOME"), variable("XDG_DATA_HOME")).unwrap_or(beside)
     })
+}
+
+/// Whether the program was installed from a package (MSIX), as from the Microsoft Store, which
+/// puts it in the read-only `WindowsApps` folder.
+fn is_store_install(folder: &Path) -> bool {
+    folder
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
 }
 
 fn is_in_app(folder: &Path) -> bool {
@@ -357,6 +371,15 @@ mod data_dir_tests {
             "/Applications/Paneltrail.app/Contents/MacOS"
         )));
         assert!(!is_in_app(Path::new("/home/me/Paneltrail")));
+        assert!(is_store_install(Path::new(
+            "/Program Files/WindowsApps/Paneltrail_0.3.0.0_x64__abc"
+        )));
+        assert!(is_store_install(Path::new(
+            "/Program Files/windowsapps/Paneltrail"
+        )));
+        assert!(!is_store_install(Path::new(
+            "/IDEAProjects/paneltrail/target/release"
+        )));
         assert!(can_write(&std::env::temp_dir()));
         assert!(!can_write(Path::new("/no/such/folder")));
     }

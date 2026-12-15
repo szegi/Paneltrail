@@ -243,6 +243,10 @@ fn has_files(id: &str) -> bool {
 
 /// To be called before a comic is opened: learns to recognise it, or recognises it.
 pub fn meet(path: &Path) {
+    // A comic still arriving has no lasting file to know it by.
+    if crate::streamed::is_streamed(path) {
+        return;
+    }
     let name = path.file_name().unwrap_or(path.as_os_str());
     let size = std::fs::metadata(path).map_or(0, |m| m.len());
     let id = id_of(&name.to_string_lossy(), size);

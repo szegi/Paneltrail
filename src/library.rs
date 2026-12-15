@@ -585,6 +585,9 @@ pub struct Outcome {
     pub add_folders: bool,
     /// Takes this folder out of the library; its files stay.
     pub remove_folder: Option<PathBuf>,
+    /// Asks for the window for reading online.
+    #[cfg_attr(not(feature = "online"), allow(dead_code))]
+    pub online: bool,
     /// The comic under the pointer.
     pub pointed: Option<PathBuf>,
     /// Where the covers are.
@@ -1468,6 +1471,23 @@ impl Library {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Close").on_hover_text("Esc").clicked() {
                         outcome.close = true;
+                    }
+                    #[cfg(feature = "online")]
+                    let new = crate::online::follow::new_chapters();
+                    #[cfg(feature = "online")]
+                    if ui
+                        .button(if new > 0 {
+                            format!("Online... ({new} new)")
+                        } else {
+                            "Online...".to_string()
+                        })
+                        .on_hover_text(
+                            "Find manga through Aidoku sources from repositories you add, \
+                                 and save chapters here to read",
+                        )
+                        .clicked()
+                    {
+                        outcome.online = true;
                     }
                     let text = match &settings.folders[..] {
                         [] => return,

@@ -57,7 +57,7 @@ impl Reader {
             Self::OpenAiCompatible => {
                 "OpenAI-compatible (Ollama, LM Studio, OpenRouter, OpenAI...)"
             }
-            Self::LocalManga => "Offline reader (Polish, English, Japanese and more)",
+            Self::LocalManga => "Offline reader (Polish, English, Japanese, Arabic and more)",
         }
     }
 
@@ -283,9 +283,11 @@ pub struct TranslationSettings {
 impl Default for TranslationSettings {
     fn default() -> Self {
         Self {
-            reader: Reader::Claude,
-            reader_model: Reader::Claude.default_model().into(),
-            engine: Engine::SameAsReader,
+            // Works without an account, and nothing leaves the computer: the offline reader
+            // and NLLB-200, which reads 200 languages.
+            reader: Reader::LocalManga,
+            reader_model: String::new(),
+            engine: Engine::Nllb,
             engine_model: String::new(),
             openai_base_url: OLLAMA_BASE_URL.into(),
             libretranslate_url: LIBRETRANSLATE_URL.into(),
@@ -351,7 +353,11 @@ pub const LANGUAGES: &[(&str, &str, &str)] = &[
     ("Japanese", "JA", "ja"),
     ("Korean", "KO", "ko"),
     ("Chinese (Simplified)", "ZH-HANS", "zh"),
+    ("Arabic", "AR", "ar"),
 ];
+
+/// Languages a comic can be in but not translated into: their lettering is not drawn yet.
+pub const READ_ONLY_LANGUAGES: &[&str] = &["Arabic"];
 
 pub fn deepl_code(language: &str) -> Option<&'static str> {
     LANGUAGES

@@ -1,0 +1,11 @@
+{
+	"info": {
+		"id": "en.mock",
+		"name": "Mock",
+		"version": 1,
+		"url": "http://127.0.0.1",
+		"contentRating": 0,
+		"languages": ["en"]
+	},
+	"listings": [{ "id": "popular", "name": "Popular" }]
+}

@@ -203,9 +203,21 @@ pub const PADDLE_CHINESE_CONFIG: ModelPack = paddle!(
     "chinese.yml",
     148_345
 );
+pub const PADDLE_ARABIC: ModelPack = paddle!(
+    "arabic_PP-OCRv5_mobile_rec_onnx",
+    "inference.onnx",
+    "arabic.onnx",
+    7_998_947
+);
+pub const PADDLE_ARABIC_CONFIG: ModelPack = paddle!(
+    "arabic_PP-OCRv5_mobile_rec_onnx",
+    "inference.yml",
+    "arabic.yml",
+    6_165
+);
 
 /// Everything the offline reader needs for all languages but Japanese.
-pub const OFFLINE_READER: [ModelPack; 10] = [
+pub const OFFLINE_READER: [ModelPack; 12] = [
     COMIC_TEXT_DETECTOR,
     PADDLE_LINES,
     PADDLE_LATIN,
@@ -216,6 +228,8 @@ pub const OFFLINE_READER: [ModelPack; 10] = [
     PADDLE_KOREAN_CONFIG,
     PADDLE_CHINESE,
     PADDLE_CHINESE_CONFIG,
+    PADDLE_ARABIC,
+    PADDLE_ARABIC_CONFIG,
 ];
 
 /// Everything the offline Japanese balloon reader needs.

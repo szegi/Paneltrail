@@ -1,4 +1,5 @@
-# Tests every push and packs the program for Windows, Linux and macOS.
+# Tests every push and packs the program for Windows, Linux and macOS, and for the Microsoft
+# Store a Windows package without reading online.
 # A tag such as v0.3.0 also puts the packages on a draft release, the one for macOS last.
 name: Build
 
@@ -52,6 +53,53 @@ jobs:
         with:
           name: Paneltrail-windows-x64
           path: target/publish/*.zip
+          if-no-files-found: error
+
+  windows-store:
+    # The same program without reading online, for the Microsoft Store. Its package is named
+    # Paneltrail-Store-..., so the release steps, which take Paneltrail-v*, leave it out.
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      ORT_CACHE_DIR: ${{ github.workspace }}\.ort
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-directories: .ort
+
+      - name: Drop packages that came with the cache
+        run: if (Test-Path target/publish) { Remove-Item -Recurse -Force target/publish }
+
+      - name: Build
+        run: .github/run.ps1 cargo build --release --locked --no-default-features --features 'onnx,llama'
+
+      - name: Check that nothing of reading online is left
+        run: |
+          $text = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes("target\release\paneltrail.exe"))
+          foreach ($word in 'Online...', 'Aidoku', 'index.min.json') {
+            if ($text.Contains($word)) { throw "The Store build still holds '$word'" }
+          }
+
+      - name: Pack
+        run: packaging\windows\pack.ps1 -Edition Store
+
+      # With stand-ins for the identity from Partner Center until it is filled in here, so the
+      # package is only for trying out, signed with a certificate made for it.
+      - name: Make the MSIX package
+        run: |
+          $dir = Get-ChildItem target/publish -Directory | Select-Object -First 1
+          packaging\windows\msix.ps1 -Dir $dir.FullName -TestSign
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Paneltrail-Store-windows-x64
+          path: |
+            target/publish/*.zip
+            target/publish/*.msix
+            target/publish/*.cer
           if-no-files-found: error
 
   linux:

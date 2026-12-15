@@ -120,6 +120,26 @@ A small model can find the rest, such as "Asteriks" and "Asterix" or "The Smurfs
 
 A large language model can sort the names too (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
+### Reading online (Aidoku sources)
+
+**Online...** in the library, or on the start screen, finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
+
+Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
+
+**Search all** looks for a title in every installed source at once and shows what each found, with covers; a click opens the title in its source. Under **Browse**, pick a source, then one of its lists or a search, and a title. **Filters** shows what the source offers for its search, such as the order, genres to include or leave out, and the status. **Read** opens a chapter at once: its pages arrive while you read, the one you look at first, then those after it, and when all are in it is saved as a CBZ with a ComicInfo.xml. **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
+
+**Follow** keeps an eye on a series: every 6 hours, or on **Check now** under **Following**, Paneltrail asks its source for the list of chapters (never the pictures) and shows how many are new, there and on the **Online...** button of the library. When a source stops working, **Find elsewhere** looks for the title in every source, and **Follow here instead of …** moves the series to the one you open, counting the chapters you had seen as seen.
+
+Pictures are fetched two at a time with a short pause, the pace a source asks for is kept, a site that says it is busy is waited for, and cookies a site sets are kept until Paneltrail closes. Manga marked as read from right to left turn on right to left when opened. Saving goes on while you browse.
+
+Not yet there: the settings of a source other than its language, the home page of a source, logging in, and the few sources that draw their pages on a canvas or run scripts in a web view.
+
+Builds without the `online` feature, such as the one for the Microsoft Store (`cargo build --release --no-default-features --features onnx,llama`, made by the `windows-store` job of the GitHub build), hold nothing of reading online. Installed from a package, Paneltrail keeps its files in `%LOCALAPPDATA%\Paneltrail`.
+
+### Scroll view for webtoons
+
+Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and goes back to one page for the next comic that is not.
+
 ### Bird's-eye view
 
 ![Zooming through all pages of a comic](docs/media/overview.gif)
@@ -140,7 +160,7 @@ Point at the strip along the bottom edge and the pages fan out like a deck of ca
 
 Press `T` and the translation is written into the comic's own speech balloons: the lettering is painted over in the color of the balloon and the new text follows its shape. Point at a balloon to see the original. The example above was made offline, with the OPUS-MT translator.
 
-- **Offline, with no key**: a balloon detector plus PaddleOCR reads Polish, English and other Latin-script languages, Russian, Ukrainian, Korean and Chinese (about 95 MB); an add-on reads Japanese (140 MB). The text is translated by OPUS-MT (110 MB per language pair), NLLB-200, M2M100, or a small LLM (EuroLLM 1.7B, Gemma 3 1B, Hy-MT2 1.8B).
+- **Offline, with no key**: a balloon detector plus PaddleOCR reads Polish, English and other Latin-script languages, Russian, Ukrainian, Korean, Chinese and Arabic (about 105 MB); an add-on reads Japanese (140 MB). The text is translated by OPUS-MT (110 MB per language pair), NLLB-200, M2M100, or a small LLM (EuroLLM 1.7B, Gemma 3 1B, Hy-MT2 1.8B).
 - **Online or on your own server**: Claude, Gemini, or any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, OpenRouter, OpenAI, Mistral, Groq, DeepSeek, xAI, Together) reads and translates; DeepL, Google Cloud Translation and LibreTranslate translate.
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
 - **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
@@ -238,7 +258,7 @@ The settings window (`Ctrl + ,`) has the options on tabs and a search field that
 | **Next Page** | `Space`, `Right Arrow` (LTR), or `Left Arrow` (RTL) |
 | **Previous Page** | `Backspace`, `Left Arrow` (LTR), or `Right Arrow` (RTL) |
 | **First / Last Page** | `Home` / `End` |
-| **Toggle 1-Page / 2-Page Spread** | `D` |
+| **1 page, 2 pages or Scroll** | `D` |
 | **Toggle LTR / RTL Direction** | `M` |
 | **Toggle Guided View** | `G` |
 | **Show / Hide Panel Map** | `P` |
@@ -286,7 +306,7 @@ Linux and macOS are new and have hardly been tried on real computers. Tilting a 
 ### Prerequisites
 
 - [Rust](https://www.rust-lang.org/tools/install) (Edition 2024)
-- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows, Xcode's command line tools on a Mac) and libclang. On Ubuntu: `sudo apt install build-essential cmake pkg-config libclang-dev libssl-dev`. On Windows: point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx`.
+- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows, Xcode's command line tools on a Mac) and libclang. On Ubuntu: `sudo apt install build-essential cmake pkg-config libclang-dev libssl-dev`. On Windows: point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx,online`. Leave out `online` as well for a build without reading online.
 
 ### Build & Run
 
@@ -321,6 +341,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
 - `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
 - `src/history.rs` — Remembers the last page of every comic.
+- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving and streaming chapters (`fetch.rs`), filters (`filters.rs`), followed series (`follow.rs`), right-to-left text (`bidi.rs`), and the window (`mod.rs`).
+- `src/streamed.rs` — A comic whose pages are still arriving: the reader waits for a page and asks for it first.
 - `src/identity.rs` — Recognises comics whose files were moved, renamed or tagged, by their fingerprints.
 - `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
@@ -404,6 +426,7 @@ This is how the authors stated their licences in December 2026. Check the linked
 ### Online services and your comics
 
 - Online translators and lookups send the text or the picture of the page to the service you chose, and its terms and privacy rules apply. The key-free Google and Microsoft translators use unofficial addresses. Paneltrail is not connected with any of these companies. Their names are trademarks of their owners and only say what works with it.
+- Online sources ask the sites they were written for, as any browser would. Paneltrail is not connected with Aidoku or with any of those sites.
 - Paneltrail brings no comics along. Cards, clips, cut-outs, colored pages and translations can contain protected work, so check that you may share them before you do.
 
 ## Comics in the Pictures
