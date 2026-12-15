@@ -1,6 +1,8 @@
 # Runs a command and, if it fails, shows why on the page of the build,
 # where it can be read without signing in.
 $program, $rest = $args
+# A single argument would be taken apart into its letters.
+$rest = @($rest)
 & $program @rest 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lines
 $code = $LASTEXITCODE
 if ($code -ne 0) {
