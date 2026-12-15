@@ -15,7 +15,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | [Pages and spreads](#pages-and-spreads) | [Library](#library) | [Page translation](#page-translation) | [Reading stats](#reading-stats) |
 | [Guided view](#guided-view) | [Bird's-eye view](#birds-eye-view) | [X-ray view](#x-ray-view) | [Pinboard](#pinboard) |
 | [Panel map](#panel-map) | [Accordion page slider](#accordion-page-slider) | [Object extraction](#object-extraction) | [Reading history](#opening-files-and-history) |
-| [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | |
+| [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | [Settings](#settings) |
 | [Bubble pop](#bubble-pop) | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
@@ -31,9 +31,13 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
-- **Tablets**: hold a finger on the page for a half circle of buttons around your thumb: guided view, translation, spoiler cover, pin, library and toolbar. Slide onto one and let go, or let go and tap.
-- **Settings** (`Ctrl + ,`) has its options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
+
+![Zooming in on a spot and back with the middle mouse button, then scrolling to the edge, where the page waits before it turns](docs/media/zoom.gif)
+
+**Tablets**: hold a finger on the page for a half circle of buttons around your thumb: guided view, translation, spoiler cover, pin, library and toolbar. Slide onto one and let go, or let go and tap.
+
+![Holding a finger on the page and sliding onto the spoiler cover button](docs/media/thumb.gif)
 
 ### Guided view
 
@@ -73,6 +77,8 @@ You can also use your own YOLO model: any `.onnx`/`.ort` export with class 0 = p
 
 Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered.
 
+![Rubbing the blur off two panels](docs/media/scratch.gif)
+
 With "Scratch to reveal" in Settings you rub the blur away bit by bit instead, by dragging with the mouse, a pen or a finger. A panel opens fully once about half of it is clear. A click still uncovers the next panel, and `Ctrl` + drag moves the page. Scratching is not available in the guided view.
 
 ### Bubble pop
@@ -80,6 +86,8 @@ With "Scratch to reveal" in Settings you rub the blur away bit by bit instead, b
 ![Speech balloons come forward under the pointer](docs/media/bubble.gif)
 
 Press `U`, then rest the pointer on a speech balloon: only the balloon comes forward enlarged, cut out along its outline, while the art stays as it is. Settings has the size, and can make it wait for a click. It needs a small balloon finder model (44 MB), which is downloaded once.
+
+![Going from balloon to balloon with Tab](docs/media/balloons.gif)
 
 `Tab` and `Shift + Tab` go from balloon to balloon in reading order, panel by panel, and on to the next page after the last one. In the guided view they go through the balloons of a panel, then to the next panel.
 
@@ -94,6 +102,8 @@ A row at the top holds up to five comics you began and did not finish, with the 
 ![Opening a folder and a comic in the library](docs/media/folders.gif)
 
 "Folders" shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
+
+![Opening two stacks of comics in the library](docs/media/series.gif)
 
 **Series**: comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
 
@@ -148,6 +158,8 @@ On Windows you can drag a cut-out from the list, or from the canvas over the edg
 
 Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080) or 9:16 (1080 × 1920) on a blurred background. An optional line says which comic and page it is from. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
 
+![Cutting out a figure, then moving and flipping it on a card](docs/media/card-cutout.gif)
+
 Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card of one object, on a blurred picture of where it was. If a card is open already, the object goes in front of its panel or balloon, and "Add cut-out" in the card window does the same. Click an object on the card to move, resize, flip or remove it.
 
 ### Color vision filters
@@ -179,6 +191,12 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
 Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+
+### Settings
+
+![Trying color filters in the settings window and typing to find an option](docs/media/settings.gif)
+
+The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
 ### Opening files and history
 
