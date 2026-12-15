@@ -192,13 +192,33 @@ impl Pass<'_> {
 
     /// Gives the shader a second texture besides the picture.
     pub fn texture(&self, name: &str, texture: egui::TextureId) {
+        self.texture_in(name, texture, 1);
+    }
+
+    /// Gives the shader one more texture, in texture unit `unit` (1 or more; 0 holds the
+    /// picture).
+    pub fn texture_in(&self, name: &str, texture: egui::TextureId, unit: u32) {
         unsafe {
-            self.gl.active_texture(glow::TEXTURE1);
+            self.gl.active_texture(glow::TEXTURE0 + unit);
             self.gl
                 .bind_texture(glow::TEXTURE_2D, self.painter.texture(texture));
             self.gl.active_texture(glow::TEXTURE0);
         }
-        self.integer(name, 1);
+        self.integer(name, unit as i32);
+    }
+
+    /// A circle on screen as its middle and radius in pixels, the way `gl_FragCoord` counts
+    /// them; a radius of 0 when there is none.
+    pub fn circle(&self, name: &str, middle: Option<egui::Pos2>, radius: f32) {
+        let scale = self.pixels_per_point;
+        let value = middle.map_or([0.0; 3], |middle| {
+            [
+                middle.x * scale,
+                self.screen_height - middle.y * scale,
+                radius * scale,
+            ]
+        });
+        unsafe { self.gl.uniform_3_f32_slice(self.at(name).as_ref(), &value) };
     }
 }
 
