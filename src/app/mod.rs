@@ -684,19 +684,6 @@ fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
         .text("Strength")
 }
 
-/// On which side of `area` to leave how much free for a window at `place`: `true` is the left one.
-/// Nothing where too little would be left for the page.
-fn room_beside(area: egui::Rect, place: egui::Rect) -> Option<(bool, f32)> {
-    const LEAST: f32 = 360.0;
-    let left = place.center().x < area.center().x;
-    let width = if left {
-        place.right() - area.left()
-    } else {
-        area.right() - place.left()
-    };
-    (width > 0.0 && area.width() - width >= LEAST).then_some((left, width))
-}
-
 /// The page so many steps from `page`, within the comic.
 fn stepped(page: usize, steps: isize, total: usize) -> usize {
     page.saturating_add_signed(steps)
@@ -968,21 +955,4 @@ fn fitted_galley(
         }
     }
     layout(low)
-}
-
-#[cfg(test)]
-mod room_tests {
-    use super::*;
-
-    #[test]
-    fn the_page_goes_beside_the_settings_where_there_is_room() {
-        let rect = |x0: f32, x1: f32| {
-            egui::Rect::from_min_max(egui::pos2(x0, 50.0), egui::pos2(x1, 600.0))
-        };
-        let area = rect(0.0, 1200.0);
-        assert_eq!(room_beside(area, rect(650.0, 1180.0)), Some((false, 550.0)));
-        assert_eq!(room_beside(area, rect(20.0, 560.0)), Some((true, 560.0)));
-        assert_eq!(room_beside(area, rect(330.0, 870.0)), None);
-        assert_eq!(room_beside(rect(0.0, 700.0), rect(150.0, 690.0)), None);
-    }
 }
