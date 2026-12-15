@@ -119,8 +119,18 @@ impl Downloadable {
         }
     }
 
+    /// What is left to download: a part added later is all a reader who has the rest gets.
     pub fn megabytes(self) -> u64 {
-        crate::models::total_megabytes(&self.packs())
+        let missing: Vec<_> = self
+            .packs()
+            .into_iter()
+            .filter(|p| !p.is_installed())
+            .collect();
+        if missing.is_empty() {
+            crate::models::total_megabytes(&self.packs())
+        } else {
+            crate::models::total_megabytes(&missing)
+        }
     }
 
     pub fn bytes(self) -> u64 {

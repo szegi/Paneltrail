@@ -104,16 +104,26 @@ pub fn read_page(page: &RgbaImage, rtl: bool, language: Option<&str>) -> Result<
         load(&mut state.sessions, &models::COMIC_TEXT_DETECTOR.path())?,
         page,
     )?;
+    // Each line with the row it is in, as one row can be found in several pieces.
+    let mut rows: Vec<Vec<usize>> = Vec::new();
     let mut blocks: Vec<(NormRect, Vec<RgbaImage>)> = Vec::new();
+    let mut next_row = 0;
     for block in group_blocks(&detections, rtl) {
-        let mut lines = Vec::new();
+        let (mut lines, mut row_of) = (Vec::new(), Vec::new());
         for region in &block.texts {
             let region = crop(page, region.inflate(CROP_PADDING).clamped());
             let detector = load(&mut state.sessions, &models::PADDLE_LINES.path())?;
-            lines.extend(find_lines(detector, &region)?);
+            let found = find_lines(detector, &region)?;
+            let last = found.iter().map(|(row, _)| *row).max().unwrap_or(0);
+            for (row, line) in found {
+                row_of.push(next_row + row);
+                lines.push(line);
+            }
+            next_row += last + 1;
         }
         if !lines.is_empty() {
             blocks.push((block.rect, lines));
+            rows.push(row_of);
         }
     }
 
@@ -121,6 +131,12 @@ pub fn read_page(page: &RgbaImage, rtl: bool, language: Option<&str>) -> Result<
         Some(iso) => Script::of(iso),
         None => surest_script(state, &blocks)?,
     };
+    if script == Script::Arabic {
+        // The pieces of a row were put left to right; Arabic reads them right to left.
+        for ((_, lines), row_of) in blocks.iter_mut().zip(&rows) {
+            right_to_left_rows(lines, row_of);
+        }
+    }
     if !script.is_installed() {
         return Err(format!(
             "The offline reader needs its Arabic part for this comic ({} MB). Download the \
@@ -195,7 +211,10 @@ fn bgr(image: &RgbaImage) -> RgbaImage {
 }
 
 /// Cuts a text region into its lines, top to bottom, with the DB line detector.
-fn find_lines(session: &mut Session, region: &RgbaImage) -> Result<Vec<RgbaImage>, String> {
+fn find_lines(
+    session: &mut Session,
+    region: &RgbaImage,
+) -> Result<Vec<(usize, RgbaImage)>, String> {
     let (w, h) = region.dimensions();
     let long = w.max(h) as f32;
     let scale = (long * 2.0).clamp(320.0, 960.0) / long;
@@ -216,12 +235,15 @@ fn find_lines(session: &mut Session, region: &RgbaImage) -> Result<Vec<RgbaImage
     let (sx, sy) = (w as f32 / dw as f32, h as f32 / dh as f32);
     Ok(order_boxes(text_boxes(map, dw as usize, dh as usize))
         .into_iter()
-        .map(|[x0, y0, x1, y1]| {
+        .map(|(row, [x0, y0, x1, y1])| {
             let x0 = ((x0 * sx).max(0.0) as u32).min(w - 1);
             let y0 = ((y0 * sy).max(0.0) as u32).min(h - 1);
             let x1 = ((x1 * sx).ceil() as u32).clamp(x0 + 1, w);
             let y1 = ((y1 * sy).ceil() as u32).clamp(y0 + 1, h);
-            imageops::crop_imm(region, x0, y0, x1 - x0, y1 - y0).to_image()
+            (
+                row,
+                imageops::crop_imm(region, x0, y0, x1 - x0, y1 - y0).to_image(),
+            )
         })
         .collect())
 }
@@ -278,8 +300,20 @@ fn text_boxes(map: &[f32], width: usize, height: usize) -> Vec<[f32; 4]> {
     boxes
 }
 
-/// Rows top to bottom, and left to right inside a row.
-fn order_boxes(mut boxes: Vec<[f32; 4]>) -> Vec<[f32; 4]> {
+/// Turns the pieces of each row around, keeping the rows in their order.
+fn right_to_left_rows<T>(lines: &mut [T], row_of: &[usize]) {
+    let mut start = 0;
+    while start < lines.len() {
+        let end = (start..lines.len())
+            .find(|&i| row_of[i] != row_of[start])
+            .unwrap_or(lines.len());
+        lines[start..end].reverse();
+        start = end;
+    }
+}
+
+/// Rows top to bottom, and left to right inside a row, each box with the number of its row.
+fn order_boxes(mut boxes: Vec<[f32; 4]>) -> Vec<(usize, [f32; 4])> {
     let middle = |b: &[f32; 4]| (b[1] + b[3]) / 2.0;
     boxes.sort_by(|a, b| middle(a).total_cmp(&middle(b)));
     let mut rows: Vec<Vec<[f32; 4]>> = Vec::new();
@@ -294,7 +328,10 @@ fn order_boxes(mut boxes: Vec<[f32; 4]>) -> Vec<[f32; 4]> {
     for row in &mut rows {
         row.sort_by(|a, b| a[0].total_cmp(&b[0]));
     }
-    rows.into_iter().flatten().collect()
+    rows.into_iter()
+        .enumerate()
+        .flat_map(|(row, boxes)| boxes.into_iter().map(move |b| (row, b)))
+        .collect()
 }
 
 /// The text of one line and the recogniser's mean confidence.
@@ -455,9 +492,12 @@ mod tests {
             [0.0, 0.0, 40.0, 10.0],
         ];
         let ordered = order_boxes(boxes);
-        assert_eq!(ordered[0][0], 0.0);
-        assert_eq!(ordered[1][0], 50.0);
-        assert_eq!(ordered[2][1], 20.0);
+        assert_eq!(ordered[0], (0, [0.0, 0.0, 40.0, 10.0]));
+        assert_eq!(ordered[1].1[0], 50.0);
+        assert_eq!(ordered[2], (1, [0.0, 20.0, 40.0, 30.0]));
+        let mut words = vec!["a", "b", "c", "d"];
+        right_to_left_rows(&mut words, &[0, 0, 1, 2]);
+        assert_eq!(words, vec!["b", "a", "c", "d"]);
     }
 
     /// `PANELTRAIL_TEST_COMIC=... cargo test offline_reader_on_comic -- --ignored --nocapture`
