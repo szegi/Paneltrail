@@ -288,6 +288,23 @@ pub(crate) fn claude_size(width: u32, height: u32) -> (u32, u32) {
     (lo, ((lo as f64 / aspect).round_ties_even() as u32).max(1))
 }
 
+/// The key for an OpenAI-compatible server: the stored one, or `OPENAI_API_KEY` only when the
+/// server is OpenAI itself, so that the key never goes to a local or someone else's server.
+fn openai_compatible_key(stored: &str, base_url: &str) -> String {
+    if stored.trim().is_empty() && !is_openai(base_url) {
+        return String::new();
+    }
+    ApiKeys::resolve(stored, "OPENAI_API_KEY")
+}
+
+fn is_openai(base_url: &str) -> bool {
+    let Some(rest) = base_url.trim().strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    host.eq_ignore_ascii_case("api.openai.com")
+}
+
 pub(crate) fn post_json(
     request: ureq::RequestBuilder<ureq::typestate::WithBody>,
     body: &Value,
@@ -454,7 +471,7 @@ pub(crate) fn openai(
     prompt: &str,
     image: Option<&PreparedImage>,
 ) -> Result<String, String> {
-    let key = ApiKeys::resolve(&settings.keys.openai, "OPENAI_API_KEY");
+    let key = openai_compatible_key(&settings.keys.openai, &settings.openai_base_url);
     let mut content = vec![json!({"type": "text", "text": prompt})];
     if let Some(image) = image {
         content.push(json!({
@@ -619,7 +636,7 @@ pub fn list_models(
         ModelSource::OpenAiCompatible => {
             let base = settings.openai_base_url.trim().trim_end_matches('/');
             let mut request = crate::http::agent().get(&format!("{base}/models"));
-            let key = ApiKeys::resolve(&keys.openai, "OPENAI_API_KEY");
+            let key = openai_compatible_key(&keys.openai, &settings.openai_base_url);
             if !key.is_empty() {
                 request = request.header("Authorization", &format!("Bearer {key}"));
             }
@@ -682,5 +699,21 @@ mod tests {
         let bubbles = parse_bubbles(reply, BoxFormat::Gemini1000).unwrap();
         assert!((bubbles[0].rect.center().0 - 0.3).abs() < 1e-4);
         assert!((bubbles[0].rect.center().1 - 0.2).abs() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+
+    #[test]
+    fn the_openai_key_of_the_system_goes_only_to_openai() {
+        assert!(is_openai("https://api.openai.com/v1"));
+        assert!(is_openai(" https://API.openai.com/v1/ "));
+        assert!(!is_openai("http://api.openai.com/v1"));
+        assert!(!is_openai("https://api.openai.com.example.org/v1"));
+        assert!(!is_openai("http://localhost:11434/v1"));
+        assert_eq!(openai_compatible_key("", "http://localhost:11434/v1"), "");
+        assert_eq!(openai_compatible_key(" own ", "http://localhost:11434/v1"), "own");
     }
 }

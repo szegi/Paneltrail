@@ -4893,7 +4893,12 @@ impl CbzApp {
                     key_row(ui, "Gemini API key:", &mut t.keys.gemini, "GEMINI_API_KEY");
                 }
                 if uses(Reader::OpenAiCompatible, Engine::OpenAiCompatible) {
-                    key_row(ui, "Server API key:", &mut t.keys.openai, "OPENAI_API_KEY");
+                    key_row(
+                        ui,
+                        "Server API key:",
+                        &mut t.keys.openai,
+                        "OPENAI_API_KEY for api.openai.com",
+                    );
                 }
                 if t.engine == Engine::DeepL {
                     key_row(ui, "DeepL API key:", &mut t.keys.deepl, "DEEPL_API_KEY");
