@@ -167,6 +167,7 @@ pub fn plain_request(info: &SourceInfo, url: &str) -> ImageRequest {
 
 pub struct Source {
     pub file: SourceFile,
+    folder: std::path::PathBuf,
     store: Store,
     env: FunctionEnv<WasmEnv>,
     instance: Instance,
@@ -207,6 +208,7 @@ impl Source {
         env.as_mut(&mut store).memory = Some(memory);
         let mut source = Self {
             file,
+            folder: folder.to_path_buf(),
             store,
             env,
             instance,
@@ -245,6 +247,12 @@ impl Source {
         name: &str,
         args: &[Value],
     ) -> Result<T, String> {
+        let bytes = self.call_bytes(name, args)?;
+        postcard::from_bytes(&bytes).map_err(|e| format!("Cannot read what {name} gave: {e}"))
+    }
+
+    /// Calls a function that answers with a packed result, and gives the packed bytes.
+    fn call_bytes(&mut self, name: &str, args: &[Value]) -> Result<Vec<u8>, String> {
         let answer = self.call_raw(name, args)?;
         let Some(Value::I32(pointer)) = answer.first().cloned() else {
             return Err(format!("{name} gave no answer"));
@@ -256,8 +264,7 @@ impl Source {
         if self.has("free_result") {
             let _ = self.call_raw("free_result", &[Value::I32(pointer)]);
         }
-        let bytes = bytes?;
-        postcard::from_bytes(&bytes).map_err(|e| format!("Cannot read what {name} gave: {e}"))
+        bytes
     }
 
     fn read_result(&self, pointer: u32) -> Result<Vec<u8>, String> {
@@ -300,9 +307,14 @@ impl Source {
         self.env.as_mut(&mut self.store).store.remove(rid);
     }
 
-    pub fn search(&mut self, query: &str, page: i32) -> Result<MangaPageResult, String> {
+    pub fn search(
+        &mut self,
+        query: &str,
+        page: i32,
+        filters: &[FilterValue],
+    ) -> Result<MangaPageResult, String> {
         let query = self.put(StoreItem::String(query.to_string()));
-        let filters = self.put_packed(&Vec::<FilterValue>::new())?;
+        let filters = self.put_packed(&filters)?;
         let result = self.call(
             "get_search_manga_list",
             &[Value::I32(query), Value::I32(page), Value::I32(filters)],
@@ -310,6 +322,21 @@ impl Source {
         self.drop_item(query);
         self.drop_item(filters);
         result
+    }
+
+    /// The filters the source offers for its search: those in its `filters.json`, then those it
+    /// gives itself. A source that cannot give its own still has the first.
+    pub fn filters(&mut self) -> Vec<super::filters::Filter> {
+        let mut list = std::fs::read(self.folder.join("filters.json"))
+            .map(|bytes| super::filters::from_json(&bytes))
+            .unwrap_or_default();
+        if self.has("get_filters")
+            && let Ok(bytes) = self.call_bytes("get_filters", &[])
+            && let Ok(more) = super::filters::from_packed(&bytes)
+        {
+            super::filters::merge(&mut list, more);
+        }
+        list
     }
 
     /// The lists of manga the source offers, such as "Popular".
@@ -567,7 +594,7 @@ mod tests {
         let popular = source.manga_list(&listings[0], 1).unwrap();
         assert_eq!(popular.entries.len(), 2);
 
-        let found = source.search("tom", 1).unwrap();
+        let found = source.search("tom", 1, &[]).unwrap();
         assert!(found.has_next_page);
         let manga = &found.entries[0];
         assert_eq!(manga.title, "Tom & Jerry");
@@ -618,7 +645,7 @@ mod tests {
             listings.iter().map(|l| &l.name).collect::<Vec<_>>()
         );
         let query = std::env::var("PANELTRAIL_TEST_QUERY").unwrap_or_else(|_| "girl".into());
-        let found = source.search(&query, 1).unwrap();
+        let found = source.search(&query, 1, &[]).unwrap();
         println!(
             "found {} (more: {})",
             found.entries.len(),

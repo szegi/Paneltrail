@@ -146,8 +146,7 @@ pub struct Listing {
     pub kind: ListingKind,
 }
 
-/// A filter as set. Only sent empty for now, but kept whole for later.
-#[allow(dead_code)]
+/// A filter as set, as it is sent to the source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum FilterValue {
     Text {

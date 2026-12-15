@@ -8,6 +8,7 @@
 mod bidi;
 mod covers;
 pub mod fetch;
+mod filters;
 mod host;
 pub mod repo;
 pub mod source;
@@ -93,7 +94,7 @@ fn installed_sources() -> Vec<Installed> {
 
 enum Find {
     Listing(Listing),
-    Search(String),
+    Search(String, Vec<types::FilterValue>),
 }
 
 enum Job {
@@ -128,7 +129,7 @@ enum Job {
 enum Done {
     Repos(Vec<(String, Result<Repo, String>)>),
     Installed(Result<String, String>),
-    Listings(String, Result<Vec<Listing>, String>),
+    Listings(String, Result<(Vec<Listing>, Vec<filters::Filter>), String>),
     Found {
         turn: u64,
         page: i32,
@@ -183,8 +184,9 @@ fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) {
                     }
                     Job::Listings { source, settings } => {
                         let id = source.info.id.clone();
-                        let result =
-                            with_source(&mut loaded, &source, &settings, |s| Ok(s.listings()));
+                        let result = with_source(&mut loaded, &source, &settings, |s| {
+                            Ok((s.listings(), s.filters()))
+                        });
                         send(Done::Listings(id, result));
                     }
                     Job::Find {
@@ -197,7 +199,7 @@ fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) {
                         let result =
                             with_source(&mut loaded, &source, &settings, |s| match &find {
                                 Find::Listing(listing) => s.manga_list(listing, page),
-                                Find::Search(query) => s.search(query, page),
+                                Find::Search(query, values) => s.search(query, page, values),
                             });
                         send(Done::Found { turn, page, result });
                     }
@@ -297,6 +299,8 @@ pub struct Online {
     installed: Vec<Installed>,
     current: Option<String>,
     listings: Vec<Listing>,
+    filters: filters::Filters,
+    show_filters: bool,
     /// The listing shown, or none for the search.
     listing: Option<usize>,
     query: String,
@@ -333,6 +337,8 @@ impl Default for Online {
             installed: installed_sources(),
             current: None,
             listings: Vec::new(),
+            filters: filters::Filters::default(),
+            show_filters: false,
             listing: None,
             query: String::new(),
             results: Vec::new(),
@@ -375,6 +381,7 @@ impl Online {
     fn choose_source(&mut self, ctx: &egui::Context, id: String) {
         self.current = Some(id);
         self.listings.clear();
+        self.filters = filters::Filters::default();
         self.listing = None;
         self.results.clear();
         self.picked = None;
@@ -392,7 +399,7 @@ impl Online {
         };
         let find = match self.listing.and_then(|i| self.listings.get(i)) {
             Some(listing) => Find::Listing(listing.clone()),
-            None => Find::Search(self.query.trim().to_string()),
+            None => Find::Search(self.query.trim().to_string(), self.filters.values()),
         };
         if page == 1 {
             self.results.clear();
@@ -482,7 +489,7 @@ impl Online {
                             sources.get(next.fetch_add(1, Ordering::Relaxed))
                         {
                             let result = Source::load(&source.folder, settings)
-                                .and_then(|mut s| s.search(query, 1));
+                                .and_then(|mut s| s.search(query, 1, &[]));
                             let _ = sender.send(Done::FoundIn {
                                 turn,
                                 id: source.info.id.clone(),
@@ -509,6 +516,7 @@ impl Online {
         self.tab = Tab::Browse;
         self.current = Some(id);
         self.listings.clear();
+        self.filters = filters::Filters::default();
         self.listing = None;
         self.query = self.global_query.trim().to_string();
         self.turn += 1;
@@ -550,7 +558,10 @@ impl Online {
                 Done::Listings(id, result) => {
                     if self.current.as_ref() == Some(&id) {
                         match result {
-                            Ok(listings) => self.listings = listings,
+                            Ok((listings, filters)) => {
+                                self.listings = listings;
+                                self.filters = filters::Filters::new(filters);
+                            }
                             Err(e) => self.note = Some(e),
                         }
                     }
@@ -895,7 +906,40 @@ impl Online {
                 self.listing = None;
                 find_again = true;
             }
+            if !self.filters.is_empty() {
+                let changed = self.filters.changed();
+                let text = if changed > 0 {
+                    format!("Filters ({changed})")
+                } else {
+                    "Filters".to_string()
+                };
+                if ui.selectable_label(self.show_filters, text).clicked() {
+                    self.show_filters = !self.show_filters;
+                }
+            }
         });
+        if self.show_filters && !self.filters.is_empty() {
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("online_filters")
+                    .max_height(220.0)
+                    .show(ui, |ui| {
+                        if self.filters.draw(ui) {
+                            self.listing = None;
+                            find_again = true;
+                        }
+                    });
+                ui.horizontal(|ui| {
+                    if ui.button("Apply").clicked() {
+                        self.listing = None;
+                        find_again = true;
+                    }
+                    if ui.button("Reset").clicked() {
+                        self.filters.reset();
+                    }
+                });
+            });
+        }
         if find_again {
             self.find(ctx, 1);
         }
