@@ -22,6 +22,7 @@ use crate::translate::{ModelSource, PageTranslation};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use xray_view::XrayPopup;
 
 mod background;
 mod birds_eye;
@@ -72,85 +73,6 @@ enum StopTarget {
     /// The panel that fills this area.
     At(NormRect),
     Panel(usize),
-}
-
-/// An X-ray question about one spot on a page, and its answer once it arrives.
-struct XrayPopup {
-    request: u64,
-    page: usize,
-    target: crate::xray::Target,
-    result: Option<Result<crate::xray::XrayResult, String>>,
-}
-
-enum XrayChoice {
-    Retry,
-    /// Move the answer to a window of its own, or back.
-    Switch,
-}
-
-/// The answer about something in the picture. `own` is whether it has a window to itself.
-fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<XrayChoice> {
-    let mut choice = None;
-    match &popup.result {
-        None => {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label("Looking at it...");
-            });
-        }
-        Some(Err(message)) => {
-            ui.colored_label(egui::Color32::LIGHT_RED, message);
-            if ui.small_button("Retry").clicked() {
-                choice = Some(XrayChoice::Retry);
-            }
-        }
-        Some(Ok(found)) => {
-            ui.heading(&found.name);
-            ui.label(&found.description);
-            if !found.details.is_empty() {
-                ui.separator();
-                if own {
-                    ui.label(&found.details);
-                } else {
-                    egui::ScrollArea::vertical()
-                        .max_height(220.0)
-                        .show(ui, |ui| ui.label(&found.details));
-                }
-            }
-            if let Some(error) = &found.lookup_error {
-                ui.label(
-                    egui::RichText::new(error)
-                        .small()
-                        .color(egui::Color32::LIGHT_RED),
-                );
-            }
-            for source in &found.sources {
-                ui.hyperlink_to(egui::RichText::new(&source.title).small(), &source.url);
-            }
-            if !found.search_query.is_empty() {
-                ui.hyperlink_to(
-                    format!("Search Google for \"{}\"", found.search_query),
-                    crate::xray::google_search_url(&found.search_query),
-                );
-            }
-        }
-    }
-    ui.add_space(4.0);
-    let (text, hint) = if own {
-        (
-            "Back to the page",
-            "Show the answer beside the picture again",
-        )
-    } else {
-        (
-            "Own window",
-            "Keep the answers in a window of their own, for example on a second monitor",
-        )
-    };
-    if ui.small_button(text).on_hover_text(hint).clicked() {
-        choice = Some(XrayChoice::Switch);
-    }
-    choice
 }
 
 enum ModelList {
