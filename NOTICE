@@ -4,6 +4,7 @@ Copyright 2026 szegi and the Paneltrail contributors
 Paneltrail is based on Komaz 0.2.0 (https://github.com/foxdie987/komaz),
 Copyright foxdie987 and the Komaz contributors,
 licensed under the Apache License, Version 2.0.
+Scaling pages to the size they are drawn at follows Komaz 0.2.2.
 
 Komaz was changed and extended for Paneltrail. Files of the original that
 were changed say so at the top; README.md, CODE_OF_CONDUCT.md and Cargo.lock

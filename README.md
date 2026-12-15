@@ -4,7 +4,7 @@ A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP
 
 Paneltrail is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
 
-> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
+> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0, with ideas from 0.2.2. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
 
 ## Features
 
@@ -31,6 +31,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
+- Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
 
 ![Zooming in on a spot and back with the middle mouse button, then scrolling to the edge, where the page waits before it turns](docs/media/zoom.gif)
@@ -95,7 +96,7 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
 
-Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
+Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
 ![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)
 
@@ -325,6 +326,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
 - `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.
+- `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.
 - `src/archive.rs` — Archive readers (memory-mapped for uncompressed ZIP/CBZ), natural page sorting, `ComicInfo.xml`, and image decoding.
@@ -341,7 +343,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/clips.rs` — Clips of several panels: the window, movement and transitions, and writing GIF and MP4 files.
 - `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
 - `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
-- `src/library.rs` — Library: finding comics in a folder, the filter, and making and drawing covers.
+- `src/library.rs` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.
 - `src/series.rs` — Which series a comic belongs to, by its file name or as a language model sorted the names.
 - `src/likeness.rs` — Joining series whose names a small model finds alike.
 - `src/pins.rs` — Pinboard: storing pins and their pictures, the note window and the grid.

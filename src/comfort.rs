@@ -493,6 +493,11 @@ pub fn turned_size(size: Vec2, quarters: u8) -> Vec2 {
 
 /// Draws a page, turned clockwise by so many quarters.
 pub fn draw_page(painter: &egui::Painter, texture: &egui::TextureHandle, rect: Rect, quarters: u8) {
+    let mut size = texture.size();
+    if quarters % 2 == 1 {
+        size.reverse();
+    }
+    let rect = crate::scale::on_pixels(rect, size, painter.pixels_per_point());
     let mut mesh = Mesh::with_texture(texture.id());
     let corners = [
         rect.left_top(),

@@ -1,0 +1,191 @@
+//! Brings pages to the size they are drawn at. A page drawn pixel by pixel has cleaner lines than
+//! one the graphics card makes smaller, and takes far less graphics memory. The idea is from Komaz 0.2.1
+//! (https://github.com/foxdie987/komaz).
+
+use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
+use image::DynamicImage;
+use std::cell::RefCell;
+
+/// The room for a page in pixels of the screen; a page without it is wanted in full size.
+pub type Fit = Option<[u32; 2]>;
+
+/// Smaller pictures are not worth making again for every change of the window.
+const LEAST: f32 = 256.0;
+/// So far from the wanted size a picture still looks right.
+const TOLERANCE: f32 = 0.02;
+
+pub struct Picture {
+    pub image: egui::ColorImage,
+    /// It has all the detail there is, or as much as the graphics card takes.
+    pub whole: bool,
+}
+
+/// Room for a page of any shape in an area of the window, `zoom` times enlarged.
+pub fn room(area: egui::Vec2, zoom: f32, pixels_per_point: f32) -> Fit {
+    let size = area * zoom * pixels_per_point;
+    let side = |length: f32| length.round().max(LEAST) as u32;
+    Some([side(size.x), side(size.y)])
+}
+
+/// How much smaller a picture has to become.
+fn scale(size: [usize; 2], room: [u32; 2]) -> f32 {
+    let by = |side: usize, room: u32| room as f32 / side.max(1) as f32;
+    by(size[0], room[0]).min(by(size[1], room[1]))
+}
+
+/// Whether a picture of this size is the one to draw in the room.
+pub fn fits(size: [usize; 2], whole: bool, fit: Fit) -> bool {
+    let Some(room) = fit else { return whole };
+    let scale = scale(size, room);
+    if whole {
+        scale >= 1.0 - TOLERANCE
+    } else {
+        (scale - 1.0).abs() <= TOLERANCE
+    }
+}
+
+/// `most` is the longest side the graphics card takes.
+pub fn picture(image: DynamicImage, fit: Fit, most: usize) -> Picture {
+    let size = [image.width() as usize, image.height() as usize];
+    let limit = most.max(1) as u32;
+    let limited = scale(size, [limit; 2]).min(1.0);
+    let wanted = fit.map_or(1.0, |room| scale(size, room));
+    let whole = wanted >= limited * (1.0 - TOLERANCE);
+    let scale = if whole { limited } else { wanted };
+    let image = if scale < 1.0 {
+        smaller(image, scale, limit)
+    } else {
+        image
+    };
+    Picture {
+        image: to_color_image(image),
+        whole,
+    }
+}
+
+fn smaller(image: DynamicImage, scale: f32, limit: u32) -> DynamicImage {
+    thread_local! {
+        // Keeps its working memory from page to page.
+        static RESIZER: RefCell<Resizer> = RefCell::new(Resizer::new());
+    }
+    let image = match image {
+        DynamicImage::ImageRgb8(_) | DynamicImage::ImageLuma8(_) => image,
+        other => DynamicImage::ImageRgba8(other.into_rgba8()),
+    };
+    let side = |length: u32| ((length as f32 * scale).round() as u32).clamp(1, limit);
+    let (width, height) = (side(image.width()), side(image.height()));
+    let mut small = DynamicImage::new(width, height, image.color());
+    let options = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
+    let done = RESIZER.with_borrow_mut(|resizer| resizer.resize(&image, &mut small, &options));
+    match done {
+        Ok(()) => small,
+        Err(_) => image.resize_exact(width, height, image::imageops::FilterType::Triangle),
+    }
+}
+
+/// Pages without transparency, nearly all of them, go straight into egui's format.
+fn to_color_image(image: DynamicImage) -> egui::ColorImage {
+    let size = [image.width() as usize, image.height() as usize];
+    match image {
+        DynamicImage::ImageRgb8(rgb) => {
+            let pixels = rgb.as_raw().chunks_exact(3);
+            let pixels = pixels.map(|p| egui::Color32::from_rgb(p[0], p[1], p[2]));
+            egui::ColorImage::new(size, pixels.collect())
+        }
+        DynamicImage::ImageLuma8(gray) => {
+            let pixels = gray.as_raw().iter().map(|&v| egui::Color32::from_gray(v));
+            egui::ColorImage::new(size, pixels.collect())
+        }
+        other => egui::ColorImage::from_rgba_unmultiplied(size, other.into_rgba8().as_raw()),
+    }
+}
+
+/// Moves a picture that is drawn in its own size onto the pixels of the screen: half a pixel
+/// beside them it would be blurred.
+pub fn on_pixels(rect: egui::Rect, size: [usize; 2], pixels_per_point: f32) -> egui::Rect {
+    let size = egui::vec2(size[0] as f32, size[1] as f32);
+    let off = rect.size() * pixels_per_point - size;
+    if off.x.abs() > 1.5 || off.y.abs() > 1.5 {
+        return rect;
+    }
+    let corner = (rect.min.to_vec2() * pixels_per_point).round() / pixels_per_point;
+    egui::Rect::from_min_size(corner.to_pos2(), size / pixels_per_point)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gray(width: u32, height: u32) -> DynamicImage {
+        DynamicImage::ImageLuma8(image::GrayImage::from_pixel(
+            width,
+            height,
+            image::Luma([90]),
+        ))
+    }
+
+    #[test]
+    fn pages_come_in_the_size_they_are_drawn_at() {
+        let room = room(egui::vec2(800.0, 600.0), 1.0, 1.5);
+        assert_eq!(room, Some([1200, 900]));
+        let page = picture(gray(2000, 3000), room, 8192);
+        assert_eq!((page.image.size, page.whole), ([600, 900], false));
+        assert_eq!(page.image.pixels[777], egui::Color32::from_gray(90));
+        assert!(fits(page.image.size, page.whole, room));
+        assert!(!fits(page.image.size, page.whole, None));
+        assert!(!fits(page.image.size, page.whole, Some([1200, 1800])));
+        assert!(!fits([2000, 3000], true, room));
+        // Nothing is made larger.
+        let page = picture(gray(400, 500), room, 8192);
+        assert_eq!((page.image.size, page.whole), ([400, 500], true));
+        assert!(fits([400, 500], true, room) && fits([400, 500], true, None));
+    }
+
+    #[test]
+    fn no_page_is_too_large_for_the_graphics_card() {
+        for fit in [None, Some([4000, 90_000])] {
+            let strip = picture(gray(80, 20_000), fit, 8192);
+            assert_eq!((strip.image.size, strip.whole), ([33, 8192], true));
+            assert!(fits(strip.image.size, strip.whole, fit));
+        }
+    }
+
+    /// Whatever the shape and the window, a picture made for a room has to count as right
+    /// for it, or it would be made again and again.
+    #[test]
+    fn a_picture_made_is_the_right_one() {
+        for (width, height) in [
+            (2000, 3000),
+            (1988, 3057),
+            (3000, 900),
+            (700, 9000),
+            (300, 400),
+        ] {
+            for area in [
+                [900.0, 1300.0],
+                [2560.0, 1440.0],
+                [20.0, 2000.0],
+                [377.0, 401.0],
+            ] {
+                for zoom in [0.5, 1.0, 1.7, 5.0] {
+                    let fit = room(area.into(), zoom, 1.25);
+                    let made = picture(gray(width, height), fit, 4096);
+                    let size = made.image.size;
+                    assert!(
+                        fits(size, made.whole, fit),
+                        "{width}x{height} {fit:?} {size:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn drawn_pixel_by_pixel() {
+        let rect = egui::Rect::from_min_size(egui::pos2(10.3, 0.2), egui::vec2(400.2, 600.1));
+        let snapped = on_pixels(rect, [600, 900], 1.5);
+        assert_eq!(snapped.size(), egui::vec2(400.0, 600.0));
+        assert!((snapped.min.x * 1.5 - 15.0).abs() < 1e-3);
+        assert_eq!(on_pixels(rect, [1200, 1800], 1.5), rect);
+    }
+}

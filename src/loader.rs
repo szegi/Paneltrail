@@ -4,6 +4,7 @@
 //! list of all pages it would like to have, so a jump never waits behind older requests.
 
 use crate::archive::{ComicArchive, ComicInfo, next_in_folder};
+use crate::scale::{self, Fit, Picture};
 use std::collections::{HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -19,6 +20,13 @@ const COMICS_KEPT: usize = 1;
 pub struct PageId {
     pub comic: Arc<Path>,
     pub page: usize,
+}
+
+/// A page and the room it is to be drawn in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wish {
+    pub id: PageId,
+    pub fit: Fit,
 }
 
 /// Tells whether a file was changed since.
@@ -45,13 +53,13 @@ pub enum Event {
     OpenError(Arc<Path>, String),
     /// The comic that comes after another one in its folder.
     Following(Arc<Path>, PathBuf),
-    Page(PageId, Result<egui::ColorImage, String>),
+    Page(PageId, Result<Picture, String>),
 }
 
 #[derive(Default)]
 struct State {
     /// The most wanted page comes first.
-    wanted: Vec<PageId>,
+    wanted: Vec<Wish>,
     /// So many at the start of `wanted` are on screen or about to be.
     urgent: usize,
     /// Being decoded, or finished but not yet picked up.
@@ -69,13 +77,14 @@ struct State {
 
 enum Job {
     Open(Arc<Path>),
-    Page(PageId, Arc<ComicArchive>),
+    Page(Wish, Arc<ComicArchive>),
 }
 
 impl State {
     /// The next thing to do, and whether it is only done in advance.
     fn next_job(&mut self, threads: usize) -> Option<(Job, bool)> {
-        for (i, id) in self.wanted.iter().enumerate() {
+        for (i, wish) in self.wanted.iter().enumerate() {
+            let id = &wish.id;
             let early = i >= self.urgent;
             // The page on screen gets the machine for itself, and one thread stays free for
             // whatever the reader does next.
@@ -86,14 +95,14 @@ impl State {
             if self.busy.contains(id) || self.opening.contains(&id.comic) {
                 continue;
             }
-            let id = id.clone();
+            let (id, wish) = (id.clone(), wish.clone());
             let job = match self.comics.iter().position(|(path, _)| *path == id.comic) {
                 Some(at) => {
                     let comic = self.comics.remove(at);
                     let archive = comic.1.clone();
                     self.comics.push(comic);
-                    self.busy.insert(id.clone());
-                    Job::Page(id, archive)
+                    self.busy.insert(id);
+                    Job::Page(wish, archive)
                 }
                 None => {
                     self.opening.insert(id.comic.clone());
@@ -110,7 +119,7 @@ impl State {
     /// Closes archives that nothing is wanted from, apart from the last few.
     fn close_unused(&mut self) {
         let wanted = &self.wanted;
-        let unused = |path: &Arc<Path>| !wanted.iter().any(|id| id.comic == *path);
+        let unused = |path: &Arc<Path>| !wanted.iter().any(|wish| wish.id.comic == *path);
         let mut spare = self.comics.iter().filter(|c| unused(&c.0)).count();
         self.comics.retain(|(path, _)| {
             let close = spare > COMICS_KEPT && unused(path);
@@ -153,7 +162,7 @@ impl PageLoader {
 
     /// Replaces the list of wanted pages, the most wanted ones first. Those already being
     /// worked on are finished in any case.
-    pub fn want(&self, pages: Vec<PageId>, urgent: usize) {
+    pub fn want(&self, pages: Vec<Wish>, urgent: usize) {
         let mut state = self.shared.lock();
         if state.wanted == pages && state.urgent == urgent {
             return;
@@ -190,7 +199,7 @@ impl PageLoader {
                 }
                 state.busy.remove(id);
                 // The app has it now, whatever its last list says.
-                if let Some(at) = state.wanted.iter().position(|w| w == id) {
+                if let Some(at) = state.wanted.iter().position(|w| w.id == *id) {
                     state.wanted.remove(at);
                     state.urgent -= usize::from(at < state.urgent);
                 }
@@ -255,15 +264,17 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
                     }
                     Err(message) => {
                         // Not tried again until the app asks for it.
-                        state.wanted.retain(|id| id.comic != path);
+                        state.wanted.retain(|wish| wish.id.comic != path);
                         state.urgent = state.urgent.min(state.wanted.len());
                         Some(Event::OpenError(path, message))
                     }
                 }
             }
-            Job::Page(id, archive) => {
-                let image = guarded(|| Ok(to_color_image(archive.decode_page(id.page)?)));
-                Some(Event::Page(id, image))
+            Job::Page(Wish { id, fit }, archive) => {
+                let most = ctx.input(|i| i.max_texture_side);
+                let page = || archive.decode_page(id.page);
+                let picture = guarded(|| Ok(scale::picture(page()?, fit, most)));
+                Some(Event::Page(id, picture))
             }
         };
         let mut state = shared.lock();
@@ -282,23 +293,6 @@ pub fn guarded<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String>
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("The file is damaged.".into()))
 }
 
-/// Pages without transparency, nearly all of them, go straight into egui's format.
-fn to_color_image(image: image::DynamicImage) -> egui::ColorImage {
-    let size = [image.width() as usize, image.height() as usize];
-    match image {
-        image::DynamicImage::ImageRgb8(rgb) => {
-            let pixels = rgb.as_raw().chunks_exact(3);
-            let pixels = pixels.map(|p| egui::Color32::from_rgb(p[0], p[1], p[2]));
-            egui::ColorImage::new(size, pixels.collect())
-        }
-        image::DynamicImage::ImageLuma8(gray) => {
-            let pixels = gray.as_raw().iter().map(|&v| egui::Color32::from_gray(v));
-            egui::ColorImage::new(size, pixels.collect())
-        }
-        other => egui::ColorImage::from_rgba_unmultiplied(size, other.into_rgba8().as_raw()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,6 +302,11 @@ mod tests {
             comic: Path::new(comic).into(),
             page,
         }
+    }
+
+    fn wish(comic: &str, page: usize) -> Wish {
+        let id = id(comic, page);
+        Wish { id, fit: None }
     }
 
     /// Two small comics in a folder of their own.
@@ -336,7 +335,7 @@ mod tests {
     #[test]
     fn the_newest_wishes_come_first() {
         let mut state = State {
-            wanted: vec![id("a", 7), id("a", 8), id("a", 9), id("b", 0)],
+            wanted: vec![wish("a", 7), wish("a", 8), wish("a", 9), wish("b", 0)],
             urgent: 1,
             ..State::default()
         };
@@ -363,9 +362,9 @@ mod tests {
         let path = |name: &str| folder.join(name).to_string_lossy().into_owned();
         let (one, two) = (path("1.cbz"), path("2.cbz"));
         let loader = PageLoader::spawn(egui::Context::default());
-        let mut wanted: Vec<_> = (0..6).map(|page| id(&one, page)).collect();
-        wanted.push(id(&two, 0));
-        wanted.push(id(&path("missing.cbz"), 0));
+        let mut wanted: Vec<_> = (0..6).map(|page| wish(&one, page)).collect();
+        wanted.push(wish(&two, 0));
+        wanted.push(wish(&path("missing.cbz"), 0));
         loader.want(wanted.clone(), 1);
 
         let (mut pages, mut opened, mut failed) = (Vec::new(), Vec::new(), 0);
@@ -385,7 +384,7 @@ mod tests {
                     Event::Page(id, image) => {
                         let level = id.page as u8;
                         let gray = egui::Color32::from_gray(level);
-                        assert_eq!(image.unwrap().pixels[0], gray);
+                        assert_eq!(image.unwrap().image.pixels[0], gray);
                         pages.push(id);
                     }
                 }

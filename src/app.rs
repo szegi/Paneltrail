@@ -11,13 +11,14 @@ use crate::ghost;
 use crate::guided;
 use crate::hotkeys::{self, Action, CTRL};
 use crate::identity;
-use crate::library::Library;
+use crate::library::{self, Library};
 use crate::loader::{Event, Opened, PageId};
 use crate::options::{self, Item, Tab};
 use crate::panels::DetectorKind;
 use crate::parallax;
 use crate::pins;
 use crate::pop;
+use crate::scale;
 use crate::shelf::{self, Place, Shelf};
 use crate::state::{AppSettings, AppState, PageNavMode, PanMode, ResumeMode};
 use crate::translate::{self, Engine, ModelSource, PageTranslation, Reader};
@@ -209,6 +210,10 @@ pub struct CbzApp {
     textures: HashMap<usize, egui::TextureHandle>,
     /// Pages the bird's-eye view shows in full size.
     sharp_pages: Vec<usize>,
+    /// Where the pages are drawn.
+    page_area: egui::Vec2,
+    /// Pages whose texture is the improved one.
+    improved: HashSet<usize>,
     /// The comic being opened and the page to start at.
     opening: Option<(PathBuf, usize)>,
     /// The next comic in the folder and the page to start at.
@@ -384,6 +389,8 @@ impl CbzApp {
             status_msg: None,
             textures: HashMap::new(),
             sharp_pages: Vec::new(),
+            page_area: egui::Vec2::ZERO,
+            improved: HashSet::new(),
             opening: None,
             next_comic: None,
             past_the_end: false,
@@ -510,6 +517,7 @@ impl CbzApp {
         let (textures, known) = self.shelf.open(&path, left);
         self.textures = textures;
         self.retouched.clear();
+        self.improved.clear();
         self.sharp_pages.clear();
         self.accordion = Accordion::default();
         self.next_comic = None;
@@ -1928,6 +1936,7 @@ impl CbzApp {
         self.retouch_job = job;
         self.retouch_error = None;
         self.retouched.clear();
+        self.improved.clear();
         if let Some(retoucher) = &self.retoucher {
             retoucher.want(job, Vec::new());
         }
@@ -1986,6 +1995,7 @@ impl CbzApp {
             self.retouched.insert(id.page);
             match result {
                 Ok(Some(image)) => {
+                    self.improved.insert(id.page);
                     let texture = shelf::upload(ctx, &id, image);
                     self.textures.insert(id.page, texture);
                 }
@@ -1995,6 +2005,7 @@ impl CbzApp {
         }
         self.retouched
             .retain(|page| self.textures.contains_key(page));
+        self.improved.retain(|page| self.retouched.contains(page));
         if self.retouch_job.is_empty() {
             return;
         }
@@ -2013,10 +2024,28 @@ impl CbzApp {
         retoucher.want(self.retouch_job, pages);
     }
 
+    /// The room in which a page is drawn, so that it can be made in just that size.
+    fn room_for(&self, page: usize, zoom: f32, pixels_per_point: f32) -> scale::Fit {
+        // Parts of the page are enlarged there, each differently.
+        if self.guided || self.settings.bubble_pop {
+            return None;
+        }
+        let mut area = self.page_area;
+        if self.spread_mode == SpreadMode::Double && page + 1 - page % 2 < self.total_pages {
+            area.x = (area.x - SPREAD_GAP) * 0.5;
+        }
+        if self.quarters(page) % 2 == 1 {
+            area = area.yx();
+        }
+        scale::room(area, zoom, pixels_per_point)
+    }
+
     /// Keeps the pages in graphics memory that can be needed next. See [`Shelf`].
     fn arrange_pages(&mut self, ctx: &egui::Context) {
+        let density = ctx.pixels_per_point();
+        let usual = self.room_for(self.current_page, 1.0, density);
         if let Some((path, page)) = &self.opening {
-            self.shelf.want_first(path, *page);
+            self.shelf.want_first(path, *page, usual);
         } else if let Some(path) = &self.current_file {
             let place = Place {
                 comic: path.as_path().into(),
@@ -2028,6 +2057,13 @@ impl CbzApp {
                 } else {
                     Vec::new()
                 },
+                fits: self
+                    .visible_pages()
+                    .into_iter()
+                    .map(|page| (page, self.room_for(page, self.zoom, density)))
+                    .collect(),
+                usual,
+                improved: self.improved.clone(),
             };
             let next = self.next_comic.as_ref().map(|(_, page)| *page);
             self.shelf.arrange(
@@ -2039,7 +2075,7 @@ impl CbzApp {
                 &mut self.page_errors,
             );
         } else if let Some((path, page)) = &self.resume_target {
-            self.shelf.want_first(path, *page);
+            self.shelf.want_first(path, *page, usual);
         }
     }
 
@@ -2072,7 +2108,12 @@ impl CbzApp {
                 }
                 Event::Page(id, Ok(image)) => {
                     self.page_errors.remove(&id.page);
-                    self.retouched.remove(&id.page);
+                    if self.improved.contains(&id.page) {
+                        continue;
+                    }
+                    if !self.textures.contains_key(&id.page) {
+                        self.retouched.remove(&id.page);
+                    }
                     let texture = shelf::upload(ctx, &id, image);
                     self.textures.insert(id.page, texture);
                 }
@@ -2333,22 +2374,33 @@ impl CbzApp {
         self.pins.close_popup();
         self.library.enter(
             ctx,
-            self.settings.library.folder.as_deref(),
+            &self.settings.library.folders,
             self.current_file.as_deref(),
             &self.history,
         );
     }
 
-    /// A library that is open shows the new folder at once.
-    fn choose_library_folder(&mut self, ctx: &egui::Context) {
-        let mut window = rfd::FileDialog::new();
-        if let Some(folder) = &self.settings.library.folder {
-            window = window.set_directory(folder);
-        }
-        let Some(folder) = window.pick_folder() else {
+    /// Adds folders to the library or takes one out, if that is asked for. A library that is
+    /// open shows the change at once.
+    fn change_library_folders(&mut self, ctx: &egui::Context, outcome: &library::Outcome) {
+        let library = &mut self.settings.library;
+        if let Some(folder) = &outcome.remove_folder {
+            library.folders.retain(|known| known != folder);
+            self.library.note = None;
+        } else if outcome.add_folders {
+            let mut window = rfd::FileDialog::new();
+            if let Some(folder) = library.folders.last() {
+                window = window.set_directory(folder);
+            }
+            let Some(folders) = window.pick_folders() else {
+                return;
+            };
+            let folders = folders.into_iter();
+            let notes: Vec<String> = folders.filter_map(|f| library.add_folder(f)).collect();
+            self.library.note = (!notes.is_empty()).then(|| notes.join("\n"));
+        } else {
             return;
-        };
-        self.settings.library.folder = Some(folder);
+        }
         self.save_state();
         if self.library.is_open() {
             self.open_library(ctx);
@@ -2371,6 +2423,7 @@ impl CbzApp {
         if let Some(area) = outcome.area {
             self.filter_colors(&ui.painter_at(area), area);
         }
+        self.change_library_folders(ui.ctx(), &outcome);
         if let Some(path) = outcome.open {
             if self.current_file.as_ref() == Some(&path) {
                 self.library.close();
@@ -2382,14 +2435,13 @@ impl CbzApp {
         } else if outcome.close {
             self.library.close();
             self.save_state();
-        } else if outcome.choose_folder {
-            self.choose_library_folder(ui.ctx());
         } else if let Some(path) = outcome.pointed {
             self.shelf.point_at(&path, self.history.start_of(&path));
         }
     }
 
     fn draw_canvas(&mut self, ui: &mut egui::Ui) {
+        self.page_area = ui.max_rect().size();
         if self.library.is_open() {
             self.draw_library(ui);
             return;
@@ -2444,7 +2496,7 @@ impl CbzApp {
                 );
                 if ui
                     .button(library)
-                    .on_hover_text("Covers of all comics in a folder")
+                    .on_hover_text("Covers of all comics in your folders")
                     .clicked()
                 {
                     self.open_library(ui.ctx());
@@ -2667,7 +2719,7 @@ impl CbzApp {
                                 ((first_tex, first_page), (second_tex, second_page))
                             };
 
-                            let gap = 6.0;
+                            let gap = SPREAD_GAP;
                             let (l_turns, r_turns) = (self.quarters(l_page), self.quarters(r_page));
                             let l_sz = comfort::turned_size(l_tex.size_vec2(), l_turns);
                             let r_sz = comfort::turned_size(r_tex.size_vec2(), r_turns);
@@ -5006,14 +5058,12 @@ impl CbzApp {
     }
 
     fn draw_library_folder_settings(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            let folder = self.settings.library.folder.as_ref();
-            let name = folder.map_or("No folder chosen".to_owned(), |f| f.display().to_string());
-            ui.label(name);
-            if ui.button("Choose...").clicked() {
-                self.choose_library_folder(ui.ctx());
-            }
-        });
+        let mut outcome = library::Outcome::default();
+        library::draw_folders(ui, &self.settings.library.folders, &mut outcome);
+        self.change_library_folders(ui.ctx(), &outcome);
+        if let Some(note) = &self.library.note {
+            ui.colored_label(ui.visuals().warn_fg_color, note);
+        }
         let by_folder = &mut self.settings.library.by_folder;
         ui.radio_value(by_folder, false, "All comics at once");
         ui.radio_value(by_folder, true, "Folder by folder");
@@ -6786,6 +6836,9 @@ fn lasting_menu(label: &str) -> egui::containers::menu::MenuButton<'_> {
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
     )
 }
+
+/// Between two pages next to each other, in points.
+const SPREAD_GAP: f32 = 6.0;
 
 fn fit_size(image_size: egui::Vec2, viewport: egui::Vec2) -> egui::Vec2 {
     if image_size.x <= 0.0 || image_size.y <= 0.0 {

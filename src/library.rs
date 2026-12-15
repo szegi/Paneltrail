@@ -1,5 +1,5 @@
-//! The library: the covers of all comics in a folder and the folders inside it, as one sheet that
-//! can be filtered, or folder by folder.
+//! The library: the covers of all comics in the chosen folders and the folders inside them, as one
+//! sheet that can be filtered, or folder by folder.
 
 use crate::analysis::Downloadable;
 use crate::archive::{ComicArchive, is_supported_archive};
@@ -68,7 +68,9 @@ impl Order {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LibrarySettings {
-    pub folder: Option<PathBuf>,
+    /// There was only one `folder` up to version 0.3.0.
+    #[serde(alias = "folder", deserialize_with = "one_or_many")]
+    pub folders: Vec<PathBuf>,
     pub order: Order,
     /// Height of the covers on screen.
     pub height: f32,
@@ -90,7 +92,7 @@ pub struct LibrarySettings {
 impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
-            folder: None,
+            folders: Vec::new(),
             order: Order::Name,
             height: 220.0,
             by_folder: false,
@@ -102,6 +104,60 @@ impl Default for LibrarySettings {
             namer_model: Reader::OpenAiCompatible.default_model().into(),
         }
     }
+}
+
+fn one_or_many<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<PathBuf>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Folders {
+        Many(Vec<PathBuf>),
+        One(Option<PathBuf>),
+    }
+    Ok(match Folders::deserialize(from)? {
+        Folders::Many(folders) => folders,
+        Folders::One(folder) => folder.into_iter().collect(),
+    })
+}
+
+impl LibrarySettings {
+    /// Adds a folder. One inside another is not kept, because it is looked through anyway;
+    /// the answer says so if that is the new one.
+    pub fn add_folder(&mut self, folder: PathBuf) -> Option<String> {
+        if let Some(known) = self.folders.iter().find(|known| folder.starts_with(known)) {
+            let (known_path, new, known) = (known.as_path(), folder.display(), known.display());
+            return Some(if folder.as_path() == known_path {
+                format!("{new} is in the library already.")
+            } else {
+                format!("{new} is in the library already, as a part of {known}.")
+            });
+        }
+        self.folders.retain(|known| !known.starts_with(&folder));
+        self.folders.push(folder);
+        None
+    }
+}
+
+/// What the folders of the library are called in it, each differently.
+fn names_of(folders: &[PathBuf]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for folder in folders {
+        // A drive has no name.
+        let name = |path: &Path| {
+            let name = path.file_name().unwrap_or(path.as_os_str());
+            name.to_string_lossy().replace(['/', '\\'], "")
+        };
+        let own = name(folder);
+        let above = folder.parent().map(name).unwrap_or_default();
+        let with_above = format!("{own} ({above})");
+        let numbered = (2..).map(|n| format!("{own} {n}"));
+        let mut choices = [own.clone(), with_above].into_iter().chain(numbered);
+        let free = choices.find(|choice| {
+            let taken = |name: &String| name.to_lowercase() == choice.to_lowercase();
+            !names.iter().any(taken)
+        });
+        names.extend(free);
+    }
+    names
 }
 
 /// Which comics are listed.
@@ -135,23 +191,22 @@ struct Comic {
     series: Option<String>,
     /// What is the same for all comics of the series, or else made from the title.
     stem: String,
-    /// The folder within the library; empty for the library's own folder.
+    /// The folder within the library. It begins with the name of the library's folder if there
+    /// are several, and is empty for the only one.
     folder: PathBuf,
     size: u64,
     added: Option<SystemTime>,
     /// An ordinary zip, rar or 7z file, which may hold anything.
     unsure: bool,
-    /// Where else the same file is.
-    copies: Vec<PathBuf>,
+    /// Where else the same file is, also with the folder within the library.
+    copies: Vec<(PathBuf, PathBuf)>,
 }
 
 impl Comic {
-    /// Every file with this comic, and its folder within the library `root`.
-    fn places<'a>(&'a self, root: &'a Path) -> impl Iterator<Item = (&'a Path, &'a Path)> {
-        let copies = self.copies.iter().map(move |path| {
-            let folder = path.parent().unwrap_or(path);
-            (path.as_path(), folder.strip_prefix(root).unwrap_or(folder))
-        });
+    /// Every file with this comic, and its folder within the library.
+    fn places(&self) -> impl Iterator<Item = (&Path, &Path)> {
+        let copies = self.copies.iter();
+        let copies = copies.map(|(path, folder)| (path.as_path(), folder.as_path()));
         std::iter::once((self.path.as_path(), self.folder.as_path())).chain(copies)
     }
 }
@@ -243,26 +298,43 @@ fn title_of(name: &str) -> String {
     stem.replace(['.', '_'], " ").trim().to_owned()
 }
 
-/// All comics in a folder and the folders inside it, each file once.
-fn scan(root: &Path) -> Result<Vec<Comic>, String> {
+/// What was found, and which folders of the library could not be read.
+#[derive(Debug, Default)]
+struct Found {
+    comics: Vec<Comic>,
+    problems: Vec<String>,
+}
+
+/// All comics in the folders of the library and the folders inside them, each file once. Fails
+/// if none of them can be read.
+fn scan(roots: &[PathBuf]) -> Result<Found, String> {
     let mut comics: Vec<Comic> = Vec::new();
+    let mut problems = Vec::new();
     let mut place: HashMap<String, usize> = HashMap::new();
-    let mut folders = VecDeque::from([root.to_owned()]);
-    while let Some(folder) = folders.pop_front() {
+    // Each with its place within the library.
+    let mut folders: VecDeque<(PathBuf, PathBuf)> = match roots {
+        [root] => VecDeque::from([(root.clone(), PathBuf::new())]),
+        _ => {
+            let names = names_of(roots).into_iter().map(PathBuf::from);
+            roots.iter().cloned().zip(names).collect()
+        }
+    };
+    while let Some((folder, within)) = folders.pop_front() {
         let files = match std::fs::read_dir(&folder) {
             Ok(files) => files,
-            Err(e) if folder == root => return Err(format!("Cannot read this folder: {e}")),
+            Err(e) if roots.contains(&folder) => {
+                problems.push(format!("Cannot read {}: {e}", folder.display()));
+                continue;
+            }
             Err(_) => continue,
         };
-        let within = folder.strip_prefix(root).unwrap_or(&folder);
-        let within = within.to_owned();
         let within_key = fold(&within.to_string_lossy());
         for file in files.flatten() {
             // Links are not followed: they may lead in a circle.
             let Ok(kind) = file.file_type() else { continue };
             let path = file.path();
             if kind.is_dir() {
-                folders.push_back(path);
+                folders.push_back((path, within.join(file.file_name())));
                 continue;
             }
             if !kind.is_file() || !is_supported_archive(&path) {
@@ -272,7 +344,7 @@ fn scan(root: &Path) -> Result<Vec<Comic>, String> {
             let name = file.file_name().to_string_lossy().into_owned();
             let id = comic_id_of(&path, &name, data.len());
             if let Some(&at) = place.get(&id) {
-                comics[at].copies.push(path);
+                comics[at].copies.push((path, within.clone()));
                 comics[at].key += &format!(" {within_key}");
                 continue;
             }
@@ -295,8 +367,11 @@ fn scan(root: &Path) -> Result<Vec<Comic>, String> {
             });
         }
     }
+    if !problems.is_empty() && problems.len() == roots.len() {
+        return Err(problems.join("\n"));
+    }
     comics.sort_by(|a, b| natord::compare_ignore_case(&a.title, &b.title));
-    Ok(comics)
+    Ok(Found { comics, problems })
 }
 
 // ---- Covers ------------------------------------------------------------------------------
@@ -506,8 +581,10 @@ fn begun(history: &History, is_there: impl Fn(&Path) -> bool) -> Vec<Begun> {
 pub struct Outcome {
     pub open: Option<PathBuf>,
     pub close: bool,
-    /// Asks for the window to choose the library's folder.
-    pub choose_folder: bool,
+    /// Asks for the window to add folders to the library.
+    pub add_folders: bool,
+    /// Takes this folder out of the library; its files stay.
+    pub remove_folder: Option<PathBuf>,
     /// The comic under the pointer.
     pub pointed: Option<PathBuf>,
     /// Where the covers are.
@@ -517,10 +594,12 @@ pub struct Outcome {
 #[derive(Default)]
 pub struct Library {
     open: bool,
-    /// The folder `comics` are from.
-    folder: Option<PathBuf>,
+    /// The folders `comics` are from.
+    folders: Vec<PathBuf>,
     comics: Vec<Comic>,
-    scanning: Option<Receiver<Result<Vec<Comic>, String>>>,
+    scanning: Option<Receiver<Result<Found, String>>>,
+    /// Something to know about the folders, such as one that cannot be read.
+    pub note: Option<String>,
     error: Option<String>,
     covers: Option<Covers>,
     /// With the frame each was last drawn in.
@@ -533,7 +612,7 @@ pub struct Library {
     filter: String,
     shown: Shown,
     selected: usize,
-    /// The folder that is shown when going folder by folder, within `folder`.
+    /// The folder that is shown when going folder by folder, within the library.
     at: PathBuf,
     /// The folder that was left for the one above it.
     left: Option<PathBuf>,
@@ -573,12 +652,12 @@ impl Library {
         self.open
     }
 
-    /// Opens the library at the comic that is being read. Its folder is looked through again
+    /// Opens the library at the comic that is being read. Its folders are looked through again
     /// each time; until that is done the old list is shown.
     pub fn enter(
         &mut self,
         ctx: &egui::Context,
-        folder: Option<&Path>,
+        folders: &[PathBuf],
         current: Option<&Path>,
         history: &History,
     ) {
@@ -588,24 +667,26 @@ impl Library {
         if let Some(covers) = &self.covers {
             covers.change(|queue| queue.paused = false);
         }
-        let Some(folder) = folder else { return };
-        if self.folder.as_deref() != Some(folder) {
-            self.folder = Some(folder.to_owned());
+        self.failed.clear();
+        self.error = None;
+        if self.folders != folders {
+            self.folders = folders.to_owned();
             self.comics.clear();
-            self.proven.clear();
             self.selected = 0;
             self.at = PathBuf::new();
             self.stack = None;
         }
-        self.failed.clear();
-        self.error = None;
+        if folders.is_empty() {
+            self.scanning = None;
+            return;
+        }
         let (done, scanning) = mpsc::channel();
-        let (folder, ctx) = (folder.to_owned(), ctx.clone());
+        let (folders, ctx) = (folders.to_owned(), ctx.clone());
         std::thread::spawn(move || {
-            let comics = scan(&folder);
-            let paths = comics.iter().flatten().map(|comic| comic.path.clone());
-            identity::learn(paths.collect());
-            let _ = done.send(comics);
+            let found = scan(&folders);
+            let comics = found.iter().flat_map(|found| &found.comics);
+            identity::learn(comics.map(|comic| comic.path.clone()).collect());
+            let _ = done.send(found);
             ctx.request_repaint();
         });
         self.scanning = Some(scanning);
@@ -613,6 +694,7 @@ impl Library {
 
     pub fn close(&mut self) {
         self.open = false;
+        self.note = None;
         self.leaves.clear();
         self.leafing = None;
         if let Some(covers) = &self.covers {
@@ -624,7 +706,10 @@ impl Library {
         if let Some(Ok(result)) = self.scanning.as_ref().map(Receiver::try_recv) {
             self.scanning = None;
             match result {
-                Ok(comics) => {
+                Ok(Found { comics, problems }) => {
+                    if !problems.is_empty() {
+                        self.note = Some(problems.join("\n"));
+                    }
                     // What may not be a comic comes first: it is not listed before that is known.
                     let (unsure, sure): (Vec<_>, Vec<_>) = comics.iter().partition(|c| c.unsure);
                     let job = |c: &&Comic| Job {
@@ -728,12 +813,11 @@ impl Library {
             };
             return self.stacked(listed.iter().map(flat).collect(), settings, searching);
         }
-        let root = self.folder.as_deref().unwrap_or(Path::new(""));
         let mut folders: Vec<Folder> = Vec::new();
         let mut known: HashMap<std::ffi::OsString, usize> = HashMap::new();
         let mut comics = Vec::new();
         for &(index, progress) in listed {
-            for (path, folder) in self.comics[index].places(root) {
+            for (path, folder) in self.comics[index].places() {
                 let Ok(below) = folder.strip_prefix(&self.at) else {
                     continue;
                 };
@@ -992,7 +1076,9 @@ impl Library {
             .peekable();
         let there = on_it.peek().is_some();
         let found = match &self.find {
-            Some(path) => on_it.any(|c| c.path == *path || c.copies.contains(path)),
+            Some(path) => {
+                on_it.any(|c| c.path == *path || c.copies.iter().any(|(copy, _)| copy == path))
+            }
             None => true,
         };
         if !settings.stacks || !there || !found {
@@ -1097,15 +1183,14 @@ impl Library {
         if self.scanning.is_some() {
             return;
         }
-        let root = self.folder.clone().unwrap_or_default();
         if let Some(path) = &self.find {
-            let mut places = self.comics.iter().flat_map(|c| c.places(&root));
+            let mut places = self.comics.iter().flat_map(Comic::places);
             if let Some((_, folder)) = places.find(|(place, _)| place == path) {
                 self.at = folder.to_owned();
             }
         }
         // The folder may be gone by now.
-        let mut places = self.comics.iter().flat_map(|c| c.places(&root));
+        let mut places = self.comics.iter().flat_map(Comic::places);
         if !places.any(|(_, folder)| folder.starts_with(&self.at)) {
             self.at = PathBuf::new();
         }
@@ -1187,10 +1272,14 @@ impl Library {
                 Item::Folder(_) => false,
                 Item::Stack(stack) => stack.comics.iter().any(|index| {
                     let comic = &self.comics[*index];
-                    comic.path == wanted || comic.copies.contains(&wanted)
+                    comic.path == wanted || comic.copies.iter().any(|(copy, _)| *copy == wanted)
                 }),
                 Item::Comic { index, path, .. } => {
-                    *path == wanted || self.comics[*index].copies.contains(&wanted)
+                    *path == wanted
+                        || self.comics[*index]
+                            .copies
+                            .iter()
+                            .any(|(copy, _)| *copy == wanted)
                 }
             });
         } else if let Some(left) = self.left_stack.take() {
@@ -1297,7 +1386,7 @@ impl Library {
                 let field = egui::TextEdit::singleline(&mut self.filter)
                     .hint_text("Filter by name or folder")
                     .desired_width(240.0);
-                let field = ui.add_enabled(settings.folder.is_some(), field);
+                let field = ui.add_enabled(!settings.folders.is_empty(), field);
                 if field.changed() {
                     self.selected = 0;
                     self.scroll_to_selected = true;
@@ -1380,20 +1469,24 @@ impl Library {
                     if ui.button("Close").on_hover_text("Esc").clicked() {
                         outcome.close = true;
                     }
-                    let folder = settings.folder.as_deref().map(|folder| {
-                        let name = folder.file_name().unwrap_or(folder.as_os_str());
-                        (name.to_string_lossy(), folder.display().to_string())
-                    });
-                    if let Some((name, whole)) = folder {
-                        let button = egui::Button::new(format!("Folder: {name}")).truncate();
-                        outcome.choose_folder |= ui
-                            .add(button)
-                            .on_hover_text(format!("{whole}\nClick to choose another folder"))
-                            .clicked();
-                    }
+                    let text = match &settings.folders[..] {
+                        [] => return,
+                        [folder] => {
+                            let name = folder.file_name().unwrap_or(folder.as_os_str());
+                            let name: String = name.to_string_lossy().chars().take(30).collect();
+                            format!("Folder: {name}")
+                        }
+                        folders => format!("{} folders", folders.len()),
+                    };
+                    ui.menu_button(text, |ui| draw_folders(ui, &settings.folders, outcome))
+                        .response
+                        .on_hover_text("Add folders to the library, or take some out");
                 });
             });
-            if (settings.by_folder || self.stack.is_some()) && settings.folder.is_some() {
+            if let Some(note) = &self.note {
+                ui.colored_label(ui.visuals().warn_fg_color, note);
+            }
+            if (settings.by_folder || self.stack.is_some()) && !settings.folders.is_empty() {
                 self.draw_path(ui, settings);
             }
         });
@@ -1475,9 +1568,11 @@ impl Library {
             if up.on_hover_text("Esc or Backspace").clicked() {
                 go = above.map(Path::to_owned);
             }
-            let root = self.folder.as_deref().unwrap_or(Path::new(""));
-            let name = root.file_name().unwrap_or(root.as_os_str());
-            let mut way = vec![(name.to_string_lossy().into_owned(), PathBuf::new())];
+            let name = match &self.folders[..] {
+                [root] => names_of(std::slice::from_ref(root)).remove(0),
+                _ => "Library".into(),
+            };
+            let mut way = vec![(name, PathBuf::new())];
             for part in self.at.components() {
                 let path = way[way.len() - 1].1.join(part);
                 way.push((part.as_os_str().to_string_lossy().into_owned(), path));
@@ -1514,25 +1609,25 @@ impl Library {
         settings: &LibrarySettings,
         outcome: &mut Outcome,
     ) {
-        let text = if settings.folder.is_none() {
-            "Choose the folder with your comics. Comics in the folders inside it are listed too."
+        let text = if settings.folders.is_empty() {
+            "Choose the folders with your comics. Comics in the folders inside them are listed too."
         } else if let Some(error) = &self.error {
             error
         } else if self.scanning.is_some() {
             "Looking for comics..."
         } else if self.comics.is_empty() {
-            "There are no comics in this folder."
+            "There are no comics in the folders of the library."
         } else {
             "No comic fits the filter."
         };
-        let lost = settings.folder.is_none() || self.error.is_some();
+        let lost = settings.folders.is_empty() || self.error.is_some();
         ui.vertical_centered(|ui| {
             ui.add_space(window.height() * 0.4);
             let text = egui::RichText::new(text).size(18.0);
             ui.label(text.color(Color32::from_gray(220)));
             ui.add_space(12.0);
-            if lost && ui.button("Choose folder...").clicked() {
-                outcome.choose_folder = true;
+            if lost && ui.button("Add folders...").clicked() {
+                outcome.add_folders = true;
             }
         });
     }
@@ -1920,6 +2015,24 @@ fn printable(ctx: &egui::Context, name: &str) -> String {
     })
 }
 
+/// The folders of the library with a way to take each out, and to add more.
+pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcome) {
+    for folder in folders {
+        ui.horizontal(|ui| {
+            let remove = ui.small_button("Remove");
+            let remove = remove.on_hover_text("Only from the library. The files stay");
+            if remove.clicked() {
+                outcome.remove_folder = Some(folder.clone());
+            }
+            ui.label(printable(ui.ctx(), &folder.display().to_string()));
+        });
+    }
+    if ui.button("Add folders...").clicked() {
+        outcome.add_folders = true;
+        ui.close();
+    }
+}
+
 /// The comics on the sheet and in its folders, each counted once.
 fn comics_in(items: &[Item]) -> usize {
     let mut comics = HashSet::new();
@@ -1998,7 +2111,7 @@ mod tests {
         write(&deep, "Saga 10.cbz", 6);
         write(&deep, "pack.rar", 6);
         let mut library = Library {
-            comics: scan(&root).unwrap(),
+            comics: scan(std::slice::from_ref(&root)).unwrap().comics,
             ..Library::default()
         };
         let titles = |library: &Library| -> Vec<String> {
@@ -2019,7 +2132,7 @@ mod tests {
         assert_eq!(copies, 1);
 
         library.filter.clear();
-        library.folder = Some(root.clone());
+        library.folders = vec![root.clone()];
         let mut settings = LibrarySettings {
             by_folder: true,
             stacks: false,
@@ -2106,7 +2219,89 @@ mod tests {
         let first = library.listed(&history, Order::LastRead)[0].0;
         assert_eq!(library.comics[first].path, root.join("Saga 10.cbz"));
         let _ = std::fs::remove_dir_all(&root);
-        assert!(scan(&root).is_err());
+        assert!(scan(&[root]).is_err());
+    }
+
+    #[test]
+    fn several_folders_are_one_library() {
+        let root = std::env::temp_dir().join(format!("paneltrail-folders-{}", std::process::id()));
+        let (one, two) = (root.join("a").join("Comics"), root.join("b").join("Comics"));
+        std::fs::create_dir_all(one.join("Saga")).unwrap();
+        std::fs::create_dir_all(&two).unwrap();
+        std::fs::write(one.join("Saga").join("Saga 1.cbz"), [0; 5]).unwrap();
+        std::fs::write(two.join("Saga 1.cbz"), [0; 5]).unwrap();
+        std::fs::write(two.join("Saga 2.cbz"), [0; 5]).unwrap();
+        let folders = vec![one.clone(), two.clone()];
+        let found = scan(&folders).unwrap();
+        assert!(found.problems.is_empty());
+        let mut library = Library {
+            comics: found.comics,
+            folders,
+            ..Library::default()
+        };
+        let settings = LibrarySettings {
+            by_folder: true,
+            stacks: false,
+            ..LibrarySettings::default()
+        };
+        let show = |library: &Library| -> Vec<String> {
+            let listed = library.listed(&History::default(), Order::Name);
+            let items = library.items(&listed, &settings);
+            let name = |item: &Item| match item {
+                Item::Folder(folder) => format!("{}/{}", folder.name, folder.comics.len()),
+                Item::Stack(stack) => stack.name.clone(),
+                Item::Comic { path, .. } => path.display().to_string(),
+            };
+            items.iter().map(name).collect()
+        };
+        assert_eq!(show(&library), ["Comics/1", "Comics (b)/2"]);
+        library.go_to("Comics (b)".into());
+        let path = |name: &str| two.join(name).display().to_string();
+        assert_eq!(show(&library), [path("Saga 1.cbz"), path("Saga 2.cbz")]);
+        library.find = Some(one.join("Saga").join("Saga 1.cbz"));
+        library.look_for_folder();
+        assert_eq!(library.at, Path::new("Comics").join("Saga"));
+        // A drive that is not there does not hide the rest.
+        let found = scan(&[root.join("gone"), two.clone()]).unwrap();
+        assert_eq!((found.comics.len(), found.problems.len()), (2, 1));
+        assert!(scan(&[root.join("gone"), root.join("too")]).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn folders_are_kept_once() {
+        let mut settings = LibrarySettings::default();
+        let path = |parts: &[&str]| parts.iter().collect::<PathBuf>();
+        assert_eq!(settings.add_folder(path(&["x", "Comics", "DC"])), None);
+        assert_eq!(settings.add_folder(path(&["y"])), None);
+        assert!(settings.add_folder(path(&["y"])).is_some());
+        assert!(settings.add_folder(path(&["y", "new"])).is_some());
+        assert_eq!(settings.add_folder(path(&["x", "Comics"])), None);
+        assert_eq!(settings.folders, [path(&["y"]), path(&["x", "Comics"])]);
+        let names = names_of(&[path(&["a", "C"]), path(&["b", "c"]), path(&["b", "C"])]);
+        assert_eq!(names, ["C", "c (b)", "C 2"]);
+    }
+
+    #[test]
+    fn the_one_folder_of_older_versions_is_kept() {
+        let read = |text: &str| {
+            serde_json::from_str::<LibrarySettings>(text)
+                .unwrap()
+                .folders
+        };
+        assert_eq!(
+            read(r#"{"folder": "x/Comics"}"#),
+            [PathBuf::from("x/Comics")]
+        );
+        assert!(read(r#"{"folder": null}"#).is_empty());
+        assert!(read("{}").is_empty());
+        assert_eq!(read(r#"{"folders": ["a", "b"]}"#).len(), 2);
+        let settings = LibrarySettings {
+            folders: vec!["a".into(), "b".into()],
+            ..LibrarySettings::default()
+        };
+        let text = serde_json::to_string(&settings).unwrap();
+        assert_eq!(read(&text), settings.folders);
     }
 
     #[test]

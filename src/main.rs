@@ -39,6 +39,7 @@ mod pop;
 mod reading;
 mod retouch;
 mod rewards;
+mod scale;
 mod series;
 mod shelf;
 mod side;

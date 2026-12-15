@@ -1,7 +1,8 @@
 //! Decides which pages are kept ready in graphics memory: those on screen, and every page the
 //! reader can jump to from there.
 
-use crate::loader::{Event, Opened, PageId, PageLoader, Stamp};
+use crate::loader::{Event, Opened, PageId, PageLoader, Stamp, Wish};
+use crate::scale::{self, Fit, Picture};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,6 +20,8 @@ const BUDGET: u64 = 640 * 1024 * 1024;
 const USUAL_PAGE: u64 = texture_bytes([2000, 3000]);
 /// How close to the end the next comic is opened if its whole archive has to be read for it.
 const NEAR_THE_END: usize = 5;
+/// How long zoom and window stay as they are before the pages on screen are made anew for them.
+const SETTLED_AFTER: f64 = 0.15;
 
 /// With the smaller copies for zooming out, which add a third.
 const fn texture_bytes(size: [usize; 2]) -> u64 {
@@ -35,6 +38,22 @@ pub struct Place {
     pub step: usize,
     /// Pages the bird's-eye view shows in full size.
     pub sharp: Vec<usize>,
+    /// The room for each page on screen.
+    pub fits: Vec<(usize, Fit)>,
+    /// The room for a page that is turned to.
+    pub usual: Fit,
+    /// Pages that were improved and are not to be read from the file again.
+    pub improved: HashSet<usize>,
+}
+
+impl Place {
+    fn fit(&self, page: usize) -> Fit {
+        if self.sharp.contains(&page) {
+            return None;
+        }
+        let fit = self.fits.iter().find(|(other, _)| *other == page);
+        fit.map_or(self.usual, |(_, fit)| *fit)
+    }
 }
 
 /// The pages to keep, the most important ones first, and how many of them are on screen.
@@ -94,6 +113,10 @@ pub struct Shelf {
     following: HashMap<Arc<Path>, PathBuf>,
     /// Pages of comics that are not the open one.
     spare: HashMap<PageId, egui::TextureHandle>,
+    /// Pages whose pictures are smaller than in the file.
+    reduced: HashSet<PageId>,
+    /// The room for the pages on screen, and since when it is like this.
+    fits: (Vec<(usize, Fit)>, f64),
     /// Not tried again: comics that did not open and pages of other comics that did not decode.
     broken_comics: HashSet<Arc<Path>>,
     broken_pages: HashSet<PageId>,
@@ -114,6 +137,8 @@ impl Shelf {
             known: HashMap::new(),
             following: HashMap::new(),
             spare: HashMap::new(),
+            reduced: HashSet::new(),
+            fits: (Vec::new(), 0.0),
             broken_comics: HashSet::new(),
             broken_pages: HashSet::new(),
             pointing: None,
@@ -151,6 +176,7 @@ impl Shelf {
                 }
                 Event::Page(id, image) if open != Some(&*id.comic) => match image {
                     Ok(image) if self.planned.contains(&id) => {
+                        self.note_size(&id, &image);
                         let texture = upload(ctx, &id, image);
                         self.spare.insert(id, texture);
                     }
@@ -161,6 +187,10 @@ impl Shelf {
                 },
                 // The reader went on before it was ready.
                 Event::Page(id, Ok(_)) if !self.planned.contains(&id) => {}
+                Event::Page(id, Ok(image)) => {
+                    self.note_size(&id, &image);
+                    rest.push(Event::Page(id, Ok(image)));
+                }
                 Event::Opened(comic, opened) => {
                     self.known.insert(comic.clone(), opened.clone());
                     rest.push(Event::Opened(comic, opened));
@@ -173,6 +203,14 @@ impl Shelf {
             }
         }
         rest
+    }
+
+    fn note_size(&mut self, id: &PageId, picture: &Picture) {
+        if picture.whole {
+            self.reduced.remove(id);
+        } else {
+            self.reduced.insert(id.clone());
+        }
     }
 
     /// Turns to another comic. Gives its pages that are there already, and what is known about
@@ -209,6 +247,7 @@ impl Shelf {
         // A new loader, so that nothing it is working on arrives any more.
         self.loader = PageLoader::spawn(ctx.clone());
         self.spare.clear();
+        self.reduced.clear();
         self.planned.clear();
         self.broken_pages.clear();
     }
@@ -218,7 +257,7 @@ impl Shelf {
     }
 
     /// Asks for a page of a comic that is not open yet, and nothing else.
-    pub fn want_first(&mut self, comic: &Path, page: usize) {
+    pub fn want_first(&mut self, comic: &Path, page: usize, fit: Fit) {
         let comic: Arc<Path> = comic.into();
         if self.broken_comics.contains(&comic) {
             return;
@@ -226,7 +265,14 @@ impl Shelf {
         let id = PageId { comic, page };
         self.planned = HashSet::from([id.clone()]);
         let there = self.spare.contains_key(&id) || self.broken_pages.contains(&id);
-        self.loader.want(if there { vec![] } else { vec![id] }, 1);
+        self.loader.want(
+            if there {
+                vec![]
+            } else {
+                vec![Wish { id, fit }]
+            },
+            1,
+        );
     }
 
     /// Drops pages that are no longer needed and has the missing ones loaded. `next` is the
@@ -270,12 +316,31 @@ impl Shelf {
         textures.retain(|&page, _| self.planned.contains(&here(page)));
         errors.retain(|&page, _| self.planned.contains(&here(page)));
         self.spare.retain(|id, _| self.planned.contains(id));
+        self.reduced.retain(|id| self.planned.contains(id));
+
+        if self.fits.0 != place.fits {
+            self.fits = (place.fits.clone(), now);
+        }
+        let unsettled = SETTLED_AFTER - (now - self.fits.1);
+        // Pages on screen that are there, but made for another zoom or window.
+        let unfit = |id: &PageId, texture: &egui::TextureHandle| {
+            let whole = !self.reduced.contains(id);
+            !place.improved.contains(&id.page)
+                && !scale::fits(texture.size(), whole, place.fit(id.page))
+        };
+        let mut waiting = false;
 
         let mut urgent = 0;
         let mut position = 0;
         pages.retain(|id| {
             let missing = if id.comic == place.comic {
-                !textures.contains_key(&id.page) && !errors.contains_key(&id.page)
+                let unfit = position < on_screen
+                    && textures
+                        .get(&id.page)
+                        .is_some_and(|texture| unfit(id, texture));
+                waiting |= unfit && unsettled > 0.0;
+                (!textures.contains_key(&id.page) || unfit && unsettled <= 0.0)
+                    && !errors.contains_key(&id.page)
             } else {
                 let known = self.known.get(&id.comic);
                 !self.spare.contains_key(id)
@@ -287,7 +352,20 @@ impl Shelf {
             position += 1;
             missing
         });
-        self.loader.want(pages, urgent);
+        if waiting {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(unsettled));
+        }
+        let wish = |id: PageId| {
+            let here = id.comic == place.comic;
+            let fit = if here {
+                place.fit(id.page)
+            } else {
+                place.usual
+            };
+            Wish { id, fit }
+        };
+        self.loader
+            .want(pages.into_iter().map(wish).collect(), urgent);
     }
 
     fn notice_pointer(&mut self, ctx: &egui::Context, now: f64) {
@@ -320,10 +398,10 @@ fn is_quick_to_open(path: &Path) -> bool {
     extension.is_some_and(|e| e.eq_ignore_ascii_case("cbz") || e.eq_ignore_ascii_case("zip"))
 }
 
-pub fn upload(ctx: &egui::Context, id: &PageId, image: egui::ColorImage) -> egui::TextureHandle {
+pub fn upload(ctx: &egui::Context, id: &PageId, picture: Picture) -> egui::TextureHandle {
     ctx.load_texture(
         format!("page_{}", id.page),
-        image,
+        picture.image,
         egui::TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)),
     )
 }
@@ -346,6 +424,9 @@ mod tests {
             page,
             step,
             sharp: Vec::new(),
+            fits: Vec::new(),
+            usual: None,
+            improved: HashSet::new(),
         }
     }
 

@@ -15,6 +15,7 @@ egui = "0.37"
 # Only enable deflate for fast compiles; add "zstd" or "bzip2" if your archives use them.
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # Only enable common comic image formats to keep compile times and binary size small.
+fast_image_resize = { version = "6", features = ["image"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 natord = "1.0"
 # The local date and time for the reading calendar.
@@ -57,6 +58,28 @@ default = ["onnx", "llama"]
 # Build without it (`--no-default-features`) for a heuristic-only detector and a smaller binary.
 onnx = ["dep:ort", "dep:tokenizers"]
 llama = ["dep:llama-cpp-2"]
+
+# Reading pages is far too slow without this, also while working on the program.
+[profile.dev.package.fast_image_resize]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.sevenz-rust2]
+opt-level = 3
+
+[profile.dev.package.lzma-rust2]
+opt-level = 3
 
 [profile.release]
 lto = true

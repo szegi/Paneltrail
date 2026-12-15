@@ -5,6 +5,7 @@
 use crate::analysis::Downloadable;
 use crate::archive::ComicArchive;
 use crate::loader::{PageId, guarded};
+use crate::scale::{self, Picture};
 use crate::{identity, trim};
 use image::{RgbImage, imageops};
 use serde::{Deserialize, Serialize};
@@ -110,7 +111,7 @@ pub fn finished(comic: &Path, page: usize) -> Option<RgbImage> {
 }
 
 /// A page and its new picture, or `None` if there was nothing to do.
-type Done = (PageId, Job, Result<Option<egui::ColorImage>, String>);
+type Done = (PageId, Job, Result<Option<Picture>, String>);
 
 #[derive(Default)]
 struct Queue {
@@ -156,7 +157,13 @@ impl Retoucher {
                     archive = opened.ok().map(|archive| (id.comic.clone(), archive));
                 }
                 let result = match &archive {
-                    Some((_, archive)) => guarded(|| retouched(archive, &id, job, &mut models)),
+                    Some((_, archive)) => {
+                        let most = ctx.input(|i| i.max_texture_side);
+                        guarded(|| {
+                            let page = retouched(archive, &id, job, &mut models)?;
+                            Ok(page.map(|page| scale::picture(page.into(), None, most)))
+                        })
+                    }
                     None => Err("The comic could not be opened again".into()),
                 };
                 if tx.send((id, job, result)).is_err() {
@@ -196,19 +203,19 @@ fn retouched(
     id: &PageId,
     job: Job,
     models: &mut Models,
-) -> Result<Option<egui::ColorImage>, String> {
+) -> Result<Option<RgbImage>, String> {
     let file = file_of(&id.comic, id.page, job);
     if let Ok(data) = std::fs::read(&file)
         && let Ok(page) = image::load_from_memory(&data)
     {
-        return Ok(Some(color_image(&page.into_rgb8())));
+        return Ok(Some(page.into_rgb8()));
     }
     let page = archive.decode_page(id.page)?.into_rgb8();
     let Some(page) = work_on(page, job, models)? else {
         return Ok(None);
     };
     keep(&file, &page);
-    Ok(Some(color_image(&page)))
+    Ok(Some(page))
 }
 
 fn work_on(page: RgbImage, job: Job, models: &mut Models) -> Result<Option<RgbImage>, String> {
@@ -227,11 +234,6 @@ fn work_on(page: RgbImage, job: Job, models: &mut Models) -> Result<Option<RgbIm
         page = models.color(&page)?;
     }
     Ok(Some(page))
-}
-
-fn color_image(page: &RgbImage) -> egui::ColorImage {
-    let size = [page.width() as usize, page.height() as usize];
-    egui::ColorImage::from_rgb(size, page.as_raw())
 }
 
 /// Without the file the page is worked out again next time.

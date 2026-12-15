@@ -3,7 +3,7 @@
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use sevenz_rust2::{ArchiveReader as SevenZReader, Password};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::ops::Deref;
@@ -171,7 +171,12 @@ pub struct ComicArchive {
     path: PathBuf,
     backend: ArchiveBackend,
     comic_info: Option<ComicInfo>,
+    /// Files of the last pages that took unpacking, because a page is often decoded again for
+    /// another size.
+    recent: Mutex<VecDeque<(usize, Arc<Vec<u8>>)>>,
 }
+
+const RECENT_KEPT: usize = 12;
 
 impl ComicArchive {
     pub fn open(path: &Path) -> Result<Self, String> {
@@ -242,6 +247,7 @@ impl ComicArchive {
                 pages,
             }),
             comic_info,
+            recent: Mutex::default(),
         })
     }
 
@@ -304,6 +310,7 @@ impl ComicArchive {
                 path: path.to_path_buf(),
                 backend: ArchiveBackend::SevenZCached { pages },
                 comic_info,
+                recent: Mutex::default(),
             });
         }
 
@@ -340,6 +347,7 @@ impl ComicArchive {
                 names,
             },
             comic_info,
+            recent: Mutex::default(),
         })
     }
 
@@ -388,6 +396,7 @@ impl ComicArchive {
                 names,
             },
             comic_info,
+            recent: Mutex::default(),
         })
     }
 
@@ -502,6 +511,27 @@ impl ComicArchive {
 
     /// The image file of a page. Several threads can ask at once.
     pub fn page_file(&self, index: usize) -> Result<PageFile, String> {
+        let recent = || self.recent.lock().unwrap_or_else(PoisonError::into_inner);
+        let slow = matches!(
+            self.backend,
+            ArchiveBackend::SevenZStream { .. } | ArchiveBackend::Rar { .. }
+        );
+        if slow && let Some((_, bytes)) = recent().iter().find(|(page, _)| *page == index) {
+            return Ok(PageFile::Kept(bytes.clone()));
+        }
+        match self.unpack(index)? {
+            PageFile::Read(bytes) if slow => {
+                let bytes = Arc::new(bytes);
+                let mut recent = recent();
+                recent.push_front((index, bytes.clone()));
+                recent.truncate(RECENT_KEPT);
+                Ok(PageFile::Kept(bytes))
+            }
+            file => Ok(file),
+        }
+    }
+
+    fn unpack(&self, index: usize) -> Result<PageFile, String> {
         let name_of = |names: &'_ [String]| {
             names
                 .get(index)
