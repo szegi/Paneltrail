@@ -86,10 +86,20 @@ jobs:
       - name: Pack
         run: packaging\windows\pack.ps1 -Edition Store
 
+      # With stand-ins for the identity from Partner Center until it is filled in here, so the
+      # package is only for trying out, signed with a certificate made for it.
+      - name: Make the MSIX package
+        run: |
+          $dir = Get-ChildItem target/publish -Directory | Select-Object -First 1
+          packaging\windows\msix.ps1 -Dir $dir.FullName -TestSign
+
       - uses: actions/upload-artifact@v7
         with:
           name: Paneltrail-Store-windows-x64
-          path: target/publish/*.zip
+          path: |
+            target/publish/*.zip
+            target/publish/*.msix
+            target/publish/*.cer
           if-no-files-found: error
 
   linux:
