@@ -1,0 +1,287 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! Pins: pinning what is on screen, the pinboard window and jumping to a pin.
+
+use super::{ACCENT, CbzApp, StopTarget, to_page};
+use crate::geometry::NormRect;
+use crate::guided;
+use crate::pins;
+
+impl CbzApp {
+    // ---- Pinboard ----------------------------------------------------------------------
+
+    pub(super) fn ask_for_pin(&mut self) {
+        if self.total_pages > 0 && !self.overview.is_open() {
+            self.pin_asked = Some(self.current_page);
+        }
+    }
+
+    pub(super) fn open_pinboard(&mut self) {
+        if self.settings.windows.pins.own {
+            if self.pins_window.is_open() {
+                self.close_pins_window();
+            } else {
+                self.pins_window.open();
+                self.pins.set_outside(true);
+            }
+            return;
+        }
+        if self.total_pages > 0 && !self.pins.is_open() {
+            self.show_settings = false;
+            self.show_about = false;
+            self.habits.open = false;
+            self.pins.open();
+        }
+    }
+
+    /// Pins what is on screen, if that was asked for: the panel in the guided view, else the
+    /// visible part of the pages. `drawn` are the pages and where they are.
+    pub(super) fn pin_what_shows(
+        &mut self,
+        ctx: &egui::Context,
+        canvas: egui::Rect,
+        drawn: &[(usize, egui::Rect)],
+        now: f64,
+    ) {
+        let Some(asked) = self.pin_asked else { return };
+        if asked != self.current_page {
+            self.pin_asked = None;
+            return;
+        }
+        if drawn.is_empty() || (self.guided && self.pending_stop.is_some()) {
+            return;
+        }
+        let Some(parts) = self.parts_on_screen(canvas, drawn, now) else {
+            return;
+        };
+        self.pin_asked = None;
+        // Width by height, with the heights made equal.
+        let shape: f32 = parts
+            .iter()
+            .filter_map(|part| {
+                let size = self.textures.get(&part.page)?.size_vec2();
+                Some(part.area.width() * size.x / (part.area.height() * size.y))
+            })
+            .sum();
+        if shape.is_finite() && shape > 0.0 {
+            let parts = parts.into_iter().map(|part| self.part_in_file(part));
+            self.pins.add(ctx, parts.collect(), shape);
+        }
+    }
+
+    pub(super) fn pin_turned(&mut self, ctx: &egui::Context, turned: &[(usize, egui::Rect)]) {
+        let Some(&(page, _)) = turned.first() else {
+            return;
+        };
+        if self.pin_asked.take() != Some(self.current_page) {
+            return;
+        }
+        let read = !self.covering() || self.progress.clear(page, 1) > 0;
+        if let Some(texture) = self.textures.get(&page).filter(|_| read) {
+            let size = texture.size_vec2();
+            let area = NormRect::FULL;
+            let part = pins::Part { page, area };
+            self.pins.add(ctx, vec![part], size.x / size.y.max(1.0));
+        }
+    }
+
+    /// Pins are kept as they are on the page in the file.
+    fn part_in_file(&self, mut part: pins::Part) -> pins::Part {
+        if let Some(comic) = &self.current_file {
+            part.area = crate::trim::in_file(comic, part.page, part.area);
+        }
+        part
+    }
+
+    pub(super) fn part_on_page(&self, part: &pins::Part) -> NormRect {
+        match &self.current_file {
+            Some(comic) => crate::trim::shown(comic, part.page, part.area),
+            None => part.area,
+        }
+    }
+
+    /// None while it is not known yet.
+    fn parts_on_screen(
+        &self,
+        canvas: egui::Rect,
+        drawn: &[(usize, egui::Rect)],
+        now: f64,
+    ) -> Option<Vec<pins::Part>> {
+        if self.covering() {
+            // A pin must not show what is still covered: it takes the panel read last.
+            let mut covered = false;
+            let mut last = None;
+            let mut pages: Vec<usize> = drawn.iter().map(|(page, _)| *page).collect();
+            pages.sort_unstable();
+            for page in pages {
+                let stops = self.stops_for(page)?;
+                let clear = self.progress.clear(page, stops.len());
+                covered |= clear < stops.len();
+                if clear > 0 {
+                    let area = guided::lit(&stops, clear - 1);
+                    last = Some(pins::Part { page, area });
+                }
+            }
+            if covered {
+                return Some(last.into_iter().collect());
+            }
+        }
+        let close_up = self.zoom != 1.0 || self.pan != egui::Vec2::ZERO;
+        let mut parts = Vec::new();
+        for &(page, page_rect) in drawn {
+            let visible = page_rect.intersect(canvas);
+            if !visible.is_positive() {
+                continue;
+            }
+            let (x0, y0) = to_page(visible.min, page_rect);
+            let (x1, y1) = to_page(visible.max, page_rect);
+            let visible = NormRect::new(x0, y0, x1, y1).clamped();
+            let area = if self.guided {
+                let panel = match (self.guided_place, self.stops_for(page)) {
+                    (guided::Place::Panel(i), Some(stops)) if !self.whole_page => {
+                        guided::lit(&stops, i)
+                    }
+                    _ => NormRect::FULL,
+                };
+                let shared = panel.intersection_area(&visible);
+                if close_up && !self.is_animating(now) && shared > 0.0 {
+                    NormRect::new(
+                        panel.x0.max(visible.x0),
+                        panel.y0.max(visible.y0),
+                        panel.x1.min(visible.x1),
+                        panel.y1.min(visible.y1),
+                    )
+                } else {
+                    panel
+                }
+            } else {
+                visible
+            };
+            if area.width() > 0.01 && area.height() > 0.01 {
+                parts.push(pins::Part { page, area });
+            }
+        }
+        Some(parts)
+    }
+
+    fn jump_to_pin(&mut self, pin: &pins::Pin) {
+        let page = pin.page().min(self.total_pages.saturating_sub(1));
+        if self.normalize_page(page) != self.current_page {
+            self.left_for_pin = Some(self.current_page);
+        }
+        self.turn_to_page(page);
+        self.reset_view();
+        if !self.guided {
+            self.pin_shown = Some((pin.parts.clone(), None));
+        } else if let Some(part) = pin.parts.iter().find(|part| part.page == page) {
+            self.pending_stop = Some(StopTarget::At(part.area));
+        }
+    }
+
+    /// Frames the pin the reader jumped to for a moment.
+    pub(super) fn frame_pin(
+        &mut self,
+        painter: &egui::Painter,
+        drawn: &[(usize, egui::Rect)],
+        now: f64,
+    ) {
+        const SHOWN_SECONDS: f64 = 1.6;
+        const FADE_SECONDS: f64 = 0.5;
+        let shown = self.pin_shown.as_ref();
+        let areas: Vec<NormRect> = shown.map_or_else(Vec::new, |(parts, _)| {
+            parts.iter().map(|part| self.part_on_page(part)).collect()
+        });
+        let Some((parts, since)) = &mut self.pin_shown else {
+            return;
+        };
+        if drawn.is_empty() {
+            return;
+        }
+        let left = *since.get_or_insert(now) + SHOWN_SECONDS - now;
+        let color = ACCENT.gamma_multiply((left / FADE_SECONDS).clamp(0.0, 1.0) as f32);
+        let mut there = false;
+        for (part, area) in parts.iter().zip(areas) {
+            let Some((_, page_rect)) = drawn.iter().find(|(page, _)| *page == part.page) else {
+                continue;
+            };
+            there = true;
+            // A frame around the whole page would say nothing.
+            if area.area() < 0.9 {
+                let place = area.on_screen(*page_rect);
+                let stroke = egui::Stroke::new(5.0, color);
+                painter.rect_stroke(place, 3.0, stroke, egui::StrokeKind::Outside);
+            }
+        }
+        if left <= 0.0 || !there {
+            self.pin_shown = None;
+        } else {
+            painter.ctx().request_repaint();
+        }
+    }
+
+    pub(super) fn draw_pins(&mut self, ctx: &egui::Context) {
+        let mut board = std::mem::take(&mut self.pins);
+        let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
+        let top = if self.show_hud { 34.0 } else { 0.0 };
+        board.show_popup(ctx, top, &filter);
+        let choice = board.show(ctx, !self.overview.is_open(), self.left_for_pin, &filter);
+        self.pins = board;
+        self.act_on_pins(choice);
+    }
+
+    fn close_pins_window(&mut self) {
+        self.pins_window.close();
+        self.pins.set_outside(false);
+    }
+
+    pub(super) fn draw_pins_window(&mut self, ctx: &egui::Context) {
+        if !self.pins_window.is_open() {
+            return;
+        }
+        // Taken out while they are drawn, which needs the rest of the program.
+        let nothing = crate::side::Window::new("", "", [0.0; 2]);
+        let mut window = std::mem::replace(&mut self.pins_window, nothing);
+        let mut board = std::mem::take(&mut self.pins);
+        let mut place = self.settings.windows.pins;
+        let can_add = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let shown = window.show(ctx, &mut place, true, |ui| {
+            let typing = board.typing_outside();
+            let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
+            let choice = board.show_outside(ui, can_add, self.left_for_pin, &filter);
+            let pressed = |key| ui.input(|i| i.key_pressed(key));
+            let close = pressed(egui::Key::Escape) || pressed(egui::Key::J);
+            (choice, close && !typing && !board.typing_outside())
+        });
+        self.pins = board;
+        self.pins_window = window;
+        self.settings.windows.pins = place;
+        match shown {
+            None | Some((None, true)) => self.close_pins_window(),
+            Some((None, false)) => {}
+            Some((choice, _)) => {
+                self.library.close();
+                self.act_on_pins(choice);
+                crate::side::focus_reader(ctx);
+            }
+        }
+    }
+
+    fn act_on_pins(&mut self, choice: Option<pins::Choice>) {
+        match choice {
+            Some(pins::Choice::Switch) => {
+                let own = !self.settings.windows.pins.own;
+                // Closes the one it is in.
+                self.close_pins_window();
+                self.settings.windows.pins.own = own;
+                self.open_pinboard();
+            }
+            Some(pins::Choice::Jump(pin)) => self.jump_to_pin(&pin),
+            Some(pins::Choice::Add) => self.ask_for_pin(),
+            Some(pins::Choice::Back) => {
+                if let Some(page) = self.left_for_pin.take() {
+                    self.turn_to_page(page);
+                }
+            }
+            None => {}
+        }
+    }
+}
