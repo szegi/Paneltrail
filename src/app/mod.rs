@@ -692,14 +692,6 @@ fn to_page(pos: egui::Pos2, page_rect: egui::Rect) -> (f32, f32) {
     )
 }
 
-/// A menu that stays open while its fields and buttons are used.
-fn lasting_menu(label: &str) -> egui::containers::menu::MenuButton<'_> {
-    egui::containers::menu::MenuButton::new(label).config(
-        egui::containers::menu::MenuConfig::new()
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-    )
-}
-
 /// Between two pages next to each other, in points.
 const SPREAD_GAP: f32 = 6.0;
 

@@ -1,7 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The toolbar, at the top or floating, and hiding it while reading.
 
-use super::{CbzApp, SpreadMode, lasting_menu};
+use super::{CbzApp, SpreadMode};
 use crate::comfort;
 use crate::hotkeys::{self, Action, CTRL};
 
@@ -399,4 +399,12 @@ self.pins.close();
                     } */
                 });
     }
+}
+
+/// A menu that stays open while its fields and buttons are used.
+fn lasting_menu(label: &str) -> egui::containers::menu::MenuButton<'_> {
+    egui::containers::menu::MenuButton::new(label).config(
+        egui::containers::menu::MenuConfig::new()
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+    )
 }
