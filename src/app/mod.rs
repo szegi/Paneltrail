@@ -47,8 +47,6 @@ mod translation;
 mod windows;
 mod xray_view;
 
-const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SpreadMode {
     Single,

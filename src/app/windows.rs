@@ -1,12 +1,14 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Windows over the reader: About, the library, the accordion, habits and reading online.
 
-use super::{CbzApp, GITHUB_URL};
+use super::CbzApp;
 use crate::accordion;
 use crate::hotkeys::{self, Action};
 use crate::identity;
 use crate::library;
 use crate::state::{PageNavMode, PanMode};
+
+const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
 impl CbzApp {
     pub(super) fn open_library(&mut self, ctx: &egui::Context) {
