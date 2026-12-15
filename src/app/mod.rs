@@ -1,0 +1,600 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+
+use crate::accordion::Accordion;
+use crate::analysis::{Analyzer, Downloadable};
+use crate::cards;
+use crate::comfort;
+use crate::fog;
+use crate::geometry::NormRect;
+use crate::ghost;
+use crate::guided;
+use crate::hotkeys::{self, Action};
+use crate::identity;
+use crate::library::Library;
+use crate::options::Tab;
+use crate::panels::DetectorKind;
+use crate::parallax;
+use crate::pins;
+use crate::pop;
+use crate::shelf::Shelf;
+use crate::state::{AppSettings, AppState, ResumeMode};
+use crate::translate::{ModelSource, PageTranslation};
+use balloon_text::{BlankBalloon, install_lettering_font};
+use cover::RegionsCut;
+use settings_models::{DownloadState, ModelList, ModelListReply};
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use xray_view::XrayPopup;
+
+mod background;
+mod balloon_text;
+mod birds_eye;
+mod bubble_pop;
+mod canvas;
+mod cover;
+mod drawing;
+mod guided_view;
+mod input;
+mod navigation;
+mod panel_map;
+mod pinboard;
+mod saving;
+mod settings;
+mod settings_effects;
+mod settings_models;
+mod slider;
+mod status;
+mod studio;
+mod toolbar;
+mod translation;
+mod windows;
+mod xray_view;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SpreadMode {
+    Single,
+    Double,
+    /// The pages one under another in a strip to scroll through, as webtoons are read.
+    Scroll,
+}
+
+/// The widest the strip of the scroll view is drawn, before zooming.
+const SCROLL_WIDTH: f32 = 800.0;
+
+/// Which stop to land on once a page's panels are known.
+#[derive(Clone, Copy, PartialEq)]
+enum StopTarget {
+    First,
+    Last,
+    /// The panel that fills this area.
+    At(NormRect),
+    Panel(usize),
+}
+
+/// How close the middle mouse button brings a page.
+const MIDDLE_ZOOM: f32 = 2.0;
+const MIN_ZOOM: f32 = 0.25;
+const DIM_OUTSIDE_STOP: egui::Color32 = egui::Color32::from_black_alpha(200);
+const MAP_DIM: egui::Color32 = egui::Color32::from_black_alpha(140);
+/// Height at the bottom of the window that the floating page slider reacts to and covers.
+const SLIDER_OVERLAY_ZONE: f32 = 60.0;
+const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
+
+pub struct CbzApp {
+    /// Loads pages and keeps those of other comics.
+    shelf: Shelf,
+    retoucher: Option<crate::retouch::Retoucher>,
+    retouch_job: crate::retouch::Job,
+    /// Pages that are finished, or that had nothing to do.
+    retouched: HashSet<usize>,
+    retouch_error: Option<String>,
+    generation: u64,
+    current_file: Option<PathBuf>,
+    total_pages: usize,
+    current_page: usize,
+    spread_mode: SpreadMode,
+    /// In the scroll view: how far below the top of the current page the window starts, in
+    /// points as drawn.
+    scroll_offset: f32,
+    /// Pages the scroll view drew last.
+    scroll_shown: Vec<usize>,
+    /// Height of the reading area at the last frame, for scrolling by keys.
+    scroll_view_height: f32,
+    /// The scroll view was turned on because the comic is a long strip, and goes off again for
+    /// one that is not.
+    scroll_from_comic: bool,
+    /// The shape of this comic's pages has been looked at for being a long strip.
+    scroll_checked: bool,
+    /// Pages scrolled up into before they were loaded, with the height taken for them, so the
+    /// view can be set right when they come.
+    scroll_guesses: HashMap<usize, f32>,
+    rtl_mode: bool,
+    /// Right to left was turned on because the comic says it is read so, and goes off again for
+    /// one that does not.
+    rtl_from_comic: bool,
+    show_hud: bool,
+    show_about: bool,
+    settings: AppSettings,
+    show_settings: bool,
+    settings_tab: Tab,
+    /// What is typed into the field of the settings window.
+    settings_search: String,
+    /// Where that window is, while it is open.
+    settings_place: Option<egui::Rect>,
+    reading: crate::reading::Tracker,
+    habits: crate::habits::Window,
+    overview: crate::overview::Overview,
+    library: Library,
+    /// Asked for where no egui context is at hand.
+    open_overview: bool,
+    dragging_slider: bool,
+    accordion: Accordion,
+    /// Escape was pressed while dragging along the strip.
+    scrub_cancelled: bool,
+    ghost: ghost::Renderer,
+    /// What the reader asked for; `glide` is on its way there.
+    zoom: f32,
+    pan: egui::Vec2,
+    glide: comfort::Glide,
+    /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
+    glide_on: Option<(u64, usize, bool, u8)>,
+    /// The page is being dragged along.
+    panning: bool,
+    jumps: comfort::Jumps,
+    /// Where the plain slider was taken hold of.
+    slid_from: Option<comfort::Spot>,
+    /// The page chosen with the wheel over the slider, and where the pointer was.
+    wheeled: Option<(f32, egui::Pos2)>,
+    wheeled_part: f32,
+    rest: comfort::Rest,
+    bar_height: f32,
+    thumb_menu: comfort::ThumbMenu,
+    /// Quarter turns of pages, until the program is closed.
+    turned: HashMap<PathBuf, HashMap<usize, u8>>,
+    fullscreen_fallback: bool,
+    status_msg: Option<String>,
+    textures: HashMap<usize, egui::TextureHandle>,
+    /// Pages the bird's-eye view shows in full size.
+    sharp_pages: Vec<usize>,
+    /// Where the pages are drawn.
+    page_area: egui::Vec2,
+    /// Pages whose texture is the improved one.
+    improved: HashSet<usize>,
+    /// The comic being opened and the page to start at.
+    opening: Option<(PathBuf, usize)>,
+    /// The next comic in the folder and the page to start at.
+    next_comic: Option<(PathBuf, usize)>,
+    /// The reader tried to go on after the last page.
+    past_the_end: bool,
+    /// Chapters marked in the comic's own description.
+    bookmarks: Vec<(usize, String)>,
+    pins: pins::Pinboard,
+    overview_window: crate::side::Window,
+    pins_window: crate::side::Window,
+    xray_window: crate::side::Window,
+    /// The page to pin as soon as it is known what is on screen.
+    pin_asked: Option<usize>,
+    /// The pin just jumped to, framed on the page for a moment, and since when it shows.
+    pin_shown: Option<(Vec<pins::Part>, Option<f64>)>,
+    /// The page the reader left for a pin.
+    left_for_pin: Option<usize>,
+    /// The window title to set.
+    new_title: Option<String>,
+    page_errors: HashMap<usize, String>,
+    resume_target: Option<(PathBuf, usize)>,
+
+    analyzer: Analyzer,
+    guided: bool,
+    guided_place: guided::Place,
+    /// Since when an overview of the timed pacing has been fully on screen.
+    overview_since: Option<f64>,
+    /// Guided view zoomed out to the whole page, keeping its place among the panels.
+    whole_page: bool,
+    pending_stop: Option<StopTarget>,
+    view_from: NormRect,
+    view_to: NormRect,
+    view_anim_start: f64,
+    wheel: crate::wheel::Wheel,
+    spread_before_guided: Option<SpreadMode>,
+    show_panel_map: bool,
+    panels: HashMap<(usize, DetectorKind), Result<Vec<NormRect>, String>>,
+    panels_requested: HashSet<(usize, DetectorKind)>,
+    show_translation: bool,
+    translations: HashMap<(usize, String), Result<PageTranslation, String>>,
+    translations_requested: HashSet<(usize, String)>,
+    /// The comic's balloons without their lettering, one per bubble of a translation.
+    balloons: HashMap<(usize, String), Vec<Option<BlankBalloon>>>,
+    /// Pages whose translation is stored and only has to be loaded.
+    translated: HashSet<(usize, String)>,
+    /// Pages being translated right now.
+    translating: HashSet<(usize, String)>,
+    /// Pages the reader asked to translate again.
+    retranslate: std::collections::VecDeque<usize>,
+    /// Page number in the "Translate page again" field.
+    retranslate_page: usize,
+    translate_whole: bool,
+    history: crate::history::History,
+    /// The page last written to disk, and when the reader moved on from it.
+    saved_place: (usize, Option<f64>),
+    downloads: HashMap<Downloadable, DownloadState>,
+    model_list: crate::downloads::Manager,
+    extract_mode: bool,
+    /// The extraction in flight: request id, page, clicks, and the object it refines.
+    extract_pending: Option<(
+        u64,
+        usize,
+        Vec<crate::extract::Prompt>,
+        Option<u64>,
+        egui::Pos2,
+    )>,
+    extract_error: Option<String>,
+    cutouts: crate::cutouts::Board,
+    card_mode: bool,
+    /// The card being cut: its page and where it was asked for.
+    card_pending: Option<(usize, egui::Pos2)>,
+    card_error: Option<String>,
+    card_studio: cards::Studio,
+    /// Clicks on panels choose them for a clip.
+    clip_mode: bool,
+    clip_picks: Vec<(usize, cards::Pick)>,
+    clip_studio: crate::clips::Studio,
+    #[cfg(feature = "online")]
+    online: crate::online::Online,
+    /// Speech balloons of the pages seen in card mode.
+    balloon_boxes: HashMap<usize, Result<Vec<NormRect>, String>>,
+    balloon_boxes_requested: HashSet<usize>,
+    /// For bubble pop: the balloons of `balloon_boxes` cut out along their outline, where
+    /// possible, with their exact place.
+    cut_balloons: HashMap<usize, Vec<Option<(egui::TextureHandle, NormRect)>>>,
+    cut_balloons_requested: HashSet<usize>,
+    pops: pop::Pops,
+    /// Series and number from the comic itself, where it has them.
+    comic_title: Option<String>,
+    color_filters: crate::colorfilter::Renderer,
+    /// How far the comic was read, for the spoiler cover.
+    progress: fog::Progress,
+    /// Whether the spoiler cover was on in the last frame.
+    cover_on: bool,
+    fog: fog::Renderer,
+    /// Where the cover was wiped off, for the panels found by the detector.
+    scratches: HashMap<(usize, DetectorKind), fog::Scratches>,
+    /// The pointer is wiping; where it was in the last frame.
+    wiping: Option<egui::Pos2>,
+    /// The bare paper around the panels of the pages near the reader, for a cover that fits
+    /// their shape; `None` for pages without gutters to trust.
+    paper: HashMap<usize, Option<fog::PaperMap>>,
+    paper_requested: HashSet<usize>,
+    /// The pages cut along their paper for the panels found, with the panels they were cut
+    /// for.
+    regions: HashMap<usize, (RegionsCut, fog::Regions, egui::TextureHandle)>,
+    /// Depth of the pages around the reader and when it was found.
+    depths: HashMap<(usize, DetectorKind), Result<(egui::TextureHandle, f64), String>>,
+    /// The page whose depth is being measured.
+    depth_pending: Option<(usize, DetectorKind)>,
+    parallax: parallax::Renderer,
+    sway: parallax::Sway,
+    /// When the filter was last changed with the key; its name shows for a moment.
+    color_filter_changed: Option<f64>,
+    xray_mode: bool,
+    /// Where an area selection for X-ray or a card started (screen position), while dragging.
+    area_start: Option<egui::Pos2>,
+    xray_popup: Option<XrayPopup>,
+    xray_requests: u64,
+    model_lists: HashMap<ModelSource, ModelList>,
+    model_list_tx: Sender<ModelListReply>,
+    model_list_rx: Receiver<ModelListReply>,
+}
+
+impl CbzApp {
+    pub fn new(ctx: egui::Context, initial_file: Option<PathBuf>) -> Self {
+        install_lettering_font(&ctx);
+        let state = AppState::load();
+        let resume_mode = state.settings.resume_mode;
+        let cover_on = state.settings.cover_unread;
+        let resume_target = state.last_file.map(|path| (path, state.last_page));
+
+        let cleanup = &state.settings.cleanup;
+        crate::trim::set(cleanup.crop, cleanup.straighten);
+        let shelf = Shelf::new(ctx.clone());
+        let analyzer = Analyzer::spawn(ctx);
+        let (model_list_tx, model_list_rx) = channel();
+        let mut app = Self {
+            shelf,
+            retoucher: None,
+            retouch_job: Default::default(),
+            retouched: HashSet::new(),
+            retouch_error: None,
+            generation: 0,
+            current_file: None,
+            total_pages: 0,
+            current_page: 0,
+            resume_target: None,
+            spread_mode: SpreadMode::Single,
+            scroll_offset: 0.0,
+            scroll_shown: Vec::new(),
+            scroll_view_height: 600.0,
+            scroll_from_comic: false,
+            scroll_checked: false,
+            scroll_guesses: HashMap::new(),
+            rtl_mode: false,
+            rtl_from_comic: false,
+            show_hud: true,
+            settings: state.settings,
+            show_settings: false,
+            settings_tab: Tab::default(),
+            settings_search: String::new(),
+            settings_place: None,
+            reading: crate::reading::Tracker::load(),
+            habits: crate::habits::Window::default(),
+            overview: crate::overview::Overview::default(),
+            library: Library::default(),
+            open_overview: false,
+            dragging_slider: false,
+            accordion: Accordion::default(),
+            scrub_cancelled: false,
+            ghost: ghost::Renderer::default(),
+            show_about: false,
+            zoom: 1.0,
+            pan: egui::Vec2::ZERO,
+            glide: comfort::Glide::default(),
+            glide_on: None,
+            panning: false,
+            jumps: comfort::Jumps::default(),
+            slid_from: None,
+            wheeled: None,
+            wheeled_part: 0.0,
+            rest: comfort::Rest::default(),
+            bar_height: 30.0,
+            thumb_menu: comfort::ThumbMenu::default(),
+            turned: HashMap::new(),
+            fullscreen_fallback: false,
+            status_msg: None,
+            textures: HashMap::new(),
+            sharp_pages: Vec::new(),
+            page_area: egui::Vec2::ZERO,
+            improved: HashSet::new(),
+            opening: None,
+            next_comic: None,
+            past_the_end: false,
+            bookmarks: Vec::new(),
+            pins: pins::Pinboard::default(),
+            overview_window: crate::side::Window::new(
+                "overview",
+                "Paneltrail: all pages",
+                [1100.0, 800.0],
+            ),
+            pins_window: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
+            xray_window: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
+            pin_asked: None,
+            pin_shown: None,
+            left_for_pin: None,
+            new_title: None,
+            page_errors: HashMap::new(),
+            analyzer,
+            guided: false,
+            guided_place: guided::Place::Panel(0),
+            overview_since: None,
+            whole_page: false,
+            pending_stop: None,
+            view_from: NormRect::FULL,
+            view_to: NormRect::FULL,
+            view_anim_start: 0.0,
+            wheel: crate::wheel::Wheel::default(),
+            spread_before_guided: None,
+            show_panel_map: false,
+            panels: HashMap::new(),
+            panels_requested: HashSet::new(),
+            show_translation: false,
+            translations: HashMap::new(),
+            translations_requested: HashSet::new(),
+            balloons: HashMap::new(),
+            translated: HashSet::new(),
+            translating: HashSet::new(),
+            retranslate: std::collections::VecDeque::new(),
+            retranslate_page: 1,
+            translate_whole: false,
+            history: state.history,
+            saved_place: (0, None),
+            downloads: HashMap::new(),
+            model_list: crate::downloads::Manager::default(),
+            extract_mode: false,
+            extract_pending: None,
+            extract_error: None,
+            cutouts: crate::cutouts::Board::default(),
+            card_mode: false,
+            card_pending: None,
+            card_error: None,
+            card_studio: cards::Studio::default(),
+            clip_mode: false,
+            clip_picks: Vec::new(),
+            clip_studio: Default::default(),
+            #[cfg(feature = "online")]
+            online: Default::default(),
+            balloon_boxes: HashMap::new(),
+            balloon_boxes_requested: HashSet::new(),
+            cut_balloons: HashMap::new(),
+            cut_balloons_requested: HashSet::new(),
+            pops: pop::Pops::default(),
+            comic_title: None,
+            color_filters: crate::colorfilter::Renderer::default(),
+            color_filter_changed: None,
+            progress: fog::Progress::default(),
+            cover_on,
+            fog: fog::Renderer::default(),
+            scratches: HashMap::new(),
+            paper: HashMap::new(),
+            paper_requested: HashSet::new(),
+            regions: HashMap::new(),
+            wiping: None,
+            depths: HashMap::new(),
+            depth_pending: None,
+            parallax: parallax::Renderer::default(),
+            sway: parallax::Sway::default(),
+            xray_mode: false,
+            area_start: None,
+            xray_popup: None,
+            xray_requests: 0,
+            model_lists: HashMap::new(),
+            model_list_tx,
+            model_list_rx,
+        };
+
+        let read = &app.history.entries;
+        identity::start(
+            (read.iter().map(|e| &e.id))
+                .chain(app.reading.finished())
+                .cloned(),
+            read.iter().map(|e| e.path.clone()).collect(),
+        );
+
+        if let Some(path) = initial_file {
+            app.open_file(path);
+        } else if let Some((path, page)) = resume_target {
+            match resume_mode {
+                ResumeMode::Auto => app.open_file_at(path, page),
+                ResumeMode::Prompt => app.resume_target = Some((path, page)),
+                ResumeMode::Off => {}
+            }
+        }
+        app
+    }
+
+    fn now(ctx: &egui::Context) -> f64 {
+        ctx.input(|i| i.time)
+    }
+}
+
+impl eframe::App for CbzApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let viewport_rect = ui.max_rect();
+        self.follow_cleanup(&ctx);
+        self.handle_worker_events(&ctx);
+        self.retouch_pages(&ctx);
+        self.handle_analysis_events(&ctx);
+        self.handle_input(&ctx);
+        self.request_analysis();
+        self.save_place(&ctx);
+        if let Some(item) = self.cutouts.show_window(&ctx, self.card_studio.open) {
+            self.card_studio.add_cutout(&ctx, item);
+        }
+        self.card_studio
+            .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
+        self.clip_studio.show_window(&ctx, &mut self.settings.clip);
+        #[cfg(feature = "online")]
+        self.show_online(&ctx);
+
+        // The bird's-eye view has its own strip to slide along.
+        let has_slider =
+            self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let floating = self.watch_rest(&ctx, viewport_rect);
+        let dock_slider =
+            self.show_hud && self.settings.always_show_slider && has_slider && !floating;
+
+        if self.show_hud {
+            if floating {
+                self.draw_floating_toolbar(&ctx, viewport_rect);
+            } else {
+                egui::Panel::top("top_bar").show(ui, |ui| self.draw_toolbar(ui, &ctx));
+            }
+
+            if dock_slider {
+                egui::Panel::bottom("bottom_bar").show(ui, |ui| {
+                    self.dragging_slider = self.draw_page_slider(ui);
+                });
+            }
+        } else if ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| pos.y < 60.0)) {
+            egui::Area::new(egui::Id::unique("show_hud_overlay"))
+                .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-10.0, 10.0))
+                .show(&ctx, |ui| {
+                    if ui
+                        .button("Show HUD")
+                        .on_hover_text(format!(
+                            "Show toolbar ({})",
+                            hotkeys::primary_label(Action::ToggleHud)
+                        ))
+                        .clicked()
+                    {
+                        self.show_hud = true;
+                    }
+                });
+        }
+
+        if self.show_panel_map && self.total_pages > 0 && !self.library.is_open() {
+            egui::Panel::right("panel_map")
+                .resizable(true)
+                .default_size(300.0)
+                .show(ui, |ui| self.draw_panel_map(ui));
+        }
+
+        self.make_room_for_settings(ui);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(20)))
+            .show(ui, |ui| {
+                self.draw_canvas(ui);
+            });
+
+        if has_slider && !dock_slider {
+            let hover_bottom = !self.dialog_open()
+                && ctx.input(|i| {
+                    i.pointer
+                        .hover_pos()
+                        .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
+                });
+
+            if hover_bottom || self.dragging_slider {
+                egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
+                    .order(egui::Order::Foreground)
+                    .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
+                    .constrain(false)
+                    .show(&ctx, |ui| {
+                        egui::Frame::popup(ui.style()).show(ui, |ui| {
+                            ui.set_width((viewport_rect.width() - 40.0).max(200.0));
+                            self.dragging_slider = self.draw_page_slider(ui);
+                        });
+                    });
+            } else {
+                self.dragging_slider = false;
+            }
+        }
+
+        self.draw_accordion(&ctx, viewport_rect);
+        self.draw_thumb_menu(&ctx, viewport_rect);
+
+        self.draw_settings_window(&ctx, viewport_rect);
+        self.draw_about_window(&ctx);
+        let name = self
+            .current_file
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy());
+        let comic = name.as_deref().map(|n| (n, self.reading.estimate()));
+        self.habits
+            .show(&ctx, &self.reading.log, comic, &mut self.settings);
+        self.draw_pins(&ctx);
+        self.draw_overview_window(&ctx);
+        self.draw_pins_window(&ctx);
+        self.draw_xray_window(&ctx);
+        self.watch_reading(&ctx);
+        self.draw_end_note(&ctx);
+        self.arrange_pages(&ctx);
+        if self.rest.is_asleep() {
+            ctx.set_cursor_icon(egui::CursorIcon::None);
+        }
+    }
+
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        if let Some(gl) = gl {
+            self.color_filters.destroy(gl);
+            self.fog.destroy(gl);
+            self.parallax.destroy(gl);
+            self.ghost.destroy(gl);
+        }
+        self.pins.set_outside(false);
+        self.pins.close();
+        self.reading.end_visit();
+        // At once: the program ends right after this.
+        self.state_to_save().save();
+    }
+}

@@ -1,0 +1,269 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! The page slider and the scrubber along the bottom.
+
+use super::{ACCENT, CbzApp, SpreadMode};
+use crate::accordion;
+
+impl CbzApp {
+    pub(super) fn draw_page_slider(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.horizontal(|ui| {
+            let time_left = self
+                .reading
+                .estimate()
+                .map(|e| crate::habits::short_text(&e, &self.settings));
+            let text_width = time_left.as_ref().map_or(0.0, |text| {
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let galley = ui
+                    .painter()
+                    .layout_no_wrap(text.clone(), font, egui::Color32::WHITE);
+                galley.size().x + ui.spacing().item_spacing.x
+            });
+            let width = (ui.available_width() - 130.0 - text_width).max(80.0);
+            let dragged = if self.settings.accordion {
+                self.draw_scrubber(ui, width)
+            } else {
+                self.draw_plain_slider(ui, width)
+            };
+            let page_label = match self.spread_mode {
+                SpreadMode::Double if self.current_page + 1 < self.total_pages => {
+                    format!(
+                        "{}-{} / {}",
+                        self.current_page + 1,
+                        self.current_page + 2,
+                        self.total_pages
+                    )
+                }
+                _ => format!("{} / {}", self.current_page + 1, self.total_pages),
+            };
+            ui.label(page_label);
+            if let Some(text) = time_left {
+                ui.weak(text)
+                    .on_hover_text("At your current pace. Stats has the details.");
+                // The clock goes on while nothing else happens.
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_secs(20));
+            }
+            dragged
+        })
+        .inner
+    }
+
+    fn draw_plain_slider(&mut self, ui: &mut egui::Ui, width: f32) -> bool {
+        ui.spacing_mut().slider_width = width;
+        let mut shown = self.current_page + 1;
+        let slider = egui::Slider::new(&mut shown, 1..=self.total_pages).show_value(false);
+        let resp = ui.add(slider);
+        if resp.drag_started() {
+            self.slid_from = Some(self.spot());
+        }
+        if resp.changed() {
+            self.go_to_page(shown - 1);
+        }
+        if resp.drag_stopped()
+            && let Some(from) = self.slid_from.take()
+            && from.page != self.current_page
+        {
+            self.jumps.leave(from);
+        }
+        if resp.contains_pointer()
+            && let Some(steps) = self.slider_steps(ui)
+        {
+            self.go_to_page(stepped(self.current_page, steps, self.total_pages));
+        }
+        if resp.changed() {
+            // The page is there already.
+        } else if let Some(pos) = resp.hover_pos()
+            && let Some(path) = &self.current_file
+        {
+            // A click here would jump to this page.
+            let ends = resp.rect.x_range().shrink(resp.rect.height() / 2.5);
+            let last = (self.total_pages - 1) as f32;
+            let page = egui::remap_clamp(pos.x, ends, 0.0..=last).round() as usize;
+            self.shelf.point_at(path, self.normalize_page(page));
+        }
+        resp.dragged()
+    }
+
+    /// The strip that fans the pages out. Pages turn when the button is let go, not before.
+    fn draw_scrubber(&mut self, ui: &mut egui::Ui, width: f32) -> bool {
+        let size = egui::vec2(width, ui.spacing().interact_size.y);
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        // Reaches down to the edge of the window, where the pointer is easily thrown.
+        let edge = ui.ctx().content_rect().bottom().max(rect.bottom());
+        let reach = egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), edge));
+        let layer = ui.layer_id();
+        let resp = ui
+            .scope(|ui| {
+                ui.set_clip_rect(reach);
+                let id = egui::Id::unique(("scrubber", layer));
+                ui.interact(reach, id, egui::Sense::click_and_drag())
+            })
+            .inner;
+
+        let line = rect.x_range().shrink(8.0);
+        let last = (self.total_pages - 1) as f32;
+        let rtl = self.rtl_mode;
+        let x_of = |page: f32| {
+            let part = if last > 0.0 { page / last } else { 0.0 };
+            let part = if rtl { 1.0 - part } else { part };
+            egui::lerp(line.min..=line.max, part)
+        };
+        let pointer = resp.interact_pointer_pos().or(resp.hover_pos());
+        let page_at = |pos: egui::Pos2| {
+            let part = egui::remap_clamp(pos.x, line, 0.0..=1.0);
+            last * if rtl { 1.0 - part } else { part }
+        };
+        // A choice made with the wheel holds until the pointer moves.
+        let moved = |from: egui::Pos2| pointer.is_none_or(|pos| pos.distance(from) > 3.0);
+        if self.wheeled.is_some_and(|(_, from)| moved(from)) {
+            self.wheeled = None;
+        }
+        let wheeled = self.wheeled;
+        if let Some(pos) = pointer
+            && !self.dialog_open()
+            && let Some(steps) = self.slider_steps(ui)
+        {
+            let jumped = self.just_jumped(&resp);
+            let from = match wheeled {
+                Some((page, _)) => page.round() as usize,
+                None if jumped => self.current_page,
+                None => page_at(pos).round() as usize,
+            };
+            let page = stepped(from, steps, self.total_pages);
+            self.wheeled = Some((page as f32, wheeled.map_or(pos, |(_, from)| from)));
+            ui.data_mut(|data| data.remove::<egui::Pos2>(resp.id.with("jumped_at")));
+        }
+        let pointed = pointer.map(|pos| {
+            let at = self.wheeled.map_or_else(|| page_at(pos), |(page, _)| page);
+            (at, pos.x.clamp(line.min, line.max))
+        });
+
+        let painter = ui.painter();
+        let y = rect.center().y;
+        let start = x_of(0.0);
+        let here = x_of(self.current_page as f32);
+        let weak = ui.visuals().widgets.inactive.bg_fill;
+        painter.line_segment(
+            [egui::pos2(line.min, y), egui::pos2(line.max, y)],
+            egui::Stroke::new(4.0, weak),
+        );
+        painter.line_segment(
+            [egui::pos2(start, y), egui::pos2(here, y)],
+            egui::Stroke::new(4.0, ACCENT),
+        );
+        for (page, _) in &self.bookmarks {
+            let x = x_of(*page as f32);
+            painter.circle_filled(egui::pos2(x, y), 3.5, ui.visuals().weak_text_color());
+        }
+        let marks = self.slider_marks();
+        let page_width = line.span() / last.max(1.0);
+        for &page in &marks.spreads {
+            // Two small pages side by side, above the line.
+            for side in [-2.5, 2.5] {
+                let center = egui::pos2(x_of(page as f32) + side, y - 7.0);
+                let size = egui::vec2(4.0, 5.0);
+                let half = egui::Rect::from_center_size(center, size);
+                painter.rect_filled(half, 0.0, ui.visuals().weak_text_color());
+            }
+        }
+        for &page in &marks.other_edges {
+            // Neighbours grow together into one bar below the line.
+            let size = egui::vec2(page_width.max(3.0), 3.0);
+            let center = egui::pos2(x_of(page as f32), y + 6.0);
+            let bar = egui::Rect::from_center_size(center, size);
+            painter.rect_filled(bar, 0.0, crate::overview::MARK);
+        }
+        for page in self.pins.pages() {
+            let (x, top) = (x_of(page as f32), y - 9.0);
+            let points = [(-4.0, 0.0), (4.0, 0.0), (0.0, 7.0)];
+            let points = points.map(|(dx, dy)| egui::pos2(x + dx, top + dy));
+            let edge = egui::Stroke::new(1.0, egui::Color32::from_black_alpha(160));
+            painter.add(egui::Shape::convex_polygon(points.to_vec(), ACCENT, edge));
+        }
+        painter.circle_filled(egui::pos2(here, y), 6.0, ACCENT);
+
+        let (held, let_go) = ui.input(|i| (i.pointer.any_down(), i.pointer.any_released()));
+        if !held && !let_go {
+            self.scrub_cancelled = false;
+        }
+        if let Some((at, x)) = pointed
+            && !self.dialog_open()
+        {
+            let page = self.normalize_page(at.round() as usize);
+            if resp.clicked() || resp.drag_stopped() {
+                if !self.scrub_cancelled {
+                    self.accordion.release(at.round() as usize);
+                    self.jump_to_page(page);
+                }
+                self.wheeled = None;
+                if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
+                    let id = resp.id.with("jumped_at");
+                    ui.data_mut(|data| data.insert_temp(id, pos));
+                }
+            } else if !self.scrub_cancelled && !self.just_jumped(&resp) {
+                // The cards end above the frame around the strip.
+                let docked = self.show_hud
+                    && self.settings.always_show_slider
+                    && !self.settings.comfort.auto_hide;
+                let top = rect.top() - if docked { 2.0 } else { 7.0 };
+                let aim = accordion::Aim { at, x, top };
+                self.accordion.point(aim, self.rtl_mode);
+                if let Some(path) = &self.current_file {
+                    self.shelf.point_at(path, page);
+                }
+            }
+        }
+        resp.dragged()
+    }
+
+    /// How many pages the wheel goes on over the slider; every notch is one.
+    fn slider_steps(&mut self, ui: &egui::Ui) -> Option<isize> {
+        if !self.settings.comfort.slider_wheel {
+            return None;
+        }
+        let lines = ui.input(|i| crate::wheel::lines(&i.events));
+        if lines * self.wheeled_part < 0.0 {
+            self.wheeled_part = 0.0;
+        }
+        self.wheeled_part += lines;
+        // Notches do not always add up to exactly one.
+        let steps = (self.wheeled_part + self.wheeled_part.signum() * 0.01).trunc();
+        self.wheeled_part -= steps;
+        (steps != 0.0).then_some(-steps as isize)
+    }
+
+    /// The pages to mark on the slider. What is still hidden as a spoiler gets no mark.
+    pub(super) fn slider_marks(&self) -> crate::overview::Landmarks {
+        let mut marks = self
+            .overview
+            .landmarks(self.total_pages)
+            .unwrap_or_default();
+        if self.covering() {
+            marks.spreads.retain(|page| self.progress.opened(*page));
+            let opened = |page: &usize| self.progress.opened(*page);
+            marks.other_edges.retain(opened);
+        }
+        marks
+    }
+
+    /// After a jump the cards stay folded until the pointer moves again, so that the page can
+    /// be seen.
+    fn just_jumped(&mut self, resp: &egui::Response) -> bool {
+        let id = resp.id.with("jumped_at");
+        let pointer = resp.hover_pos();
+        resp.ctx.data_mut(|data| {
+            let at: Option<egui::Pos2> = data.get_temp(id);
+            let still = at.is_some() && at == pointer;
+            if !still {
+                data.remove::<egui::Pos2>(id);
+            }
+            still
+        })
+    }
+}
+
+/// The page so many steps from `page`, within the comic.
+fn stepped(page: usize, steps: isize, total: usize) -> usize {
+    page.saturating_add_signed(steps)
+        .min(total.saturating_sub(1))
+}

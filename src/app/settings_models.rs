@@ -1,0 +1,424 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! Settings for translation and the models it needs: downloads and lists of models.
+
+use super::CbzApp;
+use crate::analysis::Downloadable;
+use crate::translate::{self, Engine, ModelSource, Reader};
+
+pub(super) enum ModelList {
+    Loading,
+    Ready(Vec<String>),
+    Failed(String),
+}
+
+pub(super) type ModelListReply = (ModelSource, Result<Vec<String>, String>);
+
+pub(super) enum DownloadState {
+    Running { received: u64, total: u64 },
+    Failed(String),
+}
+
+impl CbzApp {
+    /// Download buttons for the offline translator chosen in Settings.
+    fn draw_offline_translator_downloads(&mut self, ui: &mut egui::Ui) {
+        use crate::translate::offline::OfflinePack;
+        let engine = self.settings.translation.engine;
+        if !engine.is_offline() {
+            return;
+        }
+        let packs: Vec<OfflinePack> = match engine.single_pack() {
+            Some(pack) => vec![pack],
+            None => OfflinePack::all_opus().collect(),
+        };
+        let note = match engine {
+            Engine::OpusMt => {
+                "OPUS-MT: one small model per language pair, the fastest and the most literal. Other pairs \
+                 go through English (Polish to German uses pl-en, then en-de)."
+            }
+            Engine::Nllb => {
+                "NLLB-200 (Meta, non-commercial licence): 200 languages in any direction."
+            }
+            Engine::M2m100 => "M2M100 (Meta, MIT): 100 languages in any direction.",
+            Engine::EuroLlm => {
+                "EuroLLM: a small LLM for the EU languages, run with the built-in llama.cpp."
+            }
+            Engine::Gemma3Local => {
+                "Gemma 3 1B: Google's smallest Gemma, any language, built-in llama.cpp. Google's \
+                 Gemma terms of use apply."
+            }
+            _ => "Hy-MT2 (Tencent): a translation model for 33 languages, built-in llama.cpp.",
+        };
+        ui.label(egui::RichText::new(note).small());
+        egui::Grid::new("offline_translators")
+            .num_columns(2)
+            .spacing([12.0, 4.0])
+            .show(ui, |ui| {
+                for pack in packs {
+                    ui.label(pack.label());
+                    let item = Downloadable::Translator(pack);
+                    if item.is_installed() {
+                        ui.label(egui::RichText::new("Downloaded").small().weak());
+                    } else {
+                        self.draw_download_button(ui, item);
+                    }
+                    ui.end_row();
+                }
+            });
+    }
+
+    pub(super) fn draw_download_button(&mut self, ui: &mut egui::Ui, item: Downloadable) {
+        let megabytes = item.megabytes();
+        match self.downloads.get(&item) {
+            Some(DownloadState::Running { received, total }) => {
+                ui.add(
+                    egui::ProgressBar::new(*received as f32 / (*total).max(1) as f32)
+                        .text(format!("Downloading {megabytes} MB..."))
+                        .animate(true),
+                );
+            }
+            state => {
+                if let Some(DownloadState::Failed(message)) = state {
+                    ui.colored_label(egui::Color32::LIGHT_RED, message);
+                }
+                let sources: Vec<String> = item.packs().iter().map(|p| p.url()).collect();
+                if ui
+                    .button(format!("Download ({megabytes} MB)"))
+                    .on_hover_text(sources.join("\n"))
+                    .clicked()
+                {
+                    self.start_download(item);
+                }
+            }
+        }
+    }
+
+    fn start_download(&mut self, item: Downloadable) {
+        self.downloads.insert(
+            item,
+            DownloadState::Running {
+                received: 0,
+                total: item.bytes(),
+            },
+        );
+        self.analyzer.download(item);
+    }
+
+    pub(super) fn draw_model_list(&mut self, ui: &mut egui::Ui) {
+        let running = |state: &DownloadState| matches!(state, DownloadState::Running { .. });
+        let busy = self.downloads.values().any(running);
+        if let Some(item) = self.model_list.show(ui, &self.settings, busy) {
+            self.start_download(item);
+        }
+        let active: Vec<Downloadable> = self.downloads.keys().copied().collect();
+        for item in active {
+            self.draw_download_button(ui, item);
+        }
+    }
+
+    pub(super) fn draw_translation_settings(&mut self, ui: &mut egui::Ui) {
+        let mut fetch = None;
+        let base_url_before = self.settings.translation.openai_base_url.clone();
+        let t = &mut self.settings.translation;
+        let lists = &self.model_lists;
+        egui::Grid::new("translation_grid")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label("Translate into:");
+                egui::ComboBox::from_id_salt("target_language")
+                    .selected_text(&t.target_language)
+                    .show_ui(ui, |ui| {
+                        for (name, _, _) in translate::LANGUAGES {
+                            if translate::READ_ONLY_LANGUAGES.contains(name) {
+                                continue;
+                            }
+                            ui.selectable_value(&mut t.target_language, name.to_string(), *name);
+                        }
+                    });
+                ui.end_row();
+
+                ui.label("Read balloons with:")
+                    .on_hover_text("Finds each balloon and transcribes its text.");
+                let before = t.reader;
+                egui::ComboBox::from_id_salt("reader")
+.width(250.0)
+.truncate()
+                    .selected_text(t.reader.label())
+                    .show_ui(ui, |ui| {
+                        for reader in Reader::ALL {
+                            ui.selectable_value(&mut t.reader, reader, reader.label());
+                        }
+                    });
+                if before != t.reader {
+                    t.reader_model = t.reader.default_model().into();
+                    if t.reader == Reader::LocalManga && t.engine == Engine::SameAsReader {
+                        t.engine = Engine::OpenAiCompatible;
+                        t.engine_model = Engine::OpenAiCompatible.default_model().into();
+                    }
+                }
+                ui.end_row();
+
+                if let Some(source) = t.reader.model_source() {
+                    ui.label("Reader model:");
+                    if model_picker(
+                        ui,
+                        "reader_model",
+                        &mut t.reader_model,
+                        t.reader.suggested_models(),
+                        lists.get(&source),
+                    ) {
+                        fetch = Some(source);
+                    }
+                    ui.end_row();
+                }
+
+                ui.label("Translate with:");
+                let before = t.engine;
+                egui::ComboBox::from_id_salt("engine")
+.width(250.0)
+.truncate()
+                    .selected_text(t.engine.label())
+                    .show_ui(ui, |ui| {
+                        for engine in Engine::ALL {
+                            if engine == Engine::SameAsReader && t.reader == Reader::LocalManga {
+                                continue;
+                            }
+                            ui.selectable_value(&mut t.engine, engine, engine.label());
+                        }
+                    });
+                if before != t.engine {
+                    t.engine_model = t.engine.default_model().into();
+                }
+                ui.end_row();
+
+                if t.needs_source_language() {
+                    ui.label("Comic language:")
+                        .on_hover_text("The offline reader and translators use it. Set it if detection gets it wrong.");
+                    let auto = "Detect automatically";
+                    let selected = if translate::iso_code(&t.source_language).is_some() {
+                        t.source_language.clone()
+                    } else {
+                        auto.to_string()
+                    };
+                    egui::ComboBox::from_id_salt("source_language")
+                        .selected_text(selected)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut t.source_language, String::new(), auto);
+                            for (name, _, _) in translate::LANGUAGES {
+                                ui.selectable_value(
+                                    &mut t.source_language,
+                                    name.to_string(),
+                                    *name,
+                                );
+                            }
+                        });
+                    ui.end_row();
+                }
+
+                if let Some(source) = t.engine.model_source() {
+                    ui.label("Translation model:");
+                    if model_picker(
+                        ui,
+                        "engine_model",
+                        &mut t.engine_model,
+                        t.engine.suggested_models(),
+                        lists.get(&source),
+                    ) {
+                        fetch = Some(source);
+                    }
+                    ui.end_row();
+                }
+
+                let uses = |r: Reader, e: Engine| t.reader == r || t.engine == e;
+                if uses(Reader::OpenAiCompatible, Engine::OpenAiCompatible) {
+                    ui.label("Server URL:");
+                    ui.vertical(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut t.openai_base_url).desired_width(260.0),
+                        );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.set_max_width(300.0);
+                            for (name, url) in translate::OPENAI_COMPATIBLE_PRESETS {
+                                if ui.small_button(*name).on_hover_text(*url).clicked() {
+                                    t.openai_base_url = url.to_string();
+                                }
+                            }
+                        });
+                    });
+                    ui.end_row();
+                }
+                if t.engine == Engine::LibreTranslate {
+                    ui.label("LibreTranslate URL:");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut t.libretranslate_url).desired_width(260.0),
+                    );
+                    ui.end_row();
+                }
+                let key_row = |ui: &mut egui::Ui, label: &str, key: &mut String, env: &str| {
+                    ui.label(label);
+                    ui.add(
+                        egui::TextEdit::singleline(key)
+                            .password(true)
+                            .hint_text(format!("or set {env}")),
+                    );
+                    ui.end_row();
+                };
+                if uses(Reader::Claude, Engine::Claude) {
+                    key_row(
+                        ui,
+                        "Anthropic API key:",
+                        &mut t.keys.claude,
+                        "ANTHROPIC_API_KEY",
+                    );
+                }
+                if uses(Reader::Gemini, Engine::Gemini) {
+                    key_row(ui, "Gemini API key:", &mut t.keys.gemini, "GEMINI_API_KEY");
+                }
+                if uses(Reader::OpenAiCompatible, Engine::OpenAiCompatible) {
+                    key_row(
+                        ui,
+                        "Server API key:",
+                        &mut t.keys.openai,
+                        "OPENAI_API_KEY for api.openai.com",
+                    );
+                }
+                if t.engine == Engine::DeepL {
+                    key_row(ui, "DeepL API key:", &mut t.keys.deepl, "DEEPL_API_KEY");
+                }
+                if t.engine == Engine::GoogleCloud {
+                    key_row(
+                        ui,
+                        "Google Cloud API key:",
+                        &mut t.keys.google,
+                        "GOOGLE_TRANSLATE_API_KEY",
+                    );
+                }
+                if t.engine == Engine::LibreTranslate {
+                    key_row(
+                        ui,
+                        "LibreTranslate key (optional):",
+                        &mut t.keys.libretranslate,
+                        "LIBRETRANSLATE_API_KEY",
+                    );
+                }
+            });
+
+        if self.settings.translation.engine.is_free_web() {
+            let note = if self.settings.translation.engine == Engine::MyMemory {
+                "Sends the balloons' text to MyMemory, which translates about 5,000 characters a day \
+                 for free."
+            } else {
+                "Sends the balloons' text to the service the browser's page translation uses. It is \
+                 unofficial: it can stop working or refuse requests for a while."
+            };
+            ui.weak(format!(
+                "{note} To stay within its limits, only the page you read and the next one are translated."
+            ));
+        }
+        if self.settings.translation.reader == Reader::LocalManga {
+            for (item, name, note) in [
+                (
+                    Downloadable::OfflineReader,
+                    "Offline reader",
+                    "Polish, English, German, French and other Latin-script languages, Russian, \
+                     Ukrainian, Korean and Chinese (PaddleOCR).",
+                ),
+                (
+                    Downloadable::MangaReader,
+                    "Japanese add-on",
+                    "Only needed for comics in Japanese (Manga OCR).",
+                ),
+            ] {
+                let installed = item.is_installed();
+                let state = if installed { " (downloaded)" } else { "" };
+                ui.label(egui::RichText::new(format!("{name}{state}: {note}")).small());
+                if !installed {
+                    self.draw_download_button(ui, item);
+                }
+            }
+        }
+        self.draw_offline_translator_downloads(ui);
+        if self.settings.translation.openai_base_url != base_url_before {
+            self.model_lists.remove(&ModelSource::OpenAiCompatible);
+        }
+        if let Some(source) = fetch {
+            self.fetch_models(source, ui.ctx());
+        }
+        ui.label(
+            egui::RichText::new(
+                "Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline \
+                 reader) and any of the offline translators, which handle \
+                 many languages. The Refresh \
+                 button lists the models your key or server offers. Translations are cached per comic, \
+                 so each page is only sent once. Keys are stored in config/paneltrail_state.json.",
+            )
+            .small()
+            .weak(),
+        );
+    }
+}
+
+/// A model name field with a pick list (fetched from the provider when available) and a
+/// refresh button. Returns true when the user asks to fetch the provider's list.
+pub(super) fn model_picker(
+    ui: &mut egui::Ui,
+    id: &str,
+    model: &mut String,
+    suggested: &[&str],
+    fetched: Option<&ModelList>,
+) -> bool {
+    let mut fetch = false;
+    ui.vertical(|ui| {
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(model).desired_width(220.0));
+            ui.menu_button("...", |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt(id)
+                    .max_height(320.0)
+                    .show(ui, |ui| {
+                        let names: Vec<&str> = match fetched {
+                            Some(ModelList::Ready(names)) => {
+                                names.iter().map(String::as_str).collect()
+                            }
+                            _ => suggested.to_vec(),
+                        };
+                        for name in names {
+                            if ui.selectable_label(model == name, name).clicked() {
+                                *model = name.to_string();
+                                ui.close();
+                            }
+                        }
+                    });
+            })
+            .response
+            .on_hover_text("Pick a model");
+            fetch = ui
+                .small_button("Refresh")
+                .on_hover_text("Ask the provider which models are available")
+                .clicked();
+        });
+        match fetched {
+            Some(ModelList::Loading) => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(egui::RichText::new("Fetching models...").small());
+                });
+            }
+            Some(ModelList::Ready(names)) => {
+                ui.label(
+                    egui::RichText::new(format!("{} models available", names.len()))
+                        .small()
+                        .weak(),
+                );
+            }
+            Some(ModelList::Failed(message)) => {
+                ui.colored_label(
+                    egui::Color32::LIGHT_RED,
+                    egui::RichText::new(message).small(),
+                );
+            }
+            None => {}
+        }
+    });
+    fetch
+}
