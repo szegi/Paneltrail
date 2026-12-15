@@ -19,6 +19,7 @@ use crate::pop;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use crate::translate::{ModelSource, PageTranslation};
+use cover::RegionsCut;
 use settings_models::{DownloadState, ModelList, ModelListReply};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -682,15 +683,6 @@ fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
         .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
         .text("Strength")
-}
-
-/// A point on screen in coordinates of the page drawn at `page_rect`.
-/// What a page was cut into regions for.
-#[derive(PartialEq)]
-struct RegionsCut {
-    panels: Vec<NormRect>,
-    /// With the bleed guard, the balloons found on the page.
-    balloons: Option<Vec<NormRect>>,
 }
 
 fn to_page(pos: egui::Pos2, page_rect: egui::Rect) -> (f32, f32) {

@@ -1,7 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The spoiler cover over panels not read yet, the ghost of the next panel and the depth effect.
 
-use super::{CbzApp, RegionsCut, SpreadMode, to_page};
+use super::{CbzApp, SpreadMode, to_page};
 use crate::analysis::Downloadable;
 use crate::comfort;
 use crate::fog;
@@ -10,6 +10,15 @@ use crate::ghost;
 use crate::guided;
 use crate::parallax;
 use crate::shelf;
+
+/// A point on screen in coordinates of the page drawn at `page_rect`.
+/// What a page was cut into regions for.
+#[derive(PartialEq)]
+pub(super) struct RegionsCut {
+    panels: Vec<NormRect>,
+    /// With the bleed guard, the balloons found on the page.
+    balloons: Option<Vec<NormRect>>,
+}
 
 impl CbzApp {
     // ---- Spoiler cover and depth -------------------------------------------------------
