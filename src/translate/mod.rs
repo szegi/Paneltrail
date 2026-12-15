@@ -353,7 +353,11 @@ pub const LANGUAGES: &[(&str, &str, &str)] = &[
     ("Japanese", "JA", "ja"),
     ("Korean", "KO", "ko"),
     ("Chinese (Simplified)", "ZH-HANS", "zh"),
+    ("Arabic", "AR", "ar"),
 ];
+
+/// Languages a comic can be in but not translated into: their lettering is not drawn yet.
+pub const READ_ONLY_LANGUAGES: &[&str] = &["Arabic"];
 
 pub fn deepl_code(language: &str) -> Option<&'static str> {
     LANGUAGES

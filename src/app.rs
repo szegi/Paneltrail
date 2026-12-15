@@ -5037,6 +5037,9 @@ impl CbzApp {
                     .selected_text(&t.target_language)
                     .show_ui(ui, |ui| {
                         for (name, _, _) in translate::LANGUAGES {
+                            if translate::READ_ONLY_LANGUAGES.contains(name) {
+                                continue;
+                            }
                             ui.selectable_value(&mut t.target_language, name.to_string(), *name);
                         }
                     });
