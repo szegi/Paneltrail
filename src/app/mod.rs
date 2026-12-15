@@ -58,13 +58,6 @@ enum SpreadMode {
 /// The widest the strip of the scroll view is drawn, before zooming.
 const SCROLL_WIDTH: f32 = 800.0;
 
-/// What a click on the panel map asks for.
-#[derive(Clone, Copy)]
-enum MapPick {
-    Panel(usize),
-    WholePage,
-}
-
 /// Which stop to land on once a page's panels are known.
 #[derive(Clone, Copy, PartialEq)]
 enum StopTarget {

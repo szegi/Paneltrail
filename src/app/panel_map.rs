@@ -1,11 +1,18 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The side panel with the map of pages and panels, the history and the contents.
 
-use super::{ACCENT, CbzApp, MAP_DIM, MapPick, StopTarget, dim_outside, fit_size};
+use super::{ACCENT, CbzApp, MAP_DIM, StopTarget, dim_outside, fit_size};
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::identity;
 use crate::panels::DetectorKind;
+
+/// What a click on the panel map asks for.
+#[derive(Clone, Copy)]
+enum MapPick {
+    Panel(usize),
+    WholePage,
+}
 
 impl CbzApp {
     /// Recently read comics; a click reopens one where reading stopped (and returns true).
