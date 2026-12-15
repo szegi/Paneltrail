@@ -90,7 +90,7 @@ impl CbzApp {
             "The cover lifts in a soft circle around the pointer, to look around large pages. \
                  A click on a covered panel opens all of it. Not in the guided view.",
         );
-        let passed = self.progress.reached();
+        let passed = self.comic.progress.reached();
         if self.total_pages > 0
             && ui
                 .add_enabled(
@@ -100,8 +100,8 @@ impl CbzApp {
                 .on_hover_text("Forget that the pages after this one were opened before")
                 .clicked()
         {
-            self.progress = fog::Progress::new(self.current_page);
-            self.scratches.clear();
+            self.comic.progress = fog::Progress::new(self.current_page);
+            self.comic.picks.scratches.clear();
         }
         if let Some(error) = self.fog.error() {
             ui.colored_label(

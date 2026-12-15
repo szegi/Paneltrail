@@ -7,13 +7,9 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
-### New in 0.4.0
-- **Reading online** through Aidoku sources: search all sources at once, filters, covers, **Read** at once while the pages arrive, saving as CBZ with a ComicInfo.xml, **Follow** a series to see new chapters, and moving a series to another source. Paneltrail comes with no sources and no repositories: you add a source list you trust. See [Reading online](https://github.com/szegi/Paneltrail#reading-online-aidoku-sources).
-- **Scroll view** for long-strip comics and webtoons, turned on by itself when a comic looks like one (`D` switches between 1 page, 2 pages and Scroll)
-- **Arabic** comics can be read and translated offline
-- **Offline by default**: translation starts with the offline reader and NLLB-200, so it works without an API key. A message that names a setting has a button that opens it.
-- **Spoiler cover**: printed looks, a dissolve, a glow on the next panel, covers that fit the panel's shape, and a flashlight
-- Pages already in the language you translate into are left as they are
+### New in 0.4.1
+- **Fixed**: after a click in Extract mode, opening another comic before the cutout was ready could leave an orange dot on the page and keep the window redrawing, or give the old comic's cutout the new comic's name.
+- Behind the scenes, the reader's largest source file is split into small parts, one per feature, so later changes are safer and easier to review. Nothing changes in how Paneltrail works.
 
 ### Good to know
 - Models are downloaded only when you choose them, and checked with SHA-256. Settings lists them and can delete them. Some have their own terms, and two (including NLLB-200) are for non-commercial use only. See [Models](https://github.com/szegi/Paneltrail#models).

@@ -14,11 +14,15 @@ impl CbzApp {
             && !self.show_settings
             && !self.overview.is_open()
             && !self.library.is_open()
-            && pages.iter().all(|p| self.textures.contains_key(p));
+            && pages.iter().all(|p| self.comic.textures.contains_key(p));
         let fingerprint = self.settings.translation.fingerprint();
         let translated = self.show_translation
             && pages.iter().any(|p| {
-                let result = self.translations.get(&(*p, fingerprint.clone()));
+                let result = self
+                    .comic
+                    .analysis
+                    .translations
+                    .get(&(*p, fingerprint.clone()));
                 matches!(result, Some(Ok(t)) if !t.bubbles.is_empty())
             });
         let shown = self
@@ -65,7 +69,8 @@ impl CbzApp {
         if let Some(file) = &self.current_file {
             self.history
                 .visit(file, self.current_page, self.total_pages);
-            self.history.set_reached(file, self.progress.reached());
+            self.history
+                .set_reached(file, self.comic.progress.reached());
         }
         self.saved_place = (self.current_page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {

@@ -25,7 +25,7 @@ impl CbzApp {
 
     pub(super) fn toggle_card(&mut self) {
         self.card_mode = !self.card_mode;
-        self.card_error = None;
+        self.comic.card_error = None;
         if self.card_mode {
             self.xray_mode = false;
             self.drop_xray_answer();
@@ -61,10 +61,14 @@ impl CbzApp {
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
             let (x, y) = to_page(pos, page_rect);
-            let panels = self.panels.get(&(page, self.settings.detector));
+            let panels = self
+                .comic
+                .analysis
+                .panels
+                .get(&(page, self.settings.detector));
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
             // What was picked already goes first, so that a drawn area can be taken out too.
-            let known = self.clip_picks.iter().rev();
+            let known = self.comic.picks.clip_picks.iter().rev();
             let known = known
                 .filter(|(p, pick)| *p == page && pick.rect().contains_point(x, y))
                 .map(|(_, pick)| *pick)
@@ -89,15 +93,21 @@ impl CbzApp {
             picked = Some((page, cards::Pick::Area(area)));
         }
         if let Some(pick) = picked {
-            match self.clip_picks.iter().position(|known| *known == pick) {
-                Some(at) => drop(self.clip_picks.remove(at)),
-                None if self.clip_picks.len() < crate::clips::MOST_PANELS => {
-                    self.clip_picks.push(pick);
+            match self
+                .comic
+                .picks
+                .clip_picks
+                .iter()
+                .position(|known| *known == pick)
+            {
+                Some(at) => drop(self.comic.picks.clip_picks.remove(at)),
+                None if self.comic.picks.clip_picks.len() < crate::clips::MOST_PANELS => {
+                    self.comic.picks.clip_picks.push(pick);
                 }
                 None => {}
             }
         }
-        for (i, (page, pick)) in self.clip_picks.iter().enumerate() {
+        for (i, (page, pick)) in self.comic.picks.clip_picks.iter().enumerate() {
             let Some((_, page_rect)) = drawn.iter().find(|(p, _)| p == page) else {
                 continue;
             };
@@ -126,15 +136,15 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let count = self.clip_picks.len();
+                        let count = self.comic.picks.clip_picks.len();
                         ui.label("Clip: click panels in their order, on as many pages as you like");
                         let make = egui::Button::new(format!("Make the clip ({count})"));
                         if ui.add_enabled(count > 0, make).clicked()
                             && let Some(comic) = self.current_file.clone()
                         {
-                            let title = self.comic_title.as_deref();
+                            let title = self.comic.title.as_deref();
                             let name = cards::comic_name(title, &comic);
-                            let picks = self.clip_picks.clone();
+                            let picks = self.comic.picks.clip_picks.clone();
                             self.clip_studio
                                 .start(ctx, comic, name, picks, self.rtl_mode);
                         }
@@ -142,7 +152,7 @@ impl CbzApp {
                             .add_enabled(count > 0, egui::Button::new("Clear"))
                             .clicked()
                         {
-                            self.clip_picks.clear();
+                            self.comic.picks.clip_picks.clear();
                         }
                         if ui.button("Close").on_hover_text("Esc").clicked() {
                             self.clip_mode = false;
@@ -169,9 +179,13 @@ impl CbzApp {
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
             let (x, y) = to_page(pos, page_rect);
-            let panels = self.panels.get(&(page, self.settings.detector));
+            let panels = self
+                .comic
+                .analysis
+                .panels
+                .get(&(page, self.settings.detector));
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
-            let balloons = self.balloon_boxes.get(&page);
+            let balloons = self.comic.analysis.balloon_boxes.get(&page);
             let balloons = balloons.and_then(|b| b.as_deref().ok()).unwrap_or_default();
             let found = cards::Pick::at(balloons, panels, x, y);
             painter.rect_stroke(
@@ -193,18 +207,18 @@ impl CbzApp {
             pick = Some((page, area_on_page, area.center()));
         }
         if let Some((page, pick, pos)) = pick {
-            self.card_error = None;
-            self.card_pending = Some((page, pos));
+            self.comic.card_error = None;
+            self.comic.picks.card_pending = Some((page, pos));
             self.analyzer.card(self.generation, page, pick);
         }
-        if let Some((_, spot)) = self.card_pending {
+        if let Some((_, spot)) = self.comic.picks.card_pending {
             painter.circle_filled(spot, 6.0, ACCENT);
         }
 
         let failed = drawn
             .iter()
-            .find_map(|(page, _)| self.balloon_boxes.get(page)?.as_ref().err());
-        let error = self.card_error.as_ref().or(failed).cloned();
+            .find_map(|(page, _)| self.comic.analysis.balloon_boxes.get(page)?.as_ref().err());
+        let error = self.comic.card_error.as_ref().or(failed).cloned();
         let hint = "Card: click a balloon or a panel · drag over an area · Esc to stop";
         painter.text(
             response.rect.center_top() + egui::vec2(0.0, 14.0),
@@ -288,7 +302,8 @@ impl CbzApp {
         };
         self.xray_requests += 1;
         self.extract_error = None;
-        self.extract_pending = Some((self.xray_requests, page, prompts.clone(), replace, pos));
+        self.comic.picks.extract_pending =
+            Some((self.xray_requests, page, prompts.clone(), replace, pos));
         self.analyzer
             .extract(self.generation, self.xray_requests, page, prompts);
     }

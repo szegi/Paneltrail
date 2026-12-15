@@ -29,7 +29,7 @@ impl CbzApp {
         self.visible_pages()
             .into_iter()
             .map(|page| {
-                let panels = if self.page_errors.contains_key(&page) {
+                let panels = if self.comic.page_errors.contains_key(&page) {
                     Some(0)
                 } else {
                     self.stops_for(page).map(|stops| stops.len())
@@ -48,20 +48,20 @@ impl CbzApp {
         if self.covering() && !self.cover_on {
             // Switched on just now: what comes next is to be hidden, even if it was opened
             // some time before.
-            self.progress = fog::Progress::new(page);
-            self.scratches.clear();
+            self.comic.progress = fog::Progress::new(page);
+            self.comic.picks.scratches.clear();
         }
         self.cover_on = self.covering();
-        self.progress.visit(page, self.step_size());
+        self.comic.progress.visit(page, self.step_size());
         if !self.guided {
             // With the wiping, the first panel is a surprise as well.
             let free = !(self.covering() && self.settings.cover_scratch);
-            self.progress.note(page, usize::from(free));
+            self.comic.progress.note(page, usize::from(free));
         } else if self.pending_stop.is_none() {
             match self.guided_place {
                 guided::Place::Opening => {}
-                guided::Place::Panel(i) => self.progress.note(page, i + 1),
-                guided::Place::Closing => self.progress.note(page, usize::MAX),
+                guided::Place::Panel(i) => self.comic.progress.note(page, i + 1),
+                guided::Place::Closing => self.comic.progress.note(page, usize::MAX),
             }
         }
     }
@@ -84,7 +84,7 @@ impl CbzApp {
         };
         let (Some(stops), Some(texture)) = (
             self.stops_for(self.current_page),
-            self.textures.get(&self.current_page),
+            self.comic.textures.get(&self.current_page),
         ) else {
             return;
         };
@@ -155,7 +155,11 @@ impl CbzApp {
             return;
         }
         let ctx = painter.ctx();
-        let scratches = self.scratches.get(&(page, self.settings.detector));
+        let scratches = self
+            .comic
+            .picks
+            .scratches
+            .get(&(page, self.settings.detector));
         let seconds = if self.settings.cover_dissolve {
             fog::DISSOLVE_SECONDS
         } else {
@@ -167,7 +171,7 @@ impl CbzApp {
         };
         let panels: Vec<(NormRect, f32)> = match self.stops_for(page) {
             Some(stops) => {
-                let clear = self.progress.clear(page, stops.len());
+                let clear = self.comic.progress.clear(page, stops.len());
                 let wiped = |i: usize| scratches.is_some_and(|s| s.is_open(i));
                 // Without their padding, so that no edge of a covered panel stays clear.
                 let panels = stops.iter().map(guided::core).enumerate();
@@ -175,7 +179,9 @@ impl CbzApp {
                 panels.map(|(i, r)| (r, fade(i, covered(i)))).collect()
             }
             // Until the panels are found, any of the page may be a spoiler.
-            None if self.progress.clear(page, 1) == 0 || page >= self.progress.reached() => {
+            None if self.comic.progress.clear(page, 1) == 0
+                || page >= self.comic.progress.reached() =>
+            {
                 for panel in 0..fog::MOST_PANELS {
                     fade(panel, true);
                 }
@@ -187,7 +193,7 @@ impl CbzApp {
         let next = self
             .settings
             .cover_pulse
-            .then(|| self.progress.next(&self.panels_on_screen()))
+            .then(|| self.comic.progress.next(&self.panels_on_screen()))
             .flatten()
             .filter(|(at, _)| *at == page && plain)
             .map(|(_, panel)| {
@@ -196,6 +202,8 @@ impl CbzApp {
                 (panel, fog::pulse(ctx.input(|i| i.time)))
             });
         let paper = self
+            .comic
+            .analysis
             .regions
             .get(&page)
             .filter(|_| self.settings.cover_fit_shape && plain)
@@ -226,9 +234,14 @@ impl CbzApp {
                 // The wiping does not know about turned pages.
                 self.quarters(page) == 0
                     && self.stops_for(page).is_none_or(|stops| {
-                        let scratches = self.scratches.get(&(page, self.settings.detector));
+                        let scratches = self
+                            .comic
+                            .picks
+                            .scratches
+                            .get(&(page, self.settings.detector));
                         let open = |i: usize| scratches.is_some_and(|s| s.is_open(i));
-                        (self.progress.clear(page, stops.len())..stops.len()).any(|i| !open(i))
+                        (self.comic.progress.clear(page, stops.len())..stops.len())
+                            .any(|i| !open(i))
                     })
             })
     }
@@ -243,10 +256,10 @@ impl CbzApp {
         let kind = self.settings.detector;
         // Two fingers zoom.
         let fingers = response.ctx.multi_touch().is_some();
-        if let (Some(from), Some(to)) = (self.wiping, response.interact_pointer_pos())
+        if let (Some(from), Some(to)) = (self.comic.picks.wiping, response.interact_pointer_pos())
             && !fingers
         {
-            self.wiping = Some(to);
+            self.comic.picks.wiping = Some(to);
             for &(page, rect) in drawn {
                 if !rect.expand(fog::FINGER).contains(to) && !rect.contains(from) {
                     continue;
@@ -255,6 +268,8 @@ impl CbzApp {
                     .stops_for(page)
                     .map(|stops| stops.iter().map(guided::core).collect());
                 let scratches = self
+                    .comic
+                    .picks
                     .scratches
                     .entry((page, kind))
                     .or_insert_with(|| fog::Scratches::new(rect.aspect_ratio()));
@@ -265,23 +280,24 @@ impl CbzApp {
                 }
                 scratches.upload(&response.ctx, page);
             }
-        } else if self.wiping.is_some() {
-            self.wiping = None;
+        } else if self.comic.picks.wiping.is_some() {
+            self.comic.picks.wiping = None;
         }
         // Panels opened this way count as read once all before them are.
         for &(page, _) in drawn {
-            let (Some(stops), Some(scratches)) =
-                (self.stops_for(page), self.scratches.get(&(page, kind)))
-            else {
+            let (Some(stops), Some(scratches)) = (
+                self.stops_for(page),
+                self.comic.picks.scratches.get(&(page, kind)),
+            ) else {
                 continue;
             };
-            let mut clear = self.progress.clear(page, stops.len());
+            let mut clear = self.comic.progress.clear(page, stops.len());
             while clear < stops.len() && scratches.is_open(clear) {
                 clear += 1;
-                self.progress.note(page, clear);
+                self.comic.progress.note(page, clear);
             }
         }
-        if let Some(pointer) = response.hover_pos().or(self.wiping)
+        if let Some(pointer) = response.hover_pos().or(self.comic.picks.wiping)
             && self.can_wipe()
             && drawn.iter().any(|(_, rect)| rect.contains(pointer))
         {
@@ -294,11 +310,20 @@ impl CbzApp {
     pub(super) fn request_paper(&mut self, wanted: &[usize]) {
         let near = self.current_page.saturating_sub(shelf::PAGES_BEHIND)
             ..=self.current_page + shelf::PAGES_AHEAD;
-        self.paper.retain(|page, _| near.contains(page));
-        self.paper_requested.retain(|page| near.contains(page));
-        self.regions.retain(|page, _| near.contains(page));
+        self.comic
+            .analysis
+            .paper
+            .retain(|page, _| near.contains(page));
+        self.comic
+            .analysis
+            .paper_requested
+            .retain(|page| near.contains(page));
+        self.comic
+            .analysis
+            .regions
+            .retain(|page, _| near.contains(page));
         for &page in wanted {
-            if self.paper_requested.insert(page) {
+            if self.comic.analysis.paper_requested.insert(page) {
                 self.analyzer.paper(self.generation, page);
             }
         }
@@ -310,28 +335,36 @@ impl CbzApp {
             return;
         }
         for page in self.visible_pages() {
-            let (Some(Some(map)), Some(stops)) = (self.paper.get(&page), self.stops_for(page))
+            let (Some(Some(map)), Some(stops)) =
+                (self.comic.analysis.paper.get(&page), self.stops_for(page))
             else {
                 continue;
             };
             let panels: Vec<NormRect> = stops.iter().map(guided::core).collect();
-            let balloons =
-                self.settings
-                    .cover_bleed_guard
-                    .then(|| match self.balloon_boxes.get(&page) {
-                        Some(Ok(balloons)) => balloons.clone(),
-                        _ => Vec::new(),
-                    });
+            let balloons = self.settings.cover_bleed_guard.then(|| {
+                match self.comic.analysis.balloon_boxes.get(&page) {
+                    Some(Ok(balloons)) => balloons.clone(),
+                    _ => Vec::new(),
+                }
+            });
             let cut = RegionsCut { panels, balloons };
             if self.quarters(page) != 0
-                || self.regions.get(&page).is_some_and(|(was, ..)| *was == cut)
+                || self
+                    .comic
+                    .analysis
+                    .regions
+                    .get(&page)
+                    .is_some_and(|(was, ..)| *was == cut)
             {
                 continue;
             }
             let regions = map.regions(&cut.panels, cut.balloons.as_deref());
             let name = format!("regions_{page}");
             let texture = ctx.load_texture(name, regions.picture(), egui::TextureOptions::LINEAR);
-            self.regions.insert(page, (cut, regions, texture));
+            self.comic
+                .analysis
+                .regions
+                .insert(page, (cut, regions, texture));
         }
     }
 
@@ -345,6 +378,8 @@ impl CbzApp {
         y: f32,
     ) -> Option<usize> {
         let regions = self
+            .comic
+            .analysis
             .regions
             .get(&page)
             .filter(|(cut, ..)| self.settings.cover_fit_shape && cut.panels == panels);
@@ -394,22 +429,26 @@ impl CbzApp {
             return false;
         };
         let wiped = self
+            .comic
+            .picks
             .scratches
             .get(&(page, self.settings.detector))
             .is_some_and(|s| s.is_open(panel));
-        if panel < self.progress.clear(page, panels.len()) || wiped {
+        if panel < self.comic.progress.clear(page, panels.len()) || wiped {
             return false;
         }
-        self.scratches
+        self.comic
+            .picks
+            .scratches
             .entry((page, self.settings.detector))
             .or_insert_with(|| fog::Scratches::new(rect.aspect_ratio()))
             .open(panel);
         // Counts as read once all before it are.
-        let mut clear = self.progress.clear(page, panels.len());
-        let scratches = &self.scratches[&(page, self.settings.detector)];
+        let mut clear = self.comic.progress.clear(page, panels.len());
+        let scratches = &self.comic.picks.scratches[&(page, self.settings.detector)];
         while clear < panels.len() && scratches.is_open(clear) {
             clear += 1;
-            self.progress.note(page, clear);
+            self.comic.progress.note(page, clear);
         }
         true
     }
@@ -419,21 +458,23 @@ impl CbzApp {
         let kind = self.settings.detector;
         let near = self.current_page.saturating_sub(shelf::PAGES_BEHIND)
             ..=self.current_page + shelf::PAGES_AHEAD;
-        self.depths
+        self.comic
+            .analysis
+            .depths
             .retain(|(page, k), _| *k == kind && near.contains(page));
-        if self.depth_pending.is_some() || !Downloadable::DepthModel.is_installed() {
+        if self.comic.analysis.depth_pending.is_some() || !Downloadable::DepthModel.is_installed() {
             return;
         }
         for &page in wanted {
-            if self.depths.contains_key(&(page, kind)) {
+            if self.comic.analysis.depths.contains_key(&(page, kind)) {
                 continue;
             }
-            let Some(found) = self.panels.get(&(page, kind)) else {
+            let Some(found) = self.comic.analysis.panels.get(&(page, kind)) else {
                 return;
             };
             let panels = found.as_deref().unwrap_or_default();
             let panels = guided::stops(panels, self.rtl_mode);
-            self.depth_pending = Some((page, kind));
+            self.comic.analysis.depth_pending = Some((page, kind));
             self.analyzer.depth(self.generation, page, kind, panels);
             return;
         }
@@ -451,7 +492,7 @@ impl CbzApp {
             return;
         }
         let key = (page, self.settings.detector);
-        let Some(Ok((depth, since))) = self.depths.get(&key) else {
+        let Some(Ok((depth, since))) = self.comic.analysis.depths.get(&key) else {
             return;
         };
         let started = ((now - since) / parallax::START_SECONDS).clamp(0.0, 1.0) as f32;

@@ -151,7 +151,7 @@ impl CbzApp {
             [egui::pos2(start, y), egui::pos2(here, y)],
             egui::Stroke::new(4.0, ACCENT),
         );
-        for (page, _) in &self.bookmarks {
+        for (page, _) in &self.comic.bookmarks {
             let x = x_of(*page as f32);
             painter.circle_filled(egui::pos2(x, y), 3.5, ui.visuals().weak_text_color());
         }
@@ -239,8 +239,10 @@ impl CbzApp {
             .landmarks(self.total_pages)
             .unwrap_or_default();
         if self.covering() {
-            marks.spreads.retain(|page| self.progress.opened(*page));
-            let opened = |page: &usize| self.progress.opened(*page);
+            marks
+                .spreads
+                .retain(|page| self.comic.progress.opened(*page));
+            let opened = |page: &usize| self.comic.progress.opened(*page);
             marks.other_edges.retain(opened);
         }
         marks

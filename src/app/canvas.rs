@@ -115,7 +115,7 @@ impl CbzApp {
         let failed: Vec<usize> = self
             .visible_pages()
             .into_iter()
-            .filter(|idx| self.page_errors.contains_key(idx))
+            .filter(|idx| self.comic.page_errors.contains_key(idx))
             .collect();
 
         if !failed.is_empty() {
@@ -123,7 +123,7 @@ impl CbzApp {
             ui.vertical_centered(|ui| {
                 ui.add_space((rect.height() * 0.42).max(20.0));
                 for &idx in &failed {
-                    if let Some(err) = self.page_errors.get(&idx) {
+                    if let Some(err) = self.comic.page_errors.get(&idx) {
                         ui.colored_label(
                             egui::Color32::LIGHT_RED,
                             format!("Page {}: {err}", idx + 1),
@@ -133,7 +133,7 @@ impl CbzApp {
                 ui.add_space(8.0);
                 if ui.button("Retry").clicked() {
                     for &idx in &failed {
-                        self.page_errors.remove(&idx);
+                        self.comic.page_errors.remove(&idx);
                     }
                 }
             });
@@ -169,14 +169,14 @@ impl CbzApp {
             _ if self.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if self.xray_mode || self.card_mode || self.clip_mode => ctrl_held,
-            _ if self.wiping.is_some() => false,
+            _ if self.comic.picks.wiping.is_some() => false,
             _ if self.can_wipe() => ctrl_held,
             PanMode::CtrlDrag => ctrl_held,
             PanMode::Drag => true,
         };
         if response.drag_started() && !can_pan && !self.thumb_menu.is_open() && self.can_wipe() {
             // From where it was pressed, not from where that became a drag.
-            self.wiping = ui.input(|i| i.pointer.press_origin());
+            self.comic.picks.wiping = ui.input(|i| i.pointer.press_origin());
         }
         if response.dragged() && can_pan {
             if !self.panning {
@@ -218,7 +218,7 @@ impl CbzApp {
         if self.guided {
             self.resolve_pending_stop(now);
             self.watch_progress();
-            if let Some(tex) = self.textures.get(&self.current_page) {
+            if let Some(tex) = self.comic.textures.get(&self.current_page) {
                 let view = self.animated_view(now);
                 let quarters = self.quarters(self.current_page);
                 let size = comfort::turned_size(tex.size_vec2(), quarters);
@@ -282,7 +282,7 @@ impl CbzApp {
                     // A page above the window that came in taller or shorter than taken for
                     // it: the window stays on the same picture.
                     if let Some(ratio) = self.scroll_guesses.get(&self.current_page).copied()
-                        && self.textures.contains_key(&self.current_page)
+                        && self.comic.textures.contains_key(&self.current_page)
                     {
                         self.scroll_guesses.remove(&self.current_page);
                         let real = self.scroll_height(self.current_page, width);
@@ -301,7 +301,7 @@ impl CbzApp {
                             egui::pos2(left, top),
                             egui::vec2(width, height),
                         );
-                        match self.textures.get(&page) {
+                        match self.comic.textures.get(&page) {
                             Some(tex) => {
                                 comfort::draw_page(&painter, tex, place, 0);
                                 drawn.push((page, place));
@@ -317,7 +317,7 @@ impl CbzApp {
                     self.scroll_shown = shown;
                 }
                 SpreadMode::Single => {
-                    if let Some(tex) = self.textures.get(&self.current_page) {
+                    if let Some(tex) = self.comic.textures.get(&self.current_page) {
                         let quarters = self.quarters(self.current_page);
                         let size = comfort::turned_size(tex.size_vec2(), quarters);
                         let fitted = fit_size(size, rect.size());
@@ -333,8 +333,8 @@ impl CbzApp {
                     }
                 }
                 SpreadMode::Double => {
-                    let first = self.textures.get(&self.current_page);
-                    let second = self.textures.get(&(self.current_page + 1));
+                    let first = self.comic.textures.get(&self.current_page);
+                    let second = self.comic.textures.get(&(self.current_page + 1));
 
                     match (first, second) {
                         (Some(first_tex), Some(second_tex)) => {
@@ -497,7 +497,7 @@ impl CbzApp {
                 self.cutouts
                     .draw_on_page(ui.ctx(), &painter, page, page_rect);
             }
-            if let Some((_, _, _, _, spot)) = self.extract_pending {
+            if let Some((_, _, _, _, spot)) = self.comic.picks.extract_pending {
                 painter.circle_filled(spot, 6.0, ACCENT);
                 ui.ctx().request_repaint();
             }

@@ -15,13 +15,17 @@ impl CbzApp {
             return false;
         }
         let Some(stops) = self.stops_for(page) else {
-            return page >= self.progress.reached();
+            return page >= self.comic.progress.reached();
         };
         let panels: Vec<NormRect> = stops.iter().map(guided::core).collect();
         let (x, y) = place.center();
-        let scratches = self.scratches.get(&(page, self.settings.detector));
+        let scratches = self
+            .comic
+            .picks
+            .scratches
+            .get(&(page, self.settings.detector));
         fog::panel_at(&panels, x, y).is_some_and(|panel| {
-            panel >= self.progress.clear(page, panels.len())
+            panel >= self.comic.progress.clear(page, panels.len())
                 && !scratches.is_some_and(|s| s.is_open(panel))
         })
     }
@@ -36,7 +40,12 @@ impl CbzApp {
             i.any_touches() || i.events.iter().any(touches)
         });
         let pos = response.interact_pointer_pos();
-        pos.is_some_and(|pos| self.pops.take_click(pos, touch, self.settings.pop_trigger))
+        pos.is_some_and(|pos| {
+            self.comic
+                .picks
+                .pops
+                .take_click(pos, touch, self.settings.pop_trigger)
+        })
     }
 
     /// Draws the speech balloon the reader points at enlarged over the page.
@@ -49,20 +58,20 @@ impl CbzApp {
         now: f64,
     ) {
         if !self.settings.bubble_pop || self.picking() || self.dialog_open() {
-            self.pops.clear();
+            self.comic.picks.pops.clear();
             return;
         }
         if self.guided && self.is_animating(now) {
-            self.pops.pause();
+            self.comic.picks.pops.pause();
             return;
         }
         let canvas = response.rect;
         let mut targets = Vec::new();
         for &(page, page_rect) in drawn {
-            let Some(Ok(balloons)) = self.balloon_boxes.get(&page) else {
+            let Some(Ok(balloons)) = self.comic.analysis.balloon_boxes.get(&page) else {
                 continue;
             };
-            let cut = self.cut_balloons.get(&page);
+            let cut = self.comic.analysis.cut_balloons.get(&page);
             for (i, &found) in balloons.iter().enumerate() {
                 let exact = cut.and_then(|c| c.get(i)?.as_ref());
                 let area = exact.map_or(found, |(_, area)| *area);
@@ -81,19 +90,23 @@ impl CbzApp {
                 targets.extend(pop::Target::new((page, i), area, page_rect, zoom, canvas));
             }
         }
-        if let Some(step) = self.pops.step(now) {
+        if let Some(step) = self.comic.picks.pops.step(now) {
             self.step_to_balloon(ui.ctx(), step, &targets, drawn, canvas, now);
         }
         let pointer = response.hover_pos().filter(|_| !response.dragged());
         let trigger = self.settings.pop_trigger;
-        let popped = self.pops.update(ui.ctx(), targets, pointer, trigger);
+        let popped = self
+            .comic
+            .picks
+            .pops
+            .update(ui.ctx(), targets, pointer, trigger);
         let pages = drawn.iter().map(|&(_, r)| r).reduce(|a, b| a.union(b));
         for balloon in popped {
             let (page, i) = balloon.key;
-            let Some(texture) = self.textures.get(&page) else {
+            let Some(texture) = self.comic.textures.get(&page) else {
                 continue;
             };
-            let cut = self.cut_balloons.get(&page);
+            let cut = self.comic.analysis.cut_balloons.get(&page);
             let cut = cut.and_then(|c| c.get(i)?.as_ref()).map(|(cut, _)| cut);
             pop::draw(painter, &balloon, cut, texture);
             if self.show_translation {
@@ -121,7 +134,8 @@ impl CbzApp {
         now: f64,
     ) {
         ctx.request_repaint();
-        let known = |(page, _): &(usize, egui::Rect)| self.balloon_boxes.contains_key(page);
+        let known =
+            |(page, _): &(usize, egui::Rect)| self.comic.analysis.balloon_boxes.contains_key(page);
         if drawn.is_empty() || !drawn.iter().all(known) {
             return; // They are still being looked for.
         }
@@ -131,12 +145,16 @@ impl CbzApp {
         for page in pages {
             let here: Vec<&pop::Target> = targets.iter().filter(|t| t.key.0 == page).collect();
             let areas: Vec<NormRect> = here.iter().map(|t| t.area).collect();
-            let panels = self.panels.get(&(page, self.settings.detector));
+            let panels = self
+                .comic
+                .analysis
+                .panels
+                .get(&(page, self.settings.detector));
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
             let order = pop::reading_order(&areas, panels, self.rtl_mode);
             in_order.extend(order.into_iter().map(|i| *here[i]));
         }
-        match self.pops.take_step(&in_order) {
+        match self.comic.picks.pops.take_step(&in_order) {
             Some(target) if !target.seen => self.bring_to_middle(target.from.center(), canvas),
             Some(_) => {}
             None if step.turned => {}
@@ -146,7 +164,7 @@ impl CbzApp {
                 } else {
                     self.forward(now);
                 }
-                self.pops.step_on(step.back, now);
+                self.comic.picks.pops.step_on(step.back, now);
             }
         }
     }

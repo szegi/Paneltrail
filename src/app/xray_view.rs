@@ -24,7 +24,7 @@ impl CbzApp {
     /// The answer goes away with the mode, but stays in a window of its own.
     pub(super) fn drop_xray_answer(&mut self) {
         if !self.settings.windows.xray.own {
-            self.xray_popup = None;
+            self.comic.picks.xray_popup = None;
         }
     }
 
@@ -46,7 +46,12 @@ impl CbzApp {
             crate::xray::Target::Point(x, y) => (x, y),
             crate::xray::Target::Area(area) => area.center(),
         };
-        let panel = match self.panels.get(&(page, self.settings.detector)) {
+        let panel = match self
+            .comic
+            .analysis
+            .panels
+            .get(&(page, self.settings.detector))
+        {
             Some(Ok(panels)) => panels
                 .iter()
                 .filter(|p| p.contains_point(point.0, point.1))
@@ -54,7 +59,7 @@ impl CbzApp {
                 .copied(),
             _ => None,
         };
-        self.xray_popup = Some(XrayPopup {
+        self.comic.picks.xray_popup = Some(XrayPopup {
             request: self.xray_requests,
             page,
             target,
@@ -78,7 +83,7 @@ impl CbzApp {
         painter: &egui::Painter,
         drawn: &[(usize, egui::Rect)],
     ) {
-        let Some(popup) = &self.xray_popup else {
+        let Some(popup) = &self.comic.picks.xray_popup else {
             return;
         };
         if self.settings.windows.xray.own && !self.xray_mode {
@@ -145,7 +150,7 @@ impl CbzApp {
                 });
             });
         if close {
-            self.xray_popup = None;
+            self.comic.picks.xray_popup = None;
         } else if let Some(choice) = choice {
             self.act_on_xray(choice);
         }
@@ -154,7 +159,7 @@ impl CbzApp {
     fn act_on_xray(&mut self, choice: XrayChoice) {
         match choice {
             XrayChoice::Retry => {
-                if let Some(popup) = &self.xray_popup {
+                if let Some(popup) = &self.comic.picks.xray_popup {
                     let (page, target) = (popup.page, popup.target);
                     self.start_xray(page, target);
                 }
@@ -168,7 +173,7 @@ impl CbzApp {
 
     pub(super) fn draw_xray_window(&mut self, ctx: &egui::Context) {
         let own = self.settings.windows.xray.own;
-        let Some(popup) = self.xray_popup.as_ref().filter(|_| own) else {
+        let Some(popup) = self.comic.picks.xray_popup.as_ref().filter(|_| own) else {
             self.xray_window.close();
             return;
         };
@@ -188,7 +193,7 @@ impl CbzApp {
         });
         match answer {
             None | Some((_, true)) => {
-                self.xray_popup = None;
+                self.comic.picks.xray_popup = None;
                 self.xray_window.close();
             }
             Some((Some(choice), _)) => self.act_on_xray(choice),

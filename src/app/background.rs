@@ -42,14 +42,14 @@ impl CbzApp {
                 self.request_paper(&wanted);
                 if self.settings.cover_bleed_guard && Downloadable::BalloonFinder.is_installed() {
                     for &page in &wanted {
-                        if self.balloon_boxes_requested.insert(page) {
+                        if self.comic.analysis.balloon_boxes_requested.insert(page) {
                             self.analyzer.balloons(self.generation, page);
                         }
                     }
                 }
             }
             for page in wanted {
-                if self.panels_requested.insert((page, kind)) {
+                if self.comic.analysis.panels_requested.insert((page, kind)) {
                     self.analyzer.detect(
                         self.generation,
                         page,
@@ -70,7 +70,7 @@ impl CbzApp {
                     .filter(|next| pop && *next < self.total_pages),
             );
             for &page in &wanted {
-                if self.balloon_boxes_requested.insert(page) {
+                if self.comic.analysis.balloon_boxes_requested.insert(page) {
                     self.analyzer.balloons(self.generation, page);
                 }
             }
@@ -79,9 +79,9 @@ impl CbzApp {
             }
         }
         if self.settings.translation.engine.is_free_web() {
-            self.translate_whole = false;
+            self.comic.translate_whole = false;
         }
-        if self.show_translation || self.translate_whole {
+        if self.show_translation || self.comic.translate_whole {
             self.request_translations(&visible);
         }
     }
@@ -90,12 +90,15 @@ impl CbzApp {
     fn request_cut_balloons(&mut self, wanted: &[usize]) {
         const KEPT_AROUND: usize = 3;
         let near = |page: &usize| page.abs_diff(self.current_page) <= KEPT_AROUND;
-        self.cut_balloons.retain(|page, _| near(page));
-        self.cut_balloons_requested.retain(near);
+        self.comic
+            .analysis
+            .cut_balloons
+            .retain(|page, _| near(page));
+        self.comic.analysis.cut_balloons_requested.retain(near);
         for &page in wanted {
-            if let Some(Ok(balloons)) = self.balloon_boxes.get(&page)
+            if let Some(Ok(balloons)) = self.comic.analysis.balloon_boxes.get(&page)
                 && !balloons.is_empty()
-                && self.cut_balloons_requested.insert(page)
+                && self.comic.analysis.cut_balloons_requested.insert(page)
             {
                 self.analyzer
                     .cut_balloons(self.generation, page, balloons.clone());
@@ -115,9 +118,12 @@ impl CbzApp {
     }
 
     pub(super) fn redetect(&mut self, kind: DetectorKind) {
-        self.panels.retain(|(_, k), _| *k != kind);
-        self.panels_requested.retain(|(_, k)| *k != kind);
-        self.depths.retain(|(_, k), _| *k != kind);
+        self.comic.analysis.panels.retain(|(_, k), _| *k != kind);
+        self.comic
+            .analysis
+            .panels_requested
+            .retain(|(_, k)| *k != kind);
+        self.comic.analysis.depths.retain(|(_, k), _| *k != kind);
     }
 
     pub(super) fn handle_analysis_events(&mut self, ctx: &egui::Context) {
@@ -137,12 +143,12 @@ impl CbzApp {
                     kind,
                     result,
                 } if generation == self.generation => {
-                    self.panels.insert((page, kind), result);
+                    self.comic.analysis.panels.insert((page, kind), result);
                 }
                 AnalysisEvent::TranslationsKept { generation, pages }
                     if generation == self.generation =>
                 {
-                    self.translated.extend(pages);
+                    self.comic.analysis.translated.extend(pages);
                 }
                 AnalysisEvent::Translated {
                     generation,
@@ -151,13 +157,13 @@ impl CbzApp {
                     result,
                 } if generation == self.generation => {
                     let key = (page, fingerprint);
-                    self.translating.remove(&key);
+                    self.comic.analysis.translating.remove(&key);
                     match result {
                         Ok(()) => {
-                            self.translated.insert(key);
+                            self.comic.analysis.translated.insert(key);
                         }
                         Err(message) => {
-                            self.translations.insert(key, Err(message));
+                            self.comic.analysis.translations.insert(key, Err(message));
                         }
                     }
                 }
@@ -170,13 +176,16 @@ impl CbzApp {
                 } if generation == self.generation => {
                     let key = (page, fingerprint);
                     // Asked to translate it again in the meantime: wait for the new one.
-                    if self.translated.contains(&key) {
+                    if self.comic.analysis.translated.contains(&key) {
                         let blank = balloons
                             .into_iter()
                             .map(|balloon| balloon.map(|b| BlankBalloon::new(ctx, b)))
                             .collect();
-                        self.balloons.insert(key.clone(), blank);
-                        self.translations.insert(key, Ok(translation));
+                        self.comic.analysis.balloons.insert(key.clone(), blank);
+                        self.comic
+                            .analysis
+                            .translations
+                            .insert(key, Ok(translation));
                     }
                 }
                 AnalysisEvent::Depth {
@@ -185,28 +194,28 @@ impl CbzApp {
                     kind,
                     result,
                 } if generation == self.generation => {
-                    self.depth_pending = None;
+                    self.comic.analysis.depth_pending = None;
                     let now = Self::now(ctx);
                     let depth = result.map(|map| {
                         let name = format!("depth_{generation}_{page}");
                         let options = egui::TextureOptions::LINEAR;
                         (ctx.load_texture(name, map.image(), options), now)
                     });
-                    self.depths.insert((page, kind), depth);
+                    self.comic.analysis.depths.insert((page, kind), depth);
                 }
                 AnalysisEvent::Paper {
                     generation,
                     page,
                     map,
                 } if generation == self.generation => {
-                    self.paper.insert(page, map);
+                    self.comic.analysis.paper.insert(page, map);
                 }
                 AnalysisEvent::Balloons {
                     generation,
                     page,
                     result,
                 } if generation == self.generation => {
-                    self.balloon_boxes.insert(page, result);
+                    self.comic.analysis.balloon_boxes.insert(page, result);
                 }
                 AnalysisEvent::BalloonsCut {
                     generation,
@@ -220,35 +229,41 @@ impl CbzApp {
                         let options = egui::TextureOptions::LINEAR;
                         Some((ctx.load_texture("cut_balloon", image, options), area))
                     });
-                    self.cut_balloons.insert(page, textures.collect());
+                    self.comic
+                        .analysis
+                        .cut_balloons
+                        .insert(page, textures.collect());
                 }
                 AnalysisEvent::Card {
                     generation,
                     page,
                     result,
                 } if generation == self.generation => {
-                    self.card_pending = None;
+                    self.comic.picks.card_pending = None;
                     match result {
                         Ok(source) => {
                             let path = self.current_file.clone().unwrap_or_default();
-                            let title = self.comic_title.as_deref();
+                            let title = self.comic.title.as_deref();
                             let citation = cards::citation(title, &path, page);
                             self.card_studio.start(ctx, source, citation);
                         }
-                        Err(message) => self.card_error = Some(message),
+                        Err(message) => self.comic.card_error = Some(message),
                     }
                 }
                 AnalysisEvent::Extracted { request, result } => {
                     if self
+                        .comic
+                        .picks
                         .extract_pending
                         .as_ref()
                         .is_some_and(|p| p.0 == request)
-                        && let Some((_, page, prompts, replace, _)) = self.extract_pending.take()
+                        && let Some((_, page, prompts, replace, _)) =
+                            self.comic.picks.extract_pending.take()
                     {
                         match result {
                             Ok(cutout) => {
                                 let path = self.current_file.clone().unwrap_or_default();
-                                let title = self.comic_title.as_deref();
+                                let title = self.comic.title.as_deref();
                                 let citation = cards::citation(title, &path, page);
                                 self.cutouts.put(page, prompts, cutout, replace, citation);
                             }
@@ -257,7 +272,7 @@ impl CbzApp {
                     }
                 }
                 AnalysisEvent::Xray { request, result } => {
-                    if let Some(popup) = &mut self.xray_popup
+                    if let Some(popup) = &mut self.comic.picks.xray_popup
                         && popup.request == request
                     {
                         popup.result = Some(result);
@@ -286,11 +301,13 @@ impl CbzApp {
                         | Downloadable::MangaReader
                         | Downloadable::Translator(_) => self.forget_failed_translations(),
                         Downloadable::Segmenter => self.extract_error = None,
-                        Downloadable::DepthModel => self.depths.clear(),
+                        Downloadable::DepthModel => self.comic.analysis.depths.clear(),
                         Downloadable::SeriesNames => self.library.compare_again(),
                         // Noticed by `follow_cleanup`.
                         Downloadable::Upscaler | Downloadable::Colorizer => {}
-                        Downloadable::BalloonFinder => self.balloon_boxes_requested.clear(),
+                        Downloadable::BalloonFinder => {
+                            self.comic.analysis.balloon_boxes_requested.clear()
+                        }
                     }
                 }
                 _ => {}
@@ -308,13 +325,13 @@ impl CbzApp {
         }
         self.retouch_job = job;
         self.retouch_error = None;
-        self.retouched.clear();
-        self.improved.clear();
+        self.comic.retouched.clear();
+        self.comic.improved.clear();
         if let Some(retoucher) = &self.retoucher {
             retoucher.want(job, Vec::new());
         }
-        self.textures.clear();
-        self.page_errors.clear();
+        self.comic.textures.clear();
+        self.comic.page_errors.clear();
         self.shelf.renew(ctx);
         if reshaped {
             self.forget_places();
@@ -328,28 +345,7 @@ impl CbzApp {
             self.analyzer.open(self.generation, path);
         }
         self.overview.clear();
-        self.xray_popup = None;
-        self.panels.clear();
-        self.panels_requested.clear();
-        self.depths.clear();
-        self.depth_pending = None;
-        self.card_pending = None;
-        self.clip_picks.clear();
-        self.balloon_boxes.clear();
-        self.balloon_boxes_requested.clear();
-        self.cut_balloons.clear();
-        self.cut_balloons_requested.clear();
-        self.pops.clear();
-        self.scratches.clear();
-        self.wiping = None;
-        self.paper.clear();
-        self.paper_requested.clear();
-        self.regions.clear();
-        self.translations.clear();
-        self.translations_requested.clear();
-        self.balloons.clear();
-        self.translated.clear();
-        self.translating.clear();
+        self.comic.forget_places();
         self.reset_view();
         self.pending_stop = Some(StopTarget::First);
     }
@@ -365,30 +361,35 @@ impl CbzApp {
                 continue;
             }
             // It was put away in the meantime, and is improved again when it is back.
-            if !self.textures.contains_key(&id.page) {
+            if !self.comic.textures.contains_key(&id.page) {
                 continue;
             }
-            self.retouched.insert(id.page);
+            self.comic.retouched.insert(id.page);
             match result {
                 Ok(Some(image)) => {
-                    self.improved.insert(id.page);
+                    self.comic.improved.insert(id.page);
                     let texture = shelf::upload(ctx, &id, image);
-                    self.textures.insert(id.page, texture);
+                    self.comic.textures.insert(id.page, texture);
                 }
                 Ok(None) => {}
                 Err(message) => self.retouch_error = Some(message),
             }
         }
-        self.retouched
-            .retain(|page| self.textures.contains_key(page));
-        self.improved.retain(|page| self.retouched.contains(page));
+        self.comic
+            .retouched
+            .retain(|page| self.comic.textures.contains_key(page));
+        self.comic
+            .improved
+            .retain(|page| self.comic.retouched.contains(page));
         if self.retouch_job.is_empty() {
             return;
         }
         let step = self.step_size();
         let pages = self.current_page..(self.current_page + 3 * step).min(self.total_pages);
         let pages: Vec<PageId> = pages
-            .filter(|page| self.textures.contains_key(page) && !self.retouched.contains(page))
+            .filter(|page| {
+                self.comic.textures.contains_key(page) && !self.comic.retouched.contains(page)
+            })
             .map(|page| PageId {
                 comic: comic.clone(),
                 page,
@@ -435,7 +436,7 @@ impl CbzApp {
                     self.step_size()
                 },
                 sharp: if self.overview.is_open() || self.overview_window.is_open() {
-                    self.sharp_pages.clone()
+                    self.comic.sharp_pages.clone()
                 } else {
                     Vec::new()
                 },
@@ -445,16 +446,16 @@ impl CbzApp {
                     .map(|page| (page, self.room_for(page, self.zoom, density)))
                     .collect(),
                 usual,
-                improved: self.improved.clone(),
+                improved: self.comic.improved.clone(),
             };
-            let next = self.next_comic.as_ref().map(|(_, page)| *page);
+            let next = self.comic.next_comic.as_ref().map(|(_, page)| *page);
             self.shelf.arrange(
                 ctx,
                 Self::now(ctx),
                 &place,
                 next,
-                &mut self.textures,
-                &mut self.page_errors,
+                &mut self.comic.textures,
+                &mut self.comic.page_errors,
             );
         } else if let Some((path, page)) = &self.resume_target {
             self.shelf.want_first(path, *page, usual);
@@ -467,7 +468,7 @@ impl CbzApp {
             None => self.current_file.clone(),
         };
         let visible = self.visible_pages();
-        let sharp = self.sharp_pages.clone();
+        let sharp = self.comic.sharp_pages.clone();
         let first = self.opening.as_ref().map(|(_, page)| *page);
         let events = self.shelf.poll(ctx, open.as_deref(), |id| {
             open.as_deref() == Some(&*id.comic)
@@ -489,18 +490,18 @@ impl CbzApp {
                     }
                 }
                 Event::Page(id, Ok(image)) => {
-                    self.page_errors.remove(&id.page);
-                    if self.improved.contains(&id.page) {
+                    self.comic.page_errors.remove(&id.page);
+                    if self.comic.improved.contains(&id.page) {
                         continue;
                     }
-                    if !self.textures.contains_key(&id.page) {
-                        self.retouched.remove(&id.page);
+                    if !self.comic.textures.contains_key(&id.page) {
+                        self.comic.retouched.remove(&id.page);
                     }
                     let texture = shelf::upload(ctx, &id, image);
-                    self.textures.insert(id.page, texture);
+                    self.comic.textures.insert(id.page, texture);
                 }
                 Event::Page(id, Err(message)) => {
-                    self.page_errors.insert(id.page, message);
+                    self.comic.page_errors.insert(id.page, message);
                 }
                 Event::Following(..) => {}
             }
@@ -510,11 +511,11 @@ impl CbzApp {
                 "{title} — Paneltrail"
             )));
         }
-        if self.next_comic.is_none()
+        if self.comic.next_comic.is_none()
             && let Some(path) = &self.current_file
             && let Some(next) = self.shelf.following(path)
         {
-            self.next_comic = Some((next.to_owned(), self.history.start_of(next)));
+            self.comic.next_comic = Some((next.to_owned(), self.history.start_of(next)));
         }
     }
 }

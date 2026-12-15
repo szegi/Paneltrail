@@ -105,7 +105,7 @@ impl CbzApp {
             if back || tab(egui::Modifiers::NONE) {
                 // Or else it would go to the buttons of the toolbar too.
                 ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-                self.pops.ask_step(back, Self::now(ctx));
+                self.comic.picks.pops.ask_step(back, Self::now(ctx));
             }
         }
         let in_overview = self.overview.is_open();
@@ -188,12 +188,14 @@ impl CbzApp {
                         // Only the question for a note goes away.
                     } else if self.thumb_menu.close() {
                         // Only the menu goes away.
-                    } else if self.pops.close() {
+                    } else if self.comic.picks.pops.close() {
                         // Only the balloon goes back.
-                    } else if self.past_the_end {
-                        self.past_the_end = false;
-                    } else if self.xray_popup.is_some() && !self.settings.windows.xray.own {
-                        self.xray_popup = None;
+                    } else if self.comic.past_the_end {
+                        self.comic.past_the_end = false;
+                    } else if self.comic.picks.xray_popup.is_some()
+                        && !self.settings.windows.xray.own
+                    {
+                        self.comic.picks.xray_popup = None;
                     } else if self.card_mode {
                         self.card_mode = false;
                     } else if self.clip_mode {

@@ -20,7 +20,7 @@ impl CbzApp {
     fn close_overview_window(&mut self) {
         self.overview_window.close();
         self.overview.close();
-        self.sharp_pages.clear();
+        self.comic.sharp_pages.clear();
     }
 
     /// Moves the sheet from the main window to its own one or back.
@@ -74,7 +74,7 @@ impl CbzApp {
                 self.total_pages,
                 self.current_page,
                 self.rtl_mode,
-                &self.textures,
+                &self.comic.textures,
                 true,
             );
             self.filter_colors(&ui.painter_at(area), area);
@@ -93,7 +93,7 @@ impl CbzApp {
             return;
         };
         if let Some(sharp) = outcome.sharp {
-            self.sharp_pages = sharp;
+            self.comic.sharp_pages = sharp;
         }
         if let (Some(page), Some(path)) = (outcome.pointed, &self.current_file) {
             self.shelf.point_at(path, self.normalize_page(page));
@@ -161,7 +161,7 @@ impl CbzApp {
             self.total_pages,
             self.current_page,
             self.rtl_mode,
-            &self.textures,
+            &self.comic.textures,
             !self.dialog_open() && !self.show_settings,
         );
         // The page comes back as it is meant to be, without another way there.
@@ -175,7 +175,7 @@ impl CbzApp {
             self.leave_overview(page);
         } else {
             if let Some(sharp) = outcome.sharp {
-                self.sharp_pages = sharp;
+                self.comic.sharp_pages = sharp;
             }
             if let (Some(page), Some(path)) = (outcome.pointed, &self.current_file) {
                 self.shelf.point_at(path, self.normalize_page(page));
