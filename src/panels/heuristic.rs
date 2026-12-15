@@ -122,7 +122,7 @@ impl Ink {
     }
 }
 
-fn most_common(levels: impl Iterator<Item = u8>) -> u8 {
+pub(crate) fn most_common(levels: impl Iterator<Item = u8>) -> u8 {
     // Sixteen neighbouring shades each, so that a slightly uneven scan still has one winner.
     let mut counts = [0u32; 16];
     let mut sums = [0u32; 16];

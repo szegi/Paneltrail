@@ -77,6 +77,18 @@ pub struct AppSettings {
     pub cover_strength: f32,
     /// Dragging wipes the cover off.
     pub cover_scratch: bool,
+    /// A printed look for the cover.
+    pub cover_style: crate::fog::Style,
+    /// Panels clear up grain by grain, quickly, instead of fading.
+    pub cover_dissolve: bool,
+    /// The edge of the next covered panel glows softly.
+    pub cover_pulse: bool,
+    /// The cover follows the real shape of the panels and leaves the paper between them clear.
+    pub cover_fit_shape: bool,
+    /// With the shape, also what sticks out of a panel's frame, and its speech balloons.
+    pub cover_bleed_guard: bool,
+    /// The cover lifts in a circle around the pointer; a click opens the panel.
+    pub cover_flashlight: bool,
     /// Shift near things in the pictures against far ones with the pointer.
     pub depth_effect: bool,
     pub depth_strength: f32,
@@ -124,6 +136,12 @@ impl Default for AppSettings {
             cover: crate::fog::Cover::Blur,
             cover_strength: 0.5,
             cover_scratch: false,
+            cover_style: crate::fog::Style::Plain,
+            cover_dissolve: false,
+            cover_pulse: false,
+            cover_fit_shape: false,
+            cover_bleed_guard: false,
+            cover_flashlight: false,
             depth_effect: false,
             depth_strength: 0.5,
             bubble_pop: false,
