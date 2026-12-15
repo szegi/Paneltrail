@@ -141,7 +141,10 @@ fn one_from_json(item: &Json) -> Option<Filter> {
         _ => return None,
     };
     Some(Filter {
-        id: text(get("id")).unwrap_or_else(|| "note".into()),
+        // As in Aidoku, a filter without an id goes by its title.
+        id: text(get("id"))
+            .or_else(|| text(get("title")))
+            .unwrap_or_else(|| "note".into()),
         title: text(get("title")),
         kind,
     })
@@ -230,7 +233,9 @@ pub fn from_packed(bytes: &[u8]) -> Result<Vec<Filter>, String> {
             other => return Err(format!("A filter of an unknown kind: {other}")),
         };
         filters.push(Filter {
-            id: id.unwrap_or_else(|| "note".into()),
+            id: id
+                .or_else(|| title.clone())
+                .unwrap_or_else(|| "note".into()),
             title,
             kind,
         });

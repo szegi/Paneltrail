@@ -165,6 +165,20 @@ pub fn plain_request(info: &SourceInfo, url: &str) -> ImageRequest {
     }
 }
 
+/// A title as a person writes it: sites often leave line breaks and runs of spaces around it.
+fn tidy(text: &mut String) {
+    if text.contains(char::is_whitespace) {
+        *text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+}
+
+fn tidy_page(mut page: MangaPageResult) -> MangaPageResult {
+    for manga in &mut page.entries {
+        tidy(&mut manga.title);
+    }
+    page
+}
+
 pub struct Source {
     pub file: SourceFile,
     folder: std::path::PathBuf,
@@ -321,7 +335,7 @@ impl Source {
         );
         self.drop_item(query);
         self.drop_item(filters);
-        result
+        result.map(tidy_page)
     }
 
     /// The filters the source offers for its search: those in its `filters.json`, then those it
@@ -370,7 +384,7 @@ impl Source {
         let rid = self.put_packed(listing)?;
         let result = self.call("get_manga_list", &[Value::I32(rid), Value::I32(page)]);
         self.drop_item(rid);
-        result
+        result.map(tidy_page)
     }
 
     /// The manga with its details and chapters filled in.
@@ -382,7 +396,9 @@ impl Source {
         );
         self.drop_item(rid);
         let mut filled = manga.clone();
-        let got = result?;
+        let mut got = result?;
+        tidy(&mut got.title);
+        tidy(&mut filled.title);
         filled.title = if got.title.is_empty() {
             filled.title
         } else {

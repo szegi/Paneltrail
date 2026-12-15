@@ -1106,7 +1106,7 @@ impl Online {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt("online_filters")
-                    .max_height(220.0)
+                    .max_height((ui.available_height() * 0.3).clamp(80.0, 220.0))
                     .show(ui, |ui| {
                         if self.filters.draw(ui) {
                             self.listing = None;
@@ -1521,7 +1521,12 @@ impl Online {
             && let Some(followed) = self.following.items.get(index)
         {
             self.migrating = Some(index);
-            self.global_query = followed.manga.title.clone();
+            self.global_query = followed
+                .manga
+                .title
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
             self.tab = Tab::SearchAll;
             self.search_all(ctx);
         }

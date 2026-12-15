@@ -77,6 +77,7 @@ fn count_new(known: &BTreeSet<String>, latest: Option<f32>, chapters: &[Chapter]
 
 fn slim(manga: &Manga) -> Manga {
     Manga {
+        title: manga.title.split_whitespace().collect::<Vec<_>>().join(" "),
         chapters: None,
         description: None,
         ..manga.clone()
