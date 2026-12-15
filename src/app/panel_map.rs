@@ -1,0 +1,258 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! The side panel with the map of pages and panels, the history and the contents.
+
+use super::{ACCENT, CbzApp, MAP_DIM, MapPick, StopTarget, dim_outside, fit_size};
+use crate::analysis::Downloadable;
+use crate::guided;
+use crate::identity;
+use crate::panels::DetectorKind;
+
+impl CbzApp {
+    /// Recently read comics; a click reopens one where reading stopped (and returns true).
+    pub(super) fn draw_history(&mut self, ui: &mut egui::Ui, most: usize) -> bool {
+        let mut open = None;
+        let mut forget = None;
+        for (i, entry) in self.history.entries.iter().take(most).enumerate() {
+            ui.horizontal(|ui| {
+                let is_open = self.current_file.as_ref() == Some(&entry.path);
+                if ui
+                    .add_enabled(!is_open, egui::Button::new("x").small())
+                    .on_hover_text("Remove from the history")
+                    .clicked()
+                {
+                    forget = Some(i);
+                }
+                let mut label = format!("{}   (page {}", entry.name(), entry.page + 1);
+                if entry.total_pages > 0 {
+                    label += &format!(" of {}", entry.total_pages);
+                }
+                label.push(')');
+                let button = ui
+                    .button(label)
+                    .on_hover_text(entry.path.display().to_string());
+                if button.hovered() && !is_open {
+                    self.shelf.point_at(&entry.path, entry.page);
+                }
+                if button.clicked() {
+                    let renamed = (!entry.path.exists())
+                        .then(|| identity::renamed_to(&entry.path, &entry.id))
+                        .flatten();
+                    open = Some((renamed.unwrap_or_else(|| entry.path.clone()), entry.page));
+                }
+            });
+        }
+        if let Some(i) = forget {
+            self.history.forget(i);
+            self.save_state();
+        }
+        let Some((path, page)) = open else {
+            return false;
+        };
+        if self.current_file.as_ref() != Some(&path) {
+            self.open_file_at(path, page);
+        }
+        true
+    }
+
+    /// The chapters marked in the comic; a click goes there.
+    pub(super) fn draw_contents(&mut self, ui: &mut egui::Ui) {
+        let mut target = None;
+        egui::ScrollArea::vertical()
+            .max_height(400.0)
+            .show(ui, |ui| {
+                for (page, name) in &self.bookmarks {
+                    let entry = ui.button(format!("{name}   (page {})", page + 1));
+                    if entry.hovered()
+                        && let Some(path) = &self.current_file
+                    {
+                        self.shelf.point_at(path, self.normalize_page(*page));
+                    }
+                    if entry.clicked() {
+                        target = Some(*page);
+                    }
+                }
+            });
+        if let Some(page) = target {
+            self.turn_to_page(page);
+        }
+    }
+
+    pub(super) fn draw_panel_map(&mut self, ui: &mut egui::Ui) {
+        let now = Self::now(ui.ctx());
+        ui.horizontal(|ui| {
+            ui.strong("Panel map");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui
+                    .small_button("x")
+                    .on_hover_text("Hide panel map (P)")
+                    .clicked()
+                {
+                    self.show_panel_map = false;
+                }
+            });
+        });
+        let mut detector = self.settings.detector;
+        egui::ComboBox::from_id_salt("map_detector")
+            .selected_text(detector.label())
+            .width(ui.available_width())
+            .show_ui(ui, |ui| {
+                for kind in DetectorKind::ALL {
+                    ui.selectable_value(&mut detector, kind, kind.label())
+                        .on_hover_text(kind.description());
+                }
+            });
+        if detector != self.settings.detector {
+            self.settings.detector = detector;
+            self.pending_stop = Some(StopTarget::First);
+        }
+        if let Some(pack) = detector.pack()
+            && !pack.is_installed()
+        {
+            self.draw_download_button(ui, Downloadable::Detector(detector));
+        }
+        ui.label(
+            egui::RichText::new(
+                "Click a panel to read it, or outside the panels for the whole page.",
+            )
+            .small()
+            .weak(),
+        );
+        ui.separator();
+
+        let pages = if self.guided {
+            vec![self.current_page]
+        } else {
+            self.visible_pages()
+        };
+        let mut picked = None;
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for page in pages {
+                if let Some(pick) = self.draw_map_page(ui, page) {
+                    picked = Some((page, pick));
+                }
+                ui.add_space(8.0);
+            }
+        });
+        // The empty space under the map counts as outside the panels too.
+        let below = ui.available_size();
+        if below.y > 1.0
+            && ui
+                .allocate_response(below, egui::Sense::click())
+                .on_hover_text("Show the whole page")
+                .clicked()
+        {
+            picked = Some((self.current_page, MapPick::WholePage));
+        }
+        match picked {
+            Some((page, MapPick::Panel(stop))) => self.pick_stop(page, stop, now),
+            Some((_, MapPick::WholePage)) => self.show_whole_page(now),
+            None => {}
+        }
+    }
+
+    /// Draws one page with its numbered stops; returns what the user clicked.
+    fn draw_map_page(&self, ui: &mut egui::Ui, page: usize) -> Option<MapPick> {
+        let Some(tex) = self.textures.get(&page) else {
+            ui.label(format!("Page {}: loading...", page + 1));
+            return None;
+        };
+        let width = ui.available_width();
+        let size = fit_size(tex.size_vec2(), egui::vec2(width, width * 2.0));
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        let painter = ui.painter_at(rect);
+        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        painter.image(tex.id(), rect, uv, egui::Color32::WHITE);
+        if self.show_translation {
+            self.draw_page_translation(&painter, page, rect, 2.0);
+        }
+        self.cover_unread(&painter, page, rect, None);
+        self.filter_colors(&painter, rect);
+
+        let Some(stops) = self.stops_for(page) else {
+            painter.rect_filled(rect, 0.0, MAP_DIM);
+            painter.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "Detecting panels...",
+                egui::FontId::proportional(14.0),
+                egui::Color32::WHITE,
+            );
+            return None;
+        };
+
+        let pointer = response.hover_pos();
+        let to_page = |pos: egui::Pos2| {
+            (
+                (pos.x - rect.left()) / rect.width(),
+                (pos.y - rect.top()) / rect.height(),
+            )
+        };
+        let hovered = pointer.and_then(|p| {
+            let (x, y) = to_page(p);
+            guided::stop_at(&stops, x, y)
+        });
+        let active = match self.guided_place {
+            guided::Place::Panel(i)
+                if self.guided && !self.whole_page && page == self.current_page =>
+            {
+                Some(i)
+            }
+            _ => None,
+        };
+
+        if let Some(active) = active.and_then(|i| stops.get(i)) {
+            dim_outside(&painter, rect, active.on_screen(rect));
+        }
+        for (i, stop) in stops.iter().enumerate() {
+            let r = stop.on_screen(rect).shrink(1.0);
+            if hovered == Some(i) {
+                painter.rect_filled(
+                    r,
+                    0.0,
+                    egui::Color32::from_rgba_unmultiplied(255, 170, 40, 50),
+                );
+            }
+            painter.rect_stroke(
+                r,
+                0.0,
+                egui::Stroke::new(3.0, egui::Color32::BLACK),
+                egui::StrokeKind::Inside,
+            );
+            painter.rect_stroke(
+                r,
+                0.0,
+                egui::Stroke::new(1.5, egui::Color32::WHITE),
+                egui::StrokeKind::Inside,
+            );
+            let badge = r.left_top() + egui::vec2(11.0, 11.0);
+            painter.circle_filled(badge, 9.0, egui::Color32::from_black_alpha(200));
+            painter.text(
+                badge,
+                egui::Align2::CENTER_CENTER,
+                (i + 1).to_string(),
+                egui::FontId::proportional(11.0),
+                egui::Color32::WHITE,
+            );
+        }
+        if let Some(active) = active.and_then(|i| stops.get(i)) {
+            painter.rect_stroke(
+                active.on_screen(rect),
+                0.0,
+                egui::Stroke::new(3.0, ACCENT),
+                egui::StrokeKind::Inside,
+            );
+        }
+        let (pick, hint) = match hovered {
+            Some(i) => (
+                MapPick::Panel(i),
+                format!("Page {}, panel {}", page + 1, i + 1),
+            ),
+            None => (MapPick::WholePage, "Show the whole page".to_owned()),
+        };
+        response
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(hint)
+            .clicked()
+            .then_some(pick)
+    }
+}
