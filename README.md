@@ -95,7 +95,13 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
 
-Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on). Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
+Press `L` and choose a folder: the covers of all comics in it, and in the folders inside it, appear on one sheet. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
+
+![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)
+
+Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on).
+
+![Going on with two comics from the row at the top of the library](docs/media/recent.gif)
 
 A row at the top holds up to five comics you began and did not finish, with the page you are on, wherever their files are. One click changes between them.
 
