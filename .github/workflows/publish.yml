@@ -6,13 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Version to publish
+        description: Version to publish, such as v0.4.0
         required: true
-        default: v0.4.0
       build:
-        description: Number at the end of the address of its build
-        required: true
-        default: '49510637886'
+        description: Number at the end of the address of its build (empty finds the build of the tag)
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -31,14 +30,19 @@ jobs:
     steps:
       - name: Check that the build belongs to the version
         run: |
-          built=$(gh api "repos/$GH_REPO/actions/runs/$BUILD" --jq .head_sha)
           tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          if [ -z "$BUILD" ]; then
+            BUILD=$(gh api "repos/$GH_REPO/actions/workflows/build.yml/runs?head_sha=$tagged&event=push&per_page=1" --jq '.workflow_runs[0].id // empty')
+            [ -n "$BUILD" ] || { echo "No build of $TAG found"; exit 1; }
+          fi
+          echo "RUN_ID=$BUILD" >> "$GITHUB_ENV"
+          built=$(gh api "repos/$GH_REPO/actions/runs/$BUILD" --jq .head_sha)
           [ "$built" = "$tagged" ] || { echo "Build $BUILD is not of $TAG"; exit 1; }
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag }}
       - name: Get the packages
-        run: gh run download "$BUILD" --dir packages
+        run: gh run download "$RUN_ID" --dir packages
       - name: Publish
         run: |
           mapfile -t files < <(find packages -name 'Paneltrail-v*' \( -name '*.zip' -o -name '*.tar.gz' \))
@@ -47,4 +51,10 @@ jobs:
           if [[ "${files[*]}" != *macos* ]]; then
             sed -i 's/^- \*\*Macs with Apple silicon.*/- **Macs with Apple silicon**: this package follows later./' packaging/release-notes.md
           fi
-          gh release create "$TAG" "${files[@]}" --verify-tag --title "Paneltrail ${TAG#v}" --notes-file packaging/release-notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # The tag's build made a draft already: fill it and publish it.
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --draft=false --latest --notes-file packaging/release-notes.md
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "Paneltrail ${TAG#v}" --notes-file packaging/release-notes.md
+          fi
