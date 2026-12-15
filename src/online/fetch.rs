@@ -52,10 +52,200 @@ pub fn save_chapter(
     progress(0, total);
     let pictures = fetch_all(&wanted, progress)?;
 
-    let target_folder = folder.join(file_name(&manga.title));
-    std::fs::create_dir_all(&target_folder)
-        .map_err(|e| format!("Cannot make {}: {e}", target_folder.display()))?;
-    let target = target_folder.join(format!("{}.cbz", file_name(&chapter.label())));
+    let target = target_of(manga, chapter, folder);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Cannot make {}: {e}", parent.display()))?;
+    }
+    write_cbz(&target, manga, chapter, &pictures)?;
+    Ok(target)
+}
+
+/// Where a saved chapter goes: `folder/<manga>/<chapter>.cbz`.
+pub fn target_of(manga: &Manga, chapter: &Chapter, folder: &Path) -> PathBuf {
+    folder
+        .join(file_name(&manga.title))
+        .join(format!("{}.cbz", file_name(&chapter.label())))
+}
+
+/// The folder a chapter is streamed into, the same each time, so that pages that came before
+/// are not fetched again.
+fn stream_folder(source: &str, manga: &Manga, chapter: &Chapter) -> PathBuf {
+    let key = format!("{source}\n{}\n{}", manga.key, chapter.key);
+    let hash = blake3::hash(key.as_bytes()).to_hex();
+    crate::state::data_dir()
+        .join("cache")
+        .join("online")
+        .join(&hash[..16])
+}
+
+/// Removes streamed chapters not touched for a while; they were saved as CBZ files, or given up.
+fn clear_old_streams(keep: &Path) {
+    let Some(root) = keep.parent() else {
+        return;
+    };
+    let old = std::time::Duration::from_secs(2 * 24 * 60 * 60);
+    for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let stale = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > old);
+        if path != keep && stale {
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
+}
+
+/// Reads a chapter while it arrives. As soon as the list of pages is known, `ready` gets a
+/// `.cbstream` file the reader can open; pages come in the order the reader asks for them, then
+/// those after the last one asked for, then the rest. Each picture's address is asked of the
+/// source only just before it is fetched, as some expire. When all are in, the chapter is saved
+/// as a CBZ like any other.
+#[allow(clippy::too_many_arguments)]
+pub fn stream_chapter(
+    source: &mut Source,
+    source_id: &str,
+    manga: &Manga,
+    chapter: &Chapter,
+    folder: &Path,
+    stop: &std::sync::atomic::AtomicBool,
+    ready: &dyn Fn(PathBuf),
+    progress: &(dyn Fn(usize, usize) + Sync),
+) -> Result<PathBuf, String> {
+    use crate::streamed;
+    use std::sync::atomic::Ordering;
+    let target = target_of(manga, chapter, folder);
+    if target.is_file() {
+        ready(target.clone());
+        return Ok(target);
+    }
+    let pages: Vec<PageContent> = source
+        .pages(manga, chapter)?
+        .into_iter()
+        .map(|p| p.content)
+        .filter(|c| matches!(c, PageContent::Url(..) | PageContent::Zip(..)))
+        .collect();
+    if pages.is_empty() {
+        return Err("The chapter has no pictures that can be shown".into());
+    }
+    let total = pages.len();
+    let stream = stream_folder(source_id, manga, chapter);
+    std::fs::create_dir_all(&stream)
+        .map_err(|e| format!("Cannot make {}: {e}", stream.display()))?;
+    clear_old_streams(&stream);
+    // Pages that failed before are tried again.
+    for index in 0..total {
+        let _ = std::fs::remove_file(streamed::failed_path(&stream, index));
+    }
+    let manifest_path = stream.join(format!(
+        "{}.{}",
+        file_name(&chapter.label()),
+        streamed::EXTENSION
+    ));
+    streamed::write_manifest(
+        &manifest_path,
+        &streamed::Manifest {
+            pages: total,
+            comic_info: Some(comic_info(manga, chapter, total)),
+        },
+    )?;
+    let present = |index: usize| streamed::page_path(&stream, index).is_file();
+    let mut assigned: Vec<bool> = (0..total).map(present).collect();
+    progress(assigned.iter().filter(|a| **a).count(), total);
+    ready(manifest_path);
+
+    let zips = std::sync::Mutex::new(std::collections::HashMap::<String, Vec<u8>>::new());
+    let arrived = std::sync::atomic::AtomicUsize::new(assigned.iter().filter(|a| **a).count());
+    let (sender, receiver) = std::sync::mpsc::sync_channel::<(usize, Wanted)>(0);
+    let receiver = std::sync::Mutex::new(receiver);
+    std::thread::scope(|scope| {
+        for _ in 0..AT_ONCE {
+            let (receiver, zips, arrived, stream) = (&receiver, &zips, &arrived, &stream);
+            scope.spawn(move || {
+                loop {
+                    let next = receiver.lock().unwrap().recv();
+                    let Ok((index, wanted)) = next else {
+                        break;
+                    };
+                    let result = match &wanted {
+                        Wanted::Picture(request) => fetch_picture(request),
+                        Wanted::InZip { url, path } => from_zip(zips, url, path),
+                    };
+                    let written = match result {
+                        Ok(bytes) => {
+                            streamed::write_whole(&streamed::page_path(stream, index), &bytes)
+                        }
+                        Err(e) => Err(e),
+                    };
+                    if let Err(e) = written {
+                        let _ = std::fs::write(streamed::failed_path(stream, index), e);
+                    }
+                    arrived.fetch_add(1, Ordering::Relaxed);
+                    progress(arrived.load(Ordering::Relaxed), total);
+                    std::thread::sleep(PACE);
+                }
+            });
+        }
+        // Where the reader is: pages after it come before the rest.
+        let mut reading_at = 0;
+        let mut wished: std::collections::VecDeque<usize> = Default::default();
+        while !stop.load(Ordering::Relaxed) {
+            wished.extend(streamed::take_wishes(&stream));
+            let next = loop {
+                match wished.pop_front() {
+                    Some(index) if index < total && !assigned[index] => {
+                        reading_at = index;
+                        break Some(index);
+                    }
+                    Some(_) => continue,
+                    None => {
+                        break (reading_at..total)
+                            .chain(0..reading_at)
+                            .find(|&index| !assigned[index]);
+                    }
+                }
+            };
+            let Some(index) = next else {
+                break;
+            };
+            assigned[index] = true;
+            let wanted = match &pages[index] {
+                PageContent::Url(url, context) => {
+                    Wanted::Picture(source.image_request(url, context.as_ref()))
+                }
+                PageContent::Zip(url, path) => Wanted::InZip {
+                    url: url.clone(),
+                    path: path.clone(),
+                },
+                _ => continue,
+            };
+            if sender.send((index, wanted)).is_err() {
+                break;
+            }
+        }
+        drop(sender);
+    });
+    if stop.load(Ordering::Relaxed) {
+        return Err("Stopped".into());
+    }
+    let mut pictures = Vec::with_capacity(total);
+    for index in 0..total {
+        match std::fs::read(streamed::page_path(&stream, index)) {
+            Ok(bytes) => pictures.push(bytes),
+            Err(_) => {
+                let why = std::fs::read_to_string(streamed::failed_path(&stream, index))
+                    .unwrap_or_else(|_| "not fetched".into());
+                return Err(format!("Page {}: {why}", index + 1));
+            }
+        }
+    }
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Cannot make {}: {e}", parent.display()))?;
+    }
     write_cbz(&target, manga, chapter, &pictures)?;
     Ok(target)
 }

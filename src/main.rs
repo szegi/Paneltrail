@@ -48,6 +48,7 @@ mod series;
 mod shelf;
 mod side;
 mod state;
+mod streamed;
 mod thumbs;
 mod tilt;
 mod translate;

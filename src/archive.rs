@@ -59,6 +59,11 @@ enum ArchiveBackend {
         path: PathBuf,
         names: Vec<String>,
     },
+    /// Pages that are still arriving, each a file in this folder.
+    Streamed {
+        folder: PathBuf,
+        pages: usize,
+    },
 }
 
 struct ZipPages {
@@ -181,11 +186,34 @@ const RECENT_KEPT: usize = 12;
 
 impl ComicArchive {
     pub fn open(path: &Path) -> Result<Self, String> {
+        if crate::streamed::is_streamed(path) {
+            return Self::open_streamed(path);
+        }
         match detect_format(path)? {
             ArchiveFormat::Zip => Self::open_zip(path),
             ArchiveFormat::SevenZ => Self::open_7z(path),
             ArchiveFormat::Rar => Self::open_rar(path),
         }
+    }
+
+    fn open_streamed(path: &Path) -> Result<Self, String> {
+        let manifest = crate::streamed::read_manifest(path)?;
+        if manifest.pages == 0 {
+            return Err("No supported images found in this archive.".into());
+        }
+        let folder = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+        Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::Streamed {
+                folder,
+                pages: manifest.pages,
+            },
+            comic_info: manifest
+                .comic_info
+                .as_deref()
+                .and_then(|xml| parse_comic_info(xml.as_bytes())),
+            recent: Mutex::default(),
+        })
     }
 
     fn open_zip(path: &Path) -> Result<Self, String> {
@@ -400,6 +428,7 @@ impl ComicArchive {
             ArchiveBackend::SevenZCached { pages } => pages.len(),
             ArchiveBackend::SevenZStream { names, .. } => names.len(),
             ArchiveBackend::Rar { names, .. } => names.len(),
+            ArchiveBackend::Streamed { pages, .. } => *pages,
         }
     }
 
@@ -434,6 +463,19 @@ impl ComicArchive {
                     // A damaged page is handed over empty, and does not decode.
                     let file = zip.file(page).unwrap_or(PageFile::Read(Vec::new()));
                     if !visit(page, file) {
+                        break;
+                    }
+                }
+            }
+            ArchiveBackend::Streamed { folder, pages } => {
+                // Only the pages that have arrived: this is not worth waiting for.
+                let mut order: Vec<usize> = (0..pages).collect();
+                order.sort_by_key(|page| page.abs_diff(first));
+                for page in order {
+                    let Ok(bytes) = std::fs::read(crate::streamed::page_path(&folder, page)) else {
+                        continue;
+                    };
+                    if !visit(page, PageFile::Read(bytes)) {
                         break;
                     }
                 }
@@ -526,6 +568,12 @@ impl ComicArchive {
                     .map(|bytes| PageFile::Kept(bytes.clone()))
                     .ok_or_else(|| format!("Page index {index} out of bounds"));
             }
+            ArchiveBackend::Streamed { folder, pages } => {
+                if index >= *pages {
+                    return Err(format!("Page index {index} out of bounds"));
+                }
+                return crate::streamed::page(folder, index).map(PageFile::Read);
+            }
             ArchiveBackend::SevenZStream { .. } | ArchiveBackend::Rar { .. } => {}
         }
         if let Some((_, bytes)) = recent().iter().find(|(page, _)| *page == index) {
@@ -606,7 +654,9 @@ impl ComicArchive {
                     };
                 }
             }
-            ArchiveBackend::Zip(_) | ArchiveBackend::SevenZCached { .. } => {
+            ArchiveBackend::Zip(_)
+            | ArchiveBackend::SevenZCached { .. }
+            | ArchiveBackend::Streamed { .. } => {
                 return self
                     .page_file(first)
                     .map(|file| vec![(first, file.to_vec())]);

@@ -625,6 +625,40 @@ mod tests {
         assert_eq!(info.series.as_deref(), Some("Tom & Jerry"));
         assert_eq!(info.number.as_deref(), Some("1"));
         let _ = std::fs::remove_dir_all(&out);
+
+        // Read while it arrives: the reader opens the chapter before its pages are in.
+        let streamed_out = out.with_extension("stream");
+        let (sender, receiver) = std::sync::mpsc::channel::<std::path::PathBuf>();
+        let reader = std::thread::spawn(move || {
+            let path = receiver.recv().unwrap();
+            let archive = crate::archive::ComicArchive::open(&path).unwrap();
+            assert_eq!(archive.page_count(), 2);
+            assert_eq!(
+                archive.comic_info().unwrap().series.as_deref(),
+                Some("Tom & Jerry")
+            );
+            archive.load_page(1).unwrap().dimensions()
+        });
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        let saved = crate::online::fetch::stream_chapter(
+            &mut source,
+            "en.mock-test",
+            &manga,
+            &chapters[0],
+            &streamed_out,
+            &stop,
+            &|path| sender.send(path).unwrap(),
+            &|_, _| {},
+        )
+        .unwrap();
+        assert_eq!(reader.join().unwrap(), (8, 12));
+        assert_eq!(
+            crate::archive::ComicArchive::open(&saved)
+                .unwrap()
+                .page_count(),
+            2
+        );
+        let _ = std::fs::remove_dir_all(&streamed_out);
     }
 
     /// Runs an unpacked source against its site:

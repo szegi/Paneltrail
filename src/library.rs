@@ -586,6 +586,7 @@ pub struct Outcome {
     /// Takes this folder out of the library; its files stay.
     pub remove_folder: Option<PathBuf>,
     /// Asks for the window for reading online.
+    #[cfg_attr(not(feature = "online"), allow(dead_code))]
     pub online: bool,
     /// The comic under the pointer.
     pub pointed: Option<PathBuf>,

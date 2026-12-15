@@ -20,6 +20,8 @@ use serde::{Deserialize, Serialize};
 use source::Source;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use types::{Chapter, Listing, Manga, MangaPageResult};
 
@@ -125,6 +127,15 @@ enum Job {
         folder: PathBuf,
         open: bool,
     },
+    /// Reads a chapter while it arrives, then saves it.
+    Stream {
+        source: Installed,
+        settings: Settings,
+        manga: Manga,
+        chapter: Chapter,
+        folder: PathBuf,
+        stop: Arc<AtomicBool>,
+    },
 }
 
 enum Done {
@@ -151,6 +162,11 @@ enum Done {
         open: bool,
         left: usize,
     },
+    /// A chapter can be opened while the rest of it arrives.
+    StreamReady(PathBuf),
+    StreamProgress(String),
+    /// The streamed chapter is saved, or could not be.
+    Streamed(Result<PathBuf, String>),
 }
 
 /// Runs the sources, one job after another, on a thread of its own: a source must stay on the
@@ -214,6 +230,33 @@ fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) {
                             s.manga_details(&manga)
                         });
                         send(Done::Details(key, Box::new(result)));
+                    }
+                    Job::Stream {
+                        source,
+                        settings,
+                        manga,
+                        chapter,
+                        folder,
+                        stop,
+                    } => {
+                        let label = chapter.label();
+                        let result = with_source(&mut loaded, &source, &settings, |s| {
+                            fetch::stream_chapter(
+                                s,
+                                &source.info.id,
+                                &manga,
+                                &chapter,
+                                &folder,
+                                &stop,
+                                &|path| send(Done::StreamReady(path)),
+                                &|done, all| {
+                                    send(Done::StreamProgress(format!(
+                                        "Reading {label}: {done} of {all} pages here"
+                                    )))
+                                },
+                            )
+                        });
+                        send(Done::Streamed(result.map_err(|e| format!("{label}: {e}"))));
                     }
                     Job::Save {
                         source,
@@ -337,6 +380,10 @@ pub struct Online {
     worker: Option<(Sender<Job>, Receiver<Done>)>,
     /// Saves chapters, so that browsing goes on meanwhile.
     saver: Option<(Sender<Job>, Receiver<Done>)>,
+    /// Brings the chapter being read.
+    streamer: Option<(Sender<Job>, Receiver<Done>)>,
+    stream_stop: Arc<AtomicBool>,
+    streaming: Option<String>,
     tab: Tab,
     repo_input: String,
     repos: Vec<(String, Result<Repo, String>)>,
@@ -383,6 +430,9 @@ impl Default for Online {
             config: OnlineConfig::load(),
             worker: None,
             saver: None,
+            streamer: None,
+            stream_stop: Arc::default(),
+            streaming: None,
             tab: Tab::default(),
             repo_input: String::new(),
             repos: Vec::new(),
@@ -515,6 +565,32 @@ impl Online {
         });
     }
 
+    /// Opens a chapter at once and brings its pages while it is read; the chapter read before
+    /// stops coming.
+    fn read(&mut self, ctx: &egui::Context, chapter: Chapter) {
+        let (Some(source), Some(manga)) = (self.current_source(), self.picked.clone()) else {
+            return;
+        };
+        self.stream_stop.store(true, Ordering::Relaxed);
+        self.stream_stop = Arc::default();
+        let settings = self.settings_of(&source);
+        self.streaming = Some(format!("Opening {}…", chapter.label()));
+        self.note = None;
+        let folder = self.config.folder();
+        let stop = self.stream_stop.clone();
+        let (jobs, _) = self
+            .streamer
+            .get_or_insert_with(|| spawn_worker(ctx.clone()));
+        let _ = jobs.send(Job::Stream {
+            source,
+            settings,
+            manga,
+            chapter,
+            folder,
+            stop,
+        });
+    }
+
     /// Asks every installed source at once, a few at a time, each on a thread of its own.
     fn search_all(&mut self, ctx: &egui::Context) {
         let query = self.global_query.trim().to_string();
@@ -607,7 +683,10 @@ impl Online {
 
     fn take_answers(&mut self, outcome: &mut Outcome) {
         let mut answers: Vec<Done> = Vec::new();
-        for (_, done) in [&self.worker, &self.saver].into_iter().flatten() {
+        for (_, done) in [&self.worker, &self.saver, &self.streamer]
+            .into_iter()
+            .flatten()
+        {
             answers.extend(done.try_iter());
         }
         if let Some(done) = &self.global_answers {
@@ -682,6 +761,19 @@ impl Online {
                         self.global_running = false;
                     }
                 }
+                Done::StreamReady(path) => outcome.open = Some(path),
+                Done::StreamProgress(text) => self.streaming = Some(text),
+                Done::Streamed(result) => {
+                    self.streaming = None;
+                    match result {
+                        Ok(path) => {
+                            outcome.saved_into = Some(self.config.folder());
+                            self.note = Some(format!("Saved {}", path.display()));
+                        }
+                        Err(e) if e.ends_with("Stopped") => {}
+                        Err(e) => self.note = Some(format!("Cannot read {e}")),
+                    }
+                }
                 Done::Saved { result, open, left } => {
                     if left == 0 {
                         self.busy = None;
@@ -743,6 +835,12 @@ impl Online {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(busy);
+                    });
+                }
+                if let Some(streaming) = &self.streaming {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(streaming);
                     });
                 }
                 if let Some(note) = &self.note {
@@ -1035,6 +1133,7 @@ impl Online {
         let mut more = false;
         let mut save = None;
         let mut follow_ask = None;
+        let mut read = None;
         egui::Panel::left("online_results")
             .resizable(true)
             .default_size(260.0)
@@ -1181,11 +1280,14 @@ impl Online {
                         ui.horizontal(|ui| {
                             let free = !chapter.locked && self.busy.is_none();
                             if ui
-                                .add_enabled(free, egui::Button::new("Read").small())
-                                .on_hover_text("Save the chapter and open it")
+                                .add_enabled(!chapter.locked, egui::Button::new("Read").small())
+                                .on_hover_text(
+                                    "Open the chapter at once; its pages arrive while you read, \
+                                     and it is saved when all are in",
+                                )
                                 .clicked()
                             {
-                                save = Some((vec![chapter.clone()], true));
+                                read = Some(chapter.clone());
                             }
                             if ui
                                 .add_enabled(free, egui::Button::new("Save").small())
@@ -1219,6 +1321,9 @@ impl Online {
         }
         if let Some((chapters, open)) = save {
             self.save(ctx, chapters, open);
+        }
+        if let Some(chapter) = read {
+            self.read(ctx, chapter);
         }
         if let (Some(ask), Some(source), Some(manga)) =
             (follow_ask, self.current_source(), self.picked.clone())
