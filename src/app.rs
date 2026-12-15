@@ -4080,7 +4080,7 @@ impl CbzApp {
             });
         }
         if let Some(i) = forget {
-            self.history.entries.remove(i);
+            self.history.forget(i);
             self.save_state();
         }
         let Some((path, page)) = open else {
@@ -6243,7 +6243,12 @@ impl CbzApp {
         }
     }
 
+    /// Saves in the background, so that writing the file does not hold up the window.
     fn save_state(&mut self) {
+        self.state_to_save().save_later();
+    }
+
+    fn state_to_save(&mut self) -> AppState {
         if let Some(file) = &self.current_file {
             self.history
                 .visit(file, self.current_page, self.total_pages);
@@ -6260,13 +6265,12 @@ impl CbzApp {
             (None, 0)
         };
 
-        let state = AppState {
+        AppState {
             settings: self.settings.clone(),
             last_file,
             last_page,
             history: self.history.clone(),
-        };
-        state.save();
+        }
     }
 }
 
@@ -6791,7 +6795,8 @@ impl eframe::App for CbzApp {
         self.pins.set_outside(false);
         self.pins.close();
         self.reading.end_visit();
-        self.save_state();
+        // At once: the program ends right after this.
+        self.state_to_save().save();
     }
 }
 

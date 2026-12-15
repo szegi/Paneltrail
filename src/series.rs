@@ -293,8 +293,7 @@ impl Names {
     }
 
     pub fn load() -> Self {
-        let text = std::fs::read_to_string(Self::path()).unwrap_or_default();
-        let stored: BTreeMap<String, String> = serde_json::from_str(&text).unwrap_or_default();
+        let stored: BTreeMap<String, String> = crate::state::read_json(&Self::path());
         let mut names = Self::default();
         names.add(stored);
         names
@@ -306,7 +305,7 @@ impl Names {
         if let Ok(text) = serde_json::to_string_pretty(&names) {
             let path = Self::path();
             let _ = path.parent().map(std::fs::create_dir_all);
-            let _ = std::fs::write(path, text);
+            crate::state::write_file(&path, &text);
         }
     }
 

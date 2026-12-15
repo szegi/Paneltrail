@@ -558,6 +558,13 @@ pub fn download(pack: ModelPack, mut progress: impl FnMut(u64, u64)) -> Result<P
     }
     let response = crate::http::agent()
         .get(&pack.url())
+        .config()
+        // The agent's limit is for the whole exchange, far too short for a model of a gigabyte
+        // on a slow line. Here only a stalled connection ends the download.
+        .timeout_global(None)
+        .timeout_connect(Some(std::time::Duration::from_secs(30)))
+        .timeout_per_read(Some(std::time::Duration::from_secs(60)))
+        .build()
         .call()
         .map_err(|e| format!("Download failed: {e}"))?;
     if !response.status().is_success() {

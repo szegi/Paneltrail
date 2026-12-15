@@ -32,6 +32,9 @@ impl Entry {
 #[serde(transparent)]
 pub struct History {
     pub entries: Vec<Entry>,
+    /// Comics taken off the list in this window, so that merging does not bring them back.
+    #[serde(skip)]
+    forgotten: Vec<String>,
 }
 
 impl History {
@@ -50,6 +53,29 @@ impl History {
                 reached,
             },
         );
+        self.entries.truncate(MOST_COMICS);
+    }
+
+    /// Takes a comic off the list.
+    pub fn forget(&mut self, index: usize) {
+        if index < self.entries.len() {
+            let entry = self.entries.remove(index);
+            self.forgotten.push(entry.id);
+        }
+    }
+
+    /// Adds what another window of Paneltrail saved meanwhile: comics this one does not know
+    /// go below its own, and the furthest page reached is kept.
+    pub fn merge(&mut self, other: History) {
+        for entry in other.entries {
+            if self.forgotten.contains(&entry.id) {
+                continue;
+            }
+            match self.entries.iter_mut().find(|e| e.id == entry.id) {
+                Some(own) => own.reached = own.reached.max(entry.reached),
+                None => self.entries.push(entry),
+            }
+        }
         self.entries.truncate(MOST_COMICS);
     }
 
@@ -111,5 +137,22 @@ mod tests {
         history.visit(Path::new("a/two.cbz"), 7, 30);
         // Moved to another folder.
         assert_eq!(history.page_of(Path::new("b/two.cbz")), 7);
+    }
+
+    #[test]
+    fn another_window_adds_its_comics_without_bringing_back_forgotten_ones() {
+        let mut other = History::default();
+        other.visit(Path::new("a/one.cbz"), 9, 20);
+        other.visit(Path::new("a/two.cbz"), 3, 30);
+        other.visit(Path::new("a/three.cbz"), 1, 10);
+        let mut own = History::default();
+        own.visit(Path::new("a/one.cbz"), 2, 20);
+        own.visit(Path::new("a/three.cbz"), 1, 10);
+        own.forget(0);
+        own.merge(other);
+        let names: Vec<String> = own.entries.iter().map(Entry::name).collect();
+        assert_eq!(names, ["one.cbz", "two.cbz"]);
+        assert_eq!(own.page_of(Path::new("a/one.cbz")), 2);
+        assert_eq!(own.reached_of(Path::new("a/one.cbz")), 9);
     }
 }

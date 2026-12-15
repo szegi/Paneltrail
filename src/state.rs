@@ -6,7 +6,12 @@ use crate::translate::TranslationSettings;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Mutex, OnceLock, PoisonError};
+
+/// Numbers the saved states, so that an older one is not written over a newer one.
+static SAVES: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PanMode {
@@ -191,23 +196,19 @@ impl AppState {
 
     /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
     pub fn load() -> Self {
-        let path = Self::path();
-        let Ok(raw) = fs::read_to_string(&path) else {
-            return Self::default();
-        };
-        let mut state: Self = serde_json::from_str(&raw).unwrap_or_default();
+        let mut state: Self = read_json(&Self::path());
         if state.settings.resume_mode == ResumeMode::Off {
             if state.last_file.is_some() || state.last_page != 0 {
                 state.last_file = None;
                 state.last_page = 0;
-                state.save();
+                state.clone().save();
             }
         } else if let Some(ref file) = state.last_file
             && !file.is_file()
         {
             state.last_file = None;
             state.last_page = 0;
-            state.save();
+            state.clone().save();
         }
         // Saved before every comic had its own place.
         if state.history.entries.is_empty()
@@ -218,15 +219,57 @@ impl AppState {
         state
     }
 
-    /// Writes `paneltrail_state.json`, creating the `config/` directory if needed.
-    pub fn save(&self) {
+    /// Writes `paneltrail_state.json`, creating the `config/` directory if needed. Comics that
+    /// another window added to the file meanwhile are kept.
+    pub fn save(self) {
+        self.write(SAVES.fetch_add(1, Ordering::Relaxed));
+    }
+
+    /// Like [`save`](Self::save), on a thread of its own. Of states saved in quick succession
+    /// only the last one is written.
+    pub fn save_later(self) {
+        static SAVER: OnceLock<Mutex<Sender<(u64, AppState)>>> = OnceLock::new();
+        let number = SAVES.fetch_add(1, Ordering::Relaxed);
+        let saver = SAVER.get_or_init(|| {
+            let (sender, receiver) = std::sync::mpsc::channel::<(u64, AppState)>();
+            std::thread::spawn(move || {
+                while let Ok(mut latest) = receiver.recv() {
+                    while let Ok(newer) = receiver.try_recv() {
+                        latest = newer;
+                    }
+                    let (number, state) = latest;
+                    state.write(number);
+                }
+            });
+            Mutex::new(sender)
+        });
+        let sent = saver
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send((number, self));
+        if let Err(unsent) = sent {
+            let (number, state) = unsent.0;
+            state.write(number);
+        }
+    }
+
+    /// Writes the state unless a newer one was written already.
+    fn write(mut self, number: u64) {
+        static WRITTEN: Mutex<Option<u64>> = Mutex::new(None);
+        let mut written = WRITTEN.lock().unwrap_or_else(PoisonError::into_inner);
+        if written.is_some_and(|last| last > number) {
+            return;
+        }
         let path = Self::path();
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        if let Ok(json) = serde_json::to_string_pretty(self) {
+        let on_disk: Self = read_json(&path);
+        self.history.merge(on_disk.history);
+        if let Ok(json) = serde_json::to_string_pretty(&self) {
             write_file(&path, &json);
         }
+        *written = Some(number);
     }
 }
 
@@ -256,11 +299,31 @@ fn carry_over(folder: &Path) {
     }
 }
 
+/// Reads a JSON file, or gives the default when there is none. A file that cannot be read is
+/// moved aside to `*.damaged.json` first, so that the next save does not write over what it
+/// still holds.
+pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
+    let Ok(text) = fs::read_to_string(path) else {
+        return T::default();
+    };
+    match serde_json::from_str(&text) {
+        Ok(value) => value,
+        Err(e) => {
+            eprintln!("Cannot read {}: {e}", path.display());
+            let _ = fs::rename(path, path.with_extension("damaged.json"));
+            T::default()
+        }
+    }
+}
+
 /// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
 pub fn write_file(path: &Path, text: &str) {
-    let draft = path.with_extension("tmp");
-    if fs::write(&draft, text).is_ok() {
-        let _ = fs::rename(&draft, path);
+    // Of its own, so that two windows or threads writing at once do not mix their drafts.
+    static DRAFTS: AtomicU64 = AtomicU64::new(0);
+    let number = DRAFTS.fetch_add(1, Ordering::Relaxed);
+    let draft = path.with_extension(format!("{}-{number}.tmp", std::process::id()));
+    if fs::write(&draft, text).is_err() || fs::rename(&draft, path).is_err() {
+        let _ = fs::remove_file(&draft);
     }
 }
 
