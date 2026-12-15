@@ -88,9 +88,8 @@ impl ZipPages {
         let mut entry = archive
             .by_index(entry.index)
             .map_err(|e| format!("Failed to read page {}: {e}", page + 1))?;
-        let mut bytes = Vec::with_capacity(entry.size().min(MAX_PREALLOC_BYTES) as usize);
-        entry
-            .read_to_end(&mut bytes)
+        let size = entry.size();
+        let bytes = read_page(&mut entry, size)
             .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?;
         Ok(PageFile::Read(bytes))
     }
@@ -234,9 +233,7 @@ impl ComicArchive {
 
         let comic_info = comic_info_idx.and_then(|idx| {
             let mut entry = archive.by_index(idx).ok()?;
-            let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes).ok()?;
-            parse_comic_info(&bytes)
+            parse_comic_info(&read_page(&mut entry, 0).ok()?)
         });
 
         Ok(Self {
@@ -290,14 +287,9 @@ impl ComicArchive {
                     }
 
                     if comic_info.is_none() && is_comic_info(name) {
-                        let mut buf = Vec::new();
-                        data.read_to_end(&mut buf)?;
-                        comic_info = parse_comic_info(&buf);
+                        comic_info = parse_comic_info(&read_page(data, 0)?);
                     } else if is_supported_image(name) {
-                        let cap = entry.size().min(MAX_PREALLOC_BYTES) as usize;
-                        let mut buf = Vec::with_capacity(cap);
-                        data.read_to_end(&mut buf)?;
-                        raw_pages.push((name.to_string(), buf));
+                        raw_pages.push((name.to_string(), read_page(data, entry.size())?));
                     }
                     Ok(true)
                 })
@@ -409,6 +401,14 @@ impl ComicArchive {
         }
     }
 
+    /// Memory taken by the files of pages that were unpacked when the archive was opened.
+    pub fn held_bytes(&self) -> u64 {
+        match &self.backend {
+            ArchiveBackend::SevenZCached { pages } => pages.iter().map(|p| p.len() as u64).sum(),
+            _ => 0,
+        }
+    }
+
     pub fn comic_info(&self) -> Option<&ComicInfo> {
         self.comic_info.as_ref()
     }
@@ -451,8 +451,7 @@ impl ComicArchive {
                         let Some(&page) = index.get(entry.name()) else {
                             return Ok(true);
                         };
-                        let mut bytes = Vec::new();
-                        data.read_to_end(&mut bytes)?;
+                        let bytes = read_page(data, entry.size())?;
                         Ok(visit(page, PageFile::Read(bytes)))
                     })
                     .map_err(|e| format!("Failed to decompress 7Z/CB7 archive: {e}"))?;
@@ -468,6 +467,9 @@ impl ComicArchive {
                 {
                     let name = header.entry().filename.to_string_lossy().into_owned();
                     archive = if let Some(&page) = index.get(&name) {
+                        if header.entry().unpacked_size > MAX_PAGE_BYTES {
+                            return Err(too_large(&name));
+                        }
                         let (bytes, next) = header
                             .read()
                             .map_err(|e| format!("Failed to decompress '{name}': {e}"))?;
@@ -496,13 +498,15 @@ impl ComicArchive {
         let mut reader = SevenZReader::new(BufReader::new(file), Password::empty())
             .map_err(|e| format!("Failed to read 7Z/CB7 archive: {e}"))?;
         let files = reader.archive().files.iter();
-        let name = files
+        let cover = files
             .filter(|entry| !entry.is_directory() && entry.has_stream())
-            .map(|entry| entry.name())
-            .filter(|name| !is_ignored_path(name) && is_supported_image(name))
-            .min_by(|a, b| natord::compare(a, b))
-            .ok_or("No supported images found in this archive.")?
-            .to_owned();
+            .filter(|entry| !is_ignored_path(entry.name()) && is_supported_image(entry.name()))
+            .min_by(|a, b| natord::compare(a.name(), b.name()))
+            .ok_or("No supported images found in this archive.")?;
+        let name = cover.name().to_owned();
+        if cover.size() > MAX_PAGE_BYTES {
+            return Err(too_large(&name));
+        }
         reader
             .read_file(&name)
             .map(PageFile::Read)
@@ -512,50 +516,97 @@ impl ComicArchive {
     /// The image file of a page. Several threads can ask at once.
     pub fn page_file(&self, index: usize) -> Result<PageFile, String> {
         let recent = || self.recent.lock().unwrap_or_else(PoisonError::into_inner);
-        let slow = matches!(
-            self.backend,
-            ArchiveBackend::SevenZStream { .. } | ArchiveBackend::Rar { .. }
-        );
-        if slow && let Some((_, bytes)) = recent().iter().find(|(page, _)| *page == index) {
+        match &self.backend {
+            ArchiveBackend::Zip(zip) => return zip.file(index),
+            ArchiveBackend::SevenZCached { pages } => {
+                return pages
+                    .get(index)
+                    .map(|bytes| PageFile::Kept(bytes.clone()))
+                    .ok_or_else(|| format!("Page index {index} out of bounds"));
+            }
+            ArchiveBackend::SevenZStream { .. } | ArchiveBackend::Rar { .. } => {}
+        }
+        if let Some((_, bytes)) = recent().iter().find(|(page, _)| *page == index) {
             return Ok(PageFile::Kept(bytes.clone()));
         }
-        match self.unpack(index)? {
-            PageFile::Read(bytes) if slow => {
-                let bytes = Arc::new(bytes);
-                let mut recent = recent();
-                recent.push_front((index, bytes.clone()));
-                recent.truncate(RECENT_KEPT);
-                Ok(PageFile::Kept(bytes))
+        // Getting at a page of these means unpacking all before it, so the pages that are
+        // probably read next are kept from the same pass.
+        let pages = self.unpack_from(index)?;
+        let mut found = None;
+        let mut recent = recent();
+        for (page, bytes) in pages.into_iter().rev() {
+            let bytes = Arc::new(bytes);
+            if page == index {
+                found = Some(bytes.clone());
             }
-            file => Ok(file),
+            recent.retain(|(kept, _)| *kept != page);
+            recent.push_front((page, bytes));
         }
+        recent.truncate(RECENT_KEPT);
+        found
+            .map(PageFile::Kept)
+            .ok_or_else(|| format!("Page {} was not found in the archive", index + 1))
     }
 
-    fn unpack(&self, index: usize) -> Result<PageFile, String> {
-        let name_of = |names: &'_ [String]| {
-            names
-                .get(index)
-                .cloned()
-                .ok_or_else(|| format!("Page index {index} out of bounds"))
+    /// The files of the page `first` and of the few after it, from one pass over the archive.
+    fn unpack_from(&self, first: usize) -> Result<Vec<(usize, Vec<u8>)>, String> {
+        let wanted = |names: &[String]| -> Result<HashMap<String, usize>, String> {
+            if first >= names.len() {
+                return Err(format!("Page index {first} out of bounds"));
+            }
+            let last = (first + READ_AHEAD).min(names.len());
+            Ok((first..last).map(|page| (names[page].clone(), page)).collect())
         };
+        let mut pages = Vec::new();
         match &self.backend {
-            ArchiveBackend::Zip(zip) => zip.file(index),
-            ArchiveBackend::SevenZCached { pages } => pages
-                .get(index)
-                .map(|bytes| PageFile::Kept(bytes.clone()))
-                .ok_or_else(|| format!("Page index {index} out of bounds")),
             ArchiveBackend::SevenZStream { reader, names } => {
-                let name = name_of(names)?;
+                let wanted = wanted(names)?;
                 let mut reader = reader.lock().unwrap_or_else(PoisonError::into_inner);
                 reader
-                    .read_file(&name)
-                    .map(PageFile::Read)
-                    .map_err(|e| format!("Failed to decompress '{name}': {e}"))
+                    .for_each_entries(|entry, data| {
+                        let Some(&page) = wanted.get(entry.name()) else {
+                            return Ok(true);
+                        };
+                        let bytes = read_page(data, entry.size())?;
+                        pages.push((page, bytes));
+                        Ok(pages.len() < wanted.len())
+                    })
+                    .map_err(|e| format!("Failed to decompress 7Z/CB7 archive: {e}"))?;
             }
             ArchiveBackend::Rar { path, names } => {
-                read_rar_entry(path, &name_of(names)?).map(PageFile::Read)
+                let wanted = wanted(names)?;
+                let mut archive = unrar::Archive::new(path)
+                    .open_for_processing()
+                    .map_err(|e| format!("Failed to reopen RAR archive: {e}"))?;
+                while pages.len() < wanted.len()
+                    && let Some(header) = archive
+                        .read_header()
+                        .map_err(|e| format!("Failed to read RAR header: {e}"))?
+                {
+                    let entry = header.entry();
+                    let name = entry.filename.to_string_lossy().into_owned();
+                    archive = match wanted.get(&name) {
+                        Some(&page) => {
+                            if entry.unpacked_size > MAX_PAGE_BYTES {
+                                return Err(too_large(&name));
+                            }
+                            let (bytes, next) = header
+                                .read()
+                                .map_err(|e| format!("Failed to decompress '{name}': {e}"))?;
+                            pages.push((page, bytes));
+                            next
+                        }
+                        None => header
+                            .skip()
+                            .map_err(|e| format!("Failed to skip RAR entry: {e}"))?,
+                    };
+                }
+            }
+            ArchiveBackend::Zip(_) | ArchiveBackend::SevenZCached { .. } => {
+                return self.page_file(first).map(|file| vec![(first, file.to_vec())]);
             }
         }
+        Ok(pages)
     }
 
     /// Straightened and without its borders, if that is wanted.
@@ -570,28 +621,25 @@ impl ComicArchive {
     }
 }
 
-fn read_rar_entry(path: &Path, target: &str) -> Result<Vec<u8>, String> {
-    let mut archive = unrar::Archive::new(path)
-        .open_for_processing()
-        .map_err(|e| format!("Failed to reopen RAR archive: {e}"))?;
+/// How many pages are unpacked together from archives that are read from the start each time.
+const READ_AHEAD: usize = 6;
 
-    while let Some(header) = archive
-        .read_header()
-        .map_err(|e| format!("Failed to read RAR header: {e}"))?
-    {
-        let name = header.entry().filename.to_string_lossy();
-        if name == target {
-            let (bytes, _) = header
-                .read()
-                .map_err(|e| format!("Failed to decompress '{target}': {e}"))?;
-            return Ok(bytes);
-        }
-        archive = header
-            .skip()
-            .map_err(|e| format!("Failed to skip RAR entry: {e}"))?;
+/// No page of a comic is near this; a larger one is a broken or hostile file that would use up
+/// the memory when unpacked.
+const MAX_PAGE_BYTES: u64 = 256 * 1024 * 1024;
+
+fn too_large(name: &str) -> String {
+    format!("'{name}' is too large to be a page")
+}
+
+/// Unpacks a page, stopping at [`MAX_PAGE_BYTES`] whatever size the archive gives for it.
+fn read_page(data: &mut dyn Read, size: u64) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(size.min(MAX_PREALLOC_BYTES) as usize);
+    data.take(MAX_PAGE_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_PAGE_BYTES {
+        return Err(std::io::Error::other("a page is too large"));
     }
-
-    Err(format!("Entry '{target}' not found in RAR archive"))
+    Ok(bytes)
 }
 
 /// What is wrong with a file of zero bytes, as downloads that did not finish leave behind.

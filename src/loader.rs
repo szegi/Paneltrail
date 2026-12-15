@@ -14,6 +14,8 @@ use std::time::SystemTime;
 const MOST_THREADS: usize = 3;
 /// Comics kept open besides those that pages are wanted from.
 const COMICS_KEPT: usize = 1;
+/// Memory a comic kept open besides them may hold.
+const SPARE_HELD: u64 = 64 * 1024 * 1024;
 
 /// A page of any comic, also of one that is not open.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -121,8 +123,10 @@ impl State {
         let wanted = &self.wanted;
         let unused = |path: &Arc<Path>| !wanted.iter().any(|wish| wish.id.comic == *path);
         let mut spare = self.comics.iter().filter(|c| unused(&c.0)).count();
-        self.comics.retain(|(path, _)| {
-            let close = spare > COMICS_KEPT && unused(path);
+        self.comics.retain(|(path, archive)| {
+            // A whole small 7z file is held unpacked; that is too much to keep just in case.
+            let heavy = archive.held_bytes() > SPARE_HELD;
+            let close = (spare > COMICS_KEPT || heavy) && unused(path);
             spare -= usize::from(close);
             !close
         });
