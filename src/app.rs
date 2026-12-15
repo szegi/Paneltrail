@@ -182,6 +182,9 @@ pub struct CbzApp {
     scroll_from_comic: bool,
     /// The shape of this comic's pages has been looked at for being a long strip.
     scroll_checked: bool,
+    /// Pages scrolled up into before they were loaded, with the height taken for them, so the
+    /// view can be set right when they come.
+    scroll_guesses: HashMap<usize, f32>,
     rtl_mode: bool,
     /// Right to left was turned on because the comic says it is read so, and goes off again for
     /// one that does not.
@@ -389,6 +392,7 @@ impl CbzApp {
             scroll_view_height: 600.0,
             scroll_from_comic: false,
             scroll_checked: false,
+            scroll_guesses: HashMap::new(),
             rtl_mode: false,
             rtl_from_comic: false,
             show_hud: true,
@@ -873,7 +877,8 @@ impl CbzApp {
             .iter()
             .fold((f32::MAX, 0.0f32), |(l, h), r| (l.min(*r), h.max(*r)));
         let uneven = ratios.len() > 1 && high > low * 1.05 && high > 1.5;
-        let tall = low > 2.0;
+        // Manga pages are about 1.4 times as tall as wide; webtoon slices are taller.
+        let tall = low > 1.7;
         if uneven || tall {
             self.spread_mode = SpreadMode::Scroll;
             self.scroll_from_comic = true;
@@ -886,7 +891,12 @@ impl CbzApp {
         self.scroll_offset += by;
         while self.scroll_offset < 0.0 && self.current_page > 0 {
             self.current_page -= 1;
-            self.scroll_offset += self.scroll_height(self.current_page, width);
+            let height = self.scroll_height(self.current_page, width);
+            if !self.textures.contains_key(&self.current_page) {
+                self.scroll_guesses
+                    .insert(self.current_page, height / width.max(1.0));
+            }
+            self.scroll_offset += height;
         }
         if self.scroll_offset < 0.0 {
             self.scroll_offset = 0.0;
@@ -2512,6 +2522,7 @@ impl CbzApp {
             self.scroll_from_comic = false;
         }
         self.scroll_shown.clear();
+        self.scroll_guesses.clear();
         self.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.bookmarks.retain(|(page, _)| *page < comic.total_pages);
         self.new_title = self
@@ -3090,6 +3101,18 @@ impl CbzApp {
                         self.scroll_by(by, width);
                     }
                     self.pan.x = 0.0;
+                    // A page above the window that came in taller or shorter than taken for
+                    // it: the window stays on the same picture.
+                    if let Some(ratio) = self.scroll_guesses.get(&self.current_page).copied()
+                        && self.textures.contains_key(&self.current_page)
+                    {
+                        self.scroll_guesses.remove(&self.current_page);
+                        let real = self.scroll_height(self.current_page, width);
+                        self.scroll_offset =
+                            (self.scroll_offset + real - ratio * width).clamp(0.0, real);
+                    }
+                    self.scroll_guesses
+                        .retain(|page, _| *page <= self.current_page);
                     let left = rect.center().x - width * 0.5;
                     let mut top = rect.top() - self.scroll_offset;
                     let mut page = self.current_page;
