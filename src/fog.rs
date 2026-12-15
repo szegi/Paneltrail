@@ -455,8 +455,14 @@ impl PaperMap {
         let [across, down] = self.size;
         let panels = &panels[..panels.len().min(MOST_PANELS)];
         let mut size = vec![0usize; self.islands + 1];
-        for &cell in &self.cells {
+        // Whether an island touches the edge of the page.
+        let mut edge = vec![false; self.islands + 1];
+        for (i, &cell) in self.cells.iter().enumerate() {
             size[cell as usize] += 1;
+            let (x, y) = (i % across, i / across);
+            if x == 0 || y == 0 || x + 1 == across || y + 1 == down {
+                edge[cell as usize] = true;
+            }
         }
         // How much of each island lies in each panel's box, and how big the boxes are.
         let mut inside = vec![vec![0usize; panels.len()]; self.islands + 1];
@@ -491,6 +497,11 @@ impl PaperMap {
                 .all(|k| (inside[island][k] as f32) < 0.5 * boxes[k] as f32);
             if within && alone {
                 owner[island] = best as u8 + 1;
+            } else if inside[island].iter().all(|&n| n == 0)
+                && (edge[island] || (size[island] as f32) < SPECK * self.cells.len() as f32)
+            {
+                // Dust, and the shadow along the edge of a scan: in no panel at all.
+                owner[island] = PAPER;
             }
         }
         let mut cells: Vec<u8> = self
@@ -498,6 +509,25 @@ impl PaperMap {
             .iter()
             .map(|&cell| owner[cell as usize])
             .collect();
+        // Small islands, such as the letters of a caption without a frame, are covered as one
+        // block with the paper around them, not letter by letter.
+        let small = SMALL * self.cells.len() as f32;
+        for i in 0..self.cells.len() {
+            let island = self.cells[i] as usize;
+            let panel = owner[island];
+            if island == 0 || panel == PAPER || panel == UNKNOWN || size[island] as f32 >= small {
+                continue;
+            }
+            let (x, y) = (i % across, i / across);
+            for near_y in y.saturating_sub(GROW)..(y + GROW + 1).min(down) {
+                for near_x in x.saturating_sub(GROW)..(x + GROW + 1).min(across) {
+                    let near = near_y * across + near_x;
+                    if self.cells[near] == 0 {
+                        cells[near] = panel;
+                    }
+                }
+            }
+        }
         for balloon in bleed.unwrap_or_default() {
             let Some(panel) = balloon_panel(panels, balloon) else {
                 continue;
@@ -544,6 +574,12 @@ const PAPER: u8 = 0;
 const UNKNOWN: u8 = 255;
 /// Share of an island that has to lie in a panel's box to be that panel.
 const ISLAND_INSIDE: f32 = 0.85;
+/// Islands in no panel and smaller than this share of the page are dust.
+const SPECK: f32 = 0.002;
+/// Islands smaller than this share of the page are letters or the like ...
+const SMALL: f32 = 0.0015;
+/// ... and take this many cells of the paper around them along.
+const GROW: usize = 3;
 /// The same with the bleed guard, for figures that stick far out of the frame.
 const BLEED_INSIDE: f32 = 0.4;
 
@@ -1204,5 +1240,33 @@ mod tests {
         assert_eq!(guarded.at(head.0, head.1), Region::Panel(0));
         assert_eq!(guarded.at(0.9, 0.1), Region::Panel(0));
         assert_eq!(guarded.at(0.05, 0.2), Region::Paper);
+    }
+
+    #[test]
+    fn scan_edges_stay_clear_and_captions_are_covered_as_a_block() {
+        // A panel, a dark strip along the right edge of the scan, a speck of dust in the
+        // margin, and a caption without a frame inside the panel's box, on paper.
+        let page = image::RgbaImage::from_fn(400, 600, |x, y| {
+            let panel = (20..380).contains(&x) && (200..580).contains(&y);
+            let strip = x >= 394;
+            let dust = (8..11).contains(&x) && (100..103).contains(&y);
+            let letter = (40..120).contains(&x) && (60..72).contains(&y) && x % 10 < 5;
+            if panel || strip || dust || letter {
+                image::Rgba([30, 30, 30, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        let map = PaperMap::find(&page).expect("margins");
+        let panels = [
+            NormRect::new(0.05, 0.08, 0.35, 0.13),
+            NormRect::new(0.05, 0.333, 0.95, 0.967),
+        ];
+        let regions = map.regions(&panels, None);
+        assert_eq!(regions.at(0.995, 0.5), Region::Paper);
+        assert_eq!(regions.at(0.024, 0.17), Region::Paper);
+        // Between two letters.
+        assert_eq!(regions.at(0.1375, 0.11), Region::Panel(0));
+        assert_eq!(regions.at(0.5, 0.6), Region::Panel(1));
     }
 }
