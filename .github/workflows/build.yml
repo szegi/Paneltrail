@@ -1,5 +1,5 @@
 # Tests every push and packs the program for Windows, Linux and macOS.
-# A tag such as v0.3.0 also puts the packages on a draft release.
+# A tag such as v0.3.0 also puts the packages on a draft release, the one for macOS last.
 name: Build
 
 on:
@@ -138,7 +138,8 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [windows, linux, macos]
+    # A Mac can take very long to become free, so its package follows by itself.
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -156,3 +157,19 @@ jobs:
           gh release view "$TAG" > /dev/null 2>&1 ||
             gh release create "$TAG" --draft --verify-tag --title "Paneltrail ${TAG#v}" --notes-file packaging/release-notes.md
           gh release upload "$TAG" ./Paneltrail-v*.zip ./Paneltrail-v*.tar.gz --clobber
+
+  release-macos:
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Paneltrail-macos-arm64
+      - name: Add the package to the release
+        run: gh release upload "$TAG" ./Paneltrail-v*.zip --clobber

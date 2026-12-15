@@ -1,0 +1,50 @@
+# Publishes the packages of a finished build, also when one system is still missing.
+# Start it by hand: Actions > Publish > Run workflow.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version to publish
+        required: true
+        default: v0.3.0
+      build:
+        description: Number at the end of the address of its build
+        required: true
+        default: '49510637886'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      BUILD: ${{ inputs.build }}
+    steps:
+      - name: Check that the build belongs to the version
+        run: |
+          built=$(gh api "repos/$GH_REPO/actions/runs/$BUILD" --jq .head_sha)
+          tagged=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          [ "$built" = "$tagged" ] || { echo "Build $BUILD is not of $TAG"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Get the packages
+        run: gh run download "$BUILD" --dir packages
+      - name: Publish
+        run: |
+          mapfile -t files < <(find packages -name 'Paneltrail-v*' \( -name '*.zip' -o -name '*.tar.gz' \))
+          printf '%s\n' "${files[@]}"
+          [[ "${files[*]}" == *windows* && "${files[*]}" == *linux* ]]
+          if [[ "${files[*]}" != *macos* ]]; then
+            sed -i 's/^- \*\*Macs with Apple silicon.*/- **Macs with Apple silicon**: this package follows later./' packaging/release-notes.md
+          fi
+          gh release create "$TAG" "${files[@]}" --verify-tag --title "Paneltrail ${TAG#v}" --notes-file packaging/release-notes.md
