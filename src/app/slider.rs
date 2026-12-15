@@ -1,7 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The page slider and the scrubber along the bottom.
 
-use super::{ACCENT, CbzApp, SpreadMode, stepped};
+use super::{ACCENT, CbzApp, SpreadMode};
 use crate::accordion;
 
 impl CbzApp {
@@ -260,4 +260,10 @@ impl CbzApp {
             still
         })
     }
+}
+
+/// The page so many steps from `page`, within the comic.
+fn stepped(page: usize, steps: isize, total: usize) -> usize {
+    page.saturating_add_signed(steps)
+        .min(total.saturating_sub(1))
 }

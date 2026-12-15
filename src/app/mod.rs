@@ -684,12 +684,6 @@ fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
         .text("Strength")
 }
 
-/// The page so many steps from `page`, within the comic.
-fn stepped(page: usize, steps: isize, total: usize) -> usize {
-    page.saturating_add_signed(steps)
-        .min(total.saturating_sub(1))
-}
-
 /// A point on screen in coordinates of the page drawn at `page_rect`.
 /// What a page was cut into regions for.
 #[derive(PartialEq)]
