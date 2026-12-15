@@ -97,7 +97,9 @@ A row at the top holds up to five comics you began and did not finish, with the 
 
 **Series**: comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
 
-Where files of one series are named in different ways, a language model can sort the names (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
+Names written in different ways are joined by simple rules, at once and without any model: "Black Hood" and "Black Hood Comics", "Topix v2" and "Topix v4", "CGR" and "Career Girl Romances". **Settings → Library** turns this off.
+
+For names the rules do not join, a language model can sort them (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
 ### Bird's-eye view
 

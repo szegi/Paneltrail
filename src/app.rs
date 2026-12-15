@@ -4708,12 +4708,21 @@ impl CbzApp {
             return;
         }
         ui.checkbox(
-            &mut library.model_names,
-            "Use series names that a language model found",
+            &mut library.join_names,
+            "Join series whose names are written differently",
         );
         weak(
             ui,
-            "For series whose files are named in different ways. The model gets only names from \
+            "Black Hood and Black Hood Comics, Topix v2 and v4, CGR and Career Girl Romances. \
+             Needs no model.",
+        );
+        ui.checkbox(
+            &mut library.model_names,
+            "Also use series names that a language model found",
+        );
+        weak(
+            ui,
+            "For names that the rules above do not join. The model gets only names from \
              the file names, and only when you press the button. One that runs on this computer, \
              as with Ollama, keeps them here. It can be wrong; \"Forget its names\" undoes it all.",
         );

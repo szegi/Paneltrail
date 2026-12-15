@@ -4,7 +4,7 @@
 use crate::archive::{ComicArchive, is_supported_archive};
 use crate::history::History;
 use crate::identity::{self, comic_id_of};
-use crate::series::{self, Asking, Names, Question};
+use crate::series::{self, Asking, Named, Names, Question};
 use crate::state::AppState;
 use crate::translate::{Reader, TranslationSettings};
 use egui::{Align2, Color32, FontId, Key, Rect, Stroke, StrokeKind, TextureHandle, Vec2};
@@ -74,6 +74,8 @@ pub struct LibrarySettings {
     pub by_folder: bool,
     /// Comics of one series lie on a stack.
     pub stacks: bool,
+    /// Names of a series that are written in different ways count as one.
+    pub join_names: bool,
     /// Stacks go by the series names a language model found.
     pub model_names: bool,
     /// The service and model that are asked for them.
@@ -89,6 +91,7 @@ impl Default for LibrarySettings {
             height: 220.0,
             by_folder: false,
             stacks: true,
+            join_names: true,
             model_names: false,
             namer: Reader::OpenAiCompatible,
             namer_model: Reader::OpenAiCompatible.default_model().into(),
@@ -532,6 +535,8 @@ pub struct Library {
     /// The series that is shown, and the one that was left.
     stack: Option<String>,
     left_stack: Option<String>,
+    /// The series of `comics` whose names are written in different ways.
+    joined: HashMap<String, Named>,
     /// Series names from a language model; read from disk when they are needed.
     names: Option<Names>,
     asking: Option<Asking>,
@@ -618,6 +623,7 @@ impl Library {
                     let covers = self.covers.get_or_insert_with(|| Covers::spawn(ctx));
                     covers.change(|queue| queue.rest = rest);
                     self.comics = comics;
+                    self.join_names();
                 }
                 Err(message) => {
                     self.comics.clear();
@@ -765,10 +771,25 @@ impl Library {
         settings: &LibrarySettings,
     ) -> (&'a str, Option<&'a str>) {
         let names = self.names.as_ref().filter(|_| settings.model_names);
-        match names.and_then(|names| names.get(&comic.stem)) {
+        let named = names.and_then(|names| names.get(&comic.stem));
+        let joined = self.joined.get(&comic.stem);
+        let joined = joined.filter(|_| settings.join_names);
+        // Where the model changed nothing there may still be another way to write the name.
+        let same = named.is_some_and(|named| series::key_of(&named.name) == comic.stem);
+        let found = if same {
+            joined.or(named)
+        } else {
+            named.or(joined)
+        };
+        match found {
             Some(named) => (&named.key, Some(&named.name)),
             None => (&comic.stem, comic.series.as_deref()),
         }
+    }
+
+    fn join_names(&mut self) {
+        let names = self.comics.iter();
+        self.joined = series::join(names.map(|c| (c.series.as_deref(), c.title.as_str())));
     }
 
     /// Puts the comics of a series on a stack, or lists only those of the stack that is open.

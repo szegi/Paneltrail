@@ -98,7 +98,116 @@ pub fn key_of(name: &str) -> String {
     fold(name).replace(' ', "")
 }
 
-/// A name a model gave.
+/// Words that some file names of a series have and others do not.
+const FILLERS: &[&str] = &["comics", "comic", "magazine"];
+const ARTICLES: &[&str] = &["the", "a", "an"];
+const JOINERS: &[&str] = &["and", "i", "und", "et"];
+/// Publishers at the end of a name. Those that are part of heroes' names, like Marvel, are left
+/// out.
+const PUBLISHERS: &[&str] = &[
+    "stjohn", "charlton", "dell", "mlj", "avon", "fawcett", "egmont", "dc", "idw",
+];
+
+fn is_volume(word: &str) -> bool {
+    let number = word.strip_prefix("vol").or(word.strip_prefix('v'));
+    number.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The words of a name that tell its series from others.
+fn telling_words(name: &str) -> Vec<String> {
+    let name = fold(name);
+    let words: Vec<&str> = name.split(' ').filter(|w| !w.is_empty()).collect();
+    let last = words.len().saturating_sub(1);
+    let mut kept: Vec<&str> = Vec::new();
+    for (i, word) in words.iter().enumerate() {
+        let dropped = FILLERS.contains(word)
+            || is_volume(word)
+            || (i == 0 && last > 0 && ARTICLES.contains(word))
+            || (i > 0 && i < last && JOINERS.contains(word));
+        if !dropped {
+            kept.push(word);
+        }
+    }
+    while kept.len() > 1 && PUBLISHERS.contains(&kept[kept.len() - 1]) {
+        kept.pop();
+    }
+    if kept.is_empty() {
+        kept = words;
+    }
+    kept.into_iter().map(str::to_owned).collect()
+}
+
+/// The same for names of a series that are written in different ways.
+fn loose_key(name: &str) -> String {
+    telling_words(name).concat()
+}
+
+/// Finds the names that mean the same series although they are written in different ways, for
+/// the series and the titles of all comics. The result goes by `key_of` the name.
+pub fn join<'a>(
+    comics: impl Iterator<Item = (Option<&'a str>, &'a str)> + Clone,
+) -> HashMap<String, Named> {
+    struct Group {
+        /// Each way to write it, and how often that is used.
+        names: Vec<(String, usize)>,
+        initials: String,
+    }
+    let mut groups: BTreeMap<String, Group> = BTreeMap::new();
+    for name in comics.clone().filter_map(|(series, _)| series) {
+        let mut shown: Vec<&str> = name.split(' ').filter(|w| !is_volume(&fold(w))).collect();
+        while shown.len() > 1 && PUBLISHERS.contains(&fold(shown[shown.len() - 1]).as_str()) {
+            shown.pop();
+        }
+        let shown = if shown.is_empty() {
+            name.to_owned()
+        } else {
+            shown.join(" ")
+        };
+        let words = telling_words(name);
+        let group = groups.entry(words.concat()).or_insert_with(|| Group {
+            names: Vec::new(),
+            initials: words.iter().filter_map(|w| w.chars().next()).collect(),
+        });
+        match group.names.iter_mut().find(|(known, _)| *known == shown) {
+            Some((_, count)) => *count += 1,
+            None => group.names.push((shown, 1)),
+        }
+    }
+    // CGR is Career Girl Romances if no other series here has these initials.
+    let is_short = |key: &str, group: &Group| {
+        let capitals = |(name, _): &(String, usize)| name.chars().all(char::is_uppercase);
+        (3..=6).contains(&key.len()) && group.names.iter().all(capitals)
+    };
+    let mut full: HashMap<String, String> = HashMap::new();
+    for (key, group) in &groups {
+        if is_short(key, group) {
+            let mut same = groups.iter().filter(|(_, g)| g.initials == *key);
+            if let (Some((long, _)), None) = (same.next(), same.next()) {
+                full.insert(key.clone(), long.clone());
+            }
+        }
+    }
+    let mut joined = HashMap::new();
+    for (series, title) in comics {
+        let key = loose_key(series.unwrap_or(title));
+        let key = full.get(&key).cloned().unwrap_or(key);
+        // Titles without a number are only added to a series there is.
+        let Some(group) = groups.get(&key) else {
+            continue;
+        };
+        let best = group
+            .names
+            .iter()
+            .max_by_key(|(name, count)| (*count, std::cmp::Reverse(name.len())));
+        if let Some((name, _)) = best {
+            let name = name.clone();
+            joined.insert(key_of(series.unwrap_or(title)), Named { key, name });
+        }
+    }
+    joined
+}
+
+/// A name that stands for a series.
 #[derive(Clone, Debug)]
 pub struct Named {
     pub key: String,
@@ -134,7 +243,7 @@ impl Names {
 
     pub fn add(&mut self, names: impl IntoIterator<Item = (String, String)>) {
         for (stem, name) in names {
-            let key = key_of(&name);
+            let key = loose_key(&name);
             self.0.insert(stem, Named { key, name });
         }
     }
@@ -321,6 +430,70 @@ mod tests {
         for title in ["Watchmen", "01 - Batman", "12", "v02", "300"] {
             assert_eq!(name_of(title), None, "{title}");
         }
+    }
+
+    #[test]
+    fn names_written_in_different_ways_are_joined() {
+        let same = |a: &str, b: &str| {
+            let names = [(Some(a), a), (Some(b), b)];
+            let joined = join(names.into_iter());
+            joined[&key_of(a)].key == joined[&key_of(b)].key
+        };
+        for (a, b) in [
+            ("Black Hood", "Black Hood Comics"),
+            (
+                "Abbott and Costello Comics",
+                "Abbott and Costello Comics StJohn",
+            ),
+            ("Timeless Topix v2", "Timeless Topix v4"),
+            ("CGR", "Career Girl Romances"),
+            ("TMNT", "Teenage Mutant Ninja Turtles"),
+            ("The Amazing Spider-Man", "Amazing Spiderman"),
+            ("ASM", "The Amazing Spider Man"),
+            ("CrazyManCrazy", "Crazy Man, Crazy"),
+            ("Tytus Romek i Atomek", "Tytus, Romek i A'Tomek"),
+            ("Kajko i Kokosz", "KAJKO KOKOSZ"),
+            ("X-Men", "Xmen"),
+        ] {
+            assert!(same(a, b), "{a} = {b}");
+        }
+        for (a, b) in [
+            ("Daring Love", "Darling Love"),
+            ("Avengers", "New Avengers"),
+            ("Amazing Spider-Man", "Ultimate Spider-Man"),
+            ("X-Men", "Uncanny X-Men"),
+            ("Batman", "Batman and Robin"),
+            ("Thor", "Thorgal"),
+            ("Secret Romances", "Secret Wars"),
+            ("Captain Marvel", "Captain Comics"),
+        ] {
+            assert!(!same(a, b), "{a} is not {b}");
+        }
+    }
+
+    #[test]
+    fn initials_of_two_series_belong_to_neither() {
+        let names = [
+            "SWA",
+            "Star Wars Adventures",
+            "Secret War Agents",
+            "Topix v2",
+        ];
+        let joined = join(names.iter().map(|n| (Some(*n), *n)));
+        assert_eq!(joined["swa"].key, "swa");
+        assert_eq!(joined["topixv2"].name, "Topix");
+        let names = ["Abbott Comics StJohn", "Abbott Comics StJohn", "Abbott"];
+        let joined = join(names.iter().map(|n| (Some(*n), *n)));
+        assert_eq!(joined["abbott"].name, "Abbott Comics");
+        // A title without a number joins a series, but is none by itself.
+        let names = [
+            (Some("Topix"), "Topix 01"),
+            (None, "The Topix"),
+            (None, "Maus"),
+        ];
+        let joined = join(names.into_iter());
+        assert_eq!(joined["thetopix"].key, "topix");
+        assert!(!joined.contains_key("maus"));
     }
 
     fn question(title: &str) -> Question {
