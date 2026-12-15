@@ -57,7 +57,7 @@ impl Reader {
             Self::OpenAiCompatible => {
                 "OpenAI-compatible (Ollama, LM Studio, OpenRouter, OpenAI...)"
             }
-            Self::LocalManga => "Offline reader (Polish, English, Japanese and more)",
+            Self::LocalManga => "Offline reader (Polish, English, Japanese, Arabic and more)",
         }
     }
 
@@ -283,10 +283,11 @@ pub struct TranslationSettings {
 impl Default for TranslationSettings {
     fn default() -> Self {
         Self {
-            // Works without an account: the offline reader and a free web translator.
+            // Works without an account, and nothing leaves the computer: the offline reader
+            // and NLLB-200, which reads 200 languages.
             reader: Reader::LocalManga,
             reader_model: String::new(),
-            engine: Engine::GoogleWeb,
+            engine: Engine::Nllb,
             engine_model: String::new(),
             openai_base_url: OLLAMA_BASE_URL.into(),
             libretranslate_url: LIBRETRANSLATE_URL.into(),

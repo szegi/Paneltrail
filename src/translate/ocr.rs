@@ -31,18 +31,32 @@ pub enum Script {
     Korean,
     /// Chinese, which also knows Japanese: used to notice a Japanese page.
     Chinese,
+    /// Arabic, Persian and Urdu.
+    Arabic,
 }
 
 impl Script {
-    const ALL: [Self; 4] = [Self::Latin, Self::Cyrillic, Self::Korean, Self::Chinese];
+    const ALL: [Self; 5] = [
+        Self::Latin,
+        Self::Cyrillic,
+        Self::Korean,
+        Self::Chinese,
+        Self::Arabic,
+    ];
 
     fn of(iso: &str) -> Self {
         match iso {
             "ru" | "uk" | "be" | "bg" | "sr" | "mk" => Self::Cyrillic,
             "ko" => Self::Korean,
             "zh" | "ja" => Self::Chinese,
+            "ar" | "fa" | "ur" | "ps" | "ug" => Self::Arabic,
             _ => Self::Latin,
         }
+    }
+
+    fn is_installed(self) -> bool {
+        let (model, config) = self.packs();
+        model.is_installed() && config.is_installed()
     }
 
     fn packs(self) -> (ModelPack, ModelPack) {
@@ -51,6 +65,7 @@ impl Script {
             Self::Cyrillic => (models::PADDLE_CYRILLIC, models::PADDLE_CYRILLIC_CONFIG),
             Self::Korean => (models::PADDLE_KOREAN, models::PADDLE_KOREAN_CONFIG),
             Self::Chinese => (models::PADDLE_CHINESE, models::PADDLE_CHINESE_CONFIG),
+            Self::Arabic => (models::PADDLE_ARABIC, models::PADDLE_ARABIC_CONFIG),
         }
     }
 }
@@ -71,7 +86,12 @@ pub struct Reading {
 /// script whose recogniser is surest about the page.
 pub fn read_page(page: &RgbaImage, rtl: bool, language: Option<&str>) -> Result<Reading, String> {
     static MODELS: Mutex<Option<Models>> = Mutex::new(None);
-    if !models::OFFLINE_READER.iter().all(ModelPack::is_installed) {
+    // Arabic came later: a reader downloaded before it works on without it.
+    let arabic = [models::PADDLE_ARABIC, models::PADDLE_ARABIC_CONFIG];
+    let needed = models::OFFLINE_READER
+        .iter()
+        .filter(|p| !arabic.iter().any(|a| a.local_name == p.local_name));
+    if !needed.clone().all(ModelPack::is_installed) {
         return Err(format!(
             "The offline reader is not downloaded yet ({} MB). Download it in Settings.",
             models::total_megabytes(&models::OFFLINE_READER)
@@ -101,6 +121,13 @@ pub fn read_page(page: &RgbaImage, rtl: bool, language: Option<&str>) -> Result<
         Some(iso) => Script::of(iso),
         None => surest_script(state, &blocks)?,
     };
+    if !script.is_installed() {
+        return Err(format!(
+            "The offline reader needs its Arabic part for this comic ({} MB). Download the \
+             offline reader again in Settings.",
+            models::total_megabytes(&arabic)
+        ));
+    }
     let (mut upright, mut total) = (0usize, 0usize);
     for line in blocks.iter().flat_map(|(_, lines)| lines) {
         total += 1;
@@ -146,7 +173,7 @@ fn surest_script(
     probes.sort_by_key(|l| std::cmp::Reverse(l.width() * 100 / l.height().max(1)));
     probes.truncate(PROBE_LINES);
     let mut best = (Script::Latin, f32::MIN);
-    for script in Script::ALL {
+    for script in Script::ALL.into_iter().filter(|s| s.is_installed()) {
         let mut total = 0.0;
         for line in &probes {
             total += read_line(state, script, line)?.1;
@@ -297,11 +324,36 @@ fn read_line(
     let (shape, scores) = outputs[0]
         .try_extract_tensor::<f32>()
         .map_err(|e| e.to_string())?;
-    Ok(ctc_decode(
-        scores,
-        shape[2] as usize,
-        &state.characters[&script],
-    ))
+    let (text, confidence) = ctc_decode(scores, shape[2] as usize, &state.characters[&script]);
+    let text = if script == Script::Arabic {
+        reading_order(&text)
+    } else {
+        text
+    };
+    Ok((text, confidence))
+}
+
+/// The recogniser reads a line from left to right, so Arabic comes out backwards. As PaddleOCR
+/// does, each Arabic letter is turned around, while runs of digits and Latin letters keep their
+/// own order.
+fn reading_order(text: &str) -> String {
+    let kept = |c: char| c.is_ascii_alphanumeric() || " :*./%+-".contains(c);
+    let mut units: Vec<String> = Vec::new();
+    let mut run = String::new();
+    for c in text.chars() {
+        if kept(c) {
+            run.push(c);
+        } else {
+            if !run.is_empty() {
+                units.push(std::mem::take(&mut run));
+            }
+            units.push(c.to_string());
+        }
+    }
+    if !run.is_empty() {
+        units.push(run);
+    }
+    units.into_iter().rev().collect()
 }
 
 /// Greedy CTC: class 0 is blank, then the dictionary, then a space.
@@ -369,6 +421,13 @@ mod tests {
     fn reads_the_dictionary() {
         let yaml = "PostProcess:\n  character_dict:\n  - '0'\n  - A\n  - ''''\n  - \u{3000}\n";
         assert_eq!(characters(yaml), vec!["0", "A", "'", "\u{3000}"]);
+    }
+
+    #[test]
+    fn arabic_comes_out_in_reading_order() {
+        // As read off the picture, left to right: "مرحبا 25" backwards, with the number whole.
+        assert_eq!(reading_order("25 ابحرم"), "مرحبا 25");
+        assert_eq!(Script::of("ar"), Script::Arabic);
     }
 
     #[test]
