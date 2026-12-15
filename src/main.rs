@@ -27,6 +27,7 @@ mod lettering;
 mod library;
 mod loader;
 mod models;
+mod options;
 mod overview;
 mod panels;
 mod parallax;

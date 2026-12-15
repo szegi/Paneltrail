@@ -1,0 +1,322 @@
+//! What is in the settings window: which option is on which tab, and how it is found by typing.
+
+use crate::library::fold;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Reading,
+    Look,
+    Panels,
+    Translation,
+    Library,
+    Tools,
+    Models,
+}
+
+impl Tab {
+    pub const ALL: [Self; 7] = [
+        Self::Reading,
+        Self::Look,
+        Self::Panels,
+        Self::Translation,
+        Self::Library,
+        Self::Tools,
+        Self::Models,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Reading => "Reading",
+            Self::Look => "Look",
+            Self::Panels => "Panels",
+            Self::Translation => "Translation",
+            Self::Library => "Library",
+            Self::Tools => "Picture tools",
+            Self::Models => "Models",
+        }
+    }
+}
+
+/// An option, or a few that make sense only together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    Resume,
+    Navigation,
+    Zoom,
+    Pan,
+    Glide,
+    Slider,
+    SliderWheel,
+    AutoHide,
+    ThumbMenu,
+    Keys,
+    Colors,
+    Cover,
+    Depth,
+    BubblePop,
+    Pacing,
+    Ghost,
+    NextArrow,
+    Detector,
+    Translation,
+    LibraryFolder,
+    ReadingRow,
+    Extraction,
+    Xray,
+    Models,
+}
+
+pub struct Entry {
+    pub item: Item,
+    pub tab: Tab,
+    /// Neighbours with the same one stand below it together.
+    pub heading: &'static str,
+    /// What the reader may type for it besides the heading, also in Polish.
+    words: &'static str,
+}
+
+const fn entry(item: Item, tab: Tab, heading: &'static str, words: &'static str) -> Entry {
+    Entry {
+        item,
+        tab,
+        heading,
+        words,
+    }
+}
+
+pub const ENTRIES: &[Entry] = &[
+    entry(
+        Item::Resume,
+        Tab::Reading,
+        "When Paneltrail starts",
+        "resume reading continue last comic ask startup auto off \
+         wznów wznawianie kontynuuj ostatni komiks zeszyt start uruchomienie",
+    ),
+    entry(
+        Item::Navigation,
+        Tab::Reading,
+        "Pages",
+        "page navigation turn click zones arrow buttons next previous \
+         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia",
+    ),
+    entry(
+        Item::Zoom,
+        Tab::Reading,
+        "Pages",
+        "zoom sensitivity speed magnify \
+         przybliżanie powiększenie czułość szybkość",
+    ),
+    entry(
+        Item::Pan,
+        Tab::Reading,
+        "Pages",
+        "pan control mouse drag ctrl move \
+         przesuwanie przeciąganie mysz",
+    ),
+    entry(
+        Item::Glide,
+        Tab::Reading,
+        "Pages",
+        "smooth soft slow down glide inertia spring animation moving zooming \
+         płynne miękkie wyhamowanie sprężyna ruch przesuwanie przybliżanie animacja",
+    ),
+    entry(
+        Item::Slider,
+        Tab::Reading,
+        "Page slider",
+        "always show fan pages out accordion scrubber bar strip cards \
+         suwak pasek stron wachlarz karty akordeon zawsze",
+    ),
+    entry(
+        Item::SliderWheel,
+        Tab::Reading,
+        "Page slider",
+        "mouse wheel scroll single pages notch \
+         kółko rolka myszy suwak przewijanie",
+    ),
+    entry(
+        Item::AutoHide,
+        Tab::Reading,
+        "Toolbar and touch",
+        "hide hud pointer cursor mouse rest idle seconds \
+         ukrywanie ukryj pasek narzędzi kursor wskaźnik mysz bezczynność",
+    ),
+    entry(
+        Item::ThumbMenu,
+        Tab::Reading,
+        "Toolbar and touch",
+        "thumb finger hold long press menu tablet touch screen arc \
+         kciuk palec przytrzymanie dotyk ekran półkoliste",
+    ),
+    entry(
+        Item::Keys,
+        Tab::Reading,
+        "Shortcuts",
+        "keys keyboard hotkeys rotate turn page back jump \
+         skróty klawisze klawiatura obrót obróć powrót skok",
+    ),
+    entry(
+        Item::Colors,
+        Tab::Look,
+        "Color vision & contrast",
+        "colour filter blindness protanopia deuteranopia tritanopia high low saturation strength \
+         kolory filtr barwy daltonizm ślepota kontrast nasycenie wygląd",
+    ),
+    entry(
+        Item::Cover,
+        Tab::Look,
+        "Spoiler cover",
+        "hide unread panels blur scratch reveal fog wipe strength \
+         zasłona spoilery ukryj rozmycie zdrapka zdrapywanie mgła kadry",
+    ),
+    entry(
+        Item::Depth,
+        Tab::Look,
+        "Depth effect",
+        "3d parallax layers tilt strength \
+         głębia efekt paralaksa warstwy przechylanie",
+    ),
+    entry(
+        Item::BubblePop,
+        Tab::Look,
+        "Bubble pop",
+        "enlarge speech balloon balloons bubbles size hover tap \
+         dymek dymki dymków powiększ powiększenie wielkość",
+    ),
+    entry(
+        Item::Pacing,
+        Tab::Panels,
+        "Guided view",
+        "pacing overview panel by panel timed step regroup small tall halves \
+         prowadzony widok kadr kadry tempo przegląd cała strona",
+    ),
+    entry(
+        Item::Ghost,
+        Tab::Panels,
+        "Guided view",
+        "ghost next panel preview faint grey strength \
+         duch następny kadr podgląd siła",
+    ),
+    entry(
+        Item::NextArrow,
+        Tab::Panels,
+        "Guided view",
+        "arrow next panel direction unusual layouts columns \
+         strzałka kierunek następny kadr układ kolumny",
+    ),
+    entry(
+        Item::Detector,
+        Tab::Panels,
+        "Finding panels",
+        "detector detection model yolo detr heuristic built-in custom onnx manga \
+         wykrywanie kadry kadrów model własny plik",
+    ),
+    entry(
+        Item::Translation,
+        Tab::Translation,
+        "Translation",
+        "translate language reader engine model balloons api key server url offline ollama claude \
+         gemini openai deepl google microsoft mymemory libretranslate japanese ocr \
+         tłumaczenie tłumacz język dymki klucz serwer adres japoński",
+    ),
+    entry(
+        Item::LibraryFolder,
+        Tab::Library,
+        "Comics folder",
+        "library folder covers flat choose directory \
+         biblioteka katalog okładki wybierz komiksy płaski",
+    ),
+    entry(
+        Item::ReadingRow,
+        Tab::Library,
+        "Comics being read",
+        "library row top unfinished progress sessions \
+         biblioteka rząd niedokończone zeszyty postęp sesje pasek czytane",
+    ),
+    entry(
+        Item::Extraction,
+        Tab::Tools,
+        "Object extraction",
+        "extract cut out objects cutouts mobilesam \
+         wycinanie wytnij obiekty postacie",
+    ),
+    entry(
+        Item::Xray,
+        Tab::Tools,
+        "X-ray view",
+        "xray describe look up identify wikipedia brave search vision model api key \
+         rentgen opisz rozpoznaj wyszukiwanie klucz",
+    ),
+    entry(
+        Item::Models,
+        Tab::Models,
+        "Downloaded models",
+        "download delete check sha-256 checksum size disk space files \
+         pobrane modele usuń sprawdź suma miejsce dysk pliki",
+    ),
+];
+
+/// The options that fit what was typed: the beginning of every word of it has to be there.
+pub fn search(typed: &str) -> Vec<&'static Entry> {
+    let typed = fold(typed);
+    let typed: Vec<&str> = typed.split_whitespace().collect();
+    let fits = |entry: &&Entry| {
+        let text = format!("{} {} {}", entry.heading, entry.tab.label(), entry.words);
+        let text = fold(&text);
+        typed
+            .iter()
+            .all(|begin| text.split_whitespace().any(|word| word.starts_with(begin)))
+    };
+    ENTRIES.iter().filter(fits).collect()
+}
+
+/// Whether anything was typed that can be looked for.
+pub fn is_searching(typed: &str) -> bool {
+    !fold(typed).trim().is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(typed: &str) -> Vec<Item> {
+        search(typed).iter().map(|entry| entry.item).collect()
+    }
+
+    #[test]
+    fn options_are_found_in_both_languages() {
+        assert_eq!(found("cursor"), [Item::AutoHide]);
+        assert_eq!(found("KURSOR"), [Item::AutoHide]);
+        assert_eq!(found("dymek"), [Item::BubblePop]);
+        assert_eq!(found("wheel"), [Item::SliderWheel]);
+        assert_eq!(found("glebia"), [Item::Depth]);
+        assert_eq!(found("głęb"), [Item::Depth]);
+        assert_eq!(found("protan"), [Item::Colors]);
+        assert_eq!(found("api key"), [Item::Translation, Item::Xray]);
+        assert!(found("no such option").is_empty());
+    }
+
+    #[test]
+    fn every_option_is_once_on_a_tab_with_others_of_its_heading() {
+        for tab in Tab::ALL {
+            let on_tab: Vec<&Entry> = ENTRIES.iter().filter(|e| e.tab == tab).collect();
+            assert!(!on_tab.is_empty(), "{tab:?}");
+            let mut headings: Vec<&str> = on_tab.iter().map(|e| e.heading).collect();
+            headings.dedup();
+            let count = headings.len();
+            headings.sort_unstable();
+            headings.dedup();
+            assert_eq!(headings.len(), count, "{tab:?}");
+        }
+        for (i, entry) in ENTRIES.iter().enumerate() {
+            assert!(ENTRIES[i + 1..].iter().all(|e| e.item != entry.item));
+        }
+    }
+
+    #[test]
+    fn nothing_typed_is_no_search() {
+        assert!(!is_searching("  "));
+        assert!(is_searching("a"));
+    }
+}

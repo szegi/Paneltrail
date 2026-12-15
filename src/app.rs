@@ -13,6 +13,7 @@ use crate::hotkeys::{self, Action, CTRL};
 use crate::identity;
 use crate::library::Library;
 use crate::loader::{Event, Opened, PageId};
+use crate::options::{self, Item, Tab};
 use crate::panels::DetectorKind;
 use crate::parallax;
 use crate::pins;
@@ -161,6 +162,11 @@ pub struct CbzApp {
     show_about: bool,
     settings: AppSettings,
     show_settings: bool,
+    settings_tab: Tab,
+    /// What is typed into the field of the settings window.
+    settings_search: String,
+    /// Where that window is, while it is open.
+    settings_place: Option<egui::Rect>,
     reading: crate::reading::Tracker,
     habits: crate::habits::Window,
     overview: crate::overview::Overview,
@@ -331,6 +337,9 @@ impl CbzApp {
             show_hud: true,
             settings: state.settings,
             show_settings: false,
+            settings_tab: Tab::default(),
+            settings_search: String::new(),
+            settings_place: None,
             reading: crate::reading::Tracker::load(),
             habits: crate::habits::Window::default(),
             overview: crate::overview::Overview::default(),
@@ -1979,6 +1988,24 @@ impl CbzApp {
             }
             return;
         }
+        if self.show_settings {
+            if actions.contains(&Action::ToggleSettings) {
+                self.show_settings = false;
+                return;
+            }
+            if actions.contains(&Action::Escape) {
+                if self.settings_search.is_empty() {
+                    self.show_settings = false;
+                } else {
+                    self.settings_search.clear();
+                }
+                return;
+            }
+            if ctx.memory(|m| m.focused().is_some()) {
+                // Keys are letters of a field, or move a slider.
+                return;
+            }
+        }
 
         if self.library.is_open() {
             // Letters go to its filter; it looks after the other keys itself.
@@ -1986,7 +2013,10 @@ impl CbzApp {
                 match action {
                     Action::Open => self.pick_file(),
                     Action::ToggleSettings => self.show_settings = true,
-                    Action::ToggleAbout => self.show_about = true,
+                    Action::ToggleAbout => {
+                        self.show_settings = false;
+                        self.show_about = true;
+                    }
                     Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
                         self.toggle_fullscreen(ctx);
                     }
@@ -2055,7 +2085,10 @@ impl CbzApp {
                     self.show_settings = true;
                     self.show_about = false;
                 }
-                Action::ToggleAbout => self.show_about = true,
+                Action::ToggleAbout => {
+                    self.show_settings = false;
+                    self.show_about = true;
+                }
                 Action::ToggleReading => self.open_habits(),
                 Action::ToggleOverview => self.toggle_overview(),
                 Action::Pin => self.ask_for_pin(),
@@ -2113,8 +2146,24 @@ impl CbzApp {
         );
     }
 
+    /// A library that is open shows the new folder at once.
+    fn choose_library_folder(&mut self, ctx: &egui::Context) {
+        let mut window = rfd::FileDialog::new();
+        if let Some(folder) = &self.settings.library.folder {
+            window = window.set_directory(folder);
+        }
+        let Some(folder) = window.pick_folder() else {
+            return;
+        };
+        self.settings.library.folder = Some(folder);
+        self.save_state();
+        if self.library.is_open() {
+            self.open_library(ctx);
+        }
+    }
+
     fn draw_library(&mut self, ui: &mut egui::Ui) {
-        let active = !self.dialog_open();
+        let active = !self.dialog_open() && !self.show_settings;
         // Pages from inside a comic would be spoilers.
         let leaf = !self.settings.cover_unread;
         let row = self.settings.comfort.reading_row;
@@ -2141,15 +2190,7 @@ impl CbzApp {
             self.library.close();
             self.save_state();
         } else if outcome.choose_folder {
-            let mut window = rfd::FileDialog::new();
-            if let Some(folder) = &self.settings.library.folder {
-                window = window.set_directory(folder);
-            }
-            if let Some(folder) = window.pick_folder() {
-                self.settings.library.folder = Some(folder);
-                self.save_state();
-                self.open_library(ui.ctx());
-            }
+            self.choose_library_folder(ui.ctx());
         } else if let Some(path) = outcome.pointed {
             self.shelf.point_at(&path, self.history.start_of(&path));
         }
@@ -2823,7 +2864,7 @@ impl CbzApp {
             self.current_page,
             self.rtl_mode,
             &self.textures,
-            !self.dialog_open(),
+            !self.dialog_open() && !self.show_settings,
         );
         // The page comes back as it is meant to be, without another way there.
         self.glide_on = None;
@@ -4106,169 +4147,6 @@ impl CbzApp {
         }
     }
 
-    fn draw_comfort_settings(&mut self, ui: &mut egui::Ui) {
-        let comfort = &mut self.settings.comfort;
-        for (on, label, about) in [
-            (
-                &mut comfort.smooth,
-                "Moving and zooming a page slows down softly",
-                "Off, the page stops where it is let go.",
-            ),
-            (
-                &mut comfort.auto_hide,
-                "Hide the toolbar and the pointer after 2 seconds of rest",
-                "The toolbar lies over the page and slides in when the pointer nears the upper edge.",
-            ),
-            (
-                &mut comfort.thumb_menu,
-                "Holding a finger on the page opens a menu around it",
-                "Off, it goes back by one panel in the guided view.",
-            ),
-            (
-                &mut comfort.next_arrow,
-                "Arrow to the next panel in unusual layouts",
-                "In the guided view, where the next panel is not the one beside or the first below.",
-            ),
-            (
-                &mut comfort.slider_wheel,
-                "The wheel over the page slider moves by single pages",
-                "A click opens the page that was picked with the wheel.",
-            ),
-            (
-                &mut comfort.reading_row,
-                "Comics being read at the top of the library",
-                "Up to five that were begun but not finished.",
-            ),
-        ] {
-            ui.checkbox(on, label).on_hover_text(about);
-        }
-        let note = format!(
-            "{} turns a page that was scanned on its side. {}+Left goes back to the page you \
-             jumped from.",
-            hotkeys::primary_label(Action::TurnPage),
-            hotkeys::ALT
-        );
-        ui.label(egui::RichText::new(note).small().weak());
-    }
-
-    fn draw_reading_settings(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new("Comfort")
-            .default_open(true)
-            .show(ui, |ui| self.draw_comfort_settings(ui));
-
-        egui::CollapsingHeader::new("Color vision & contrast")
-            .default_open(true)
-            .show(ui, |ui| self.draw_color_filter_choice(ui, true));
-
-        egui::CollapsingHeader::new("Bubble pop")
-            .default_open(true)
-            .show(ui, |ui| self.draw_pop_settings(ui));
-
-        egui::CollapsingHeader::new("Spoiler cover")
-            .default_open(true)
-            .show(ui, |ui| self.draw_cover_settings(ui));
-
-        egui::CollapsingHeader::new("Depth effect")
-            .default_open(true)
-            .show(ui, |ui| self.draw_depth_settings(ui));
-
-        egui::CollapsingHeader::new("Guided view & panel detection")
-            .default_open(true)
-            .show(ui, |ui| {
-                ui.label("Pacing:");
-                let before = (self.settings.guided_pacing, self.settings.regroup_panels);
-                for pacing in guided::Pacing::ALL {
-                    ui.radio_value(&mut self.settings.guided_pacing, pacing, pacing.label());
-                    ui.indent(("pacing", pacing as u8), |ui| {
-                        ui.label(egui::RichText::new(pacing.description()).small().weak());
-                    });
-                }
-                ui.add_enabled(
-                    self.settings.guided_pacing.has_overview(),
-                    egui::Checkbox::new(
-                        &mut self.settings.regroup_panels,
-                        "Read small panels together and tall ones in two halves",
-                    ),
-                );
-                if before != (self.settings.guided_pacing, self.settings.regroup_panels) {
-                    // The stops are different ones now.
-                    self.pending_stop = Some(StopTarget::First);
-                }
-                ui.add_space(6.0);
-                self.draw_ghost_settings(ui);
-                ui.add_space(6.0);
-                ui.label("Find panels with:");
-                let before = self.settings.detector;
-                for kind in DetectorKind::ALL {
-                    ui.radio_value(&mut self.settings.detector, kind, kind.label());
-                    ui.indent(("detector", kind as u8), |ui| {
-                        ui.label(egui::RichText::new(kind.description()).small().weak());
-                        if let Some(pack) = kind.pack() {
-                            if pack.is_installed() {
-                                ui.label(egui::RichText::new("Downloaded").small());
-                            } else {
-                                self.draw_download_button(ui, Downloadable::Detector(kind));
-                            }
-                        }
-                        if kind == DetectorKind::CustomYolo {
-                            ui.horizontal(|ui| {
-                                let label = self
-                                    .settings
-                                    .custom_model
-                                    .as_ref()
-                                    .map_or("No file chosen".to_string(), |p| {
-                                        p.display().to_string()
-                                    });
-                                ui.label(egui::RichText::new(label).small());
-                                if ui.small_button("Choose...").clicked()
-                                    && let Some(path) = rfd::FileDialog::new()
-                                        .add_filter("ONNX model", &["onnx", "ort"])
-                                        .pick_file()
-                                {
-                                    self.settings.custom_model = Some(path);
-                                    self.redetect(DetectorKind::CustomYolo);
-                                }
-                            });
-                        }
-                    });
-                }
-                if before != self.settings.detector {
-                    self.pending_stop = Some(StopTarget::First);
-                }
-            });
-
-        egui::CollapsingHeader::new("Translation")
-            .default_open(true)
-            .show(ui, |ui| self.draw_translation_settings(ui));
-
-        egui::CollapsingHeader::new("Object extraction")
-            .default_open(true)
-            .show(ui, |ui| {
-                ui.label(
-                    egui::RichText::new(
-                        "Press E (or Extract) and click objects to cut them out with MobileSAM; they collect \
-                         in the cut-outs window, where you can arrange, export, copy or open them in your \
-                         image editor.",
-                    )
-                    .small(),
-                );
-                let item = Downloadable::Segmenter;
-                if item.is_installed() {
-                    ui.label(egui::RichText::new("MobileSAM downloaded.").small());
-                } else {
-                    self.draw_download_button(ui, item);
-                }
-            });
-
-        egui::CollapsingHeader::new("X-ray view")
-            .default_open(true)
-            .show(ui, |ui| self.draw_xray_settings(ui));
-
-        egui::CollapsingHeader::new("Downloaded models")
-            .default_open(true)
-            .show(ui, |ui| self.draw_model_list(ui));
-    }
-
     fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
         use crate::xray::Lookup;
         let mut fetch = None;
@@ -4283,6 +4161,8 @@ impl CbzApp {
                     .on_hover_text("A vision model names and describes what you clicked.");
                 let before = x.describer;
                 egui::ComboBox::from_id_salt("xray_describer")
+                    .width(250.0)
+                    .truncate()
                     .selected_text(x.describer.label())
                     .show_ui(ui, |ui| {
                         for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
@@ -4391,6 +4271,8 @@ impl CbzApp {
                     .on_hover_text("Finds each balloon and transcribes its text.");
                 let before = t.reader;
                 egui::ComboBox::from_id_salt("reader")
+.width(250.0)
+.truncate()
                     .selected_text(t.reader.label())
                     .show_ui(ui, |ui| {
                         for reader in Reader::ALL {
@@ -4423,6 +4305,8 @@ impl CbzApp {
                 ui.label("Translate with:");
                 let before = t.engine;
                 egui::ComboBox::from_id_salt("engine")
+.width(250.0)
+.truncate()
                     .selected_text(t.engine.label())
                     .show_ui(ui, |ui| {
                         for engine in Engine::ALL {
@@ -4598,115 +4482,382 @@ impl CbzApp {
         );
     }
 
-    fn draw_settings_window(&mut self, ctx: &egui::Context) {
+    /// Where the guided view has to be on for a change to show.
+    fn draw_pacing_settings(&mut self, ui: &mut egui::Ui) {
+        if self.total_pages > 0 && !self.guided {
+            let start = format!(
+                "Start the guided view to see the changes ({})",
+                hotkeys::primary_label(Action::ToggleGuided)
+            );
+            if ui.button(start).clicked() {
+                self.enter_guided();
+            }
+        }
+        ui.label("Pacing:");
+        let before = (self.settings.guided_pacing, self.settings.regroup_panels);
+        for pacing in guided::Pacing::ALL {
+            ui.radio_value(&mut self.settings.guided_pacing, pacing, pacing.label());
+            ui.indent(("pacing", pacing as u8), |ui| {
+                ui.label(egui::RichText::new(pacing.description()).small().weak());
+            });
+        }
+        ui.add_enabled(
+            self.settings.guided_pacing.has_overview(),
+            egui::Checkbox::new(
+                &mut self.settings.regroup_panels,
+                "Read small panels together and tall ones in two halves",
+            ),
+        );
+        if before != (self.settings.guided_pacing, self.settings.regroup_panels) {
+            // The stops are different ones now.
+            self.pending_stop = Some(StopTarget::First);
+        }
+    }
+
+    fn draw_detector_settings(&mut self, ui: &mut egui::Ui) {
+        let before = self.settings.detector;
+        for kind in DetectorKind::ALL {
+            ui.radio_value(&mut self.settings.detector, kind, kind.label());
+            ui.indent(("detector", kind as u8), |ui| {
+                ui.label(egui::RichText::new(kind.description()).small().weak());
+                if let Some(pack) = kind.pack() {
+                    if pack.is_installed() {
+                        ui.label(egui::RichText::new("Downloaded").small());
+                    } else {
+                        self.draw_download_button(ui, Downloadable::Detector(kind));
+                    }
+                }
+                if kind == DetectorKind::CustomYolo {
+                    ui.horizontal(|ui| {
+                        let label = self
+                            .settings
+                            .custom_model
+                            .as_ref()
+                            .map_or("No file chosen".to_string(), |p| p.display().to_string());
+                        ui.label(egui::RichText::new(label).small());
+                        if ui.small_button("Choose...").clicked()
+                            && let Some(path) = rfd::FileDialog::new()
+                                .add_filter("ONNX model", &["onnx", "ort"])
+                                .pick_file()
+                        {
+                            self.settings.custom_model = Some(path);
+                            self.redetect(DetectorKind::CustomYolo);
+                        }
+                    });
+                }
+            });
+        }
+        if before != self.settings.detector {
+            self.pending_stop = Some(StopTarget::First);
+        }
+    }
+
+    fn draw_extraction_settings(&mut self, ui: &mut egui::Ui) {
+        ui.label(
+            egui::RichText::new(
+                "Press E (or Extract) and click objects to cut them out with MobileSAM; they collect \
+                 in the cut-outs window, where you can arrange, export, copy or open them in your \
+                 image editor.",
+            )
+            .small(),
+        );
+        let item = Downloadable::Segmenter;
+        if item.is_installed() {
+            ui.label(egui::RichText::new("MobileSAM downloaded.").small());
+        } else {
+            self.draw_download_button(ui, item);
+        }
+    }
+
+    fn draw_library_folder_settings(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            let folder = self.settings.library.folder.as_ref();
+            let name = folder.map_or("No folder chosen".to_owned(), |f| f.display().to_string());
+            ui.label(name);
+            if ui.button("Choose...").clicked() {
+                self.choose_library_folder(ui.ctx());
+            }
+        });
+        let by_folder = &mut self.settings.library.by_folder;
+        ui.radio_value(by_folder, false, "All comics at once");
+        ui.radio_value(by_folder, true, "Folder by folder");
+    }
+
+    fn draw_option(&mut self, ui: &mut egui::Ui, item: Item) {
+        let settings = &mut self.settings;
+        let comfort = &mut settings.comfort;
+        let note = |ui: &mut egui::Ui, text: &str| {
+            ui.indent(("option_note", item as u8), |ui| {
+                ui.label(egui::RichText::new(text).small().weak());
+            });
+        };
+        match item {
+            Item::Resume => {
+                let mode = &mut settings.resume_mode;
+                ui.radio_value(mode, ResumeMode::Prompt, "Ask whether to go on reading");
+                ui.radio_value(mode, ResumeMode::Auto, "Open the last comic");
+                ui.radio_value(mode, ResumeMode::Off, "Start empty");
+            }
+            Item::Navigation => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Turn pages with:");
+                    let mode = &mut settings.page_nav_mode;
+                    ui.radio_value(mode, PageNavMode::ClickZones, "Click zones");
+                    ui.radio_value(mode, PageNavMode::ArrowButtons, "Arrow buttons");
+                });
+            }
+            Item::Zoom => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Zoom sensitivity:");
+                    ui.add(
+                        egui::Slider::new(&mut settings.zoom_sensitivity, 0.25..=3.0)
+                            .step_by(0.05)
+                            .suffix("x"),
+                    );
+                });
+            }
+            Item::Pan => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Move the page with:");
+                    let mode = &mut settings.pan_mode;
+                    ui.radio_value(mode, PanMode::CtrlDrag, format!("{CTRL} + mouse drag"));
+                    ui.radio_value(mode, PanMode::Drag, "Mouse drag");
+                });
+            }
+            Item::Glide => {
+                ui.checkbox(
+                    &mut comfort.smooth,
+                    "Moving and zooming a page slows down softly",
+                );
+            }
+            Item::Slider => {
+                ui.checkbox(&mut settings.always_show_slider, "Always show the slider");
+                ui.checkbox(
+                    &mut settings.accordion,
+                    "Fan the pages out like a deck of cards",
+                );
+            }
+            Item::SliderWheel => {
+                ui.checkbox(
+                    &mut comfort.slider_wheel,
+                    "The wheel over the slider moves by single pages",
+                );
+                note(ui, "A click opens the page that was picked with the wheel.");
+            }
+            Item::AutoHide => {
+                ui.checkbox(
+                    &mut comfort.auto_hide,
+                    "Hide the toolbar and the pointer after 2 seconds of rest",
+                );
+                note(
+                    ui,
+                    "Once this window is closed. The toolbar slides in when the pointer nears the \
+                     upper edge.",
+                );
+            }
+            Item::ThumbMenu => {
+                ui.checkbox(
+                    &mut comfort.thumb_menu,
+                    "Holding a finger on the page opens a menu around it",
+                );
+                note(ui, "Off, it goes back by one panel in the guided view.");
+            }
+            Item::Keys => {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} turns a page that was scanned on its side. {}+Left goes back to the \
+                         page you jumped from.",
+                        hotkeys::primary_label(Action::TurnPage),
+                        hotkeys::ALT
+                    ))
+                    .small()
+                    .weak(),
+                );
+                if ui.button("All shortcuts...").clicked() {
+                    self.show_settings = false;
+                    self.show_about = true;
+                }
+            }
+            Item::Colors => self.draw_color_filter_choice(ui, true),
+            Item::Cover => self.draw_cover_settings(ui),
+            Item::Depth => self.draw_depth_settings(ui),
+            Item::BubblePop => self.draw_pop_settings(ui),
+            Item::Pacing => self.draw_pacing_settings(ui),
+            Item::Ghost => self.draw_ghost_settings(ui),
+            Item::NextArrow => {
+                ui.checkbox(
+                    &mut comfort.next_arrow,
+                    "Arrow to the next panel in unusual layouts",
+                );
+                note(
+                    ui,
+                    "Where the next panel is not the one beside or the first below.",
+                );
+            }
+            Item::Detector => self.draw_detector_settings(ui),
+            Item::Translation => self.draw_translation_settings(ui),
+            Item::LibraryFolder => self.draw_library_folder_settings(ui),
+            Item::ReadingRow => {
+                ui.checkbox(
+                    &mut comfort.reading_row,
+                    "Show them at the top of the library",
+                );
+                note(ui, "Up to five that were begun but not finished.");
+            }
+            Item::Extraction => self.draw_extraction_settings(ui),
+            Item::Xray => self.draw_xray_settings(ui),
+            Item::Models => self.draw_model_list(ui),
+        }
+    }
+
+    /// The window stands beside the page, which shows every change at once.
+    fn draw_settings_window(&mut self, ctx: &egui::Context, window: egui::Rect) {
         if !self.show_settings {
             return;
         }
 
+        const SIZE: egui::Vec2 = egui::vec2(540.0, 560.0);
         let mut open = self.show_settings;
         let mut close_clicked = false;
+        let corner = egui::pos2(window.right() - SIZE.x - 30.0, window.top() + 60.0);
+        let room = window.height() - 150.0;
 
-        egui::Window::new("Settings")
+        let shown = egui::Window::new("Settings")
             .open(&mut open)
             .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .resizable(true)
+            .default_pos(corner.max(window.min))
+            .default_size(egui::vec2(SIZE.x, SIZE.y.min(room)))
+            .min_size([420.0, 260.0])
+            .max_height(room.max(260.0))
             .show(ctx, |ui| {
-                egui::Grid::new("settings_grid")
-                    .num_columns(2)
-                    .spacing([20.0, 10.0])
-                    .show(ui, |ui| {
-                        ui.label("Zoom sensitivity:");
-                        ui.add(
-                            egui::Slider::new(&mut self.settings.zoom_sensitivity, 0.25..=3.0)
-                                .step_by(0.05)
-                                .suffix("x"),
-                        );
-                        ui.end_row();
-
-                        ui.label("Pan control:");
-                        ui.horizontal(|ui| {
-                            ui.radio_value(
-                                &mut self.settings.pan_mode,
-                                PanMode::CtrlDrag,
-                                format!("{CTRL} + Mouse Drag"),
-                            );
-                            ui.radio_value(
-                                &mut self.settings.pan_mode,
-                                PanMode::Drag,
-                                "Mouse Drag",
-                            );
-                        });
-                        ui.end_row();
-
-                        ui.label("Page navigation:");
-                        ui.horizontal(|ui| {
-                            ui.radio_value(
-                                &mut self.settings.page_nav_mode,
-                                PageNavMode::ClickZones,
-                                "Click Zones",
-                            );
-                            ui.radio_value(
-                                &mut self.settings.page_nav_mode,
-                                PageNavMode::ArrowButtons,
-                                "Arrow Buttons",
-                            );
-                        });
-                        ui.end_row();
-
-                        ui.label("Page slider:");
-                        ui.horizontal(|ui| {
-                            ui.checkbox(&mut self.settings.always_show_slider, "Always show");
-                            ui.checkbox(&mut self.settings.accordion, "Fan the pages out")
-                                .on_hover_text(
-                                    "Pointing at the slider spreads the pages like a deck of cards",
-                                );
-                        });
-                        ui.end_row();
-
-                        ui.label("Resume reading:");
-                        ui.horizontal(|ui| {
-                            ui.radio_value(
-                                &mut self.settings.resume_mode,
-                                ResumeMode::Prompt,
-                                "Ask on startup",
-                            );
-                            ui.radio_value(
-                                &mut self.settings.resume_mode,
-                                ResumeMode::Auto,
-                                "Auto-resume",
-                            );
-                            ui.radio_value(&mut self.settings.resume_mode, ResumeMode::Off, "Off");
-                        });
-                        ui.end_row();
-                    });
-
-                ui.add_space(6.0);
-                egui::ScrollArea::vertical()
-                    .max_height(460.0)
-                    .show(ui, |ui| self.draw_reading_settings(ui));
-
-                ui.add_space(10.0);
-                ui.separator();
-                ui.horizontal(|ui| {
-                    if ui.button("Reset Defaults").clicked() {
-                        self.settings = AppSettings::default();
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .button(format!(
-                                "Close ({})",
-                                hotkeys::primary_label(Action::Escape)
-                            ))
-                            .clicked()
-                        {
-                            close_clicked = true;
+                egui::Panel::bottom("settings_buttons").show(ui, |ui| {
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Reset Defaults").clicked() {
+                            self.settings = AppSettings::default();
                         }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let close =
+                                format!("Close ({})", hotkeys::primary_label(Action::Escape));
+                            close_clicked = ui.button(close).clicked();
+                        });
                     });
+                });
+                let searching = options::is_searching(&self.settings_search);
+                let found = options::search(&self.settings_search);
+                egui::Panel::left("settings_tabs")
+                    .resizable(false)
+                    .exact_size(124.0)
+                    .show(ui, |ui| self.draw_settings_tabs(ui, searching, &found));
+                let frame = egui::Frame::NONE.inner_margin(egui::Margin {
+                    left: 10,
+                    ..Default::default()
+                });
+                egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+                    // Every tab keeps its own place.
+                    let place = (!searching).then_some(self.settings_tab as u8);
+                    egui::ScrollArea::vertical()
+                        .id_salt(("settings_options", place))
+                        .auto_shrink(false)
+                        .show(ui, |ui| {
+                            let tab = self.settings_tab;
+                            let shown = found.iter().filter(|e| searching || e.tab == tab);
+                            self.draw_options(ui, shown.copied(), searching);
+                        });
                 });
             });
 
-        self.show_settings = open && !close_clicked;
+        self.show_settings &= open && !close_clicked;
+        self.settings_place = shown.map(|shown| shown.response.rect);
+        if !self.show_settings {
+            self.settings_search.clear();
+            self.settings_place = None;
+        }
+    }
+
+    /// Keeps the page out from under the settings window, so that all of it shows the changes.
+    fn make_room_for_settings(&self, ui: &mut egui::Ui) {
+        let reading = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let area = ui.available_rect_before_wrap();
+        let Some((left, width)) = self
+            .settings_place
+            .filter(|_| reading)
+            .and_then(|place| room_beside(area, place))
+        else {
+            return;
+        };
+        let panel = if left {
+            egui::Panel::left("room_for_settings")
+        } else {
+            egui::Panel::right("room_for_settings")
+        };
+        panel
+            .resizable(false)
+            .show_separator_line(false)
+            .exact_size(width)
+            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(20)))
+            .show(ui, |_| {});
+    }
+
+    fn draw_settings_tabs(
+        &mut self,
+        ui: &mut egui::Ui,
+        searching: bool,
+        found: &[&'static options::Entry],
+    ) {
+        let field = egui::TextEdit::singleline(&mut self.settings_search)
+            .hint_text("Search")
+            .desired_width(f32::INFINITY);
+        ui.add(field);
+        ui.add_space(6.0);
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            for tab in Tab::ALL {
+                let here = !searching && tab == self.settings_tab;
+                let count = found.iter().filter(|e| e.tab == tab).count();
+                let label = if searching && count > 0 {
+                    format!("{} ({count})", tab.label())
+                } else {
+                    tab.label().to_owned()
+                };
+                let mut label = egui::RichText::new(label);
+                if searching && count == 0 {
+                    label = label.weak();
+                }
+                if ui.selectable_label(here, label).clicked() {
+                    self.settings_tab = tab;
+                    self.settings_search.clear();
+                }
+            }
+        });
+    }
+
+    fn draw_options(
+        &mut self,
+        ui: &mut egui::Ui,
+        entries: impl Iterator<Item = &'static options::Entry>,
+        searching: bool,
+    ) {
+        let mut above = None;
+        for entry in entries {
+            if above != Some((entry.tab, entry.heading)) {
+                if above.is_some() {
+                    ui.add_space(14.0);
+                }
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(egui::RichText::new(entry.heading).strong().size(15.0));
+                    if searching {
+                        ui.weak(format!("in {}", entry.tab.label()));
+                    }
+                });
+                above = Some((entry.tab, entry.heading));
+            }
+            ui.push_id(entry.item as u8, |ui| self.draw_option(ui, entry.item));
+            ui.add_space(4.0);
+        }
+        if above.is_none() {
+            ui.weak("No option fits. Try another word.");
+        }
     }
 
     fn draw_about_window(&mut self, ctx: &egui::Context) {
@@ -5383,9 +5534,10 @@ impl CbzApp {
         }
     }
 
-    /// Whether a window that stops page turning is open.
+    /// Whether a window that stops page turning is open. The settings do not: the page beside
+    /// them shows what they change.
     fn dialog_open(&self) -> bool {
-        self.show_settings || self.show_about || self.habits.open || self.pins.is_open()
+        self.show_about || self.habits.open || self.pins.is_open()
     }
 
     fn open_habits(&mut self) {
@@ -5405,6 +5557,7 @@ impl CbzApp {
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let readable = focused
             && !self.dialog_open()
+            && !self.show_settings
             && !self.overview.is_open()
             && !self.library.is_open()
             && pages.iter().all(|p| self.textures.contains_key(p));
@@ -5491,6 +5644,7 @@ impl CbzApp {
             return false;
         }
         let hold = self.dialog_open()
+            || self.show_settings
             || self.dragging_slider
             || self.thumb_menu.is_open()
             || self.pins.typing()
@@ -5927,6 +6081,7 @@ impl eframe::App for CbzApp {
                 .show(ui, |ui| self.draw_panel_map(ui));
         }
 
+        self.make_room_for_settings(ui);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(20)))
             .show(ui, |ui| {
@@ -5960,7 +6115,7 @@ impl eframe::App for CbzApp {
         self.draw_accordion(&ctx, viewport_rect);
         self.draw_thumb_menu(&ctx, viewport_rect);
 
-        self.draw_settings_window(&ctx);
+        self.draw_settings_window(&ctx, viewport_rect);
         self.draw_about_window(&ctx);
         let name = self
             .current_file
@@ -6001,6 +6156,19 @@ fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
         .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
         .text("Strength")
+}
+
+/// On which side of `area` to leave how much free for a window at `place`: `true` is the left one.
+/// Nothing where too little would be left for the page.
+fn room_beside(area: egui::Rect, place: egui::Rect) -> Option<(bool, f32)> {
+    const LEAST: f32 = 360.0;
+    let left = place.center().x < area.center().x;
+    let width = if left {
+        place.right() - area.left()
+    } else {
+        area.right() - place.left()
+    };
+    (width > 0.0 && area.width() - width >= LEAST).then_some((left, width))
 }
 
 /// The page so many steps from `page`, within the comic.
@@ -6327,4 +6495,21 @@ fn model_picker(
         }
     });
     fetch
+}
+
+#[cfg(test)]
+mod room_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_goes_beside_the_settings_where_there_is_room() {
+        let rect = |x0: f32, x1: f32| {
+            egui::Rect::from_min_max(egui::pos2(x0, 50.0), egui::pos2(x1, 600.0))
+        };
+        let area = rect(0.0, 1200.0);
+        assert_eq!(room_beside(area, rect(650.0, 1180.0)), Some((false, 550.0)));
+        assert_eq!(room_beside(area, rect(20.0, 560.0)), Some((true, 560.0)));
+        assert_eq!(room_beside(area, rect(330.0, 870.0)), None);
+        assert_eq!(room_beside(rect(0.0, 700.0), rect(150.0, 690.0)), None);
+    }
 }

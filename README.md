@@ -30,6 +30,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
 - **Tablets**: hold a finger on the page for a half circle of buttons around your thumb: guided view, translation, spoiler cover, pin, library and toolbar. Slide onto one and let go, or let go and tap.
+- **Settings** (`Ctrl + ,`) has its options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
 
 ### Guided view
@@ -287,6 +288,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
 - `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
 - `src/downloads.rs` — The list of downloaded models in Settings: sizes, checking and deleting.
+- `src/options.rs` — The tabs of the settings window, and how its options are found by typing.
 - `src/models.sha256` — The SHA-256 checksums of all models.
 - `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the program's folder.
 
@@ -308,7 +310,7 @@ Paneltrail is licensed under the [Apache License 2.0](LICENSE) and comes without
 
 No model is part of this repository. Paneltrail downloads one from Hugging Face only when you ask for it, and the licence of its author applies to it. **Some do not allow commercial use, and for two the author states no licence.**
 
-Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. "Downloaded models" in Settings lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
+Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. **Settings → Models** lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
 
 | Model | Used for | Licence |
 |---|---|---|

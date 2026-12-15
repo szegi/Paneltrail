@@ -167,7 +167,7 @@ fn progress(page: usize, reached: usize, total: usize) -> Option<f32> {
 
 /// Lower case without accents, and with single spaces for everything that is not a letter or
 /// digit: so "lek" finds "Lęk", and "red skull" finds "Red.Skull".
-fn fold(text: &str) -> String {
+pub fn fold(text: &str) -> String {
     let mut folded = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_lowercase) {
         let c = match c {
