@@ -193,14 +193,6 @@ pub struct CbzApp {
     downloads: HashMap<Downloadable, DownloadState>,
     model_list: crate::downloads::Manager,
     extract_mode: bool,
-    /// The extraction in flight: request id, page, clicks, and the object it refines.
-    extract_pending: Option<(
-        u64,
-        usize,
-        Vec<crate::extract::Prompt>,
-        Option<u64>,
-        egui::Pos2,
-    )>,
     extract_error: Option<String>,
     cutouts: crate::cutouts::Board,
     card_mode: bool,
@@ -324,7 +316,6 @@ impl CbzApp {
             downloads: HashMap::new(),
             model_list: crate::downloads::Manager::default(),
             extract_mode: false,
-            extract_pending: None,
             extract_error: None,
             cutouts: crate::cutouts::Board::default(),
             card_mode: false,

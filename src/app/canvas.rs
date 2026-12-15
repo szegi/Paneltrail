@@ -497,7 +497,7 @@ impl CbzApp {
                 self.cutouts
                     .draw_on_page(ui.ctx(), &painter, page, page_rect);
             }
-            if let Some((_, _, _, _, spot)) = self.extract_pending {
+            if let Some((_, _, _, _, spot)) = self.comic.picks.extract_pending {
                 painter.circle_filled(spot, 6.0, ACCENT);
                 ui.ctx().request_repaint();
             }

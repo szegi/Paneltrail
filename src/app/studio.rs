@@ -302,7 +302,8 @@ impl CbzApp {
         };
         self.xray_requests += 1;
         self.extract_error = None;
-        self.extract_pending = Some((self.xray_requests, page, prompts.clone(), replace, pos));
+        self.comic.picks.extract_pending =
+            Some((self.xray_requests, page, prompts.clone(), replace, pos));
         self.analyzer
             .extract(self.generation, self.xray_requests, page, prompts);
     }

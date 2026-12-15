@@ -79,7 +79,7 @@ pub(super) struct PageAnalysis {
 }
 
 /// What the reader started on the pages, which depends on where the panels are: cards and
-/// clips being picked, balloons popped, the cover wiped and an X-ray answer.
+/// clips being picked, balloons popped, the cover wiped, an X-ray answer and a cutout on its way.
 #[derive(Default)]
 pub(super) struct PagePicks {
     /// The card being cut: its page and where it was asked for.
@@ -91,6 +91,14 @@ pub(super) struct PagePicks {
     /// The pointer is wiping; where it was in the last frame.
     pub(super) wiping: Option<egui::Pos2>,
     pub(super) xray_popup: Option<XrayPopup>,
+    /// The extraction in flight: request id, page, clicks, and the object it refines.
+    pub(super) extract_pending: Option<(
+        u64,
+        usize,
+        Vec<crate::extract::Prompt>,
+        Option<u64>,
+        egui::Pos2,
+    )>,
 }
 
 impl ComicSession {
@@ -99,5 +107,26 @@ impl ComicSession {
     pub(super) fn forget_places(&mut self) {
         self.analysis = PageAnalysis::default();
         self.picks = PagePicks::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cutout_on_its_way_is_forgotten_with_the_places() {
+        let mut comic = ComicSession::default();
+        let spot = egui::pos2(10.0, 20.0);
+        comic.picks.extract_pending = Some((7, 3, Vec::new(), None, spot));
+        comic
+            .analysis
+            .panels_requested
+            .insert((3, DetectorKind::Heuristic));
+        comic.title = Some("Kept".into());
+        comic.forget_places();
+        assert!(comic.picks.extract_pending.is_none());
+        assert!(comic.analysis.panels_requested.is_empty());
+        assert_eq!(comic.title.as_deref(), Some("Kept"));
     }
 }

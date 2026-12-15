@@ -252,10 +252,13 @@ impl CbzApp {
                 }
                 AnalysisEvent::Extracted { request, result } => {
                     if self
+                        .comic
+                        .picks
                         .extract_pending
                         .as_ref()
                         .is_some_and(|p| p.0 == request)
-                        && let Some((_, page, prompts, replace, _)) = self.extract_pending.take()
+                        && let Some((_, page, prompts, replace, _)) =
+                            self.comic.picks.extract_pending.take()
                     {
                         match result {
                             Ok(cutout) => {
