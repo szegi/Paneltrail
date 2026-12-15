@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Opening comics and moving through them: turning and jumping to pages, spreads, the scroll view, zoom and full screen.
 
+use super::session::ComicSession;
 use super::{CbzApp, MIN_ZOOM, SCROLL_WIDTH, SpreadMode, StopTarget};
 use crate::accordion::Accordion;
 use crate::comfort;
@@ -27,7 +28,7 @@ impl CbzApp {
         self.generation = self.generation.wrapping_add(1);
         // What is on screen now stays at hand for going back.
         let visible = self.visible_pages();
-        let mut left = std::mem::take(&mut self.textures);
+        let mut left = std::mem::take(&mut self.comic.textures);
         left.retain(|page, _| visible.contains(page));
         let left = self.current_file.as_deref().map(|path| {
             let comic = path.into();
@@ -35,16 +36,14 @@ impl CbzApp {
             (PageId { comic, page }, left)
         });
         let (textures, known) = self.shelf.open(&path, left);
-        self.textures = textures;
-        self.retouched.clear();
-        self.improved.clear();
-        self.sharp_pages.clear();
+        // Everything that belongs to the comic starts afresh.
+        self.comic = ComicSession {
+            textures,
+            progress: fog::Progress::new(self.history.reached_of(&path)),
+            ..ComicSession::default()
+        };
         self.accordion = Accordion::default();
-        self.next_comic = None;
-        self.past_the_end = false;
-        self.bookmarks.clear();
         self.pins.turn_to(&path);
-        self.xray_popup = None;
         self.pin_asked = None;
         self.pin_shown = None;
         self.left_for_pin = None;
@@ -52,38 +51,11 @@ impl CbzApp {
         self.slid_from = None;
         self.wheeled = None;
         self.thumb_menu.close();
-        self.page_errors.clear();
         self.overview.clear();
         self.current_file = None;
         self.total_pages = 0;
         self.current_page = 0;
         self.status_msg = Some(format!("Loading {}...", path.display()));
-        self.panels.clear();
-        self.panels_requested.clear();
-        self.depths.clear();
-        self.depth_pending = None;
-        self.card_pending = None;
-        self.card_error = None;
-        self.clip_picks.clear();
-        self.balloon_boxes.clear();
-        self.balloon_boxes_requested.clear();
-        self.cut_balloons.clear();
-        self.cut_balloons_requested.clear();
-        self.pops.clear();
-        self.comic_title = None;
-        self.progress = fog::Progress::new(self.history.reached_of(&path));
-        self.scratches.clear();
-        self.wiping = None;
-        self.paper.clear();
-        self.paper_requested.clear();
-        self.regions.clear();
-        self.translations.clear();
-        self.translations_requested.clear();
-        self.balloons.clear();
-        self.translated.clear();
-        self.translating.clear();
-        self.retranslate.clear();
-        self.translate_whole = false;
         self.guided_place = guided::Place::Panel(0);
         self.whole_page = false;
         self.pending_stop = Some(StopTarget::First);
@@ -159,7 +131,7 @@ impl CbzApp {
             return;
         }
         let target = self.normalize_page(page);
-        self.past_the_end = false;
+        self.comic.past_the_end = false;
         if target != self.current_page {
             self.current_page = target;
             self.reset_view();
@@ -265,7 +237,7 @@ impl CbzApp {
     pub(super) fn next_page(&mut self) {
         let page = self.current_page;
         self.go_to_page(page.saturating_add(self.step_size()));
-        self.past_the_end = self.total_pages > 0 && self.current_page == page;
+        self.comic.past_the_end = self.total_pages > 0 && self.current_page == page;
     }
 
     fn prev_page(&mut self) {
@@ -281,7 +253,7 @@ impl CbzApp {
         let on_page = !stops.is_empty();
         let covered = !self.guided
             && self.covering()
-            && self.progress.clone().step(&self.panels_on_screen()) == fog::Step::Uncovered;
+            && self.comic.progress.clone().step(&self.panels_on_screen()) == fog::Step::Uncovered;
         let can_prev = self.current_page > 0
             || (on_page && self.guided_place.previous(pacing, &stops).is_some());
         let can_next = covered
@@ -320,7 +292,7 @@ impl CbzApp {
     /// taken to be shaped like the nearest one that is.
     pub(super) fn scroll_height(&self, page: usize, width: f32) -> f32 {
         let ratio = |p: usize| {
-            self.textures.get(&p).map(|t| {
+            self.comic.textures.get(&p).map(|t| {
                 let size = t.size_vec2();
                 size.y / size.x.max(1.0)
             })
@@ -341,7 +313,7 @@ impl CbzApp {
         }
         let page = self.current_page;
         let sizes: Vec<egui::Vec2> = (page..page + 3)
-            .filter_map(|p| self.textures.get(&p).map(|t| t.size_vec2()))
+            .filter_map(|p| self.comic.textures.get(&p).map(|t| t.size_vec2()))
             .collect();
         if sizes.len() < 3.min(self.total_pages.saturating_sub(page)) || sizes.is_empty() {
             return;
@@ -368,7 +340,7 @@ impl CbzApp {
         while self.scroll_offset < 0.0 && self.current_page > 0 {
             self.current_page -= 1;
             let height = self.scroll_height(self.current_page, width);
-            if !self.textures.contains_key(&self.current_page) {
+            if !self.comic.textures.contains_key(&self.current_page) {
                 self.scroll_guesses
                     .insert(self.current_page, height / width.max(1.0));
             }
@@ -446,7 +418,7 @@ impl CbzApp {
             return;
         };
         crate::translate::offline::forget_comic_language();
-        self.comic_title = comic.info.as_ref().and_then(|info| info.header_label());
+        self.comic.title = comic.info.as_ref().and_then(|info| info.header_label());
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
         if right_to_left && !self.rtl_mode {
             self.rtl_mode = true;
@@ -466,10 +438,13 @@ impl CbzApp {
         }
         self.scroll_shown.clear();
         self.scroll_guesses.clear();
-        self.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
-        self.bookmarks.retain(|(page, _)| *page < comic.total_pages);
+        self.comic.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
+        self.comic
+            .bookmarks
+            .retain(|(page, _)| *page < comic.total_pages);
         self.new_title = self
-            .comic_title
+            .comic
+            .title
             .clone()
             .or_else(|| Some(path.file_name()?.to_string_lossy().into_owned()));
         self.current_file = Some(path);
@@ -481,7 +456,7 @@ impl CbzApp {
     }
 
     pub(super) fn open_next_comic(&mut self) {
-        if let Some((path, page)) = self.next_comic.clone() {
+        if let Some((path, page)) = self.comic.next_comic.clone() {
             self.open_file_at(path, page);
         }
     }
@@ -492,14 +467,14 @@ impl CbzApp {
                 self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
             let before = (self.current_page, self.scroll_offset);
             self.scroll_by(self.scroll_view_height * 0.85, width);
-            self.past_the_end = before == (self.current_page, self.scroll_offset)
+            self.comic.past_the_end = before == (self.current_page, self.scroll_offset)
                 && self.current_page + 1 >= self.total_pages;
             return;
         }
         if self.guided {
             self.guided_next(now);
         } else if !self.covering()
-            || self.progress.step(&self.panels_on_screen()) == fog::Step::Turn
+            || self.comic.progress.step(&self.panels_on_screen()) == fog::Step::Turn
         {
             self.next_page();
         }

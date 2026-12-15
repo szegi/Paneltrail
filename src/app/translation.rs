@@ -32,13 +32,19 @@ impl CbzApp {
         let near = |key: &(usize, String)| {
             key.1 == fingerprint && key.0 + KEPT_AROUND >= first && key.0 <= last + KEPT_AROUND
         };
-        self.translations
+        self.comic
+            .analysis
+            .translations
             .retain(|key, result| near(key) || (result.is_err() && key.1 == fingerprint));
-        self.balloons.retain(|key, _| near(key));
-        self.translations_requested.retain(|key| near(key));
+        self.comic.analysis.balloons.retain(|key, _| near(key));
+        self.comic
+            .analysis
+            .translations_requested
+            .retain(|key| near(key));
 
         for page in first..=(last + 1).min(self.total_pages - 1) {
-            if self.translated.contains(&key(page)) && self.translations_requested.insert(key(page))
+            if self.comic.analysis.translated.contains(&key(page))
+                && self.comic.analysis.translations_requested.insert(key(page))
             {
                 self.analyzer
                     .load_translation(self.generation, page, fingerprint.clone());
@@ -47,29 +53,29 @@ impl CbzApp {
 
         let settled = |app: &Self, page: usize| {
             let key = key(page);
-            app.translated.contains(&key)
-                || app.translating.contains(&key)
-                || matches!(app.translations.get(&key), Some(Err(_)))
+            app.comic.analysis.translated.contains(&key)
+                || app.comic.analysis.translating.contains(&key)
+                || matches!(app.comic.analysis.translations.get(&key), Some(Err(_)))
         };
         for &page in visible {
-            if self.translating.len() < most_at_once && !settled(self, page) {
+            if self.comic.analysis.translating.len() < most_at_once && !settled(self, page) {
                 // It may be waiting to be translated again; the stored text will not do then.
-                let refresh = self.retranslate.contains(&page);
-                self.retranslate.retain(|&waiting| waiting != page);
+                let refresh = self.comic.retranslate.contains(&page);
+                self.comic.retranslate.retain(|&waiting| waiting != page);
                 self.start_translation(page, refresh);
             }
         }
-        if !self.translating.is_empty() {
+        if !self.comic.analysis.translating.is_empty() {
             return;
         }
-        if let Some(page) = self.retranslate.pop_front() {
+        if let Some(page) = self.comic.retranslate.pop_front() {
             self.start_translation(page, true);
         } else if !self.translating_ahead_paused() {
             let next = translate::ahead::next_page(
                 last,
                 self.total_pages,
                 self.pages_ahead(),
-                self.translate_whole,
+                self.comic.translate_whole,
                 |page| settled(self, page),
             );
             if let Some(page) = next {
@@ -79,7 +85,9 @@ impl CbzApp {
     }
 
     fn start_translation(&mut self, page: usize, refresh: bool) {
-        self.translating
+        self.comic
+            .analysis
+            .translating
             .insert((page, self.settings.translation.fingerprint()));
         self.analyzer.translate(
             self.generation,
@@ -111,7 +119,9 @@ impl CbzApp {
         } else {
             3
         };
-        self.translations
+        self.comic
+            .analysis
+            .translations
             .iter()
             .filter(|(key, result)| key.1 == fingerprint && result.is_err())
             .count()
@@ -121,28 +131,34 @@ impl CbzApp {
     /// Translates one page again, keeping all others.
     pub(super) fn retry_translation(&mut self, page: usize) {
         let key = (page, self.settings.translation.fingerprint());
-        if self.translating.contains(&key) || self.retranslate.contains(&page) {
+        if self.comic.analysis.translating.contains(&key) || self.comic.retranslate.contains(&page)
+        {
             return;
         }
-        self.translations.remove(&key);
-        self.translations_requested.remove(&key);
-        self.translated.remove(&key);
+        self.comic.analysis.translations.remove(&key);
+        self.comic.analysis.translations_requested.remove(&key);
+        self.comic.analysis.translated.remove(&key);
         if self.visible_pages().contains(&page) {
             self.start_translation(page, true);
         } else {
-            self.retranslate.push_back(page);
+            self.comic.retranslate.push_back(page);
         }
     }
 
     /// Lets pages that failed (e.g. for a missing key or model) be translated again.
     pub(super) fn forget_failed_translations(&mut self) {
-        self.translations.retain(|_, result| result.is_ok());
+        self.comic
+            .analysis
+            .translations
+            .retain(|_, result| result.is_ok());
     }
 
     /// Pages of this comic translated with the current settings.
     fn translated_count(&self) -> usize {
         let fingerprint = self.settings.translation.fingerprint();
-        self.translated
+        self.comic
+            .analysis
+            .translated
             .iter()
             .filter(|(page, f)| *page < self.total_pages && *f == fingerprint)
             .count()
@@ -162,7 +178,7 @@ impl CbzApp {
                 continue; // The tooltip would hide the enlarged balloon.
             }
             let key = (page, self.settings.translation.fingerprint());
-            let Some(Ok(translation)) = self.translations.get(&key) else {
+            let Some(Ok(translation)) = self.comic.analysis.translations.get(&key) else {
                 continue;
             };
             for (i, bubble) in translation.bubbles.iter().enumerate() {
@@ -202,10 +218,10 @@ impl CbzApp {
         smallest_font: f32,
         within: Option<&NormRect>,
     ) {
-        let Some(Ok(translation)) = self.translations.get(key) else {
+        let Some(Ok(translation)) = self.comic.analysis.translations.get(key) else {
             return;
         };
-        let balloons = self.balloons.get(key);
+        let balloons = self.comic.analysis.balloons.get(key);
         for (i, bubble) in translation.bubbles.iter().enumerate() {
             let (x, y) = bubble.rect.center();
             if within.is_some_and(|area| !area.contains_point(x, y)) {
@@ -228,6 +244,8 @@ impl CbzApp {
         ui.horizontal(|ui| {
             let visible = self.visible_pages();
             let working = self
+                .comic
+                .analysis
                 .translating
                 .iter()
                 .map(|(page, _)| *page)
@@ -257,21 +275,21 @@ impl CbzApp {
             return;
         }
         if self.translated_count() >= self.total_pages {
-            self.translate_whole = false;
-        } else if self.translate_whole {
+            self.comic.translate_whole = false;
+        } else if self.comic.translate_whole {
             if ui
                 .small_button("Stop")
                 .on_hover_text("Stop translating the whole comic; finished pages are kept")
                 .clicked()
             {
-                self.translate_whole = false;
+                self.comic.translate_whole = false;
             }
         } else if ui
             .small_button("Translate whole comic")
             .on_hover_text("Works through every page in the background and keeps the result")
             .clicked()
         {
-            self.translate_whole = true;
+            self.comic.translate_whole = true;
         }
     }
 

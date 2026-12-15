@@ -126,7 +126,7 @@ impl CbzApp {
                     })
                     .0
                     .on_hover_text("Comics you read and where you stopped");
-                    if !self.bookmarks.is_empty() {
+                    if !self.comic.bookmarks.is_empty() {
                         egui::containers::menu::MenuButton::new("Contents")
                             .ui(ui, |ui| self.draw_contents(ui))
                             .0

@@ -12,20 +12,17 @@ use crate::hotkeys::{self, Action};
 use crate::identity;
 use crate::library::Library;
 use crate::options::Tab;
-use crate::panels::DetectorKind;
 use crate::parallax;
 use crate::pins;
-use crate::pop;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
-use crate::translate::{ModelSource, PageTranslation};
-use balloon_text::{BlankBalloon, install_lettering_font};
-use cover::RegionsCut;
+use crate::translate::ModelSource;
+use balloon_text::install_lettering_font;
+use session::ComicSession;
 use settings_models::{DownloadState, ModelList, ModelListReply};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use xray_view::XrayPopup;
 
 mod background;
 mod balloon_text;
@@ -40,6 +37,7 @@ mod navigation;
 mod panel_map;
 mod pinboard;
 mod saving;
+mod session;
 mod settings;
 mod settings_effects;
 mod settings_models;
@@ -86,8 +84,6 @@ pub struct CbzApp {
     shelf: Shelf,
     retoucher: Option<crate::retouch::Retoucher>,
     retouch_job: crate::retouch::Job,
-    /// Pages that are finished, or that had nothing to do.
-    retouched: HashSet<usize>,
     retouch_error: Option<String>,
     generation: u64,
     current_file: Option<PathBuf>,
@@ -154,21 +150,10 @@ pub struct CbzApp {
     turned: HashMap<PathBuf, HashMap<usize, u8>>,
     fullscreen_fallback: bool,
     status_msg: Option<String>,
-    textures: HashMap<usize, egui::TextureHandle>,
-    /// Pages the bird's-eye view shows in full size.
-    sharp_pages: Vec<usize>,
     /// Where the pages are drawn.
     page_area: egui::Vec2,
-    /// Pages whose texture is the improved one.
-    improved: HashSet<usize>,
     /// The comic being opened and the page to start at.
     opening: Option<(PathBuf, usize)>,
-    /// The next comic in the folder and the page to start at.
-    next_comic: Option<(PathBuf, usize)>,
-    /// The reader tried to go on after the last page.
-    past_the_end: bool,
-    /// Chapters marked in the comic's own description.
-    bookmarks: Vec<(usize, String)>,
     pins: pins::Pinboard,
     overview_window: crate::side::Window,
     pins_window: crate::side::Window,
@@ -181,9 +166,10 @@ pub struct CbzApp {
     left_for_pin: Option<usize>,
     /// The window title to set.
     new_title: Option<String>,
-    page_errors: HashMap<usize, String>,
     resume_target: Option<(PathBuf, usize)>,
 
+    /// The comic that is open, and what was found on its pages.
+    comic: ComicSession,
     analyzer: Analyzer,
     guided: bool,
     guided_place: guided::Place,
@@ -198,22 +184,9 @@ pub struct CbzApp {
     wheel: crate::wheel::Wheel,
     spread_before_guided: Option<SpreadMode>,
     show_panel_map: bool,
-    panels: HashMap<(usize, DetectorKind), Result<Vec<NormRect>, String>>,
-    panels_requested: HashSet<(usize, DetectorKind)>,
     show_translation: bool,
-    translations: HashMap<(usize, String), Result<PageTranslation, String>>,
-    translations_requested: HashSet<(usize, String)>,
-    /// The comic's balloons without their lettering, one per bubble of a translation.
-    balloons: HashMap<(usize, String), Vec<Option<BlankBalloon>>>,
-    /// Pages whose translation is stored and only has to be loaded.
-    translated: HashSet<(usize, String)>,
-    /// Pages being translated right now.
-    translating: HashSet<(usize, String)>,
-    /// Pages the reader asked to translate again.
-    retranslate: std::collections::VecDeque<usize>,
     /// Page number in the "Translate page again" field.
     retranslate_page: usize,
-    translate_whole: bool,
     history: crate::history::History,
     /// The page last written to disk, and when the reader moved on from it.
     saved_place: (usize, Option<f64>),
@@ -231,47 +204,16 @@ pub struct CbzApp {
     extract_error: Option<String>,
     cutouts: crate::cutouts::Board,
     card_mode: bool,
-    /// The card being cut: its page and where it was asked for.
-    card_pending: Option<(usize, egui::Pos2)>,
-    card_error: Option<String>,
     card_studio: cards::Studio,
     /// Clicks on panels choose them for a clip.
     clip_mode: bool,
-    clip_picks: Vec<(usize, cards::Pick)>,
     clip_studio: crate::clips::Studio,
     #[cfg(feature = "online")]
     online: crate::online::Online,
-    /// Speech balloons of the pages seen in card mode.
-    balloon_boxes: HashMap<usize, Result<Vec<NormRect>, String>>,
-    balloon_boxes_requested: HashSet<usize>,
-    /// For bubble pop: the balloons of `balloon_boxes` cut out along their outline, where
-    /// possible, with their exact place.
-    cut_balloons: HashMap<usize, Vec<Option<(egui::TextureHandle, NormRect)>>>,
-    cut_balloons_requested: HashSet<usize>,
-    pops: pop::Pops,
-    /// Series and number from the comic itself, where it has them.
-    comic_title: Option<String>,
     color_filters: crate::colorfilter::Renderer,
-    /// How far the comic was read, for the spoiler cover.
-    progress: fog::Progress,
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
     fog: fog::Renderer,
-    /// Where the cover was wiped off, for the panels found by the detector.
-    scratches: HashMap<(usize, DetectorKind), fog::Scratches>,
-    /// The pointer is wiping; where it was in the last frame.
-    wiping: Option<egui::Pos2>,
-    /// The bare paper around the panels of the pages near the reader, for a cover that fits
-    /// their shape; `None` for pages without gutters to trust.
-    paper: HashMap<usize, Option<fog::PaperMap>>,
-    paper_requested: HashSet<usize>,
-    /// The pages cut along their paper for the panels found, with the panels they were cut
-    /// for.
-    regions: HashMap<usize, (RegionsCut, fog::Regions, egui::TextureHandle)>,
-    /// Depth of the pages around the reader and when it was found.
-    depths: HashMap<(usize, DetectorKind), Result<(egui::TextureHandle, f64), String>>,
-    /// The page whose depth is being measured.
-    depth_pending: Option<(usize, DetectorKind)>,
     parallax: parallax::Renderer,
     sway: parallax::Sway,
     /// When the filter was last changed with the key; its name shows for a moment.
@@ -279,7 +221,6 @@ pub struct CbzApp {
     xray_mode: bool,
     /// Where an area selection for X-ray or a card started (screen position), while dragging.
     area_start: Option<egui::Pos2>,
-    xray_popup: Option<XrayPopup>,
     xray_requests: u64,
     model_lists: HashMap<ModelSource, ModelList>,
     model_list_tx: Sender<ModelListReply>,
@@ -303,7 +244,6 @@ impl CbzApp {
             shelf,
             retoucher: None,
             retouch_job: Default::default(),
-            retouched: HashSet::new(),
             retouch_error: None,
             generation: 0,
             current_file: None,
@@ -350,14 +290,8 @@ impl CbzApp {
             turned: HashMap::new(),
             fullscreen_fallback: false,
             status_msg: None,
-            textures: HashMap::new(),
-            sharp_pages: Vec::new(),
             page_area: egui::Vec2::ZERO,
-            improved: HashSet::new(),
             opening: None,
-            next_comic: None,
-            past_the_end: false,
-            bookmarks: Vec::new(),
             pins: pins::Pinboard::default(),
             overview_window: crate::side::Window::new(
                 "overview",
@@ -370,7 +304,7 @@ impl CbzApp {
             pin_shown: None,
             left_for_pin: None,
             new_title: None,
-            page_errors: HashMap::new(),
+            comic: ComicSession::default(),
             analyzer,
             guided: false,
             guided_place: guided::Place::Panel(0),
@@ -383,17 +317,8 @@ impl CbzApp {
             wheel: crate::wheel::Wheel::default(),
             spread_before_guided: None,
             show_panel_map: false,
-            panels: HashMap::new(),
-            panels_requested: HashSet::new(),
             show_translation: false,
-            translations: HashMap::new(),
-            translations_requested: HashSet::new(),
-            balloons: HashMap::new(),
-            translated: HashSet::new(),
-            translating: HashSet::new(),
-            retranslate: std::collections::VecDeque::new(),
             retranslate_page: 1,
-            translate_whole: false,
             history: state.history,
             saved_place: (0, None),
             downloads: HashMap::new(),
@@ -403,37 +328,19 @@ impl CbzApp {
             extract_error: None,
             cutouts: crate::cutouts::Board::default(),
             card_mode: false,
-            card_pending: None,
-            card_error: None,
             card_studio: cards::Studio::default(),
             clip_mode: false,
-            clip_picks: Vec::new(),
             clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
-            balloon_boxes: HashMap::new(),
-            balloon_boxes_requested: HashSet::new(),
-            cut_balloons: HashMap::new(),
-            cut_balloons_requested: HashSet::new(),
-            pops: pop::Pops::default(),
-            comic_title: None,
             color_filters: crate::colorfilter::Renderer::default(),
             color_filter_changed: None,
-            progress: fog::Progress::default(),
             cover_on,
             fog: fog::Renderer::default(),
-            scratches: HashMap::new(),
-            paper: HashMap::new(),
-            paper_requested: HashSet::new(),
-            regions: HashMap::new(),
-            wiping: None,
-            depths: HashMap::new(),
-            depth_pending: None,
             parallax: parallax::Renderer::default(),
             sway: parallax::Sway::default(),
             xray_mode: false,
             area_start: None,
-            xray_popup: None,
             xray_requests: 0,
             model_lists: HashMap::new(),
             model_list_tx,

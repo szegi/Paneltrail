@@ -49,7 +49,12 @@ impl CbzApp {
         if self.quarters(page) != 0 {
             return Some(vec![NormRect::FULL]);
         }
-        let Ok(panels) = self.panels.get(&(page, self.settings.detector))? else {
+        let Ok(panels) = self
+            .comic
+            .analysis
+            .panels
+            .get(&(page, self.settings.detector))?
+        else {
             return Some(vec![NormRect::FULL]);
         };
         let stops = guided::stops(panels, self.rtl_mode);
@@ -57,7 +62,7 @@ impl CbzApp {
             return Some(stops);
         }
         // Needs the page's shape, so it has to be loaded.
-        let size = self.textures.get(&page)?.size_vec2();
+        let size = self.comic.textures.get(&page)?.size_vec2();
         Some(guided::regrouped(&stops, size.x / size.y.max(1.0)))
     }
 
@@ -171,7 +176,7 @@ impl CbzApp {
             || self.pan != egui::Vec2::ZERO
             || self.dialog_open()
             || self.picking()
-            || (self.xray_popup.is_some() && !self.settings.windows.xray.own);
+            || (self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own);
         if busy {
             self.overview_since = None;
             return;

@@ -68,7 +68,7 @@ impl CbzApp {
         egui::ScrollArea::vertical()
             .max_height(400.0)
             .show(ui, |ui| {
-                for (page, name) in &self.bookmarks {
+                for (page, name) in &self.comic.bookmarks {
                     let entry = ui.button(format!("{name}   (page {})", page + 1));
                     if entry.hovered()
                         && let Some(path) = &self.current_file
@@ -160,7 +160,7 @@ impl CbzApp {
 
     /// Draws one page with its numbered stops; returns what the user clicked.
     fn draw_map_page(&self, ui: &mut egui::Ui, page: usize) -> Option<MapPick> {
-        let Some(tex) = self.textures.get(&page) else {
+        let Some(tex) = self.comic.textures.get(&page) else {
             ui.label(format!("Page {}: loading...", page + 1));
             return None;
         };

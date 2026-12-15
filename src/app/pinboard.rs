@@ -59,7 +59,7 @@ impl CbzApp {
         let shape: f32 = parts
             .iter()
             .filter_map(|part| {
-                let size = self.textures.get(&part.page)?.size_vec2();
+                let size = self.comic.textures.get(&part.page)?.size_vec2();
                 Some(part.area.width() * size.x / (part.area.height() * size.y))
             })
             .sum();
@@ -76,8 +76,8 @@ impl CbzApp {
         if self.pin_asked.take() != Some(self.current_page) {
             return;
         }
-        let read = !self.covering() || self.progress.clear(page, 1) > 0;
-        if let Some(texture) = self.textures.get(&page).filter(|_| read) {
+        let read = !self.covering() || self.comic.progress.clear(page, 1) > 0;
+        if let Some(texture) = self.comic.textures.get(&page).filter(|_| read) {
             let size = texture.size_vec2();
             let area = NormRect::FULL;
             let part = pins::Part { page, area };
@@ -115,7 +115,7 @@ impl CbzApp {
             pages.sort_unstable();
             for page in pages {
                 let stops = self.stops_for(page)?;
-                let clear = self.progress.clear(page, stops.len());
+                let clear = self.comic.progress.clear(page, stops.len());
                 covered |= clear < stops.len();
                 if clear > 0 {
                     let area = guided::lit(&stops, clear - 1);

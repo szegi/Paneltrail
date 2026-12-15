@@ -1,0 +1,103 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! What belongs to the open comic. Opening another comic starts a new `ComicSession`, and a
+//! change of the page cleanup, which moves the panels, starts a new `PageAnalysis` and
+//! `PagePicks`, so no field can be left behind by a list of resets.
+
+use super::balloon_text::BlankBalloon;
+use super::cover::RegionsCut;
+use super::xray_view::XrayPopup;
+use crate::cards;
+use crate::fog;
+use crate::geometry::NormRect;
+use crate::panels::DetectorKind;
+use crate::pop;
+use crate::translate::PageTranslation;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+/// The open comic.
+#[derive(Default)]
+pub(super) struct ComicSession {
+    pub(super) textures: HashMap<usize, egui::TextureHandle>,
+    pub(super) page_errors: HashMap<usize, String>,
+    /// Chapters marked in the comic's own description.
+    pub(super) bookmarks: Vec<(usize, String)>,
+    /// Series and number from the comic itself, where it has them.
+    pub(super) title: Option<String>,
+    /// How far the comic was read, for the spoiler cover.
+    pub(super) progress: fog::Progress,
+    /// Pages that are finished, or that had nothing to do.
+    pub(super) retouched: HashSet<usize>,
+    /// Pages whose texture is the improved one.
+    pub(super) improved: HashSet<usize>,
+    /// Pages the bird's-eye view shows in full size.
+    pub(super) sharp_pages: Vec<usize>,
+    /// The next comic in the folder and the page to start at.
+    pub(super) next_comic: Option<(PathBuf, usize)>,
+    /// The reader tried to go on after the last page.
+    pub(super) past_the_end: bool,
+    pub(super) card_error: Option<String>,
+    /// Pages the reader asked to translate again.
+    pub(super) retranslate: std::collections::VecDeque<usize>,
+    pub(super) translate_whole: bool,
+    pub(super) analysis: PageAnalysis,
+    pub(super) picks: PagePicks,
+}
+
+/// What the workers found on the pages: panels, balloons, paper, depth and translations,
+/// with what was asked for and not answered yet.
+#[derive(Default)]
+pub(super) struct PageAnalysis {
+    pub(super) panels: HashMap<(usize, DetectorKind), Result<Vec<NormRect>, String>>,
+    pub(super) panels_requested: HashSet<(usize, DetectorKind)>,
+    /// Depth of the pages around the reader and when it was found.
+    pub(super) depths: HashMap<(usize, DetectorKind), Result<(egui::TextureHandle, f64), String>>,
+    /// The page whose depth is being measured.
+    pub(super) depth_pending: Option<(usize, DetectorKind)>,
+    /// Speech balloons of the pages seen in card mode.
+    pub(super) balloon_boxes: HashMap<usize, Result<Vec<NormRect>, String>>,
+    pub(super) balloon_boxes_requested: HashSet<usize>,
+    /// For bubble pop: the balloons of `balloon_boxes` cut out along their outline, where
+    /// possible, with their exact place.
+    pub(super) cut_balloons: HashMap<usize, Vec<Option<(egui::TextureHandle, NormRect)>>>,
+    pub(super) cut_balloons_requested: HashSet<usize>,
+    /// The bare paper around the panels of the pages near the reader, for a cover that fits
+    /// their shape; `None` for pages without gutters to trust.
+    pub(super) paper: HashMap<usize, Option<fog::PaperMap>>,
+    pub(super) paper_requested: HashSet<usize>,
+    /// The pages cut along their paper for the panels found, with the panels they were cut
+    /// for.
+    pub(super) regions: HashMap<usize, (RegionsCut, fog::Regions, egui::TextureHandle)>,
+    pub(super) translations: HashMap<(usize, String), Result<PageTranslation, String>>,
+    pub(super) translations_requested: HashSet<(usize, String)>,
+    /// The comic's balloons without their lettering, one per bubble of a translation.
+    pub(super) balloons: HashMap<(usize, String), Vec<Option<BlankBalloon>>>,
+    /// Pages whose translation is stored and only has to be loaded.
+    pub(super) translated: HashSet<(usize, String)>,
+    /// Pages being translated right now.
+    pub(super) translating: HashSet<(usize, String)>,
+}
+
+/// What the reader started on the pages, which depends on where the panels are: cards and
+/// clips being picked, balloons popped, the cover wiped and an X-ray answer.
+#[derive(Default)]
+pub(super) struct PagePicks {
+    /// The card being cut: its page and where it was asked for.
+    pub(super) card_pending: Option<(usize, egui::Pos2)>,
+    pub(super) clip_picks: Vec<(usize, cards::Pick)>,
+    pub(super) pops: pop::Pops,
+    /// Where the cover was wiped off, for the panels found by the detector.
+    pub(super) scratches: HashMap<(usize, DetectorKind), fog::Scratches>,
+    /// The pointer is wiping; where it was in the last frame.
+    pub(super) wiping: Option<egui::Pos2>,
+    pub(super) xray_popup: Option<XrayPopup>,
+}
+
+impl ComicSession {
+    /// The panels moved (the page cleanup changed): what was found on the pages, and what
+    /// depends on it, has to be found again.
+    pub(super) fn forget_places(&mut self) {
+        self.analysis = PageAnalysis::default();
+        self.picks = PagePicks::default();
+    }
+}

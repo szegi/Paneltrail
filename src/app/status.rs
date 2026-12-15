@@ -13,26 +13,38 @@ impl CbzApp {
         let kind = self.settings.detector;
         let depth_model = Downloadable::DepthModel.is_installed();
         let mut pages = self.visible_pages().into_iter();
-        let depth_failed = pages.find_map(|page| self.depths.get(&(page, kind))?.as_ref().err());
+        let depth_failed = pages.find_map(|page| {
+            self.comic
+                .analysis
+                .depths
+                .get(&(page, kind))?
+                .as_ref()
+                .err()
+        });
         let depth_failed = depth_failed.filter(|_| depth).cloned();
         let measuring = depth
             && depth_model
             && self
                 .visible_pages()
                 .iter()
-                .any(|page| !self.depths.contains_key(&(*page, kind)));
+                .any(|page| !self.comic.analysis.depths.contains_key(&(*page, kind)));
         let depth_news = measuring || (depth && !depth_model) || depth_failed.is_some();
         let cover = self.covering() && !self.guided;
         let pop = self.settings.bubble_pop;
         let balloon_model_missing =
             (self.card_mode || pop) && !Downloadable::BalloonFinder.is_installed();
         let pop_failed = self.visible_pages().into_iter().find_map(|page| {
-            let failed = self.balloon_boxes.get(&page).filter(|_| pop)?;
+            let failed = self
+                .comic
+                .analysis
+                .balloon_boxes
+                .get(&page)
+                .filter(|_| pop)?;
             failed.as_ref().err().cloned()
         });
         if !self.guided
             && !self.show_translation
-            && !self.translate_whole
+            && !self.comic.translate_whole
             && !cover
             && !depth_news
             && !balloon_model_missing
@@ -72,6 +84,8 @@ impl CbzApp {
                                     _ => "Whole page".to_owned(),
                                 });
                                 if let Some(Err(message)) = self
+                                    .comic
+                                    .analysis
                                     .panels
                                     .get(&(self.current_page, self.settings.detector))
                                 {
@@ -116,7 +130,12 @@ impl CbzApp {
                             let mut untouched = 0;
                             let mut failed = None;
                             for &page in &pages {
-                                match self.translations.get(&(page, fingerprint.clone())) {
+                                match self
+                                    .comic
+                                    .analysis
+                                    .translations
+                                    .get(&(page, fingerprint.clone()))
+                                {
                                     None => waiting += 1,
                                     Some(Ok(t)) => {
                                         balloons += t.bubbles.len();
@@ -149,7 +168,12 @@ impl CbzApp {
                         }
                         for page in rows {
                             ui.horizontal(|ui| {
-                                match self.translations.get(&(page, fingerprint.clone())) {
+                                match self
+                                    .comic
+                                    .analysis
+                                    .translations
+                                    .get(&(page, fingerprint.clone()))
+                                {
                                     None => {
                                         ui.spinner();
                                         ui.label(format!("Translating page {}...", page + 1));
@@ -213,7 +237,7 @@ impl CbzApp {
                             });
                         }
                     }
-                    if self.show_translation || self.translate_whole {
+                    if self.show_translation || self.comic.translate_whole {
                         self.draw_translation_progress(ui);
                     }
                 });
@@ -241,7 +265,7 @@ impl CbzApp {
                 });
                 return;
             };
-            clear += self.progress.clear(page, panels);
+            clear += self.comic.progress.clear(page, panels);
             all += panels;
         }
         ui.label(format!("Panel {clear} / {all}"));
@@ -249,7 +273,7 @@ impl CbzApp {
 
     /// Offers the next comic once the reader tries to go on after the last page.
     pub(super) fn draw_end_note(&mut self, ctx: &egui::Context) {
-        if !self.past_the_end
+        if !self.comic.past_the_end
             || self.overview.is_open()
             || self.library.is_open()
             || self.dialog_open()
@@ -263,7 +287,7 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let Some((path, _)) = &self.next_comic else {
+                        let Some((path, _)) = &self.comic.next_comic else {
                             ui.label("This is the last page.");
                             return;
                         };

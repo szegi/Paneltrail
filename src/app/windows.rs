@@ -186,7 +186,7 @@ impl CbzApp {
         let painter = ctx.layer_painter(layer);
         let picture = |page: usize| {
             let small = self.overview.picture(page);
-            small.or_else(|| self.textures.get(&page))
+            small.or_else(|| self.comic.textures.get(&page))
         };
         let aspect = picture(self.current_page).map_or(0.7, |texture| {
             let size = texture.size_vec2();
@@ -201,7 +201,7 @@ impl CbzApp {
             aspect,
             filtered,
             |page| {
-                if covered && !self.progress.opened(page) {
+                if covered && !self.comic.progress.opened(page) {
                     return accordion::Face::Back;
                 }
                 picture(page).map_or(accordion::Face::Empty, |texture| {
@@ -217,7 +217,13 @@ impl CbzApp {
         if let Some((page, center)) = self.accordion.label() {
             let page = page.min(self.total_pages - 1);
             let mut text = format!("Page {}", page + 1);
-            if let Some((_, chapter)) = self.bookmarks.iter().rev().find(|(at, _)| *at <= page) {
+            if let Some((_, chapter)) = self
+                .comic
+                .bookmarks
+                .iter()
+                .rev()
+                .find(|(at, _)| *at <= page)
+            {
                 text += &format!(" · {chapter}");
             }
             let marks = self.slider_marks();
