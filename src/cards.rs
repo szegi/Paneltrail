@@ -150,6 +150,11 @@ impl Source {
     }
 }
 
+/// A picked panel or area without its surroundings.
+pub fn cut_panel(page: &RgbaImage, pick: &Pick) -> RgbaImage {
+    Source::cut(page, 0, pick).panel
+}
+
 /// `rect` in whole pixels: left, top, width and height.
 fn pixels(page: &RgbaImage, rect: &NormRect) -> [u32; 4] {
     let (w, h) = (page.width() as f32, page.height() as f32);
@@ -452,7 +457,7 @@ impl Layout {
 }
 
 /// A line of text as a mask, one byte per pixel.
-struct Line {
+pub struct Line {
     width: u32,
     height: u32,
     cover: Vec<u8>,
@@ -517,7 +522,7 @@ fn compose(
 }
 
 /// Resizes a picture without the colors of transparent pixels getting into its edges.
-fn resize(mut picture: RgbaImage, w: u32, h: u32) -> RgbaImage {
+pub fn resize(mut picture: RgbaImage, w: u32, h: u32) -> RgbaImage {
     let clear = picture.pixels().any(|p| p.0[3] < 255);
     if clear {
         for p in picture.pixels_mut() {
@@ -540,7 +545,7 @@ fn resize(mut picture: RgbaImage, w: u32, h: u32) -> RgbaImage {
 }
 
 /// A blurred, slightly darkened copy of `picture` that covers the card.
-fn backdrop(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+pub fn backdrop(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
     /// Pixels along the card's longer side that are left of the picture.
     const COARSE: f32 = 96.0;
     const BRIGHTNESS: f32 = 0.72;
@@ -598,10 +603,10 @@ fn cast_shadow(card: &mut RgbaImage, picture: &RgbaImage, left: u32, top: u32) {
 }
 
 /// Height of the citation's letters, in pixels of a full-size card.
-const LINE_SIZE: f32 = 30.0;
+pub const LINE_SIZE: f32 = 30.0;
 
 /// Puts the citation on a dark strip near the bottom.
-fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32) {
+pub fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32) {
     let (w, h) = card.dimensions();
     let px = |v: f32| (v * scale).round() as i64;
     let (pad_x, pad_y) = (px(16.0), px(7.0));
@@ -652,7 +657,7 @@ fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32) {
 }
 
 /// Draws text with the app's own fonts, `size` pixels high and at most `widest` pixels wide.
-fn draw_line(ctx: &egui::Context, text: &str, size: f32, widest: f32) -> Option<Line> {
+pub fn draw_line(ctx: &egui::Context, text: &str, size: f32, widest: f32) -> Option<Line> {
     let density = ctx.pixels_per_point();
     let mut font = egui::FontId::proportional(size / density);
     ctx.fonts_mut(|fonts| {
@@ -701,18 +706,22 @@ fn draw_line(ctx: &egui::Context, text: &str, size: f32, widest: f32) -> Option<
 
 /// "Series #3 · p. 12", from the comic's own title or else its file name.
 pub fn citation(title: Option<&str>, path: &Path, page: usize) -> String {
-    let title = title.map(str::to_owned).unwrap_or_else(|| {
+    format!("{} · p. {}", comic_name(title, path), page + 1)
+}
+
+/// The title of a comic, or else what its file is called.
+pub fn comic_name(title: Option<&str>, path: &Path) -> String {
+    title.map(str::to_owned).unwrap_or_else(|| {
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         name.replace('_', " ")
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
-    });
-    format!("{title} · p. {}", page + 1)
+    })
 }
 
 /// Turns a citation into something a file can be called.
-fn file_name(citation: &str, format: Format) -> String {
+pub fn plain_name(citation: &str) -> String {
     let name: String = citation
         .replace(" · p. ", " p")
         .chars()
@@ -725,7 +734,12 @@ fn file_name(citation: &str, format: Format) -> String {
         })
         .take(100)
         .collect();
-    format!("{} {}.png", name.trim(), format.label().replace(':', "x"))
+    name.trim().to_owned()
+}
+
+fn file_name(citation: &str, format: Format) -> String {
+    let shape = format.label().replace(':', "x");
+    format!("{} {shape}.png", plain_name(citation))
 }
 
 /// A cut-out object on the card.

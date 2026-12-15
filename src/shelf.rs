@@ -204,6 +204,15 @@ impl Shelf {
         (here.map(|(id, tex)| (id.page, tex)).collect(), known)
     }
 
+    /// Forgets all pages, because they are to look different from now on.
+    pub fn renew(&mut self, ctx: &egui::Context) {
+        // A new loader, so that nothing it is working on arrives any more.
+        self.loader = PageLoader::spawn(ctx.clone());
+        self.spare.clear();
+        self.planned.clear();
+        self.broken_pages.clear();
+    }
+
     pub fn following(&self, comic: &Path) -> Option<&Path> {
         self.following.get(comic).map(PathBuf::as_path)
     }

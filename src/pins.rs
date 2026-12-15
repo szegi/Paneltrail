@@ -20,7 +20,7 @@ const CAPTION: f32 = 46.0;
 /// Very wide and very tall pictures are drawn smaller inside a card of these shapes.
 const SHAPES: std::ops::RangeInclusive<f32> = 0.5..=3.2;
 
-/// What a pin shows of one page.
+/// What a pin shows of one page. Kept pins are measured on the page in the file.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Part {
     pub page: usize,
@@ -679,7 +679,11 @@ fn stored_picture(place: &Place, pin: &Pin) -> Result<RgbaImage, String> {
     let pages = pin
         .parts
         .iter()
-        .map(|part| Ok((comic.load_page(part.page)?, part.area)))
+        .map(|part| {
+            let page = comic.load_page(part.page)?;
+            let area = crate::trim::shown(&place.comic, part.page, part.area);
+            Ok((page, area))
+        })
         .collect::<Result<Vec<_>, String>>()?;
     let picture = cut(&pages);
     let save = || -> Result<(), String> {

@@ -154,6 +154,11 @@ const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
 pub struct CbzApp {
     /// Loads pages and keeps those of other comics.
     shelf: Shelf,
+    retoucher: Option<crate::retouch::Retoucher>,
+    retouch_job: crate::retouch::Job,
+    /// Pages that are finished, or that had nothing to do.
+    retouched: HashSet<usize>,
+    retouch_error: Option<String>,
     generation: u64,
     current_file: Option<PathBuf>,
     total_pages: usize,
@@ -278,6 +283,10 @@ pub struct CbzApp {
     card_pending: Option<(usize, egui::Pos2)>,
     card_error: Option<String>,
     card_studio: cards::Studio,
+    /// Clicks on panels choose them for a clip.
+    clip_mode: bool,
+    clip_picks: Vec<(usize, cards::Pick)>,
+    clip_studio: crate::clips::Studio,
     /// Speech balloons of the pages seen in card mode.
     balloon_boxes: HashMap<usize, Result<Vec<NormRect>, String>>,
     balloon_boxes_requested: HashSet<usize>,
@@ -324,11 +333,17 @@ impl CbzApp {
         let cover_on = state.settings.cover_unread;
         let resume_target = state.last_file.map(|path| (path, state.last_page));
 
+        let cleanup = &state.settings.cleanup;
+        crate::trim::set(cleanup.crop, cleanup.straighten);
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
             shelf,
+            retoucher: None,
+            retouch_job: Default::default(),
+            retouched: HashSet::new(),
+            retouch_error: None,
             generation: 0,
             current_file: None,
             total_pages: 0,
@@ -421,6 +436,9 @@ impl CbzApp {
             card_pending: None,
             card_error: None,
             card_studio: cards::Studio::default(),
+            clip_mode: false,
+            clip_picks: Vec::new(),
+            clip_studio: Default::default(),
             balloon_boxes: HashMap::new(),
             balloon_boxes_requested: HashSet::new(),
             cut_balloons: HashMap::new(),
@@ -491,6 +509,7 @@ impl CbzApp {
         });
         let (textures, known) = self.shelf.open(&path, left);
         self.textures = textures;
+        self.retouched.clear();
         self.sharp_pages.clear();
         self.accordion = Accordion::default();
         self.next_comic = None;
@@ -517,6 +536,7 @@ impl CbzApp {
         self.depth_pending = None;
         self.card_pending = None;
         self.card_error = None;
+        self.clip_picks.clear();
         self.balloon_boxes.clear();
         self.balloon_boxes_requested.clear();
         self.cut_balloons.clear();
@@ -1248,6 +1268,8 @@ impl CbzApp {
         let pacing = self.settings.guided_pacing;
         let place = match target {
             StopTarget::At(area) => {
+                let page = self.current_page;
+                let area = self.part_on_page(&pins::Part { page, area });
                 let fit = |i: &usize| pins::overlap(&guided::core(&stops[*i]), &area);
                 let best = (0..stops.len()).max_by(|a, b| fit(a).total_cmp(&fit(b)));
                 let best = best.unwrap_or(0);
@@ -1358,6 +1380,7 @@ impl CbzApp {
             || self.settings.cover_unread
             || self.settings.depth_effect
             || self.card_mode
+            || self.clip_mode
         {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
@@ -1884,12 +1907,110 @@ impl CbzApp {
                         Downloadable::Segmenter => self.extract_error = None,
                         Downloadable::DepthModel => self.depths.clear(),
                         Downloadable::SeriesNames => self.library.compare_again(),
+                        // Noticed by `follow_cleanup`.
+                        Downloadable::Upscaler | Downloadable::Colorizer => {}
                         Downloadable::BalloonFinder => self.balloon_boxes_requested.clear(),
                     }
                 }
                 _ => {}
             }
         }
+    }
+
+    /// Starts over with the pages if they are to look different.
+    fn follow_cleanup(&mut self, ctx: &egui::Context) {
+        let cleanup = &self.settings.cleanup;
+        let reshaped = crate::trim::set(cleanup.crop, cleanup.straighten);
+        let job = cleanup.job();
+        if !reshaped && job == self.retouch_job {
+            return;
+        }
+        self.retouch_job = job;
+        self.retouch_error = None;
+        self.retouched.clear();
+        if let Some(retoucher) = &self.retoucher {
+            retoucher.want(job, Vec::new());
+        }
+        self.textures.clear();
+        self.page_errors.clear();
+        self.shelf.renew(ctx);
+        if reshaped {
+            self.forget_places();
+        }
+    }
+
+    /// Everything measured on the pages is out of date: they have another shape now.
+    fn forget_places(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
+        if let Some(path) = self.current_file.clone() {
+            self.analyzer.open(self.generation, path);
+        }
+        self.overview.clear();
+        self.xray_popup = None;
+        self.panels.clear();
+        self.panels_requested.clear();
+        self.depths.clear();
+        self.depth_pending = None;
+        self.card_pending = None;
+        self.clip_picks.clear();
+        self.balloon_boxes.clear();
+        self.balloon_boxes_requested.clear();
+        self.cut_balloons.clear();
+        self.cut_balloons_requested.clear();
+        self.pops.clear();
+        self.scratches.clear();
+        self.wiping = None;
+        self.translations.clear();
+        self.translations_requested.clear();
+        self.balloons.clear();
+        self.translated.clear();
+        self.translating.clear();
+        self.reset_view();
+        self.pending_stop = Some(StopTarget::First);
+    }
+
+    /// Has the pages on screen and the next ones improved in the background.
+    fn retouch_pages(&mut self, ctx: &egui::Context) {
+        let Some(comic) = self.current_file.as_deref() else {
+            return;
+        };
+        let comic: std::sync::Arc<std::path::Path> = comic.into();
+        while let Some((id, job, result)) = self.retoucher.as_ref().and_then(|r| r.next()) {
+            if id.comic != comic || job != self.retouch_job {
+                continue;
+            }
+            // It was put away in the meantime, and is improved again when it is back.
+            if !self.textures.contains_key(&id.page) {
+                continue;
+            }
+            self.retouched.insert(id.page);
+            match result {
+                Ok(Some(image)) => {
+                    let texture = shelf::upload(ctx, &id, image);
+                    self.textures.insert(id.page, texture);
+                }
+                Ok(None) => {}
+                Err(message) => self.retouch_error = Some(message),
+            }
+        }
+        self.retouched
+            .retain(|page| self.textures.contains_key(page));
+        if self.retouch_job.is_empty() {
+            return;
+        }
+        let step = self.step_size();
+        let pages = self.current_page..(self.current_page + 3 * step).min(self.total_pages);
+        let pages: Vec<PageId> = pages
+            .filter(|page| self.textures.contains_key(page) && !self.retouched.contains(page))
+            .map(|page| PageId {
+                comic: comic.clone(),
+                page,
+            })
+            .collect();
+        let retoucher = self
+            .retoucher
+            .get_or_insert_with(|| crate::retouch::Retoucher::spawn(ctx.clone()));
+        retoucher.want(self.retouch_job, pages);
     }
 
     /// Keeps the pages in graphics memory that can be needed next. See [`Shelf`].
@@ -1951,6 +2072,7 @@ impl CbzApp {
                 }
                 Event::Page(id, Ok(image)) => {
                     self.page_errors.remove(&id.page);
+                    self.retouched.remove(&id.page);
                     let texture = shelf::upload(ctx, &id, image);
                     self.textures.insert(id.page, texture);
                 }
@@ -2133,6 +2255,7 @@ impl CbzApp {
                 Action::ToggleXray => self.toggle_xray(),
                 Action::ToggleExtract => self.toggle_extract(),
                 Action::ToggleCard => self.toggle_card(),
+                Action::ToggleClip => self.toggle_clip(),
                 Action::NextColorFilter => {
                     self.settings.color_filter = self.settings.color_filter.next();
                     self.color_filter_changed = Some(now);
@@ -2181,6 +2304,8 @@ impl CbzApp {
                         self.xray_popup = None;
                     } else if self.card_mode {
                         self.card_mode = false;
+                    } else if self.clip_mode {
+                        self.clip_mode = false;
                     } else if self.extract_mode {
                         self.extract_mode = false;
                     } else if self.xray_mode {
@@ -2413,7 +2538,7 @@ impl CbzApp {
         let can_pan = match self.settings.pan_mode {
             _ if self.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
-            _ if self.xray_mode || self.card_mode => ctrl_held,
+            _ if self.xray_mode || self.card_mode || self.clip_mode => ctrl_held,
             _ if self.wiping.is_some() => false,
             _ if self.can_wipe() => ctrl_held,
             PanMode::CtrlDrag => ctrl_held,
@@ -2681,6 +2806,9 @@ impl CbzApp {
         if self.card_mode {
             self.handle_card_clicks(ui, &painter, &response, &drawn, can_pan);
         }
+        if self.clip_mode {
+            self.handle_clip_clicks(ui, &painter, &response, &drawn, can_pan);
+        }
         if self.extract_mode {
             self.handle_extract_clicks(ui, &response, &drawn, can_pan);
             for &(page, page_rect) in &drawn {
@@ -2902,6 +3030,7 @@ impl CbzApp {
         self.drop_xray_answer();
         self.extract_mode = false;
         self.card_mode = false;
+        self.clip_mode = false;
         self.overview
             .enter(ctx, path, self.total_pages, self.current_page, self.zoom);
         self.reset_view();
@@ -3033,12 +3162,13 @@ impl CbzApp {
             self.xray_mode = false;
             self.drop_xray_answer();
             self.card_mode = false;
+            self.clip_mode = false;
         }
     }
 
     /// Whether clicks pick something in the picture instead of turning pages.
     fn picking(&self) -> bool {
-        self.xray_mode || self.extract_mode || self.card_mode
+        self.xray_mode || self.extract_mode || self.card_mode || self.clip_mode
     }
 
     fn toggle_card(&mut self) {
@@ -3048,7 +3178,126 @@ impl CbzApp {
             self.xray_mode = false;
             self.drop_xray_answer();
             self.extract_mode = false;
+            self.clip_mode = false;
         }
+    }
+
+    fn toggle_clip(&mut self) {
+        self.clip_mode = !self.clip_mode;
+        if self.clip_mode {
+            self.xray_mode = false;
+            self.drop_xray_answer();
+            self.extract_mode = false;
+            self.card_mode = false;
+        }
+    }
+
+    /// Adds the panel under the pointer to the clip on a click, or takes it out again. An area
+    /// can be dragged out by hand.
+    fn handle_clip_clicks(
+        &mut self,
+        ui: &mut egui::Ui,
+        painter: &egui::Painter,
+        response: &egui::Response,
+        drawn: &[(usize, egui::Rect)],
+        can_pan: bool,
+    ) {
+        let mut picked = None;
+        if let Some(pos) = response.hover_pos()
+            && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
+            && self.area_start.is_none()
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+            let (x, y) = to_page(pos, page_rect);
+            let panels = self.panels.get(&(page, self.settings.detector));
+            let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
+            // What was picked already goes first, so that a drawn area can be taken out too.
+            let known = self.clip_picks.iter().rev();
+            let known = known
+                .filter(|(p, pick)| *p == page && pick.rect().contains_point(x, y))
+                .map(|(_, pick)| *pick)
+                .next();
+            let found = known.unwrap_or_else(|| cards::Pick::at(&[], panels, x, y));
+            painter.rect_stroke(
+                found.rect().on_screen(page_rect),
+                4.0,
+                egui::Stroke::new(3.0, ACCENT),
+                egui::StrokeKind::Outside,
+            );
+            if response.clicked() {
+                picked = Some((page, found));
+            }
+        }
+        if let Some(area) = self.drag_area(painter, response, can_pan)
+            && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(area.center()))
+        {
+            let (x0, y0) = to_page(area.min, page_rect);
+            let (x1, y1) = to_page(area.max, page_rect);
+            let area = NormRect::new(x0, y0, x1, y1).clamped();
+            picked = Some((page, cards::Pick::Area(area)));
+        }
+        if let Some(pick) = picked {
+            match self.clip_picks.iter().position(|known| *known == pick) {
+                Some(at) => drop(self.clip_picks.remove(at)),
+                None if self.clip_picks.len() < crate::clips::MOST_PANELS => {
+                    self.clip_picks.push(pick);
+                }
+                None => {}
+            }
+        }
+        for (i, (page, pick)) in self.clip_picks.iter().enumerate() {
+            let Some((_, page_rect)) = drawn.iter().find(|(p, _)| p == page) else {
+                continue;
+            };
+            let rect = pick.rect().on_screen(*page_rect);
+            let stroke = egui::Stroke::new(2.0, ACCENT);
+            painter.rect_stroke(rect, 4.0, stroke, egui::StrokeKind::Inside);
+            let middle = rect.center();
+            painter.circle_filled(middle, 18.0, ACCENT);
+            painter.text(
+                middle,
+                egui::Align2::CENTER_CENTER,
+                i + 1,
+                egui::FontId::proportional(20.0),
+                egui::Color32::BLACK,
+            );
+        }
+        self.draw_clip_bar(ui.ctx(), response.rect);
+    }
+
+    fn draw_clip_bar(&mut self, ctx: &egui::Context, page_area: egui::Rect) {
+        let place = page_area.center_top() + egui::vec2(0.0, 8.0);
+        egui::Area::new(egui::Id::unique("clip_bar"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::CENTER_TOP)
+            .fixed_pos(place)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let count = self.clip_picks.len();
+                        ui.label("Clip: click panels in their order, on as many pages as you like");
+                        let make = egui::Button::new(format!("Make the clip ({count})"));
+                        if ui.add_enabled(count > 0, make).clicked()
+                            && let Some(comic) = self.current_file.clone()
+                        {
+                            let title = self.comic_title.as_deref();
+                            let name = cards::comic_name(title, &comic);
+                            let picks = self.clip_picks.clone();
+                            self.clip_studio
+                                .start(ctx, comic, name, picks, self.rtl_mode);
+                        }
+                        if ui
+                            .add_enabled(count > 0, egui::Button::new("Clear"))
+                            .clicked()
+                        {
+                            self.clip_picks.clear();
+                        }
+                        if ui.button("Close").on_hover_text("Esc").clicked() {
+                            self.clip_mode = false;
+                        }
+                    });
+                });
+            });
     }
 
     /// Marks what is under the pointer, and makes a card of it on a click or of an area
@@ -3204,6 +3453,7 @@ impl CbzApp {
         if self.xray_mode {
             self.extract_mode = false;
             self.card_mode = false;
+            self.clip_mode = false;
         }
         if !self.xray_mode {
             self.drop_xray_answer();
@@ -4040,6 +4290,65 @@ impl CbzApp {
         });
     }
 
+    fn draw_cleanup_settings(&mut self, ui: &mut egui::Ui) {
+        let note = |ui: &mut egui::Ui, text: &str| {
+            ui.indent(text, |ui| {
+                ui.label(egui::RichText::new(text).small().weak());
+            });
+        };
+        let cleanup = &mut self.settings.cleanup;
+        ui.checkbox(&mut cleanup.crop, "Cut off white borders");
+        note(
+            ui,
+            "Only empty paper goes. Page numbers and dark borders stay.",
+        );
+        ui.checkbox(&mut cleanup.straighten, "Straighten crooked scans");
+        note(
+            ui,
+            "Up to 3 degrees, by the frames of the panels and the lines of text.",
+        );
+        ui.checkbox(&mut cleanup.denoise, "Remove noise");
+        note(
+            ui,
+            "Evens out grain and JPEG compression, but not across lines.",
+        );
+        ui.checkbox(&mut cleanup.upscale, "Enlarge pages with a low resolution");
+        note(
+            ui,
+            "Pages less than 1100 pixels wide get sharper lines and lettering from a small model. \
+             The files stay as they are.",
+        );
+        if cleanup.upscale && !Downloadable::Upscaler.is_installed() {
+            self.draw_download_button(ui, Downloadable::Upscaler);
+        }
+        self.draw_retouch_error(ui);
+    }
+
+    fn draw_colorize_settings(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(
+            &mut self.settings.cleanup.colorize,
+            "Color black-and-white pages",
+        );
+        ui.label(
+            egui::RichText::new(
+                "A model on this computer guesses the colors, so the same coat can be blue on \
+                 one page and red on the next. Pages with colors stay as they are.",
+            )
+            .small()
+            .weak(),
+        );
+        if self.settings.cleanup.colorize && !Downloadable::Colorizer.is_installed() {
+            self.draw_download_button(ui, Downloadable::Colorizer);
+        }
+        self.draw_retouch_error(ui);
+    }
+
+    fn draw_retouch_error(&self, ui: &mut egui::Ui) {
+        if let Some(message) = &self.retouch_error {
+            ui.colored_label(egui::Color32::LIGHT_RED, message);
+        }
+    }
+
     fn draw_effects_menu(&mut self, ui: &mut egui::Ui) {
         ui.checkbox(&mut self.settings.bubble_pop, "Bubble pop")
             .on_hover_text(format!(
@@ -4050,6 +4359,24 @@ impl CbzApp {
             .on_hover_text("Keep the page whole, but hide panels until you step forward to them");
         ui.checkbox(&mut self.settings.depth_effect, "Depth effect")
             .on_hover_text("Characters shift against the background as you move the mouse");
+        if Downloadable::Colorizer.is_installed() {
+            ui.checkbox(
+                &mut self.settings.cleanup.colorize,
+                "Color black-and-white pages",
+            );
+        }
+        ui.separator();
+        if ui
+            .selectable_label(self.clip_mode, "Make a clip...")
+            .on_hover_text(format!(
+                "Click a few panels to make an animated GIF or a video of them ({})",
+                hotkeys::primary_label(Action::ToggleClip)
+            ))
+            .clicked()
+        {
+            self.toggle_clip();
+            ui.close();
+        }
         ui.separator();
         self.draw_color_filter_choice(ui, false);
     }
@@ -4920,6 +5247,8 @@ impl CbzApp {
                 }
             }
             Item::Colors => self.draw_color_filter_choice(ui, true),
+            Item::Cleanup => self.draw_cleanup_settings(ui),
+            Item::Colorize => self.draw_colorize_settings(ui),
             Item::Cover => self.draw_cover_settings(ui),
             Item::Depth => self.draw_depth_settings(ui),
             Item::BubblePop => self.draw_pop_settings(ui),
@@ -5570,7 +5899,8 @@ impl CbzApp {
             })
             .sum();
         if shape.is_finite() && shape > 0.0 {
-            self.pins.add(ctx, parts, shape);
+            let parts = parts.into_iter().map(|part| self.part_in_file(part));
+            self.pins.add(ctx, parts.collect(), shape);
         }
     }
 
@@ -5587,6 +5917,21 @@ impl CbzApp {
             let area = NormRect::FULL;
             let part = pins::Part { page, area };
             self.pins.add(ctx, vec![part], size.x / size.y.max(1.0));
+        }
+    }
+
+    /// Pins are kept as they are on the page in the file.
+    fn part_in_file(&self, mut part: pins::Part) -> pins::Part {
+        if let Some(comic) = &self.current_file {
+            part.area = crate::trim::in_file(comic, part.page, part.area);
+        }
+        part
+    }
+
+    fn part_on_page(&self, part: &pins::Part) -> NormRect {
+        match &self.current_file {
+            Some(comic) => crate::trim::shown(comic, part.page, part.area),
+            None => part.area,
         }
     }
 
@@ -5681,6 +6026,10 @@ impl CbzApp {
     fn frame_pin(&mut self, painter: &egui::Painter, drawn: &[(usize, egui::Rect)], now: f64) {
         const SHOWN_SECONDS: f64 = 1.6;
         const FADE_SECONDS: f64 = 0.5;
+        let shown = self.pin_shown.as_ref();
+        let areas: Vec<NormRect> = shown.map_or_else(Vec::new, |(parts, _)| {
+            parts.iter().map(|part| self.part_on_page(part)).collect()
+        });
         let Some((parts, since)) = &mut self.pin_shown else {
             return;
         };
@@ -5690,14 +6039,14 @@ impl CbzApp {
         let left = *since.get_or_insert(now) + SHOWN_SECONDS - now;
         let color = ACCENT.gamma_multiply((left / FADE_SECONDS).clamp(0.0, 1.0) as f32);
         let mut there = false;
-        for part in parts.iter() {
+        for (part, area) in parts.iter().zip(areas) {
             let Some((_, page_rect)) = drawn.iter().find(|(page, _)| *page == part.page) else {
                 continue;
             };
             there = true;
             // A frame around the whole page would say nothing.
-            if part.area.area() < 0.9 {
-                let place = part.area.on_screen(*page_rect);
+            if area.area() < 0.9 {
+                let place = area.on_screen(*page_rect);
                 let stroke = egui::Stroke::new(5.0, color);
                 painter.rect_stroke(place, 3.0, stroke, egui::StrokeKind::Outside);
             }
@@ -6269,7 +6618,9 @@ impl eframe::App for CbzApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let viewport_rect = ui.max_rect();
+        self.follow_cleanup(&ctx);
         self.handle_worker_events(&ctx);
+        self.retouch_pages(&ctx);
         self.handle_analysis_events(&ctx);
         self.handle_input(&ctx);
         self.request_analysis();
@@ -6279,6 +6630,7 @@ impl eframe::App for CbzApp {
         }
         self.card_studio
             .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
+        self.clip_studio.show_window(&ctx, &mut self.settings.clip);
 
         // The bird's-eye view has its own strip to slide along.
         let has_slider =

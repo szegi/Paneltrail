@@ -82,6 +82,18 @@ fn all_models() -> Vec<Model> {
         Downloadable::DepthModel,
     );
     add(
+        "Real-ESRGAN",
+        "Enlarges low-res pages",
+        vec![models::UPSCALER],
+        Downloadable::Upscaler,
+    );
+    add(
+        "Manga Colorization v2",
+        "Colors black-and-white pages",
+        vec![models::COLORIZER],
+        Downloadable::Colorizer,
+    );
+    add(
         "EmbeddingGemma 2",
         "Joins series in the library",
         models::SERIES_NAMES.to_vec(),
@@ -115,6 +127,8 @@ fn is_needed(item: Downloadable, settings: &AppSettings) -> bool {
         Downloadable::BalloonFinder | Downloadable::Segmenter => true,
         Downloadable::OfflineReader | Downloadable::MangaReader => offline,
         Downloadable::DepthModel => settings.depth_effect,
+        Downloadable::Upscaler => settings.cleanup.upscale,
+        Downloadable::Colorizer => settings.cleanup.colorize,
         Downloadable::SeriesNames => settings.library.like_names,
         Downloadable::Translator(OfflinePack::Opus(index)) => {
             let (from, to, _) = models::OPUS_MT[index as usize];

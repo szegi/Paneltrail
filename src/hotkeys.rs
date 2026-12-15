@@ -19,6 +19,7 @@ pub enum Action {
     ToggleXray,
     ToggleExtract,
     ToggleCard,
+    ToggleClip,
     NextColorFilter,
     ToggleCover,
     ToggleDepth,
@@ -114,6 +115,12 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::K],
         ctrl: false,
         description: "Make a card: click a balloon or panel, or drag over an area, for a 16:9 or 9:16 picture",
+    },
+    Keybind {
+        action: Action::ToggleClip,
+        keys: &[egui::Key::A],
+        ctrl: false,
+        description: "Make an animated clip: click a few panels for a GIF or a video",
     },
     Keybind {
         action: Action::NextColorFilter,

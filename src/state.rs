@@ -64,6 +64,8 @@ pub struct AppSettings {
     pub color_filter: crate::colorfilter::ColorFilter,
     /// 0 leaves the colours alone, 1 is the full filter.
     pub color_filter_strength: f32,
+    /// Borders, crooked scans, noise, low resolution and missing colors.
+    pub cleanup: crate::retouch::Cleanup,
     /// Cover the panels of a page that were not read yet.
     pub cover_unread: bool,
     pub cover: crate::fog::Cover,
@@ -79,6 +81,8 @@ pub struct AppSettings {
     pub pop_zoom: f32,
     /// Social-media cards.
     pub card: crate::cards::CardSettings,
+    /// Panels as a GIF or a video.
+    pub clip: crate::clips::ClipSettings,
     /// Covers of all comics in a folder.
     pub library: crate::library::LibrarySettings,
     /// Views with a window of their own.
@@ -110,6 +114,7 @@ impl Default for AppSettings {
             weekly_goal: crate::rewards::Goal::default(),
             color_filter: crate::colorfilter::ColorFilter::Off,
             color_filter_strength: 1.0,
+            cleanup: Default::default(),
             cover_unread: false,
             cover: crate::fog::Cover::Blur,
             cover_strength: 0.5,
@@ -120,6 +125,7 @@ impl Default for AppSettings {
             pop_trigger: crate::pop::Trigger::Hover,
             pop_zoom: 2.2,
             card: crate::cards::CardSettings::default(),
+            clip: Default::default(),
             library: crate::library::LibrarySettings::default(),
             windows: crate::side::Places::default(),
             comfort: crate::comfort::Comfort::default(),

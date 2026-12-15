@@ -170,6 +170,22 @@ Press `K` and click a speech balloon or a panel, or drag over an area, to get a 
 
 Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card of one object, on a blurred picture of where it was. If a card is open already, the object goes in front of its panel or balloon, and "Add cut-out" in the card window does the same. Click an object on the card to move, resize, flip or remove it.
 
+### Clips
+
+Press `A` (or Effects → Make a clip) and click a few panels in their order, on as many pages as you like. "Make the clip" turns them into an animated GIF or an MP4 video without sound, in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
+
+### Page cleanup and coloring
+
+These are off at first and are under Settings → Look. The comic files are never changed.
+
+- **Cut off white borders** of scans. Page numbers and dark borders stay.
+- **Straighten crooked scans**, up to 3 degrees.
+- **Remove noise**: grain and JPEG compression, but not the lines.
+- **Enlarge pages with a low resolution** (shorter side below 1100 pixels) with Real-ESRGAN, a 2.4 MB download.
+- **Color black-and-white pages** with Manga Colorization v2, a 62 MB download. It guesses, so the same coat can be blue on one page and red on the next.
+
+The page is shown as it is first and replaced when it is ready. On Windows the models run on the graphics card: 0.5 to 2 seconds per page with an RTX 2070. Elsewhere they run on the processor, where coloring a page takes a few seconds and enlarging one about half a minute. Finished pages are kept in `config/retouched/`, at most 1 GB.
+
 ### Color vision filters
 
 ![Going through the color filters](docs/media/filters.gif)
@@ -229,6 +245,7 @@ The settings window (`Ctrl + ,`) has the options on tabs and a search field that
 | **X-ray View** (click to identify) | `X` |
 | **Extract Objects** (click to cut out) | `E` |
 | **Make a Card** (click a balloon or panel, drag over an area) | `K` |
+| **Make a Clip** (click panels in their order) | `A` |
 | **Next Color Filter** | `C` |
 | **Spoiler Cover** (hide unread panels) | `V` |
 | **Bubble Pop** | `U` |
@@ -321,6 +338,9 @@ cargo run --release -- /path/to/comic.cbz
 - `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
 - `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
 - `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
+- `src/clips.rs` — Clips of several panels: the window, movement and transitions, and writing GIF and MP4 files.
+- `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
+- `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
 - `src/library.rs` — Library: finding comics in a folder, the filter, and making and drawing covers.
 - `src/series.rs` — Which series a comic belongs to, by its file name or as a language model sorted the names.
 - `src/likeness.rs` — Joining series whose names a small model finds alike.
@@ -374,13 +394,15 @@ Every download is compared with a SHA-256 checksum that comes with Paneltrail, a
 | [MobileSAM](https://huggingface.co/Acly/MobileSAM) | cutting out objects | MIT |
 | [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) | depth effect | Apache-2.0 |
 | [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) | series in the library | Apache-2.0 |
+| [Real-ESRGAN general v3](https://huggingface.co/thisismert/real-esrgan-onnx) | enlarging pages | BSD-3-Clause |
+| [Manga Colorization v2](https://huggingface.co/Faridzar/manga-colorization-v2-onnx) | coloring pages | MIT according to the uploader; the [original](https://github.com/qweasdd/manga-colorization-v2) states no licence |
 
 This is how the authors stated their licences in December 2026. Check the linked pages before you use a model for anything but private reading.
 
 ### Online services and your comics
 
 - Online translators and lookups send the text or the picture of the page to the service you chose, and its terms and privacy rules apply. The key-free Google and Microsoft translators use unofficial addresses. Paneltrail is not connected with any of these companies. Their names are trademarks of their owners and only say what works with it.
-- Paneltrail brings no comics along. Cards, cut-outs and translations can contain protected work, so check that you may share them before you do.
+- Paneltrail brings no comics along. Cards, clips, cut-outs, colored pages and translations can contain protected work, so check that you may share them before you do.
 
 ## Comics in the Pictures
 

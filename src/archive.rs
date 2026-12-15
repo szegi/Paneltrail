@@ -168,6 +168,7 @@ fn may_map(_path: &Path) -> bool {
 }
 
 pub struct ComicArchive {
+    path: PathBuf,
     backend: ArchiveBackend,
     comic_info: Option<ComicInfo>,
 }
@@ -234,6 +235,7 @@ impl ComicArchive {
         });
 
         Ok(Self {
+            path: path.to_path_buf(),
             backend: ArchiveBackend::Zip(ZipPages {
                 archive: Mutex::new(archive),
                 mapped,
@@ -299,6 +301,7 @@ impl ComicArchive {
             let pages = raw_pages.into_iter().map(|(_, b)| Arc::new(b)).collect();
 
             return Ok(Self {
+                path: path.to_path_buf(),
                 backend: ArchiveBackend::SevenZCached { pages },
                 comic_info,
             });
@@ -331,6 +334,7 @@ impl ComicArchive {
         });
 
         Ok(Self {
+            path: path.to_path_buf(),
             backend: ArchiveBackend::SevenZStream {
                 reader: Box::new(Mutex::new(reader)),
                 names,
@@ -378,6 +382,7 @@ impl ComicArchive {
         names.sort_by(|a, b| natord::compare(a, b));
 
         Ok(Self {
+            path: path.to_path_buf(),
             backend: ArchiveBackend::Rar {
                 path: path.to_path_buf(),
                 names,
@@ -523,9 +528,11 @@ impl ComicArchive {
         }
     }
 
+    /// Straightened and without its borders, if that is wanted.
     pub fn decode_page(&self, index: usize) -> Result<image::DynamicImage, String> {
-        image::load_from_memory(&self.page_file(index)?)
-            .map_err(|e| format!("Failed to decode page {}: {e}", index + 1))
+        let image = image::load_from_memory(&self.page_file(index)?)
+            .map_err(|e| format!("Failed to decode page {}: {e}", index + 1))?;
+        Ok(crate::trim::apply(&self.path, index, image))
     }
 
     pub fn load_page(&self, index: usize) -> Result<image::RgbaImage, String> {

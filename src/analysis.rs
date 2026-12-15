@@ -8,6 +8,7 @@ use crate::geometry::NormRect;
 use crate::lettering::{self, Balloon};
 use crate::panels::{DetectorKind, PanelDetectors};
 use crate::translate::{self, PageTranslation, TranslationCache, TranslationSettings};
+use crate::trim;
 use image::RgbaImage;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -91,6 +92,8 @@ pub enum Downloadable {
     Segmenter,
     DepthModel,
     SeriesNames,
+    Upscaler,
+    Colorizer,
     BalloonFinder,
     Translator(crate::translate::offline::OfflinePack),
 }
@@ -102,6 +105,8 @@ impl Downloadable {
             Self::OfflineReader => crate::models::OFFLINE_READER.to_vec(),
             Self::MangaReader => crate::models::LOCAL_MANGA_READER.to_vec(),
             Self::Segmenter => crate::models::SEGMENTER.to_vec(),
+            Self::Upscaler => vec![crate::models::UPSCALER],
+            Self::Colorizer => vec![crate::models::COLORIZER],
             Self::SeriesNames => crate::models::SERIES_NAMES.to_vec(),
             Self::DepthModel => vec![crate::models::DEPTH_ANYTHING],
             Self::BalloonFinder => vec![crate::models::COMIC_TEXT_DETECTOR],
@@ -203,6 +208,7 @@ struct Worker {
     ctx: egui::Context,
     events: Sender<AnalysisEvent>,
     archive: Option<ComicArchive>,
+    comic: PathBuf,
     generation: u64,
     decoded: VecDeque<(usize, Arc<RgbaImage>)>,
     detectors: PanelDetectors,
@@ -225,6 +231,7 @@ impl Analyzer {
                 ctx,
                 events: event_tx,
                 archive: None,
+                comic: PathBuf::new(),
                 generation: 0,
                 decoded: VecDeque::new(),
                 detectors: PanelDetectors::new(),
@@ -394,6 +401,7 @@ impl Worker {
                 self.generation = generation;
                 self.decoded.clear();
                 self.archive = ComicArchive::open(&path).ok();
+                self.comic.clone_from(&path);
                 let cache = TranslationCache::for_comic(&path);
                 self.send(AnalysisEvent::TranslationsKept {
                     generation,
@@ -479,9 +487,15 @@ impl Worker {
                 pick,
             } => {
                 if generation == self.generation {
-                    let result = self
-                        .page(page)
-                        .map(|image| crate::cards::Source::cut(&image, page, &pick));
+                    // As it is on screen, with its colors.
+                    let image = match crate::retouch::finished(&self.comic, page) {
+                        Some(image) => {
+                            let image = image::DynamicImage::ImageRgb8(image);
+                            Ok(Arc::new(image.into_rgba8()))
+                        }
+                        None => self.page(page),
+                    };
+                    let result = image.map(|image| crate::cards::Source::cut(&image, page, &pick));
                     self.send(AnalysisEvent::Card {
                         generation,
                         page,
@@ -628,6 +642,7 @@ impl Worker {
             fingerprint: fingerprint.clone(),
             result,
         };
+        let comic = self.comic.clone();
         let known = cache
             .lock()
             .is_ok_and(|cache| cache.get(page, &fingerprint).is_some());
@@ -643,7 +658,10 @@ impl Worker {
         let turn = translate::turns::Turn::new(generation, page);
         thread::spawn(move || {
             let result =
-                translate::translate_page(&image, &settings, rtl, &turn).map(|translation| {
+                translate::translate_page(&image, &settings, rtl, &turn).map(|mut translation| {
+                    for bubble in &mut translation.bubbles {
+                        bubble.rect = trim::in_file(&comic, page, bubble.rect);
+                    }
                     let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
                     cache.put(page, &fingerprint, translation);
                 });
@@ -662,11 +680,14 @@ impl Worker {
             .cache
             .as_ref()
             .and_then(|cache| cache.lock().ok()?.get(page, &fingerprint));
-        let Some(translation) = translation else {
+        let Some(mut translation) = translation else {
             return;
         };
         // Without the picture the translation still shows, in plain boxes.
         let image = self.page(page).ok();
+        for bubble in &mut translation.bubbles {
+            bubble.rect = trim::shown(&self.comic, page, bubble.rect);
+        }
         let events = self.events.clone();
         let ctx = self.ctx.clone();
         thread::spawn(move || {

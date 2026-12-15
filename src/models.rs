@@ -252,6 +252,24 @@ pub const DEPTH_ANYTHING: ModelPack = ModelPack {
     bytes: 27_258_801,
 };
 
+/// Real-ESRGAN `realesr-general-x4v3` (`thisismert/real-esrgan-onnx`, BSD-3-Clause): enlarges
+/// small pages and removes their noise.
+pub const UPSCALER: ModelPack = ModelPack {
+    repo: "thisismert/real-esrgan-onnx",
+    file: "onnx/realesr-general-x4v3_fp16.onnx",
+    local_name: "realesr-general-x4v3-fp16.onnx",
+    bytes: 2_444_976,
+};
+
+/// Manga Colorization v2 (`Faridzar/manga-colorization-v2-onnx`): colors for black-and-white
+/// pages.
+pub const COLORIZER: ModelPack = ModelPack {
+    repo: "Faridzar/manga-colorization-v2-onnx",
+    file: "manga-colorize-f16s.onnx",
+    local_name: "manga-colorization-v2-fp16.onnx",
+    bytes: 61_712_454,
+};
+
 /// EmbeddingGemma 2 (`onnx-community/embeddinggemma-2-ONNX`, Apache-2.0), only the part for text:
 /// how near the names of two series are. The model, its weights and the tokenizer.
 pub const SERIES_NAMES: [ModelPack; 3] = [

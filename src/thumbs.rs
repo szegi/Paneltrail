@@ -65,7 +65,7 @@ impl Thumbs {
 
         for _ in 0..threads {
             let (packed, ready, stop) = (packed_rx.clone(), ready_tx.clone(), stop.clone());
-            let ctx = ctx.clone();
+            let (ctx, comic) = (ctx.clone(), path.clone());
             thread::spawn(move || {
                 loop {
                     let next = packed.lock().ok().and_then(|rx| rx.recv().ok());
@@ -75,6 +75,7 @@ impl Thumbs {
                     }
                     let thumb = image::load_from_memory(&bytes)
                         .ok()
+                        .map(|page| crate::trim::apply(&comic, index, page))
                         .map(|page| make(&page.to_rgba8(), total));
                     if ready.send((index, thumb)).is_err() {
                         break;

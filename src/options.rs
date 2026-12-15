@@ -54,6 +54,8 @@ pub enum Item {
     ThumbMenu,
     Keys,
     Colors,
+    Cleanup,
+    Colorize,
     Cover,
     Depth,
     BubblePop,
@@ -179,6 +181,22 @@ pub const ENTRIES: &[Entry] = &[
         "Color vision & contrast",
         "colour filter blindness protanopia deuteranopia tritanopia high low saturation strength \
          kolory filtr barwy daltonizm ślepota kontrast nasycenie wygląd",
+    ),
+    entry(
+        Item::Cleanup,
+        Tab::Look,
+        "Page cleanup",
+        "crop trim white borders margins straighten rotate crooked scan skew denoise noise grain \
+         upscale enlarge low resolution blurry sharpen \
+         czyszczenie stron przycinanie białe marginesy ramki prostowanie krzywe skany szum \
+         odszumianie powiększanie rozdzielczość ostrość",
+    ),
+    entry(
+        Item::Colorize,
+        Tab::Look,
+        "Coloring",
+        "colorize colourize color black and white gray manga \
+         kolorowanie koloruj czarno-białe szare kolor manga",
     ),
     entry(
         Item::Cover,
