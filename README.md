@@ -126,11 +126,13 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 
-**Search all** looks for a title in every installed source at once and shows what each found, with covers; a click opens the title in its source. Under **Browse**, pick a source, then one of its lists or a search, and a title. **Read** saves a chapter as a CBZ with a ComicInfo.xml and opens it; **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
+**Search all** looks for a title in every installed source at once and shows what each found, with covers; a click opens the title in its source. Under **Browse**, pick a source, then one of its lists or a search, and a title. **Filters** shows what the source offers for its search, such as the order, genres to include or leave out, and the status. **Read** opens a chapter at once: its pages arrive while you read, the one you look at first, then those after it, and when all are in it is saved as a CBZ with a ComicInfo.xml. **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
 
-Pictures are fetched two at a time with a short pause, the pace a source asks for is kept, and a site that says it is busy is waited for. Manga marked as read from right to left turn on right to left when opened. Saving goes on while you browse.
+**Follow** keeps an eye on a series: every 6 hours, or on **Check now** under **Following**, Paneltrail asks its source for the list of chapters (never the pictures) and shows how many are new, there and on the **Online...** button of the library. When a source stops working, **Find elsewhere** looks for the title in every source, and **Follow here instead of …** moves the series to the one you open, counting the chapters you had seen as seen.
 
-Not yet there: filters, the settings of a source other than its language, the home page of a source, logging in, and the few sources that draw their pages on a canvas or run scripts in a web view.
+Pictures are fetched two at a time with a short pause, the pace a source asks for is kept, a site that says it is busy is waited for, and cookies a site sets are kept until Paneltrail closes. Manga marked as read from right to left turn on right to left when opened. Saving goes on while you browse.
+
+Not yet there: the settings of a source other than its language, the home page of a source, logging in, and the few sources that draw their pages on a canvas or run scripts in a web view.
 
 Builds without the `online` feature, such as the one for the Microsoft Store (`cargo build --release --no-default-features --features onnx,llama`, made by the `windows-store` job of the GitHub build), hold nothing of reading online. Installed from a package, Paneltrail keeps its files in `%LOCALAPPDATA%\Paneltrail`.
 
@@ -335,7 +337,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
 - `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
 - `src/history.rs` — Remembers the last page of every comic.
-- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving chapters as CBZ (`fetch.rs`), and the window (`mod.rs`).
+- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving and streaming chapters (`fetch.rs`), filters (`filters.rs`), followed series (`follow.rs`), right-to-left text (`bidi.rs`), and the window (`mod.rs`).
+- `src/streamed.rs` — A comic whose pages are still arriving: the reader waits for a page and asks for it first.
 - `src/identity.rs` — Recognises comics whose files were moved, renamed or tagged, by their fingerprints.
 - `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
