@@ -1,0 +1,295 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! Settings of the effects: spoiler cover, depth, Bubble Pop, ghost, cleanup and colorizing.
+
+use super::{CbzApp, SpreadMode, percent_slider};
+use crate::analysis::Downloadable;
+use crate::fog;
+use crate::hotkeys::{self, Action, CTRL};
+use crate::pop;
+
+impl CbzApp {
+    pub(super) fn draw_cover_settings(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(
+            &mut self.settings.cover_unread,
+            format!(
+                "Hide panels until you step forward to them ({})",
+                hotkeys::primary_label(Action::ToggleCover)
+            ),
+        );
+        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+            ui.label("Off in the Scroll view: there you see nothing before you scroll to it.");
+        }
+        ui.label(
+            egui::RichText::new(
+                "The whole page stays in view. Space, a click, the wheel or the arrow uncovers the \
+                 next panel, and then turns the page. Everything after the panel you are on is \
+                 covered when you switch this on. Pages you read stay clear, and so does the \
+                 bird's-eye view.",
+            )
+            .small()
+            .weak(),
+        );
+        for cover in fog::Cover::ALL {
+            ui.radio_value(&mut self.settings.cover, cover, cover.label())
+                .on_hover_text(cover.description());
+        }
+        ui.add(percent_slider(&mut self.settings.cover_strength));
+        ui.checkbox(&mut self.settings.cover_scratch, "Scratch to reveal")
+            .on_hover_text(format!(
+                "Wipe the cover off with a pen, a finger or the mouse. A click still uncovers the \
+                 next panel. {CTRL} + drag moves the page. Not in the guided view."
+            ));
+        ui.horizontal(|ui| {
+            ui.label("Look");
+            egui::ComboBox::from_id_salt("cover_style")
+                .selected_text(self.settings.cover_style.label())
+                .show_ui(ui, |ui| {
+                    for style in fog::Style::ALL {
+                        ui.selectable_value(&mut self.settings.cover_style, style, style.label())
+                            .on_hover_text(style.description());
+                    }
+                });
+        })
+        .response
+        .on_hover_text(self.settings.cover_style.description());
+        ui.checkbox(&mut self.settings.cover_dissolve, "Dissolve when uncovered")
+            .on_hover_text("A panel clears up grain by grain in under a fifth of a second.");
+        ui.checkbox(&mut self.settings.cover_pulse, "Glow around the next panel")
+            .on_hover_text(
+                "The edge of the panel that comes next pulses softly, so that the reading order \
+                 is clear on unusual pages.",
+            );
+        ui.checkbox(
+            &mut self.settings.cover_fit_shape,
+            "Fit the cover to the panels' shape",
+        )
+        .on_hover_text(
+            "Slanted and round panels are covered as they are drawn, and the paper between \
+                 them stays clear. Only on pages with gutters of plain paper.",
+        );
+        ui.indent("bleed_guard", |ui| {
+            ui.add_enabled(
+                self.settings.cover_fit_shape,
+                egui::Checkbox::new(
+                    &mut self.settings.cover_bleed_guard,
+                    "Keep what sticks out of the frame with its panel",
+                ),
+            )
+            .on_hover_text(
+                "Heads, hands and balloon tails that reach out of a panel over the paper are \
+                 covered and uncovered with it. With the balloon finder from the translation \
+                 settings, borderless balloons beside a panel are too.",
+            );
+        });
+        ui.checkbox(
+            &mut self.settings.cover_flashlight,
+            "Flashlight under the pointer",
+        )
+        .on_hover_text(
+            "The cover lifts in a soft circle around the pointer, to look around large pages. \
+                 A click on a covered panel opens all of it. Not in the guided view.",
+        );
+        let passed = self.progress.reached();
+        if self.total_pages > 0
+            && ui
+                .add_enabled(
+                    passed > self.current_page,
+                    egui::Button::new("Cover again from this page"),
+                )
+                .on_hover_text("Forget that the pages after this one were opened before")
+                .clicked()
+        {
+            self.progress = fog::Progress::new(self.current_page);
+            self.scratches.clear();
+        }
+        if let Some(error) = self.fog.error() {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                format!("The spoiler cover does not work on this computer: {error}"),
+            );
+        }
+    }
+
+    pub(super) fn draw_depth_settings(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(
+            &mut self.settings.depth_effect,
+            format!(
+                "Give the pictures depth ({})",
+                hotkeys::primary_label(Action::ToggleDepth)
+            ),
+        );
+        ui.label(
+            egui::RichText::new(
+                "Characters shift a little against the background as you move the mouse, inside each \
+                 panel. With the mouse in the middle or outside the window the page is untouched. \
+                 Depth Anything V2 Small finds out what is near, on this computer.",
+            )
+            .small()
+            .weak(),
+        );
+        let item = Downloadable::DepthModel;
+        if item.is_installed() {
+            ui.label(egui::RichText::new("Depth Anything V2 Small downloaded.").small());
+        } else {
+            self.draw_download_button(ui, item);
+        }
+        ui.add(percent_slider(&mut self.settings.depth_strength));
+        if self.settings.depth_effect && self.sway.has_tilt_sensor() {
+            ui.label(egui::RichText::new("Also follows how you tilt this device.").small());
+        }
+        if let Some(error) = self.parallax.error() {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                format!("The depth effect does not work on this computer: {error}"),
+            );
+        }
+    }
+
+    pub(super) fn draw_pop_settings(&mut self, ui: &mut egui::Ui) {
+        let settings = &mut self.settings;
+        ui.checkbox(
+            &mut settings.bubble_pop,
+            format!(
+                "Enlarge single speech balloons ({})",
+                hotkeys::primary_label(Action::ToggleBubblePop)
+            ),
+        );
+        ui.label(
+            egui::RichText::new(
+                "The page stays as it is, only the balloon comes forward. On a touch screen a tap \
+                 does it, and another tap puts it back. Tab and Shift+Tab go from balloon to \
+                 balloon in reading order.",
+            )
+            .small()
+            .weak(),
+        );
+        ui.add_enabled_ui(settings.bubble_pop, |ui| {
+            for trigger in pop::Trigger::ALL {
+                ui.radio_value(&mut settings.pop_trigger, trigger, trigger.label());
+            }
+            ui.add(
+                egui::Slider::new(&mut settings.pop_zoom, pop::ZOOM)
+                    .fixed_decimals(1)
+                    .suffix("x")
+                    .text("Size"),
+            );
+        });
+        if !Downloadable::BalloonFinder.is_installed() {
+            ui.label("Needs a small model, once:");
+            self.draw_download_button(ui, Downloadable::BalloonFinder);
+        }
+    }
+
+    pub(super) fn draw_ghost_settings(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(
+            &mut self.settings.ghost_panel,
+            "Show the next panel faintly beside the current one",
+        );
+        ui.indent("ghost", |ui| {
+            let note = if self.covering() {
+                "Off while the spoiler cover is on."
+            } else {
+                "Grey, in the empty space beside panels that are narrower than the window."
+            };
+            ui.label(egui::RichText::new(note).small().weak());
+            ui.add_enabled(
+                self.settings.ghost_panel,
+                percent_slider(&mut self.settings.ghost_strength),
+            );
+        });
+    }
+
+    pub(super) fn draw_cleanup_settings(&mut self, ui: &mut egui::Ui) {
+        let note = |ui: &mut egui::Ui, text: &str| {
+            ui.indent(text, |ui| {
+                ui.label(egui::RichText::new(text).small().weak());
+            });
+        };
+        let cleanup = &mut self.settings.cleanup;
+        ui.checkbox(&mut cleanup.crop, "Cut off white borders");
+        note(
+            ui,
+            "Only empty paper goes. Page numbers and dark borders stay.",
+        );
+        ui.checkbox(&mut cleanup.straighten, "Straighten crooked scans");
+        note(
+            ui,
+            "Up to 3 degrees, by the frames of the panels and the lines of text.",
+        );
+        ui.checkbox(&mut cleanup.denoise, "Remove noise");
+        note(
+            ui,
+            "Evens out grain and JPEG compression, but not across lines.",
+        );
+        ui.checkbox(&mut cleanup.upscale, "Enlarge pages with a low resolution");
+        note(
+            ui,
+            "Pages less than 1100 pixels wide get sharper lines and lettering from a small model. \
+             The files stay as they are.",
+        );
+        if cleanup.upscale && !Downloadable::Upscaler.is_installed() {
+            self.draw_download_button(ui, Downloadable::Upscaler);
+        }
+        self.draw_retouch_error(ui);
+    }
+
+    pub(super) fn draw_colorize_settings(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(
+            &mut self.settings.cleanup.colorize,
+            "Color black-and-white pages",
+        );
+        ui.label(
+            egui::RichText::new(
+                "A model on this computer guesses the colors, so the same coat can be blue on \
+                 one page and red on the next. Pages with colors stay as they are.",
+            )
+            .small()
+            .weak(),
+        );
+        if self.settings.cleanup.colorize && !Downloadable::Colorizer.is_installed() {
+            self.draw_download_button(ui, Downloadable::Colorizer);
+        }
+        self.draw_retouch_error(ui);
+    }
+
+    fn draw_retouch_error(&self, ui: &mut egui::Ui) {
+        if let Some(message) = &self.retouch_error {
+            ui.colored_label(egui::Color32::LIGHT_RED, message);
+        }
+    }
+
+    pub(super) fn draw_effects_menu(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.settings.bubble_pop, "Bubble pop")
+            .on_hover_text(format!(
+                "Enlarges the speech balloon you point at or tap ({})",
+                hotkeys::primary_label(Action::ToggleBubblePop)
+            ));
+        ui.checkbox(&mut self.settings.cover_unread, "Spoiler cover")
+            .on_hover_text(
+                "Keep the page whole, but hide panels until you step forward to them. \
+                 Off in the Scroll view.",
+            );
+        ui.checkbox(&mut self.settings.depth_effect, "Depth effect")
+            .on_hover_text("Characters shift against the background as you move the mouse");
+        if Downloadable::Colorizer.is_installed() {
+            ui.checkbox(
+                &mut self.settings.cleanup.colorize,
+                "Color black-and-white pages",
+            );
+        }
+        ui.separator();
+        if ui
+            .selectable_label(self.clip_mode, "Make a clip...")
+            .on_hover_text(format!(
+                "Click a few panels to make an animated GIF or a video of them ({})",
+                hotkeys::primary_label(Action::ToggleClip)
+            ))
+            .clicked()
+        {
+            self.toggle_clip();
+            ui.close();
+        }
+        ui.separator();
+        self.draw_color_filter_choice(ui, false);
+    }
+}
