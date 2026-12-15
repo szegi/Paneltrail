@@ -283,9 +283,10 @@ pub struct TranslationSettings {
 impl Default for TranslationSettings {
     fn default() -> Self {
         Self {
-            reader: Reader::Claude,
-            reader_model: Reader::Claude.default_model().into(),
-            engine: Engine::SameAsReader,
+            // Works without an account: the offline reader and a free web translator.
+            reader: Reader::LocalManga,
+            reader_model: String::new(),
+            engine: Engine::GoogleWeb,
             engine_model: String::new(),
             openai_base_url: OLLAMA_BASE_URL.into(),
             libretranslate_url: LIBRETRANSLATE_URL.into(),
