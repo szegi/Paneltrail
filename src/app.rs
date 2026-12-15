@@ -312,6 +312,13 @@ pub struct CbzApp {
     scratches: HashMap<(usize, DetectorKind), fog::Scratches>,
     /// The pointer is wiping; where it was in the last frame.
     wiping: Option<egui::Pos2>,
+    /// The bare paper around the panels of the pages near the reader, for a cover that fits
+    /// their shape; `None` for pages without gutters to trust.
+    paper: HashMap<usize, Option<fog::PaperMap>>,
+    paper_requested: HashSet<usize>,
+    /// The pages cut along their paper for the panels found, with the panels they were cut
+    /// for.
+    regions: HashMap<usize, (RegionsCut, fog::Regions, egui::TextureHandle)>,
     /// Depth of the pages around the reader and when it was found.
     depths: HashMap<(usize, DetectorKind), Result<(egui::TextureHandle, f64), String>>,
     /// The page whose depth is being measured.
@@ -458,6 +465,9 @@ impl CbzApp {
             cover_on,
             fog: fog::Renderer::default(),
             scratches: HashMap::new(),
+            paper: HashMap::new(),
+            paper_requested: HashSet::new(),
+            regions: HashMap::new(),
             wiping: None,
             depths: HashMap::new(),
             depth_pending: None,
@@ -554,6 +564,9 @@ impl CbzApp {
         self.progress = fog::Progress::new(self.history.reached_of(&path));
         self.scratches.clear();
         self.wiping = None;
+        self.paper.clear();
+        self.paper_requested.clear();
+        self.regions.clear();
         self.translations.clear();
         self.translations_requested.clear();
         self.balloons.clear();
@@ -929,15 +942,26 @@ impl CbzApp {
     }
 
     /// Covers the panels of a page that were not read yet.
-    fn cover_unread(&self, painter: &egui::Painter, page: usize, page_rect: egui::Rect) {
+    fn cover_unread(
+        &self,
+        painter: &egui::Painter,
+        page: usize,
+        page_rect: egui::Rect,
+        light: Option<egui::Pos2>,
+    ) {
         if !self.settings.cover_unread {
             return;
         }
         let ctx = painter.ctx();
         let scratches = self.scratches.get(&(page, self.settings.detector));
+        let seconds = if self.settings.cover_dissolve {
+            fog::DISSOLVE_SECONDS
+        } else {
+            fog::FADE_SECONDS
+        };
         let fade = |panel: usize, covered: bool| {
             let id = egui::Id::unique(("cover", self.generation, page, panel));
-            ctx.animate_bool_with_time(id, covered, fog::FADE_SECONDS)
+            ctx.animate_bool_with_time(id, covered, seconds)
         };
         let panels: Vec<(NormRect, f32)> = match self.stops_for(page) {
             Some(stops) => {
@@ -957,16 +981,35 @@ impl CbzApp {
             }
             None => return,
         };
-        self.fog.apply(
-            painter,
-            page_rect,
-            &panels,
-            self.settings.cover,
-            self.settings.cover_strength,
-            scratches
-                .filter(|_| self.quarters(page) == 0)
+        let plain = self.quarters(page) == 0;
+        let next = self
+            .settings
+            .cover_pulse
+            .then(|| self.progress.next(&self.panels_on_screen()))
+            .flatten()
+            .filter(|(at, _)| *at == page && plain)
+            .map(|(_, panel)| {
+                // A slow pulse needs no more than a few frames a second.
+                ctx.request_repaint_after(std::time::Duration::from_millis(40));
+                (panel, fog::pulse(ctx.input(|i| i.time)))
+            });
+        let paper = self
+            .regions
+            .get(&page)
+            .filter(|_| self.settings.cover_fit_shape && plain)
+            .map(|(.., texture)| texture.id());
+        let look = fog::Look {
+            style: self.settings.cover_style,
+            dissolve: self.settings.cover_dissolve,
+            next,
+            light: light.filter(|_| plain),
+            scratches: scratches
+                .filter(|_| plain)
                 .and_then(fog::Scratches::texture),
-        );
+            paper,
+            ..fog::Look::new(self.settings.cover, self.settings.cover_strength)
+        };
+        self.fog.apply(painter, page_rect, &panels, look);
     }
 
     /// Whether dragging over the pages wipes the cover off.
@@ -1045,6 +1088,120 @@ impl CbzApp {
         }
     }
 
+    /// Asks for the paper around the panels of the pages in view and the next one.
+    fn request_paper(&mut self, wanted: &[usize]) {
+        let near = self.current_page.saturating_sub(shelf::PAGES_BEHIND)
+            ..=self.current_page + shelf::PAGES_AHEAD;
+        self.paper.retain(|page, _| near.contains(page));
+        self.paper_requested.retain(|page| near.contains(page));
+        self.regions.retain(|page, _| near.contains(page));
+        for &page in wanted {
+            if self.paper_requested.insert(page) {
+                self.analyzer.paper(self.generation, page);
+            }
+        }
+    }
+
+    /// Cuts the visible pages along their paper, for the panels found on them.
+    fn cut_along_paper(&mut self, ctx: &egui::Context) {
+        if !self.settings.cover_unread || !self.settings.cover_fit_shape {
+            return;
+        }
+        for page in self.visible_pages() {
+            let (Some(Some(map)), Some(stops)) = (self.paper.get(&page), self.stops_for(page))
+            else {
+                continue;
+            };
+            let panels: Vec<NormRect> = stops.iter().map(guided::core).collect();
+            let balloons =
+                self.settings
+                    .cover_bleed_guard
+                    .then(|| match self.balloon_boxes.get(&page) {
+                        Some(Ok(balloons)) => balloons.clone(),
+                        _ => Vec::new(),
+                    });
+            let cut = RegionsCut { panels, balloons };
+            if self.quarters(page) != 0
+                || self.regions.get(&page).is_some_and(|(was, ..)| *was == cut)
+            {
+                continue;
+            }
+            let regions = map.regions(&cut.panels, cut.balloons.as_deref());
+            let name = format!("regions_{page}");
+            let texture = ctx.load_texture(name, regions.picture(), egui::TextureOptions::LINEAR);
+            self.regions.insert(page, (cut, regions, texture));
+        }
+    }
+
+    /// The panel at a point of a page, by its drawn shape where that is known; `None` on the
+    /// paper between panels.
+    fn panel_at(&self, page: usize, panels: &[NormRect], x: f32, y: f32) -> Option<usize> {
+        let regions = self
+            .regions
+            .get(&page)
+            .filter(|(cut, ..)| self.settings.cover_fit_shape && cut.panels == panels);
+        match regions.map(|(_, regions, _)| regions.at(x, y)) {
+            Some(fog::Region::Paper) => None,
+            Some(fog::Region::Panel(panel)) => Some(panel),
+            _ => fog::panel_at(panels, x, y),
+        }
+    }
+
+    /// Where the flashlight shines: the pointer, while it is over a page whose cover it can
+    /// lift.
+    fn flashlight(&self, ctx: &egui::Context, over: egui::Rect) -> Option<egui::Pos2> {
+        if !self.settings.cover_unread
+            || !self.settings.cover_flashlight
+            || self.guided
+            || self.picking()
+            || self.overview.is_open()
+            || self.dialog_open()
+        {
+            return None;
+        }
+        ctx.pointer_hover_pos().filter(|at| over.contains(*at))
+    }
+
+    /// With the flashlight, a click on a covered panel opens the whole panel. Whether it did.
+    fn reveal_clicked(&mut self, response: &egui::Response, drawn: &[(usize, egui::Rect)]) -> bool {
+        if !self.settings.cover_flashlight || !response.clicked() {
+            return false;
+        }
+        let Some(at) = response.interact_pointer_pos() else {
+            return false;
+        };
+        let Some(&(page, rect)) = drawn.iter().find(|(_, rect)| rect.contains(at)) else {
+            return false;
+        };
+        let (x, y) = to_page(at, rect);
+        let Some(stops) = self.stops_for(page) else {
+            return false;
+        };
+        let panels: Vec<NormRect> = stops.iter().map(guided::core).collect();
+        let Some(panel) = self.panel_at(page, &panels, x, y) else {
+            return false;
+        };
+        let wiped = self
+            .scratches
+            .get(&(page, self.settings.detector))
+            .is_some_and(|s| s.is_open(panel));
+        if panel < self.progress.clear(page, panels.len()) || wiped {
+            return false;
+        }
+        self.scratches
+            .entry((page, self.settings.detector))
+            .or_insert_with(|| fog::Scratches::new(rect.aspect_ratio()))
+            .open(panel);
+        // Counts as read once all before it are.
+        let mut clear = self.progress.clear(page, panels.len());
+        let scratches = &self.scratches[&(page, self.settings.detector)];
+        while clear < panels.len() && scratches.is_open(clear) {
+            clear += 1;
+            self.progress.note(page, clear);
+        }
+        true
+    }
+
     /// Asks for the depth of one page at a time: the visible ones, then the next.
     fn request_depth(&mut self, wanted: &[usize]) {
         let kind = self.settings.detector;
@@ -1116,6 +1273,56 @@ impl CbzApp {
                 "Wipe the cover off with a pen, a finger or the mouse. A click still uncovers the \
                  next panel. {CTRL} + drag moves the page. Not in the guided view."
             ));
+        ui.horizontal(|ui| {
+            ui.label("Look");
+            egui::ComboBox::from_id_salt("cover_style")
+                .selected_text(self.settings.cover_style.label())
+                .show_ui(ui, |ui| {
+                    for style in fog::Style::ALL {
+                        ui.selectable_value(&mut self.settings.cover_style, style, style.label())
+                            .on_hover_text(style.description());
+                    }
+                });
+        })
+        .response
+        .on_hover_text(self.settings.cover_style.description());
+        ui.checkbox(&mut self.settings.cover_dissolve, "Dissolve when uncovered")
+            .on_hover_text("A panel clears up grain by grain in under a fifth of a second.");
+        ui.checkbox(&mut self.settings.cover_pulse, "Glow around the next panel")
+            .on_hover_text(
+                "The edge of the panel that comes next pulses softly, so that the reading order \
+                 is clear on unusual pages.",
+            );
+        ui.checkbox(
+            &mut self.settings.cover_fit_shape,
+            "Fit the cover to the panels' shape",
+        )
+        .on_hover_text(
+            "Slanted and round panels are covered as they are drawn, and the paper between \
+                 them stays clear. Only on pages with gutters of plain paper.",
+        );
+        ui.indent("bleed_guard", |ui| {
+            ui.add_enabled(
+                self.settings.cover_fit_shape,
+                egui::Checkbox::new(
+                    &mut self.settings.cover_bleed_guard,
+                    "Keep what sticks out of the frame with its panel",
+                ),
+            )
+            .on_hover_text(
+                "Heads, hands and balloon tails that reach out of a panel over the paper are \
+                 covered and uncovered with it. With the balloon finder from the translation \
+                 settings, borderless balloons beside a panel are too.",
+            );
+        });
+        ui.checkbox(
+            &mut self.settings.cover_flashlight,
+            "Flashlight under the pointer",
+        )
+        .on_hover_text(
+            "The cover lifts in a soft circle around the pointer, to look around large pages. \
+                 A click on a covered panel opens all of it. Not in the guided view.",
+        );
         let passed = self.progress.reached();
         if self.total_pages > 0
             && ui
@@ -1399,6 +1606,16 @@ impl CbzApp {
             }
             if self.settings.depth_effect {
                 self.request_depth(&wanted);
+            }
+            if self.settings.cover_unread && self.settings.cover_fit_shape {
+                self.request_paper(&wanted);
+                if self.settings.cover_bleed_guard && Downloadable::BalloonFinder.is_installed() {
+                    for &page in &wanted {
+                        if self.balloon_boxes_requested.insert(page) {
+                            self.analyzer.balloons(self.generation, page);
+                        }
+                    }
+                }
             }
             for page in wanted {
                 if self.panels_requested.insert((page, kind)) {
@@ -1763,6 +1980,7 @@ impl CbzApp {
             };
             self.model_lists.insert(source, list);
         }
+        self.cut_along_paper(ctx);
         for event in self.analyzer.poll_events() {
             match event {
                 AnalysisEvent::Panels {
@@ -1827,6 +2045,13 @@ impl CbzApp {
                         (ctx.load_texture(name, map.image(), options), now)
                     });
                     self.depths.insert((page, kind), depth);
+                }
+                AnalysisEvent::Paper {
+                    generation,
+                    page,
+                    map,
+                } if generation == self.generation => {
+                    self.paper.insert(page, map);
                 }
                 AnalysisEvent::Balloons {
                     generation,
@@ -1969,6 +2194,9 @@ impl CbzApp {
         self.pops.clear();
         self.scratches.clear();
         self.wiping = None;
+        self.paper.clear();
+        self.paper_requested.clear();
+        self.regions.clear();
         self.translations.clear();
         self.translations_requested.clear();
         self.balloons.clear();
@@ -2658,7 +2886,7 @@ impl CbzApp {
                 if plain {
                     self.shift_layers(&painter, self.current_page, page_rect, now);
                 }
-                self.cover_unread(&painter, self.current_page, page_rect);
+                self.cover_unread(&painter, self.current_page, page_rect, None);
                 if self.is_animating(now) {
                     ui.ctx().request_repaint();
                 } else {
@@ -2781,18 +3009,21 @@ impl CbzApp {
             self.draw_translation_overlay(ui, &painter, &drawn);
         }
         if !self.guided {
+            let light = self.flashlight(ui.ctx(), rect);
             for &(page, page_rect) in &drawn {
                 self.shift_layers(&painter, page, page_rect, now);
-                self.cover_unread(&painter, page, page_rect);
+                self.cover_unread(&painter, page, page_rect, light);
             }
             for &(page, page_rect) in &drawn_turned {
-                self.cover_unread(&painter, page, page_rect);
+                self.cover_unread(&painter, page, page_rect, None);
             }
             if self.settings.cover_scratch && self.settings.cover_unread {
                 self.wipe(&painter, &response, &drawn);
             }
             if self.settings.cover_unread && !self.picking() && !pop_clicked {
-                if response.clicked() {
+                if self.reveal_clicked(&response, &drawn) {
+                    // The flashlight opened the panel under it.
+                } else if response.clicked() {
                     self.forward(now);
                 } else if back_clicked {
                     self.backward(now);
@@ -4448,7 +4679,7 @@ impl CbzApp {
         if self.show_translation {
             self.draw_page_translation(&painter, page, rect, 2.0);
         }
-        self.cover_unread(&painter, page, rect);
+        self.cover_unread(&painter, page, rect, None);
         self.filter_colors(&painter, rect);
 
         let Some(stops) = self.stops_for(page) else {
@@ -6832,6 +7063,14 @@ fn stepped(page: usize, steps: isize, total: usize) -> usize {
 }
 
 /// A point on screen in coordinates of the page drawn at `page_rect`.
+/// What a page was cut into regions for.
+#[derive(PartialEq)]
+struct RegionsCut {
+    panels: Vec<NormRect>,
+    /// With the bleed guard, the balloons found on the page.
+    balloons: Option<Vec<NormRect>>,
+}
+
 fn to_page(pos: egui::Pos2, page_rect: egui::Rect) -> (f32, f32) {
     (
         ((pos.x - page_rect.min.x) / page_rect.width()).clamp(0.0, 1.0),

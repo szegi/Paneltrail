@@ -55,6 +55,11 @@ enum Cmd {
         generation: u64,
         page: usize,
     },
+    /// Find the bare paper around the panels of a page.
+    Paper {
+        generation: u64,
+        page: usize,
+    },
     /// Cut the balloons of a page out of it.
     CutBalloons {
         generation: u64,
@@ -167,6 +172,12 @@ pub enum AnalysisEvent {
         page: usize,
         kind: DetectorKind,
         result: Result<Vec<NormRect>, String>,
+    },
+    /// The bare paper around the panels of a page; `None` when it has none to trust.
+    Paper {
+        generation: u64,
+        page: usize,
+        map: Option<crate::fog::PaperMap>,
     },
     /// Pages translated on earlier occasions, with the settings they were translated with.
     TranslationsKept {
@@ -318,6 +329,10 @@ impl Analyzer {
         let _ = self.tx.send(Cmd::Download { item });
     }
 
+    pub fn paper(&self, generation: u64, page: usize) {
+        let _ = self.tx.send(Cmd::Paper { generation, page });
+    }
+
     pub fn balloons(&self, generation: u64, page: usize) {
         let _ = self.tx.send(Cmd::Balloons { generation, page });
     }
@@ -457,6 +472,19 @@ impl Worker {
                         generation,
                         page,
                         result,
+                    });
+                }
+            }
+            Cmd::Paper { generation, page } => {
+                if generation == self.generation {
+                    let map = self
+                        .page(page)
+                        .ok()
+                        .and_then(|image| crate::fog::PaperMap::find(&image));
+                    self.send(AnalysisEvent::Paper {
+                        generation,
+                        page,
+                        map,
                     });
                 }
             }
