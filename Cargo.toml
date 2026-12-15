@@ -68,7 +68,7 @@ default = ["onnx", "llama", "online"]
 onnx = ["dep:ort", "dep:tokenizers"]
 llama = ["dep:llama-cpp-2"]
 # Reading online through Aidoku sources that the user adds.
-online = ["dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi"]
+online = ["dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi", "ureq/cookies"]
 
 # Reading pages is far too slow without this, also while working on the program.
 [profile.dev.package.fast_image_resize]
