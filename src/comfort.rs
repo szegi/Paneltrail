@@ -25,6 +25,10 @@ pub struct Comfort {
     pub slider_wheel: bool,
     /// Comics being read, at the top of the library.
     pub reading_row: bool,
+    /// Scrolling stops at the edge of a zoomed-in page instead of turning it.
+    pub edge_stop: bool,
+    /// The middle mouse button zooms in on a spot and back out.
+    pub middle_zoom: bool,
 }
 
 impl Default for Comfort {
@@ -36,6 +40,8 @@ impl Default for Comfort {
             next_arrow: true,
             slider_wheel: true,
             reading_row: true,
+            edge_stop: true,
+            middle_zoom: true,
         }
     }
 }

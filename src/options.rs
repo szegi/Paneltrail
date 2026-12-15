@@ -46,6 +46,8 @@ pub enum Item {
     Zoom,
     Pan,
     Glide,
+    EdgeStop,
+    MiddleZoom,
     Slider,
     SliderWheel,
     AutoHide,
@@ -61,6 +63,7 @@ pub enum Item {
     Detector,
     Translation,
     LibraryFolder,
+    Series,
     ReadingRow,
     Extraction,
     Xray,
@@ -122,6 +125,20 @@ pub const ENTRIES: &[Entry] = &[
          płynne miękkie wyhamowanie sprężyna ruch przesuwanie przybliżanie animacja",
     ),
     entry(
+        Item::EdgeStop,
+        Tab::Reading,
+        "Pages",
+        "stop scroll scrolling wheel edge border barrier resistance pause accidental turn zoomed \
+         próg opór krawędź blokada pauza kółko rolka przewijanie przypadkowe",
+    ),
+    entry(
+        Item::MiddleZoom,
+        Tab::Reading,
+        "Pages",
+        "middle mouse button click wheel zoom in detail spot 2x \
+         środkowy przycisk myszy kliknięcie kółkiem rolką zbliżenie powiększenie szczegół",
+    ),
+    entry(
         Item::Slider,
         Tab::Reading,
         "Page slider",
@@ -181,7 +198,7 @@ pub const ENTRIES: &[Entry] = &[
         Item::BubblePop,
         Tab::Look,
         "Bubble pop",
-        "enlarge speech balloon balloons bubbles size hover tap \
+        "enlarge speech balloon balloons bubbles size hover tap tab key keyboard \
          dymek dymki dymków powiększ powiększenie wielkość",
     ),
     entry(
@@ -226,6 +243,13 @@ pub const ENTRIES: &[Entry] = &[
         "Comics folder",
         "library folder covers flat choose directory \
          biblioteka katalog okładki wybierz komiksy płaski",
+    ),
+    entry(
+        Item::Series,
+        Tab::Library,
+        "Series",
+        "library stack stacks pile group grouping prefix issues language model ai sort names \
+         biblioteka seria serie stos stosy grupowanie grupuj zeszyty prefiks nazwy plików",
     ),
     entry(
         Item::ReadingRow,
@@ -289,7 +313,11 @@ mod tests {
         assert_eq!(found("cursor"), [Item::AutoHide]);
         assert_eq!(found("KURSOR"), [Item::AutoHide]);
         assert_eq!(found("dymek"), [Item::BubblePop]);
-        assert_eq!(found("wheel"), [Item::SliderWheel]);
+        assert_eq!(
+            found("wheel"),
+            [Item::EdgeStop, Item::MiddleZoom, Item::SliderWheel]
+        );
+        assert_eq!(found("opór"), [Item::EdgeStop]);
         assert_eq!(found("glebia"), [Item::Depth]);
         assert_eq!(found("głęb"), [Item::Depth]);
         assert_eq!(found("protan"), [Item::Colors]);

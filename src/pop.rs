@@ -1,7 +1,7 @@
 //! Bubble pop: the speech balloon under the pointer comes forward enlarged, while the page stays
 //! as it is.
 
-use crate::geometry::NormRect;
+use crate::geometry::{self, NormRect};
 use eframe::egui;
 use egui::{Color32, Pos2, Rect, pos2, vec2};
 use serde::{Deserialize, Serialize};
@@ -45,13 +45,15 @@ pub struct Target {
     /// Where it is on screen, and where it goes.
     pub from: Rect,
     pub to: Rect,
+    /// Whether it is in the window, and not on a part of the page that is scrolled away.
+    pub seen: bool,
 }
 
 impl Target {
     /// `None` when there is no need, or no room, to enlarge it.
     pub fn new(key: Key, area: NormRect, page: Rect, zoom: f32, canvas: Rect) -> Option<Self> {
         let from = area.on_screen(page);
-        if !canvas.contains(from.center()) || !from.is_positive() {
+        if !from.is_positive() {
             return None;
         }
         let room = canvas.shrink(MARGIN);
@@ -71,6 +73,7 @@ impl Target {
             area,
             from,
             to: Rect::from_center_size(center, size),
+            seen: canvas.contains(from.center()),
         })
     }
 }
@@ -85,6 +88,63 @@ pub struct Popped {
     pub open: f32,
 }
 
+/// The places of `balloons` in reading order: panel by panel, and top to bottom in each.
+pub fn reading_order(balloons: &[NormRect], panels: &[NormRect], rtl: bool) -> Vec<usize> {
+    let panels = geometry::reading_order(panels, rtl);
+    let panel_of = |balloon: &NormRect| {
+        let (x, y) = balloon.center();
+        let away = |p: &NormRect| {
+            let (dx, dy) = (
+                (p.x0 - x).max(x - p.x1).max(0.0),
+                (p.y0 - y).max(y - p.y1).max(0.0),
+            );
+            dx * dx + dy * dy
+        };
+        // Many stick out of their panel, or lie between two. Of panels inside each other the
+        // smaller one counts.
+        let by_distance = |a: &&NormRect, b: &&NormRect| {
+            let areas = (a.width() * a.height(), b.width() * b.height());
+            away(a)
+                .total_cmp(&away(b))
+                .then(areas.0.total_cmp(&areas.1))
+        };
+        let nearest = panels.iter().min_by(by_distance);
+        nearest.and_then(|near| panels.iter().position(|p| p == near))
+    };
+    let mut in_panels: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
+    for (i, balloon) in balloons.iter().enumerate() {
+        let panel = panel_of(balloon);
+        match in_panels.iter_mut().find(|(p, _)| *p == panel) {
+            Some((_, inside)) => inside.push(i),
+            None => in_panels.push((panel, vec![i])),
+        }
+    }
+    in_panels.sort_by_key(|(panel, _)| *panel);
+    let mut order = Vec::new();
+    for (_, mut inside) in in_panels {
+        let areas: Vec<NormRect> = inside.iter().map(|i| balloons[*i]).collect();
+        for area in geometry::reading_order(&areas, rtl) {
+            if let Some(at) = inside.iter().position(|i| balloons[*i] == area) {
+                order.push(inside.remove(at));
+            }
+        }
+    }
+    order
+}
+
+/// A step to another balloon with the Tab key.
+#[derive(Clone, Copy, Debug)]
+pub struct Step {
+    pub back: bool,
+    asked: f64,
+    /// The page or panel was already turned for it.
+    pub turned: bool,
+}
+
+/// A step that cannot be made this long, because balloons are still being looked for, is
+/// given up.
+const STEP_SECONDS: f64 = 6.0;
+
 #[derive(Default)]
 pub struct Pops {
     targets: Vec<Target>,
@@ -94,6 +154,13 @@ pub struct Pops {
     over: Option<(Key, f64)>,
     /// Balloons on their way out or back, and how far they are.
     moving: Vec<(Key, f32)>,
+    /// Whether the wanted one was picked with the keyboard.
+    by_key: bool,
+    /// The balloon to go on from with the keyboard.
+    cursor: Option<Key>,
+    /// The page is on its way to this one, which is not in the window yet.
+    awaited: Option<Key>,
+    step: Option<Step>,
 }
 
 impl Pops {
@@ -115,7 +182,52 @@ impl Pops {
         let staying = self.wanted.filter(|(_, stays)| *stays).map(|(key, _)| key);
         let hit = self.at(pos);
         self.wanted = hit.filter(|key| Some(*key) != staying).map(|k| (k, true));
+        self.by_key = false;
         hit.is_some() || staying.is_some()
+    }
+
+    /// Asks for the next balloon, or the one before.
+    pub fn ask_step(&mut self, back: bool, now: f64) {
+        self.step = Some(Step {
+            back,
+            asked: now,
+            turned: false,
+        });
+    }
+
+    /// The step that was asked for.
+    pub fn step(&mut self, now: f64) -> Option<Step> {
+        self.step = self.step.filter(|step| now - step.asked < STEP_SECONDS);
+        self.step
+    }
+
+    /// Makes the step among `targets`, which are in reading order. Returns the balloon it
+    /// leads to, or `None` when there is none left here.
+    pub fn take_step(&mut self, targets: &[Target]) -> Option<Target> {
+        let step = self.step.take()?;
+        let from = self.wanted.map(|(key, _)| key).or(self.cursor);
+        let from = from.and_then(|key| targets.iter().position(|t| t.key == key));
+        let to = match (from, step.back) {
+            (Some(at), false) => at + 1,
+            (Some(at), true) => at.checked_sub(1)?,
+            (None, false) => 0,
+            (None, true) => targets.len().checked_sub(1)?,
+        };
+        let target = *targets.get(to)?;
+        self.wanted = Some((target.key, true));
+        self.cursor = Some(target.key);
+        self.awaited = (!target.seen).then_some(target.key);
+        self.by_key = true;
+        Some(target)
+    }
+
+    /// The page or panel is being turned for a step: it ends there.
+    pub fn step_on(&mut self, back: bool, now: f64) {
+        self.step = Some(Step {
+            back,
+            asked: now,
+            turned: true,
+        });
     }
 
     /// Follows the pointer and moves the balloons on.
@@ -130,12 +242,28 @@ impl Pops {
         self.targets = targets;
         let known = |key: &Key| self.targets.iter().any(|t| t.key == *key);
         self.moving.retain(|(key, _)| known(key));
-        self.wanted = self.wanted.filter(|(key, _)| known(key));
+        self.cursor = self.cursor.filter(known);
+        let seen = |key: &Key| self.targets.iter().any(|t| t.key == *key && t.seen);
+        self.awaited = self.awaited.filter(|key| known(key) && !seen(key));
+        let awaited = self.awaited;
+        self.wanted = self
+            .wanted
+            .filter(|(key, _)| seen(key) || awaited == Some(*key));
 
         let over = pointer.and_then(|pos| self.at(pos));
         if over != self.over.map(|(key, _)| key) {
             self.over = over.map(|key| (key, now));
         }
+        // The mouse takes over again once it is moved to another balloon.
+        if self.by_key
+            && trigger == Trigger::Hover
+            && over.is_some()
+            && over != self.wanted.map(|(key, _)| key)
+            && ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO)
+        {
+            self.wanted = None;
+        }
+        self.by_key &= self.wanted.is_some();
         let stays = self.wanted.is_some_and(|(_, stays)| stays);
         if trigger == Trigger::Hover && !stays {
             match self.over {
@@ -184,6 +312,14 @@ impl Pops {
     /// Puts everything back at once.
     pub fn clear(&mut self) {
         *self = Self::default();
+    }
+
+    /// The same while the page moves to another panel: a step that led there goes on.
+    pub fn pause(&mut self) {
+        *self = Self {
+            step: self.step,
+            ..Self::default()
+        };
     }
 
     /// Puts back a balloon that was clicked; false if there was none.
@@ -321,6 +457,50 @@ mod tests {
         pops.take_click(first, false, click);
         assert!(pops.take_click(beside, false, click));
         assert!(!pops.take_click(beside, false, click));
+    }
+
+    #[test]
+    fn the_keyboard_goes_from_balloon_to_balloon() {
+        let mut pops = pops();
+        let targets = pops.targets.clone();
+        let mut step = |back| {
+            pops.ask_step(back, 1.0);
+            assert!(pops.step(2.0).is_some());
+            pops.take_step(&targets).map(|t| t.key.1)
+        };
+        assert_eq!(step(false), Some(0));
+        assert_eq!(step(false), Some(1));
+        // After the last one the page is turned.
+        assert_eq!(step(false), None);
+        assert_eq!(step(true), Some(0));
+        assert_eq!(step(true), None);
+        pops.ask_step(true, 1.0);
+        pops.pause();
+        // From a new page one goes back to its last balloon.
+        assert_eq!(pops.take_step(&targets).map(|t| t.key.1), Some(1));
+        pops.ask_step(false, 1.0);
+        assert!(pops.step(9.0).is_none());
+    }
+
+    #[test]
+    fn balloons_are_read_panel_by_panel() {
+        let panels = [
+            NormRect::new(0.0, 0.0, 0.48, 0.48),
+            NormRect::new(0.52, 0.0, 1.0, 0.48),
+            NormRect::new(0.0, 0.52, 1.0, 1.0),
+        ];
+        let balloons = [
+            NormRect::new(0.6, 0.02, 0.8, 0.1),
+            NormRect::new(0.1, 0.55, 0.3, 0.65),
+            // Lower than the one beside it, but in the first panel.
+            NormRect::new(0.1, 0.3, 0.3, 0.4),
+            NormRect::new(0.1, 0.05, 0.3, 0.15),
+        ];
+        assert_eq!(reading_order(&balloons, &panels, false), [3, 2, 0, 1]);
+        assert_eq!(reading_order(&balloons, &panels, true), [0, 3, 2, 1]);
+        assert_eq!(reading_order(&balloons, &[], false).len(), 4);
+        let twice = [balloons[0], balloons[0]];
+        assert_eq!(reading_order(&twice, &panels, false), [0, 1]);
     }
 
     #[test]

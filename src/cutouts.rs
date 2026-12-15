@@ -1,6 +1,7 @@
 //! The cut-outs board: objects extracted from the comic and pasted pictures, shown in their
 //! own window where they can be arranged on a canvas, exported, copied or sent to an image editor.
 
+use crate::dragout;
 use crate::extract::{Cutout, Prompt};
 use crate::geometry::NormRect;
 use image::RgbaImage;
@@ -32,6 +33,15 @@ pub struct Item {
     pos: egui::Pos2,
     scale: f32,
     flipped: bool,
+}
+
+/// What an object is called as a file.
+fn file_title(id: u64, page: Option<usize>, citation: &str) -> String {
+    match (citation.is_empty(), page) {
+        (false, _) => format!("{citation} - cut-out {id}"),
+        (true, Some(page)) => format!("page {} - cut-out {id}", page + 1),
+        (true, None) => format!("picture {id}"),
+    }
 }
 
 impl Item {
@@ -69,6 +79,21 @@ impl Item {
         }
     }
 
+    /// Hands it to the mouse as a file, in full size. Returns what to tell the reader.
+    fn drag_out(&self) -> Option<String> {
+        let mut image = std::borrow::Cow::Borrowed(&self.cutout.image);
+        if self.flipped {
+            image = std::borrow::Cow::Owned(imageops::flip_horizontal(&*image));
+        }
+        let name = file_title(self.id, self.page, &self.citation);
+        let taken = dragout::save(&image, &name).and_then(|file| dragout::carry(&file));
+        match taken {
+            Ok(true) => Some(format!("#{} dragged out as a PNG.", self.id)),
+            Ok(false) => None,
+            Err(message) => Some(message),
+        }
+    }
+
     fn size(&self) -> egui::Vec2 {
         egui::vec2(
             self.cutout.image.width() as f32,
@@ -103,6 +128,8 @@ pub struct Board {
     for_card: Option<u64>,
     /// Whether a card is open that it can go on.
     card_open: bool,
+    /// Where an object on the canvas was before it was dragged.
+    dragged_from: Option<(u64, egui::Pos2)>,
 }
 
 impl Default for Board {
@@ -117,6 +144,7 @@ impl Default for Board {
             message: None,
             for_card: None,
             card_open: false,
+            dragged_from: None,
         }
     }
 }
@@ -387,8 +415,14 @@ impl Board {
                     .small()
                     .weak(),
                 );
+                if dragout::WORKS {
+                    let hint = "Drag an object from this list, or from the canvas over the edge \
+                                of the window, into another program or onto the desktop.";
+                    ui.label(egui::RichText::new(hint).small().weak());
+                }
                 ui.separator();
                 let mut remove = None;
+                let mut out = None;
                 let card_hint = self.card_hint();
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for item in &mut self.items {
@@ -405,11 +439,22 @@ impl Board {
                                 let fit = (THUMB / size.x.max(size.y)).min(1.0);
                                 let response = ui.add(
                                     egui::Image::new((texture.id(), size * fit))
-                                        .sense(egui::Sense::click())
+                                        .sense(if dragout::WORKS {
+                                            egui::Sense::click_and_drag()
+                                        } else {
+                                            egui::Sense::click()
+                                        })
                                         .bg_fill(egui::Color32::from_gray(60)),
                                 );
                                 if response.clicked() {
                                     self.active = Some(item.id);
+                                }
+                                if response.drag_started_by(egui::PointerButton::Primary) {
+                                    self.active = Some(item.id);
+                                    out = Some(item.id);
+                                }
+                                if dragout::WORKS && response.hovered() {
+                                    ctx.set_cursor_icon(egui::CursorIcon::Grab);
                                 }
                                 ui.vertical(|ui| {
                                     ui.label(format!("#{} · {}", item.id, item.origin()));
@@ -477,11 +522,21 @@ impl Board {
                 if let Some(id) = remove {
                     self.remove(id);
                 }
+                if let Some(id) = out {
+                    self.drag_out(id);
+                }
             });
 
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
             .show(ui, |ui| self.canvas_ui(ui));
+    }
+
+    fn drag_out(&mut self, id: u64) {
+        let item = self.items.iter().find(|item| item.id == id);
+        if let Some(message) = item.and_then(Item::drag_out) {
+            self.message = Some(message);
+        }
     }
 
     /// The composition: drag to move, scroll to resize, buttons for order and flipping.
@@ -511,6 +566,11 @@ impl Board {
         );
 
         let mut clicked_item = None;
+        let mut out = None;
+        // Over the edge of the window an object leaves the canvas as a file.
+        let window = ctx.content_rect();
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let outside = dragout::WORKS && pointer.is_some_and(|pos| !window.contains(pos));
         for item in self.items.iter_mut().filter(|i| i.on_canvas) {
             let rect = egui::Rect::from_min_size(
                 frame.min + item.pos.to_vec2() * zoom,
@@ -518,8 +578,19 @@ impl Board {
             );
             let id = ui.scope_id().with(("cutout_item", item.id));
             let response = ui.interact(rect, id, egui::Sense::click_and_drag());
+            if response.drag_started() {
+                self.dragged_from = Some((item.id, item.pos));
+            }
             if response.dragged() {
                 item.pos += response.drag_delta() / zoom;
+                if outside
+                    && response.dragged_by(egui::PointerButton::Primary)
+                    && let Some((id, from)) = self.dragged_from.take()
+                    && id == item.id
+                {
+                    item.pos = from;
+                    out = Some(id);
+                }
             }
             if response.hovered() {
                 let scroll = ui.input(|i| i.smooth_scroll_delta.y);
@@ -551,6 +622,9 @@ impl Board {
         }
         if let Some(id) = clicked_item {
             self.active = Some(id);
+        }
+        if let Some(id) = out {
+            self.drag_out(id);
         }
 
         // Controls for the selected object.

@@ -4,7 +4,9 @@
 use crate::archive::{ComicArchive, is_supported_archive};
 use crate::history::History;
 use crate::identity::{self, comic_id_of};
+use crate::series::{self, Asking, Names, Question};
 use crate::state::AppState;
+use crate::translate::{Reader, TranslationSettings};
 use egui::{Align2, Color32, FontId, Key, Rect, Stroke, StrokeKind, TextureHandle, Vec2};
 use egui::{pos2, vec2};
 use serde::{Deserialize, Serialize};
@@ -70,6 +72,13 @@ pub struct LibrarySettings {
     pub height: f32,
     /// Shows one folder at a time instead of all comics at once.
     pub by_folder: bool,
+    /// Comics of one series lie on a stack.
+    pub stacks: bool,
+    /// Stacks go by the series names a language model found.
+    pub model_names: bool,
+    /// The service and model that are asked for them.
+    pub namer: Reader,
+    pub namer_model: String,
 }
 
 impl Default for LibrarySettings {
@@ -79,6 +88,10 @@ impl Default for LibrarySettings {
             order: Order::Name,
             height: 220.0,
             by_folder: false,
+            stacks: true,
+            model_names: false,
+            namer: Reader::OpenAiCompatible,
+            namer_model: Reader::OpenAiCompatible.default_model().into(),
         }
     }
 }
@@ -110,6 +123,10 @@ struct Comic {
     title: String,
     /// The title and folder as the filter sees them.
     key: String,
+    /// The series by the file name, if there is a number in it.
+    series: Option<String>,
+    /// What is the same for all comics of the series, or else made from the title.
+    stem: String,
     /// The folder within the library; empty for the library's own folder.
     folder: PathBuf,
     size: u64,
@@ -135,6 +152,7 @@ impl Comic {
 #[derive(Clone, Debug)]
 enum Item {
     Folder(Folder),
+    Stack(Stack),
     Comic {
         index: usize,
         progress: Option<f32>,
@@ -151,6 +169,18 @@ struct Folder {
     /// The listed comics in it and in the folders inside it.
     comics: Vec<usize>,
     finished: usize,
+}
+
+/// The comics of a series.
+#[derive(Clone, Debug)]
+struct Stack {
+    key: String,
+    name: String,
+    comics: Vec<usize>,
+    finished: usize,
+    started: usize,
+    /// How much of it was read, from 0 to 1.
+    read: f32,
 }
 
 /// How far a comic was read, from 0 to 1; `None` if it was not.
@@ -240,12 +270,15 @@ fn scan(root: &Path) -> Result<Vec<Comic>, String> {
             }
             place.insert(id.clone(), comics.len());
             let title = title_of(&name);
+            let series = series::name_of(&title);
             let extension = path.extension().unwrap_or_default().to_string_lossy();
             comics.push(Comic {
                 key: format!("{} {within_key}", fold(&title)),
                 unsure: !extension.to_ascii_lowercase().starts_with("cb"),
                 path,
                 id,
+                stem: series::key_of(series.as_ref().unwrap_or(&title)),
+                series,
                 title,
                 folder: within.clone(),
                 size: data.len(),
@@ -496,6 +529,13 @@ pub struct Library {
     at: PathBuf,
     /// The folder that was left for the one above it.
     left: Option<PathBuf>,
+    /// The series that is shown, and the one that was left.
+    stack: Option<String>,
+    left_stack: Option<String>,
+    /// Series names from a language model; read from disk when they are needed.
+    names: Option<Names>,
+    asking: Option<Asking>,
+    asking_failed: Option<String>,
     /// The comic to show once the list is there.
     find: Option<PathBuf>,
     scroll_to_selected: bool,
@@ -537,6 +577,7 @@ impl Library {
             self.proven.clear();
             self.selected = 0;
             self.at = PathBuf::new();
+            self.stack = None;
         }
         self.failed.clear();
         self.error = None;
@@ -660,15 +701,15 @@ impl Library {
             progress,
             path: path.to_owned(),
         };
+        let searching = !fold(&self.filter).is_empty();
         if !settings.by_folder {
             let flat = |&(index, progress): &(usize, _)| {
                 let path = &self.comics[index].path;
                 comic(index, progress, path)
             };
-            return listed.iter().map(flat).collect();
+            return self.stacked(listed.iter().map(flat).collect(), settings, searching);
         }
         let root = self.folder.as_deref().unwrap_or(Path::new(""));
-        let searching = !fold(&self.filter).is_empty();
         let mut folders: Vec<Folder> = Vec::new();
         let mut known: HashMap<std::ffi::OsString, usize> = HashMap::new();
         let mut comics = Vec::new();
@@ -706,6 +747,10 @@ impl Library {
         if settings.order == Order::Name {
             folders.sort_by(|a, b| natord::compare_ignore_case(&a.name, &b.name));
         }
+        let comics = self.stacked(comics, settings, searching);
+        if self.stack.is_some() {
+            return comics;
+        }
         folders
             .into_iter()
             .map(Item::Folder)
@@ -713,9 +758,205 @@ impl Library {
             .collect()
     }
 
+    /// The series of a comic: what tells it from others, and its name if it is known.
+    fn series_of<'a>(
+        &'a self,
+        comic: &'a Comic,
+        settings: &LibrarySettings,
+    ) -> (&'a str, Option<&'a str>) {
+        let names = self.names.as_ref().filter(|_| settings.model_names);
+        match names.and_then(|names| names.get(&comic.stem)) {
+            Some(named) => (&named.key, Some(&named.name)),
+            None => (&comic.stem, comic.series.as_deref()),
+        }
+    }
+
+    /// Puts the comics of a series on a stack, or lists only those of the stack that is open.
+    /// What is typed into the filter is looked for in single comics.
+    fn stacked(
+        &self,
+        mut items: Vec<Item>,
+        settings: &LibrarySettings,
+        searching: bool,
+    ) -> Vec<Item> {
+        let key_of = |item: &Item| match item {
+            Item::Comic { index, .. } => Some(self.series_of(&self.comics[*index], settings)),
+            _ => None,
+        };
+        if let Some(open) = &self.stack {
+            items.retain(|item| key_of(item).is_some_and(|(key, _)| key == open));
+            return items;
+        }
+        if !settings.stacks || searching {
+            return items;
+        }
+        let mut stacks: HashMap<&str, Stack> = HashMap::new();
+        for item in &items {
+            let Item::Comic {
+                index, progress, ..
+            } = item
+            else {
+                continue;
+            };
+            let (key, name) = self.series_of(&self.comics[*index], settings);
+            let stack = stacks.entry(key).or_insert_with(|| Stack {
+                key: key.to_owned(),
+                name: String::new(),
+                comics: Vec::new(),
+                finished: 0,
+                started: 0,
+                read: 0.0,
+            });
+            if stack.name.is_empty() {
+                name.unwrap_or_default().clone_into(&mut stack.name);
+            }
+            // A copy in the same folder.
+            if stack.comics.contains(index) {
+                continue;
+            }
+            stack.comics.push(*index);
+            let read = progress.unwrap_or(0.0);
+            stack.finished += usize::from(read >= 1.0);
+            stack.started += usize::from(read > 0.0 && read < 1.0);
+            stack.read += read;
+        }
+        // Equal titles without a number are no series.
+        stacks.retain(|_, stack| stack.comics.len() > 1 && !stack.name.is_empty());
+        let mut sheet: Vec<Item> = Vec::new();
+        let mut laid: HashSet<&str> = HashSet::new();
+        for item in &items {
+            let Some((key, _)) = key_of(item) else {
+                continue;
+            };
+            match stacks.get(key) {
+                None => sheet.push(item.clone()),
+                // It lies where the first of its comics would.
+                Some(stack) if laid.insert(key) => {
+                    let mut stack = stack.clone();
+                    stack.read /= stack.comics.len() as f32;
+                    sheet.push(Item::Stack(stack));
+                }
+                Some(_) => {}
+            }
+        }
+        if settings.order == Order::Name {
+            let name = |item: &Item| match item {
+                Item::Folder(folder) => folder.name.clone(),
+                Item::Stack(stack) => stack.name.clone(),
+                Item::Comic { index, .. } => self.comics[*index].title.clone(),
+            };
+            sheet.sort_by(|a, b| natord::compare_ignore_case(&name(a), &name(b)));
+        }
+        sheet
+    }
+
+    /// Leaves the stack when the comic that is being read is not on it, or when it is gone.
+    fn look_for_stack(&mut self, settings: &LibrarySettings) {
+        if self.scanning.is_some() {
+            return;
+        }
+        let Some(open) = &self.stack else { return };
+        let mut on_it = self
+            .comics
+            .iter()
+            .filter(|comic| self.series_of(comic, settings).0 == open)
+            .peekable();
+        let there = on_it.peek().is_some();
+        let found = match &self.find {
+            Some(path) => on_it.any(|c| c.path == *path || c.copies.contains(path)),
+            None => true,
+        };
+        if !settings.stacks || !there || !found {
+            self.stack = None;
+        }
+    }
+
+    fn open_stack(&mut self, key: String) {
+        self.stack = Some(key);
+        self.selected = 0;
+        self.scroll_to_selected = true;
+    }
+
+    fn names(&mut self) -> &mut Names {
+        self.names.get_or_insert_with(Names::load)
+    }
+
+    /// The names a model has not been asked about, one for each series and single comic.
+    fn questions(&mut self) -> Vec<Question> {
+        self.names();
+        let mut seen = HashSet::new();
+        let names = self.names.as_ref();
+        let new = self.comics.iter().filter(|comic| {
+            names.is_none_or(|names| names.get(&comic.stem).is_none())
+                && seen.insert(comic.stem.as_str())
+        });
+        new.map(|comic| Question {
+            stem: comic.stem.clone(),
+            name: comic.series.clone().unwrap_or_else(|| comic.title.clone()),
+        })
+        .collect()
+    }
+
+    fn take_names(&mut self) {
+        let Some(mut asking) = self.asking.take() else {
+            return;
+        };
+        match asking.take(self.names()) {
+            Ok(true) => self.asking = Some(asking),
+            Ok(false) => {}
+            Err(message) => self.asking_failed = Some(message),
+        }
+    }
+
+    /// The button that sends the file names to the model, and how far it is.
+    pub fn draw_asking(
+        &mut self,
+        ui: &mut egui::Ui,
+        settings: &LibrarySettings,
+        translation: &TranslationSettings,
+    ) {
+        self.take_names();
+        if let Some(asking) = &self.asking {
+            let mut stop = false;
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(format!("{} of {} names sorted", asking.done, asking.total));
+                stop = ui.button("Stop").clicked();
+            });
+            if stop {
+                self.asking = None;
+            }
+            return;
+        }
+        let questions = self.questions();
+        ui.horizontal_wrapped(|ui| {
+            if self.comics.is_empty() {
+                ui.label("Open the library once, then the model can be asked here.");
+            } else if questions.is_empty() {
+                ui.label("The model has sorted all names.");
+            } else {
+                let label = format!("Send {} names to the model", questions.len());
+                if ui.button(label).clicked() {
+                    self.asking_failed = None;
+                    let (who, model) = (settings.namer, settings.namer_model.trim().to_owned());
+                    let translation = translation.clone();
+                    let ask = move |prompt: &str| series::ask(who, &model, &translation, prompt);
+                    self.asking = Some(Asking::start(ui.ctx(), questions, ask));
+                }
+            }
+            if !self.names().is_empty() && ui.button("Forget its names").clicked() {
+                self.names().forget();
+            }
+        });
+        if let Some(message) = &self.asking_failed {
+            ui.colored_label(ui.visuals().error_fg_color, message);
+        }
+    }
+
     /// Shows another folder of the library.
     fn go_to(&mut self, folder: PathBuf) {
         self.left = self.at.starts_with(&folder).then(|| self.at.clone());
+        self.left_stack = self.stack.take();
         self.at = folder;
         self.filter.clear();
         self.selected = 0;
@@ -774,6 +1015,11 @@ impl Library {
         let above = (settings.by_folder && self.filter.is_empty())
             .then(|| self.at.parent().map(Path::to_owned))
             .flatten();
+        // Out of a stack one comes back to the folder it is in.
+        let above = match &self.stack {
+            Some(_) => self.filter.is_empty().then(|| self.at.clone()),
+            None => above,
+        };
         if let Some(above) = &above
             && pressed(Key::Backspace)
         {
@@ -793,6 +1039,11 @@ impl Library {
         if settings.by_folder {
             self.look_for_folder();
         }
+        if settings.model_names {
+            self.names();
+            self.take_names();
+        }
+        self.look_for_stack(settings);
         let items = self.items(&self.listed(history, settings.order), settings);
         self.draw_bar(ui, settings, comics_in(&items), active, &mut outcome);
         // The bar may have changed what is listed.
@@ -804,14 +1055,23 @@ impl Library {
         {
             show = items.iter().position(|item| match item {
                 Item::Folder(_) => false,
+                Item::Stack(stack) => stack.comics.iter().any(|index| {
+                    let comic = &self.comics[*index];
+                    comic.path == wanted || comic.copies.contains(&wanted)
+                }),
                 Item::Comic { index, path, .. } => {
                     *path == wanted || self.comics[*index].copies.contains(&wanted)
                 }
             });
+        } else if let Some(left) = self.left_stack.take() {
+            self.left = None;
+            show = items
+                .iter()
+                .position(|item| matches!(item, Item::Stack(stack) if stack.key == left));
         } else if let Some(left) = self.left.take() {
             show = items.iter().position(|item| match item {
                 Item::Folder(folder) => left.starts_with(&folder.path),
-                Item::Comic { .. } => false,
+                _ => false,
             });
         }
         if let Some(at) = show {
@@ -822,7 +1082,12 @@ impl Library {
         let whole = ui.available_rect_before_wrap();
         outcome.area = Some(whole);
         ui.painter().rect_filled(whole, 0.0, BACKGROUND);
-        if row && !self.begun.is_empty() && self.filter.is_empty() && self.shown == Shown::All {
+        if row
+            && !self.begun.is_empty()
+            && self.filter.is_empty()
+            && self.shown == Shown::All
+            && self.stack.is_none()
+        {
             self.draw_begun(ui, active, &mut outcome);
         }
         let window = ui.available_rect_before_wrap();
@@ -845,15 +1110,18 @@ impl Library {
             self.scroll_to_selected = true;
         }
         let mut go = None;
+        let mut spread = None;
         if enter {
             match &items[self.selected] {
                 Item::Folder(folder) => go = Some(folder.path.clone()),
+                Item::Stack(stack) => spread = Some(stack.key.clone()),
                 Item::Comic { path, .. } => outcome.open = Some(path.clone()),
             }
         }
 
         // Every folder keeps its own place.
-        let scroll_id = egui::Id::unique("library_sheet").with((settings.by_folder, &self.at));
+        let scroll_id =
+            egui::Id::unique("library_sheet").with((settings.by_folder, &self.at, &self.stack));
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(scroll_id)
             .auto_shrink(false)
@@ -875,6 +1143,10 @@ impl Library {
         ui.data_mut(|d| d.insert_temp(scroll_id.with("offset"), offset));
         if let Some(folder) = go {
             self.go_to(folder);
+            ui.ctx().request_repaint();
+        }
+        if let Some(key) = spread {
+            self.open_stack(key);
             ui.ctx().request_repaint();
         }
         outcome
@@ -931,6 +1203,14 @@ impl Library {
                         self.go_to(PathBuf::new());
                     }
                 }
+                let stacks = ui
+                    .toggle_value(&mut settings.stacks, "Series")
+                    .on_hover_text("The comics of a series lie on one stack");
+                if stacks.changed() {
+                    self.stack = None;
+                    self.selected = 0;
+                    self.scroll_to_selected = true;
+                }
                 egui::ComboBox::from_id_salt("library_order")
                     .selected_text(settings.order.label())
                     .width(120.0)
@@ -983,8 +1263,8 @@ impl Library {
                     }
                 });
             });
-            if settings.by_folder && settings.folder.is_some() {
-                self.draw_path(ui);
+            if (settings.by_folder || self.stack.is_some()) && settings.folder.is_some() {
+                self.draw_path(ui, settings);
             }
         });
     }
@@ -1054,12 +1334,16 @@ impl Library {
     }
 
     /// The way to the folder that is shown; a click goes back to a folder above.
-    fn draw_path(&mut self, ui: &mut egui::Ui) {
+    fn draw_path(&mut self, ui: &mut egui::Ui, settings: &LibrarySettings) {
         let mut go = None;
         ui.horizontal_wrapped(|ui| {
-            let up = ui.add_enabled(self.at.parent().is_some(), egui::Button::new("Up"));
+            let above = match &self.stack {
+                Some(_) => Some(self.at.as_path()),
+                None => self.at.parent(),
+            };
+            let up = ui.add_enabled(above.is_some(), egui::Button::new("Up"));
             if up.on_hover_text("Esc or Backspace").clicked() {
-                go = self.at.parent().map(Path::to_owned);
+                go = above.map(Path::to_owned);
             }
             let root = self.folder.as_deref().unwrap_or(Path::new(""));
             let name = root.file_name().unwrap_or(root.as_os_str());
@@ -1067,6 +1351,13 @@ impl Library {
             for part in self.at.components() {
                 let path = way[way.len() - 1].1.join(part);
                 way.push((part.as_os_str().to_string_lossy().into_owned(), path));
+            }
+            if let Some(open) = &self.stack {
+                let series = self.comics.iter().map(|c| self.series_of(c, settings));
+                let name = series
+                    .filter(|(key, _)| key == open)
+                    .find_map(|(_, name)| name);
+                way.push((name.unwrap_or(open).to_owned(), PathBuf::new()));
             }
             let here = way.len() - 1;
             for (i, (name, path)) in way.into_iter().enumerate() {
@@ -1188,6 +1479,46 @@ impl Library {
         painter.galley(badge.center() - count.size() / 2.0, count, Color32::WHITE);
     }
 
+    /// Draws the first cover of a series with others behind it. Returns where that is.
+    fn draw_stack(&mut self, painter: &egui::Painter, stack: &Stack, place: Rect) -> Rect {
+        let step = (place.height() * 0.022).clamp(2.5, 7.0);
+        let behind = stack.comics.len().min(3) - 1;
+        let room = step * 2.0;
+        let front = Rect::from_min_max(
+            pos2(place.left(), place.top() + room),
+            pos2(place.right() - room, place.bottom()),
+        );
+        let readable = |i: &&usize| !self.failed.contains_key(&self.comics[**i].id);
+        let first = stack.comics.iter().find(readable).or(stack.comics.first());
+        let Some(&first) = first else { return place };
+        // Where the cover will be, for those behind it.
+        let cover = self.textures.get(&self.comics[first].id);
+        let shape = cover.map_or(front, |(texture, _)| {
+            let size = texture.size_vec2();
+            let scale = (front.size() / size).min_elem();
+            Align2::CENTER_BOTTOM.align_size_within_rect(size * scale, front)
+        });
+        for i in (1..=behind).rev() {
+            let card = shape.translate(vec2(step, -step) * i as f32);
+            painter.rect_filled(
+                card,
+                0.0,
+                Color32::from_gray(if i == 1 { 205 } else { 165 }),
+            );
+            let edge = Stroke::new(1.0, Color32::from_gray(40));
+            painter.rect_stroke(card, 0.0, edge, StrokeKind::Inside);
+        }
+        let rect = self.draw_cover_of(painter, first, front);
+        let font = FontId::proportional(13.0);
+        let count = stack.comics.len().to_string();
+        let count = painter.layout_no_wrap(count, font, Color32::WHITE);
+        let size = count.size() + vec2(12.0, 4.0);
+        let badge = Align2::RIGHT_TOP.align_size_within_rect(size, rect.shrink(4.0));
+        painter.rect_filled(badge, 4.0, Color32::from_black_alpha(210));
+        painter.galley(badge.center() - count.size() / 2.0, count, Color32::WHITE);
+        rect
+    }
+
     /// Shows pages from inside a comic while the pointer moves across its cover at `place`.
     /// Its left end stands for the cover. Says whether a page is shown.
     fn leaf_through(
@@ -1295,6 +1626,7 @@ impl Library {
         let first = rows(viewport.top()) * sheet.columns;
         let last = ((rows(viewport.bottom()) + 1) * sheet.columns).min(items.len());
         let mut go = None;
+        let mut spread = None;
         for (at, item) in items.iter().enumerate().take(last).skip(first) {
             let place = sheet.place(at).translate(origin);
             let (rect, progress, title, id) = match item {
@@ -1303,6 +1635,12 @@ impl Library {
                     let read = folder.finished as f32 / folder.comics.len().max(1) as f32;
                     let read = (folder.finished > 0).then_some(read);
                     (place, read, &folder.name, egui::Id::unique(&folder.path))
+                }
+                Item::Stack(stack) => {
+                    let rect = self.draw_stack(&painter, stack, place);
+                    let read = (stack.read > 0.0).then_some(stack.read);
+                    let id = egui::Id::unique(("stack", &stack.key));
+                    (rect, read, &stack.name, id)
                 }
                 Item::Comic {
                     index,
@@ -1322,9 +1660,10 @@ impl Library {
             }
             let captions = sheet.cell.y > sheet.cover.y + GAP;
             // Small covers speak for themselves, folders do not.
-            if captions || matches!(item, Item::Folder(_)) {
+            let group = !matches!(item, Item::Comic { .. });
+            if captions || group {
                 let mut text = caption(&painter, title, place.width());
-                if text.elided && matches!(item, Item::Folder(_)) {
+                if text.elided && group {
                     // The number that tells folders apart is often at the end.
                     let letters: Vec<char> = title.chars().collect();
                     let most = (1..letters.len())
@@ -1373,6 +1712,12 @@ impl Library {
                     }
                     response.on_hover_ui(|ui| describe_folder(ui, folder));
                 }
+                Item::Stack(stack) => {
+                    if clicked {
+                        spread = Some(stack.key.clone());
+                    }
+                    response.on_hover_ui(|ui| describe_stack(ui, stack));
+                }
                 Item::Comic { index, path, .. } => {
                     if hovered {
                         outcome.pointed = Some(path.clone());
@@ -1400,6 +1745,10 @@ impl Library {
         }
         if let Some(folder) = go {
             self.go_to(folder);
+            ui.ctx().request_repaint();
+        }
+        if let Some(key) = spread {
+            self.open_stack(key);
             ui.ctx().request_repaint();
         }
     }
@@ -1447,6 +1796,7 @@ fn comics_in(items: &[Item]) -> usize {
     for item in items {
         match item {
             Item::Folder(folder) => comics.extend(&folder.comics),
+            Item::Stack(stack) => comics.extend(&stack.comics),
             Item::Comic { index, .. } => {
                 comics.insert(index);
             }
@@ -1461,6 +1811,18 @@ fn describe_folder(ui: &mut egui::Ui, folder: &Folder) {
     let comics = folder.comics.len();
     let noun = if comics == 1 { "comic" } else { "comics" };
     ui.label(format!("{comics} {noun}, {} finished", folder.finished));
+}
+
+fn describe_stack(ui: &mut egui::Ui, stack: &Stack) {
+    ui.set_max_width(420.0);
+    ui.strong(printable(ui.ctx(), &stack.name));
+    ui.label(format!(
+        "{} comics, {} finished, {} started, {:.0}% read",
+        stack.comics.len(),
+        stack.finished,
+        stack.started,
+        stack.read * 100.0
+    ));
 }
 
 fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Option<&String>) {
@@ -1530,6 +1892,7 @@ mod tests {
         library.folder = Some(root.clone());
         let mut settings = LibrarySettings {
             by_folder: true,
+            stacks: false,
             ..LibrarySettings::default()
         };
         let show = |library: &Library, settings: &LibrarySettings| -> Vec<String> {
@@ -1537,6 +1900,7 @@ mod tests {
             let items = library.items(&listed, settings);
             let name = |item: &Item| match item {
                 Item::Folder(folder) => format!("{}/{}", folder.name, folder.comics.len()),
+                Item::Stack(stack) => format!("{} x{}", stack.name, stack.comics.len()),
                 Item::Comic { path, .. } => path
                     .strip_prefix(&root)
                     .unwrap()
@@ -1567,6 +1931,34 @@ mod tests {
         library.filter.clear();
         settings.by_folder = false;
         assert_eq!(show(&library, &settings).len(), 5);
+        settings.stacks = true;
+        let pack = "Nowości (1)/DC/pack.rar";
+        let skull = "Nowości (1)/DC/Red.Skull.01.cbr";
+        assert_eq!(show(&library, &settings), [pack, skull, "Saga x3"]);
+        library.filter = "saga".into();
+        assert_eq!(show(&library, &settings).len(), 3);
+        library.filter.clear();
+        library.open_stack("saga".into());
+        assert_eq!(show(&library, &settings).len(), 3);
+        // The comic that is being read is on another stack.
+        library.look_for_stack(&settings);
+        assert!(library.stack.is_some());
+        library.find = Some(deep.join("Red.Skull.01.cbr"));
+        library.look_for_stack(&settings);
+        assert_eq!(library.stack, None);
+        library.find = None;
+        // A model may join what the file names keep apart.
+        let mut names = Names::default();
+        names.add([("redskull".to_owned(), "SAGA".to_owned())]);
+        library.names = Some(names);
+        assert_eq!(show(&library, &settings).len(), 3);
+        settings.model_names = true;
+        assert_eq!(show(&library, &settings), [pack, "SAGA x4"]);
+        library.names = None;
+        settings.by_folder = true;
+        settings.model_names = false;
+        assert_eq!(show(&library, &settings), ["Nowości (1)/4", "Saga x2"]);
+        settings.by_folder = false;
 
         let mut history = History::default();
         history.visit(&deep.join("Red.Skull.01.cbr"), 4, 20);

@@ -142,6 +142,8 @@ enum DownloadState {
     Failed(String),
 }
 
+/// How close the middle mouse button brings a page.
+const MIDDLE_ZOOM: f32 = 2.0;
 const MIN_ZOOM: f32 = 0.25;
 const DIM_OUTSIDE_STOP: egui::Color32 = egui::Color32::from_black_alpha(200);
 const MAP_DIM: egui::Color32 = egui::Color32::from_black_alpha(140);
@@ -749,6 +751,13 @@ impl CbzApp {
     fn reset_view(&mut self) {
         self.zoom = 1.0;
         self.pan = egui::Vec2::ZERO;
+    }
+
+    /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
+    /// the edges of the page allow.
+    fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
+        let off = (at - rect.center() - self.glide.pan()) / self.glide.zoom();
+        self.pan = -off * self.zoom;
     }
 
     fn apply_zoom(&mut self, zoom_delta: f32) {
@@ -1454,12 +1463,12 @@ impl CbzApp {
         drawn: &[(usize, egui::Rect)],
         now: f64,
     ) {
-        if !self.settings.bubble_pop
-            || self.picking()
-            || self.dialog_open()
-            || (self.guided && self.is_animating(now))
-        {
+        if !self.settings.bubble_pop || self.picking() || self.dialog_open() {
             self.pops.clear();
+            return;
+        }
+        if self.guided && self.is_animating(now) {
+            self.pops.pause();
             return;
         }
         let canvas = response.rect;
@@ -1487,6 +1496,9 @@ impl CbzApp {
                 targets.extend(pop::Target::new((page, i), area, page_rect, zoom, canvas));
             }
         }
+        if let Some(step) = self.pops.step(now) {
+            self.step_to_balloon(ui.ctx(), step, &targets, drawn, canvas, now);
+        }
         let pointer = response.hover_pos().filter(|_| !response.dragged());
         let trigger = self.settings.pop_trigger;
         let popped = self.pops.update(ui.ctx(), targets, pointer, trigger);
@@ -1508,6 +1520,48 @@ impl CbzApp {
                 for part in around(balloon.rect, pages) {
                     self.filter_colors(painter, part);
                 }
+            }
+        }
+    }
+
+    /// Goes on to the next balloon or the one before, over to another page (or panel) where
+    /// this one has no more.
+    fn step_to_balloon(
+        &mut self,
+        ctx: &egui::Context,
+        step: pop::Step,
+        targets: &[pop::Target],
+        drawn: &[(usize, egui::Rect)],
+        canvas: egui::Rect,
+        now: f64,
+    ) {
+        ctx.request_repaint();
+        let known = |(page, _): &(usize, egui::Rect)| self.balloon_boxes.contains_key(page);
+        if drawn.is_empty() || !drawn.iter().all(known) {
+            return; // They are still being looked for.
+        }
+        let mut pages: Vec<usize> = drawn.iter().map(|(page, _)| *page).collect();
+        pages.sort_unstable();
+        let mut in_order = Vec::new();
+        for page in pages {
+            let here: Vec<&pop::Target> = targets.iter().filter(|t| t.key.0 == page).collect();
+            let areas: Vec<NormRect> = here.iter().map(|t| t.area).collect();
+            let panels = self.panels.get(&(page, self.settings.detector));
+            let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
+            let order = pop::reading_order(&areas, panels, self.rtl_mode);
+            in_order.extend(order.into_iter().map(|i| *here[i]));
+        }
+        match self.pops.take_step(&in_order) {
+            Some(target) if !target.seen => self.bring_to_middle(target.from.center(), canvas),
+            Some(_) => {}
+            None if step.turned => {}
+            None => {
+                if step.back {
+                    self.backward(now);
+                } else {
+                    self.forward(now);
+                }
+                self.pops.step_on(step.back, now);
             }
         }
     }
@@ -2028,6 +2082,19 @@ impl CbzApp {
 
         if self.overview.is_open() {
             self.handle_overview_keys(ctx, &actions);
+        } else if self.settings.bubble_pop
+            && self.total_pages > 0
+            && !self.picking()
+            && !self.show_settings
+            && ctx.memory(|m| m.focused().is_none())
+        {
+            let tab = |mods| ctx.input_mut(|i| i.consume_key(mods, egui::Key::Tab));
+            let back = tab(egui::Modifiers::SHIFT);
+            if back || tab(egui::Modifiers::NONE) {
+                // Or else it would go to the buttons of the toolbar too.
+                ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+                self.pops.ask_step(back, Self::now(ctx));
+            }
         }
         let in_overview = self.overview.is_open();
         let now = Self::now(ctx);
@@ -2363,6 +2430,18 @@ impl CbzApp {
             self.panning = true;
             self.pan += response.drag_delta();
             self.glide.carry(response.drag_delta());
+        }
+        if self.settings.comfort.middle_zoom
+            && response.clicked_by(egui::PointerButton::Middle)
+            && !self.thumb_menu.is_open()
+            && let Some(at) = response.interact_pointer_pos()
+        {
+            if self.zoom > 1.01 {
+                self.reset_view();
+            } else {
+                self.zoom = MIDDLE_ZOOM;
+                self.bring_to_middle(at, rect);
+            }
         }
         self.glide(ui.ctx());
         let (zoom, pan) = (self.glide.zoom(), self.glide.pan());
@@ -2902,7 +2981,11 @@ impl CbzApp {
         };
         if direction != 0.0 && room > 1.0 {
             self.pan.y += smooth.clamp(-room, room);
-            self.wheel.hold(now);
+            if self.settings.comfort.edge_stop {
+                self.wheel.hold_until_rest(now);
+            } else {
+                self.wheel.hold(now);
+            }
             ui.ctx().request_repaint();
             return;
         }
@@ -2913,8 +2996,32 @@ impl CbzApp {
         match self.wheel.turn(lines, now) {
             Some(crate::wheel::Turn::Next) => self.forward(now),
             Some(crate::wheel::Turn::Previous) => self.backward(now),
-            None => return,
+            None => {
+                self.draw_edge_stop(ui, rect, content, now);
+                return;
+            }
         }
+        ui.ctx().request_repaint();
+    }
+
+    /// Shows with a line at the edge of the window that scrolling was stopped there.
+    fn draw_edge_stop(&self, ui: &egui::Ui, rect: egui::Rect, content: egui::Rect, now: f64) {
+        const SECONDS: f64 = 0.5;
+        let Some(since) = self.wheel.stopped().map(|at| now - at) else {
+            return;
+        };
+        if since >= SECONDS {
+            return;
+        }
+        let below = (content.bottom() - rect.bottom()).abs() < (content.top() - rect.top()).abs();
+        let line = if below {
+            rect.with_min_y(rect.bottom() - 4.0)
+        } else {
+            rect.with_max_y(rect.top() + 4.0)
+        };
+        let faded = (1.0 - since / SECONDS) as f32;
+        ui.painter_at(rect)
+            .rect_filled(line, 0.0, ACCENT.gamma_multiply(faded));
         ui.ctx().request_repaint();
     }
 
@@ -3890,7 +3997,8 @@ impl CbzApp {
         ui.label(
             egui::RichText::new(
                 "The page stays as it is, only the balloon comes forward. On a touch screen a tap \
-                 does it, and another tap puts it back.",
+                 does it, and another tap puts it back. Tab and Shift+Tab go from balloon to \
+                 balloon in reading order.",
             )
             .small()
             .weak(),
@@ -4583,6 +4691,93 @@ impl CbzApp {
         ui.radio_value(by_folder, true, "Folder by folder");
     }
 
+    fn draw_series_settings(&mut self, ui: &mut egui::Ui) {
+        let weak = |ui: &mut egui::Ui, text: &str| {
+            ui.label(egui::RichText::new(text).small().weak());
+        };
+        let library = &mut self.settings.library;
+        ui.checkbox(
+            &mut library.stacks,
+            "Put the comics of a series on one stack",
+        );
+        weak(
+            ui,
+            "A series is what stands before the number in the file names, as in BIONICLE_01.",
+        );
+        if !library.stacks {
+            return;
+        }
+        ui.checkbox(
+            &mut library.model_names,
+            "Use series names that a language model found",
+        );
+        weak(
+            ui,
+            "For series whose files are named in different ways. The model gets only names from \
+             the file names, and only when you press the button. One that runs on this computer, \
+             as with Ollama, keeps them here. It can be wrong; \"Forget its names\" undoes it all.",
+        );
+        if !library.model_names {
+            return;
+        }
+        let mut fetch = None;
+        let keys = &mut self.settings.translation;
+        egui::Grid::new("series_grid")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label("Ask:");
+                let before = library.namer;
+                egui::ComboBox::from_id_salt("series_namer")
+                    .width(250.0)
+                    .truncate()
+                    .selected_text(library.namer.label())
+                    .show_ui(ui, |ui| {
+                        for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
+                            ui.selectable_value(&mut library.namer, reader, reader.label());
+                        }
+                    });
+                if before != library.namer {
+                    library.namer_model = library.namer.default_model().into();
+                }
+                ui.end_row();
+                if let Some(source) = library.namer.model_source() {
+                    ui.label("Model:");
+                    if model_picker(
+                        ui,
+                        "series_model",
+                        &mut library.namer_model,
+                        library.namer.suggested_models(),
+                        self.model_lists.get(&source),
+                    ) {
+                        fetch = Some(source);
+                    }
+                    ui.end_row();
+                }
+                let (label, key) = match library.namer {
+                    Reader::Claude => ("Anthropic API key:", &mut keys.keys.claude),
+                    Reader::Gemini => ("Gemini API key:", &mut keys.keys.gemini),
+                    _ => {
+                        ui.label("Server URL:");
+                        let url = &mut keys.openai_base_url;
+                        ui.add(egui::TextEdit::singleline(url).desired_width(260.0));
+                        ui.end_row();
+                        ("Server API key:", &mut keys.keys.openai)
+                    }
+                };
+                ui.label(label);
+                ui.add(egui::TextEdit::singleline(key).password(true))
+                    .on_hover_text("Shared with the translation settings.");
+                ui.end_row();
+            });
+        if let Some(source) = fetch {
+            self.fetch_models(source, ui.ctx());
+        }
+        let settings = &self.settings;
+        self.library
+            .draw_asking(ui, &settings.library, &settings.translation);
+    }
+
     fn draw_option(&mut self, ui: &mut egui::Ui, item: Item) {
         let settings = &mut self.settings;
         let comfort = &mut settings.comfort;
@@ -4628,6 +4823,22 @@ impl CbzApp {
                 ui.checkbox(
                     &mut comfort.smooth,
                     "Moving and zooming a page slows down softly",
+                );
+            }
+            Item::EdgeStop => {
+                ui.checkbox(
+                    &mut comfort.edge_stop,
+                    "Scrolling stops at the edge of a zoomed-in page",
+                );
+                note(
+                    ui,
+                    "Rest the wheel for a moment, then scroll on to turn the page.",
+                );
+            }
+            Item::MiddleZoom => {
+                ui.checkbox(
+                    &mut comfort.middle_zoom,
+                    "The middle mouse button zooms in on a spot, and back out",
                 );
             }
             Item::Slider => {
@@ -4697,6 +4908,7 @@ impl CbzApp {
             Item::Detector => self.draw_detector_settings(ui),
             Item::Translation => self.draw_translation_settings(ui),
             Item::LibraryFolder => self.draw_library_folder_settings(ui),
+            Item::Series => self.draw_series_settings(ui),
             Item::ReadingRow => {
                 ui.checkbox(
                     &mut comfort.reading_row,

@@ -326,6 +326,14 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
         "Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)",
     ));
     rows.push((format!("{CTRL} + Scroll"), "Zoom in / out"));
+    rows.push((
+        "Middle Click".to_string(),
+        "Zoom in on that spot, and back out",
+    ));
+    rows.push((
+        "Tab / Shift+Tab".to_string(),
+        "With bubble pop: next / previous speech balloon",
+    ));
     let pan_key = if ctrl_pan {
         format!("{CTRL} + Mouse Drag")
     } else {

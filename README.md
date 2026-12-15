@@ -26,6 +26,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`).
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
 - Zoom with `Ctrl + Mouse Wheel`, drag to pan. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- A middle click zooms in on that spot (200%), another one goes back to the whole page.
+- Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
@@ -79,6 +81,8 @@ With "Scratch to reveal" in Settings you rub the blur away bit by bit instead, b
 
 Press `U`, then rest the pointer on a speech balloon: only the balloon comes forward enlarged, cut out along its outline, while the art stays as it is. Settings has the size, and can make it wait for a click. It needs a small balloon finder model (44 MB), which is downloaded once.
 
+`Tab` and `Shift + Tab` go from balloon to balloon in reading order, panel by panel, and on to the next page after the last one. In the guided view they go through the balloons of a panel, then to the next panel.
+
 ### Library
 
 ![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
@@ -90,6 +94,10 @@ A row at the top holds up to five comics you began and did not finish, with the 
 ![Opening a folder and a comic in the library](docs/media/folders.gif)
 
 "Folders" shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
+
+**Series**: comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
+
+Where files of one series are named in different ways, a language model can sort the names (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
 ### Bird's-eye view
 
@@ -129,6 +137,8 @@ Press `X` and click anything in the picture, or drag over an area. A vision mode
 ![Cutting two figures out of a drawing and arranging them](docs/media/extract.gif)
 
 Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
+
+On Windows you can drag a cut-out from the list, or from the canvas over the edge of the window, onto the desktop or into a messenger or image editor. It arrives as a PNG file with a transparent background.
 
 ### Social-media cards
 
@@ -281,8 +291,10 @@ cargo run --release -- /path/to/comic.cbz
 - `src/translate/` — Translation providers (Claude, Gemini, OpenAI-compatible, DeepL, Google, LibreTranslate), the offline reader (`ocr.rs` for PaddleOCR, `local.rs` for Japanese), the offline translators (`seq2seq.rs` for OPUS-MT, NLLB and M2M100, `llm.rs` for the GGUF models), the free web translators (`web.rs`), the order pages are translated in (`ahead.rs`) and the per-comic cache.
 - `src/colorfilter.rs` — The color filters: their color matrices and the OpenGL shader that applies them.
 - `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
+- `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
 - `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
 - `src/library.rs` — Library: finding comics in a folder, the filter, and making and drawing covers.
+- `src/series.rs` — Which series a comic belongs to, by its file name or as a language model sorted the names.
 - `src/pins.rs` — Pinboard: storing pins and their pictures, the note window and the grid.
 - `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
