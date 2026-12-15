@@ -115,7 +115,9 @@ A row at the top holds up to five comics you began and did not finish, with the 
 
 Names written in different ways are joined by simple rules, at once and without any model: "Black Hood" and "Black Hood Comics", "Topix v2" and "Topix v4", "CGR" and "Career Girl Romances". **Settings → Library** turns this off.
 
-For names the rules do not join, a language model can sort them (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
+A small model can find the rest, such as "Asteriks" and "Asterix" or "The Smurfs" and "Les Schtroumpfs" (**Settings → Library**, off at first, 207 MB, downloaded once). It runs on your computer, compares only series with a single comic, and works each name out once. When in doubt it leaves a comic alone.
+
+A large language model can sort the names too (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
 ### Bird's-eye view
 
@@ -321,6 +323,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
 - `src/library.rs` — Library: finding comics in a folder, the filter, and making and drawing covers.
 - `src/series.rs` — Which series a comic belongs to, by its file name or as a language model sorted the names.
+- `src/likeness.rs` — Joining series whose names a small model finds alike.
 - `src/pins.rs` — Pinboard: storing pins and their pictures, the note window and the grid.
 - `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
@@ -370,6 +373,7 @@ Every download is compared with a SHA-256 checksum that comes with Paneltrail, a
 | [Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF) | translation | Apache-2.0 |
 | [MobileSAM](https://huggingface.co/Acly/MobileSAM) | cutting out objects | MIT |
 | [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) | depth effect | Apache-2.0 |
+| [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) | series in the library | Apache-2.0 |
 
 This is how the authors stated their licences in December 2026. Check the linked pages before you use a model for anything but private reading.
 

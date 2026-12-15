@@ -1,9 +1,11 @@
 //! The library: the covers of all comics in a folder and the folders inside it, as one sheet that
 //! can be filtered, or folder by folder.
 
+use crate::analysis::Downloadable;
 use crate::archive::{ComicArchive, is_supported_archive};
 use crate::history::History;
 use crate::identity::{self, comic_id_of};
+use crate::likeness::{self, Series};
 use crate::series::{self, Asking, Named, Names, Question};
 use crate::state::AppState;
 use crate::translate::{Reader, TranslationSettings};
@@ -76,6 +78,8 @@ pub struct LibrarySettings {
     pub stacks: bool,
     /// Names of a series that are written in different ways count as one.
     pub join_names: bool,
+    /// So do names that a small model finds alike.
+    pub like_names: bool,
     /// Stacks go by the series names a language model found.
     pub model_names: bool,
     /// The service and model that are asked for them.
@@ -92,6 +96,7 @@ impl Default for LibrarySettings {
             by_folder: false,
             stacks: true,
             join_names: true,
+            like_names: false,
             model_names: false,
             namer: Reader::OpenAiCompatible,
             namer_model: Reader::OpenAiCompatible.default_model().into(),
@@ -537,6 +542,12 @@ pub struct Library {
     left_stack: Option<String>,
     /// The series of `comics` whose names are written in different ways.
     joined: HashMap<String, Named>,
+    /// Series that a small model found to be another one, by their keys.
+    alike: HashMap<String, Named>,
+    comparing: Option<Receiver<Result<Alike, String>>>,
+    /// The comics changed since the names were compared.
+    compare: bool,
+    comparing_failed: Option<String>,
     /// Series names from a language model; read from disk when they are needed.
     names: Option<Names>,
     asking: Option<Asking>,
@@ -554,6 +565,8 @@ pub struct Library {
     /// Covers needed in this frame that are not there yet.
     wanted: Vec<Job>,
 }
+
+type Alike = Vec<(String, String)>;
 
 impl Library {
     pub fn is_open(&self) -> bool {
@@ -774,6 +787,11 @@ impl Library {
         let named = names.and_then(|names| names.get(&comic.stem));
         let joined = self.joined.get(&comic.stem);
         let joined = joined.filter(|_| settings.join_names);
+        let alike = |named: &&Named| self.alike.get(&named.key);
+        let joined = joined
+            .filter(|_| settings.like_names)
+            .and_then(|named| alike(&named))
+            .or(joined);
         // Where the model changed nothing there may still be another way to write the name.
         let same = named.is_some_and(|named| series::key_of(&named.name) == comic.stem);
         let found = if same {
@@ -790,6 +808,96 @@ impl Library {
     fn join_names(&mut self) {
         let names = self.comics.iter();
         self.joined = series::join(names.map(|c| (c.series.as_deref(), c.title.as_str())));
+        self.compare_again();
+    }
+
+    pub fn compare_again(&mut self) {
+        self.compare = true;
+        self.comparing_failed = None;
+    }
+
+    /// Lets the small model compare the names in the background, once after each change.
+    fn compare_names(&mut self, ctx: &egui::Context, settings: &LibrarySettings) {
+        if let Some(Ok(result)) = self.comparing.as_ref().map(Receiver::try_recv) {
+            self.comparing = None;
+            match result {
+                Ok(alike) => self.take_alike(&alike),
+                Err(message) => self.comparing_failed = Some(message),
+            }
+        }
+        let on = settings.stacks && settings.join_names && settings.like_names;
+        if !on || !self.compare || self.comparing.is_some() || self.comics.is_empty() {
+            return;
+        }
+        if !Downloadable::SeriesNames.is_installed() {
+            return;
+        }
+        self.compare = false;
+        let mut all: HashMap<&str, Series> = HashMap::new();
+        for comic in &self.comics {
+            if let Some(named) = self.joined.get(&comic.stem) {
+                let series = all.entry(&named.key).or_insert_with(|| Series {
+                    key: named.key.clone(),
+                    name: named.name.clone(),
+                    comics: 0,
+                });
+                series.comics += 1;
+            }
+        }
+        let mut all: Vec<Series> = all.into_values().collect();
+        all.sort_by(|a, b| a.key.cmp(&b.key));
+        let (done, comparing) = mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let store = AppState::path().with_file_name("series-vectors.bin");
+            let _ = done.send(likeness::find(&all, &store));
+            ctx.request_repaint();
+        });
+        self.comparing = Some(comparing);
+    }
+
+    fn take_alike(&mut self, pairs: &[(String, String)]) {
+        self.alike.clear();
+        let names: HashMap<&str, &Named> =
+            self.joined.values().map(|n| (n.key.as_str(), n)).collect();
+        for (from, to) in pairs {
+            // The other one may itself have been put with a third.
+            let to = match self.alike.get(to) {
+                Some(named) => named.clone(),
+                None => match names.get(to.as_str()) {
+                    Some(named) => (*named).clone(),
+                    None => continue,
+                },
+            };
+            if to.key == *from {
+                continue;
+            }
+            for named in self.alike.values_mut().filter(|named| named.key == *from) {
+                *named = to.clone();
+            }
+            self.alike.insert(from.clone(), to);
+        }
+    }
+
+    /// How the small model is getting on.
+    pub fn draw_comparing(&mut self, ui: &mut egui::Ui) {
+        if let Some(message) = &self.comparing_failed {
+            ui.colored_label(ui.visuals().error_fg_color, message);
+        } else if self.comparing.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Comparing names...");
+            });
+        } else if self.compare {
+            ui.label("Names are compared when the library is open.");
+        } else {
+            let joined = match self.alike.len() {
+                0 => "No more series were joined.".to_owned(),
+                1 => "1 more comic joined a series.".to_owned(),
+                many => format!("{many} more comics joined a series."),
+            };
+            ui.label(joined);
+        }
     }
 
     /// Puts the comics of a series on a stack, or lists only those of the stack that is open.
@@ -1015,6 +1123,7 @@ impl Library {
     ) -> Outcome {
         let mut outcome = Outcome::default();
         self.frame += 1;
+        self.compare_names(ui.ctx(), settings);
         match &mut self.leafing {
             Some((_, _, here)) if *here && leaf => *here = false,
             _ => self.leafing = None,

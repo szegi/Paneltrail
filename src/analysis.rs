@@ -90,6 +90,7 @@ pub enum Downloadable {
     MangaReader,
     Segmenter,
     DepthModel,
+    SeriesNames,
     BalloonFinder,
     Translator(crate::translate::offline::OfflinePack),
 }
@@ -101,6 +102,7 @@ impl Downloadable {
             Self::OfflineReader => crate::models::OFFLINE_READER.to_vec(),
             Self::MangaReader => crate::models::LOCAL_MANGA_READER.to_vec(),
             Self::Segmenter => crate::models::SEGMENTER.to_vec(),
+            Self::SeriesNames => crate::models::SERIES_NAMES.to_vec(),
             Self::DepthModel => vec![crate::models::DEPTH_ANYTHING],
             Self::BalloonFinder => vec![crate::models::COMIC_TEXT_DETECTOR],
             Self::Translator(pack) => pack.packs(),

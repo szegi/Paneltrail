@@ -1883,6 +1883,7 @@ impl CbzApp {
                         | Downloadable::Translator(_) => self.forget_failed_translations(),
                         Downloadable::Segmenter => self.extract_error = None,
                         Downloadable::DepthModel => self.depths.clear(),
+                        Downloadable::SeriesNames => self.library.compare_again(),
                         Downloadable::BalloonFinder => self.balloon_boxes_requested.clear(),
                     }
                 }
@@ -4716,13 +4717,33 @@ impl CbzApp {
             "Black Hood and Black Hood Comics, Topix v2 and v4, CGR and Career Girl Romances. \
              Needs no model.",
         );
+        let joins = library.join_names;
+        ui.add_enabled_ui(joins, |ui| {
+            ui.checkbox(
+                &mut library.like_names,
+                "Also join names that a small model finds alike",
+            );
+        });
+        weak(
+            ui,
+            "Asteriks and Asterix, The Smurfs and Les Schtroumpfs. Only series with a single comic are \
+             compared, on this computer, and each name once. It can be wrong now and then.",
+        );
+        if joins && library.like_names {
+            if Downloadable::SeriesNames.is_installed() {
+                self.library.draw_comparing(ui);
+            } else {
+                self.draw_download_button(ui, Downloadable::SeriesNames);
+            }
+        }
+        let library = &mut self.settings.library;
         ui.checkbox(
             &mut library.model_names,
-            "Also use series names that a language model found",
+            "Use series names that a large language model found",
         );
         weak(
             ui,
-            "For names that the rules above do not join. The model gets only names from \
+            "For Ollama or an online service. The model gets only names from \
              the file names, and only when you press the button. One that runs on this computer, \
              as with Ollama, keeps them here. It can be wrong; \"Forget its names\" undoes it all.",
         );

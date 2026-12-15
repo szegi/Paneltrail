@@ -81,6 +81,12 @@ fn all_models() -> Vec<Model> {
         vec![models::DEPTH_ANYTHING],
         Downloadable::DepthModel,
     );
+    add(
+        "EmbeddingGemma 2",
+        "Joins series in the library",
+        models::SERIES_NAMES.to_vec(),
+        Downloadable::SeriesNames,
+    );
     let single = [
         OfflinePack::Nllb,
         OfflinePack::M2m100,
@@ -109,6 +115,7 @@ fn is_needed(item: Downloadable, settings: &AppSettings) -> bool {
         Downloadable::BalloonFinder | Downloadable::Segmenter => true,
         Downloadable::OfflineReader | Downloadable::MangaReader => offline,
         Downloadable::DepthModel => settings.depth_effect,
+        Downloadable::SeriesNames => settings.library.like_names,
         Downloadable::Translator(OfflinePack::Opus(index)) => {
             let (from, to, _) = models::OPUS_MT[index as usize];
             let target = crate::translate::iso_code(&translation.target_language);

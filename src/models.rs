@@ -252,6 +252,29 @@ pub const DEPTH_ANYTHING: ModelPack = ModelPack {
     bytes: 27_258_801,
 };
 
+/// EmbeddingGemma 2 (`onnx-community/embeddinggemma-2-ONNX`, Apache-2.0), only the part for text:
+/// how near the names of two series are. The model, its weights and the tokenizer.
+pub const SERIES_NAMES: [ModelPack; 3] = [
+    ModelPack {
+        repo: "onnx-community/embeddinggemma-2-ONNX",
+        file: "onnx/model_q4.onnx",
+        local_name: "embeddinggemma-2/model_q4.onnx",
+        bytes: 490_742,
+    },
+    ModelPack {
+        repo: "onnx-community/embeddinggemma-2-ONNX",
+        file: "onnx/model_q4.onnx_data",
+        local_name: "embeddinggemma-2/model_q4.onnx_data",
+        bytes: 174_028_800,
+    },
+    ModelPack {
+        repo: "onnx-community/embeddinggemma-2-ONNX",
+        file: "tokenizer.json",
+        local_name: "embeddinggemma-2/tokenizer.json",
+        bytes: 32_170_510,
+    },
+];
+
 /// The four files of a Transformers.js seq2seq export (quantized encoder, merged decoder with
 /// KV cache, tokenizer and config), stored in their own folder under `models/`.
 macro_rules! seq2seq_pack {

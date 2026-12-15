@@ -26,6 +26,7 @@ mod http;
 mod identity;
 mod lettering;
 mod library;
+mod likeness;
 mod loader;
 mod models;
 mod options;

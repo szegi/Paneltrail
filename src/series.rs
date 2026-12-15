@@ -5,14 +5,14 @@ use crate::state::AppState;
 use crate::translate::providers;
 use crate::translate::{Reader, TranslationSettings};
 use eframe::egui;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
 /// Words in front of a number that are not part of the series' name.
 const MARKERS: &[&str] = &[
     "v", "vol", "volume", "t", "tom", "tome", "band", "no", "nr", "issue", "part", "pt", "ch",
-    "chapter", "zeszyt", "numer", "ep", "episode",
+    "chapter", "zeszyt", "numer", "ep", "episode", "ksiega",
 ];
 /// File names a model gets at once. Small models lose count in longer lists.
 const BATCH: usize = 20;
@@ -41,19 +41,53 @@ fn before_digits(word: &str) -> Option<&str> {
     let word = word.trim_matches(|c: char| !c.is_alphanumeric());
     let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
     let digits = word.len() - letters.len();
-    let letters = letters.trim_end_matches(['#', '-']);
+    let letters = letters.trim_end_matches(['#', '-', '.']);
     let fits = (1..=3).contains(&digits) && letters.chars().all(char::is_alphabetic);
     let known = letters.chars().count() >= 2 || MARKERS.contains(&&*letters.to_lowercase());
     (fits && known).then_some(letters)
 }
 
+/// The title without what stands in brackets: years, groups, "Digital" and the like.
+fn without_notes(title: &str) -> String {
+    let mut depth = 0;
+    let mut kept = String::with_capacity(title.len());
+    for c in title.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth = (depth - 1).max(0);
+                kept.push(' ');
+            }
+            _ if depth == 0 => kept.push(c),
+            _ => {}
+        }
+    }
+    kept
+}
+
+/// Drops the names in other scripts where one in Latin letters is there too.
+fn in_one_script(words: &mut Vec<&str>) {
+    let latin = |word: &&str| word.chars().any(|c| c.is_ascii_alphabetic());
+    if words.iter().any(latin) {
+        words.retain(|word| latin(word) || !word.chars().any(char::is_alphabetic));
+    }
+}
+
 /// The name of the series in the title of a comic, which is what stands before the number of
 /// the issue. `None` if there is no number.
 pub fn name_of(title: &str) -> Option<String> {
+    let bare = without_notes(title);
+    let bare_name = before_number(&bare);
+    // What is left without brackets may be nothing, or have no number.
+    bare_name.or_else(|| before_number(title))
+}
+
+fn before_number(title: &str) -> Option<String> {
     let mut words: Vec<&str> = title
         .split(|c: char| c.is_whitespace() || c == '_')
         .filter(|word| word.chars().any(char::is_alphanumeric))
         .collect();
+    in_one_script(&mut words);
     // "1941 04 Blue Ribbon Comics 011" begins with its date.
     if let [year, month, rest, ..] = words[..]
         && is_year(year)
@@ -66,8 +100,22 @@ pub fn name_of(title: &str) -> Option<String> {
         let mut later = words.iter().enumerate().skip(1);
         later.find(|(_, word)| fits(word)).map(|(at, _)| at)
     };
-    let mut name: Vec<&str> = if let Some(at) = after_first(&is_issue) {
+    // "Chapter 1001" and "Book II", where the number alone could be a year or a word.
+    let marked = words.windows(2).position(|pair| {
+        let number = pair[1].trim_matches(|c: char| !c.is_alphanumeric());
+        let counts = |c: char| c.is_ascii_digit();
+        let roman = |c: char| "IVX".contains(c);
+        let fits = !number.is_empty() && number.len() <= 5;
+        MARKERS.contains(&fold(pair[0]).trim_end_matches('.'))
+            && fits
+            && (number.chars().all(counts) || number.chars().all(roman))
+    });
+    let issue = after_first(&is_issue);
+    let marked = marked.filter(|at| *at > 0 && issue.is_none_or(|issue| *at < issue));
+    let mut name: Vec<&str> = if let Some(at) = marked.or(issue) {
         words[..at].to_vec()
+    } else if let Some(name) = after_leading_number(title) {
+        name.split_whitespace().collect()
     } else if let Some((at, letters)) = words
         .iter()
         .enumerate()
@@ -93,6 +141,18 @@ pub fn name_of(title: &str) -> Option<String> {
     (!alone && name.chars().any(char::is_alphabetic)).then(|| name.to_owned())
 }
 
+/// The name in "02 Thorgal - Three Elders" and "02 - Thorgal", where the number comes first.
+fn after_leading_number(title: &str) -> Option<&str> {
+    let (number, rest) = title.trim().split_once(' ')?;
+    let dash = rest.trim_start().strip_prefix("- ");
+    if !is_issue(number) || (dash.is_none() && !number.starts_with('0')) {
+        return None;
+    }
+    let mut parts = dash.unwrap_or(rest).split(" - ");
+    let name = parts.next()?.trim();
+    (dash.is_some() || parts.next().is_some()).then_some(name)
+}
+
 /// What tells series apart: not accents, capitals, signs or spaces.
 pub fn key_of(name: &str) -> String {
     fold(name).replace(' ', "")
@@ -114,7 +174,7 @@ fn is_volume(word: &str) -> bool {
 }
 
 /// The words of a name that tell its series from others.
-fn telling_words(name: &str) -> Vec<String> {
+pub fn telling_words(name: &str) -> Vec<String> {
     let name = fold(name);
     let words: Vec<&str> = name.split(' ').filter(|w| !w.is_empty()).collect();
     let last = words.len().saturating_sub(1);
@@ -150,7 +210,7 @@ pub fn join<'a>(
     struct Group {
         /// Each way to write it, and how often that is used.
         names: Vec<(String, usize)>,
-        initials: String,
+        initials: BTreeSet<String>,
     }
     let mut groups: BTreeMap<String, Group> = BTreeMap::new();
     for name in comics.clone().filter_map(|(series, _)| series) {
@@ -166,8 +226,10 @@ pub fn join<'a>(
         let words = telling_words(name);
         let group = groups.entry(words.concat()).or_insert_with(|| Group {
             names: Vec::new(),
-            initials: words.iter().filter_map(|w| w.chars().next()).collect(),
+            initials: BTreeSet::new(),
         });
+        let initials = words.iter().filter_map(|w| w.chars().next());
+        group.initials.insert(initials.collect());
         match group.names.iter_mut().find(|(known, _)| *known == shown) {
             Some((_, count)) => *count += 1,
             None => group.names.push((shown, 1)),
@@ -181,7 +243,7 @@ pub fn join<'a>(
     let mut full: HashMap<String, String> = HashMap::new();
     for (key, group) in &groups {
         if is_short(key, group) {
-            let mut same = groups.iter().filter(|(_, g)| g.initials == *key);
+            let mut same = groups.iter().filter(|(_, g)| g.initials.contains(key));
             if let (Some((long, _)), None) = (same.next(), same.next()) {
                 full.insert(key.clone(), long.clone());
             }
@@ -190,7 +252,14 @@ pub fn join<'a>(
     let mut joined = HashMap::new();
     for (series, title) in comics {
         let key = loose_key(series.unwrap_or(title));
-        let key = full.get(&key).cloned().unwrap_or(key);
+        let mut key = full.get(&key).cloned().unwrap_or(key);
+        // "Thorgal - The Archers" has no number, but there are others of Thorgal.
+        if series.is_none()
+            && !groups.contains_key(&key)
+            && let Some((before, _)) = title.split_once(" - ")
+        {
+            key = loose_key(&without_notes(before));
+        }
         // Titles without a number are only added to a series there is.
         let Some(group) = groups.get(&key) else {
             continue;
@@ -420,14 +489,34 @@ mod tests {
             ("Spider-Man 2099 #012 (1993)", "Spider-Man 2099"),
             ("Thorgal tom 3", "Thorgal"),
             ("Bone v02", "Bone"),
+            ("Fullmetal Alchemist Vol.02", "Fullmetal Alchemist"),
             ("Flash v2 51", "Flash v2"),
             ("Saga #7a", "Saga"),
             ("Sandman - 01-08 (1989)", "Sandman"),
             ("Flash (1987)", "Flash"),
+            ("Batman (2011) #002", "Batman"),
+            ("[DCP] Batman 004 Webrip", "Batman"),
+            ("Batman - 001 - Court of Owls", "Batman"),
+            ("One Piece - Chapter 1001", "One Piece"),
+            (
+                "Tytus, Romek i A'Tomek - Księga II",
+                "Tytus, Romek i A'Tomek",
+            ),
+            ("NARUTO -ナルト- 02", "NARUTO"),
+            ("ナルト 02", "ナルト"),
+            ("02 Thorgal - Three Elders", "Thorgal"),
+            ("01 - Batman", "Batman"),
         ] {
             assert_eq!(name_of(title).as_deref(), Some(series), "{title}");
         }
-        for title in ["Watchmen", "01 - Batman", "12", "v02", "300"] {
+        for title in [
+            "Watchmen",
+            "12",
+            "v02",
+            "300",
+            "100 Bullets - First Shot",
+            "V for Vendetta",
+        ] {
             assert_eq!(name_of(title), None, "{title}");
         }
     }
@@ -494,6 +583,12 @@ mod tests {
         let joined = join(names.into_iter());
         assert_eq!(joined["thetopix"].key, "topix");
         assert!(!joined.contains_key("maus"));
+        let names = [
+            (Some("Thorgal"), "Thorgal 01"),
+            (None, "Thorgal - The Archers"),
+        ];
+        let joined = join(names.into_iter());
+        assert_eq!(joined["thorgalthearchers"].key, "thorgal");
     }
 
     fn question(title: &str) -> Question {
