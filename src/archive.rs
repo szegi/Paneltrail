@@ -23,6 +23,8 @@ pub struct ComicInfo {
     pub bookmarks: Vec<(usize, String)>,
     /// Marked as a manga read from right to left (`<Manga>YesAndRightToLeft</Manga>`).
     pub right_to_left: bool,
+    /// Marked as one long strip to scroll through (`<Format>Webtoon</Format>`).
+    pub long_strip: bool,
 }
 
 impl ComicInfo {
@@ -766,6 +768,7 @@ fn parse_comic_info(bytes: &[u8]) -> Option<ComicInfo> {
                             "Number" => info.number = Some(value.to_string()),
                             "Title" => info.title = Some(value.to_string()),
                             "Manga" => info.right_to_left = value == "YesAndRightToLeft",
+                            "Format" => info.long_strip = value.eq_ignore_ascii_case("webtoon"),
                             _ => {}
                         }
                     }

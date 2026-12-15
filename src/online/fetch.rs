@@ -477,6 +477,9 @@ pub fn comic_info(manga: &Manga, chapter: &Chapter, pages: usize) -> String {
     if manga.viewer == Viewer::RightToLeft {
         field("Manga", "YesAndRightToLeft");
     }
+    if matches!(manga.viewer, Viewer::Webtoon | Viewer::Vertical) {
+        field("Format", "Webtoon");
+    }
     xml.push_str("</ComicInfo>\n");
     xml
 }

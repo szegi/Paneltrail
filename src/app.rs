@@ -32,7 +32,12 @@ const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 enum SpreadMode {
     Single,
     Double,
+    /// The pages one under another in a strip to scroll through, as webtoons are read.
+    Scroll,
 }
+
+/// The widest the strip of the scroll view is drawn, before zooming.
+const SCROLL_WIDTH: f32 = 800.0;
 
 /// What a click on the panel map asks for.
 #[derive(Clone, Copy)]
@@ -165,6 +170,18 @@ pub struct CbzApp {
     total_pages: usize,
     current_page: usize,
     spread_mode: SpreadMode,
+    /// In the scroll view: how far below the top of the current page the window starts, in
+    /// points as drawn.
+    scroll_offset: f32,
+    /// Pages the scroll view drew last.
+    scroll_shown: Vec<usize>,
+    /// Height of the reading area at the last frame, for scrolling by keys.
+    scroll_view_height: f32,
+    /// The scroll view was turned on because the comic is a long strip, and goes off again for
+    /// one that is not.
+    scroll_from_comic: bool,
+    /// The shape of this comic's pages has been looked at for being a long strip.
+    scroll_checked: bool,
     rtl_mode: bool,
     /// Right to left was turned on because the comic says it is read so, and goes off again for
     /// one that does not.
@@ -367,6 +384,11 @@ impl CbzApp {
             current_page: 0,
             resume_target: None,
             spread_mode: SpreadMode::Single,
+            scroll_offset: 0.0,
+            scroll_shown: Vec::new(),
+            scroll_view_height: 600.0,
+            scroll_from_comic: false,
+            scroll_checked: false,
             rtl_mode: false,
             rtl_from_comic: false,
             show_hud: true,
@@ -605,7 +627,7 @@ impl CbzApp {
 
     fn step_size(&self) -> usize {
         match self.spread_mode {
-            SpreadMode::Single => 1,
+            SpreadMode::Single | SpreadMode::Scroll => 1,
             SpreadMode::Double => 2,
         }
     }
@@ -616,7 +638,7 @@ impl CbzApp {
         }
         let clamped = page.min(self.total_pages - 1);
         match self.spread_mode {
-            SpreadMode::Single => clamped,
+            SpreadMode::Single | SpreadMode::Scroll => clamped,
             SpreadMode::Double => (clamped / 2) * 2,
         }
     }
@@ -624,6 +646,13 @@ impl CbzApp {
     fn visible_pages(&self) -> Vec<usize> {
         if self.total_pages == 0 {
             return Vec::new();
+        }
+        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+            let mut pages = self.scroll_shown.clone();
+            if !pages.contains(&self.current_page) {
+                pages.insert(0, self.current_page);
+            }
+            return pages;
         }
         let mut pages = vec![self.current_page];
         if self.spread_mode == SpreadMode::Double && self.current_page + 1 < self.total_pages {
@@ -635,8 +664,12 @@ impl CbzApp {
     fn toggle_spread_mode(&mut self) {
         self.spread_mode = match self.spread_mode {
             SpreadMode::Single => SpreadMode::Double,
-            SpreadMode::Double => SpreadMode::Single,
+            SpreadMode::Double => SpreadMode::Scroll,
+            SpreadMode::Scroll => SpreadMode::Single,
         };
+        // Chosen by the reader: it stays for the comics after this one too.
+        self.scroll_from_comic = false;
+        self.scroll_shown.clear();
         self.current_page = self.normalize_page(self.current_page);
         self.reset_view();
     }
@@ -800,6 +833,83 @@ impl CbzApp {
     fn reset_view(&mut self) {
         self.zoom = 1.0;
         self.pan = egui::Vec2::ZERO;
+        self.scroll_offset = 0.0;
+    }
+
+    /// The height a page takes in the scroll view at this width. A page not loaded yet is
+    /// taken to be shaped like the nearest one that is.
+    fn scroll_height(&self, page: usize, width: f32) -> f32 {
+        let ratio = |p: usize| {
+            self.textures.get(&p).map(|t| {
+                let size = t.size_vec2();
+                size.y / size.x.max(1.0)
+            })
+        };
+        let guess = (1..8)
+            .flat_map(|d| [page.checked_sub(d), Some(page + d)])
+            .flatten()
+            .find_map(ratio)
+            .unwrap_or(1.45);
+        width * ratio(page).unwrap_or(guess)
+    }
+
+    /// Turns the scroll view on once for a comic whose pages look like slices of one long
+    /// strip: tall ones of different heights, or all much taller than wide.
+    fn look_for_long_strip(&mut self) {
+        if self.scroll_checked || self.spread_mode != SpreadMode::Single {
+            return;
+        }
+        let page = self.current_page;
+        let sizes: Vec<egui::Vec2> = (page..page + 3)
+            .filter_map(|p| self.textures.get(&p).map(|t| t.size_vec2()))
+            .collect();
+        if sizes.len() < 3.min(self.total_pages.saturating_sub(page)) || sizes.is_empty() {
+            return;
+        }
+        self.scroll_checked = true;
+        // Pictures may be scaled to the window here, so their shapes are compared, not sizes.
+        let ratios: Vec<f32> = sizes.iter().map(|s| s.y / s.x.max(1.0)).collect();
+        let (low, high) = ratios
+            .iter()
+            .fold((f32::MAX, 0.0f32), |(l, h), r| (l.min(*r), h.max(*r)));
+        let uneven = ratios.len() > 1 && high > low * 1.05 && high > 1.5;
+        let tall = low > 2.0;
+        if uneven || tall {
+            self.spread_mode = SpreadMode::Scroll;
+            self.scroll_from_comic = true;
+            self.scroll_offset = 0.0;
+        }
+    }
+
+    /// Scrolls the strip by `by` points, moving on to other pages at their edges.
+    fn scroll_by(&mut self, by: f32, width: f32) {
+        self.scroll_offset += by;
+        while self.scroll_offset < 0.0 && self.current_page > 0 {
+            self.current_page -= 1;
+            self.scroll_offset += self.scroll_height(self.current_page, width);
+        }
+        if self.scroll_offset < 0.0 {
+            self.scroll_offset = 0.0;
+        }
+        loop {
+            let height = self.scroll_height(self.current_page, width);
+            if self.scroll_offset < height || self.current_page + 1 >= self.total_pages {
+                // The end of the last page stays at the bottom of the window at most.
+                let last = self.current_page + 1 >= self.total_pages;
+                if last {
+                    let most = (height - self.scroll_view_height).max(0.0);
+                    self.scroll_offset = self.scroll_offset.min(most);
+                }
+                break;
+            }
+            self.scroll_offset -= height;
+            self.current_page += 1;
+        }
+    }
+
+    /// Width of the strip in the scroll view.
+    fn scroll_width(&self, area: egui::Rect) -> f32 {
+        area.width().min(SCROLL_WIDTH) * self.zoom
     }
 
     /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
@@ -1402,8 +1512,8 @@ impl CbzApp {
             return;
         }
         self.guided = true;
-        if self.spread_mode == SpreadMode::Double {
-            self.spread_before_guided = Some(SpreadMode::Double);
+        if matches!(self.spread_mode, SpreadMode::Double | SpreadMode::Scroll) {
+            self.spread_before_guided = Some(self.spread_mode);
             self.spread_mode = SpreadMode::Single;
         }
         self.guided_place = guided::Place::Panel(0);
@@ -2262,8 +2372,9 @@ impl CbzApp {
 
     /// The room in which a page is drawn, so that it can be made in just that size.
     fn room_for(&self, page: usize, zoom: f32, pixels_per_point: f32) -> scale::Fit {
-        // Parts of the page are enlarged there, each differently.
-        if self.guided || self.settings.bubble_pop {
+        // Parts of the page are enlarged there, each differently. Slices of a long strip are
+        // seldom large, and are shown at the strip's width whatever their height.
+        if self.guided || self.settings.bubble_pop || self.spread_mode == SpreadMode::Scroll {
             return None;
         }
         let mut area = self.page_area;
@@ -2287,7 +2398,12 @@ impl CbzApp {
                 comic: path.as_path().into(),
                 total: self.total_pages,
                 page: self.current_page,
-                step: self.step_size(),
+                // In the scroll view several pages are on screen at once, and a few below.
+                step: if self.spread_mode == SpreadMode::Scroll && !self.guided {
+                    self.scroll_shown.len().max(1)
+                } else {
+                    self.step_size()
+                },
                 sharp: if self.overview.is_open() || self.overview_window.is_open() {
                     self.sharp_pages.clone()
                 } else {
@@ -2386,6 +2502,16 @@ impl CbzApp {
             self.rtl_mode = false;
             self.rtl_from_comic = false;
         }
+        let long_strip = comic.info.as_ref().is_some_and(|info| info.long_strip);
+        self.scroll_checked = long_strip;
+        if long_strip && self.spread_mode != SpreadMode::Scroll {
+            self.spread_mode = SpreadMode::Scroll;
+            self.scroll_from_comic = true;
+        } else if !long_strip && self.scroll_from_comic {
+            self.spread_mode = SpreadMode::Single;
+            self.scroll_from_comic = false;
+        }
+        self.scroll_shown.clear();
         self.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.bookmarks.retain(|(page, _)| *page < comic.total_pages);
         self.new_title = self
@@ -2951,7 +3077,44 @@ impl CbzApp {
             }
         } else {
             self.watch_progress();
+            self.look_for_long_strip();
             match self.spread_mode {
+                SpreadMode::Scroll => {
+                    self.scroll_view_height = rect.height();
+                    let width = self.scroll_width(rect);
+                    // A drag moves the strip up and down; it stays in the middle sideways.
+                    if self.pan.y != 0.0 {
+                        let by = -self.pan.y;
+                        self.pan.y = 0.0;
+                        self.glide.jump(self.zoom, self.pan);
+                        self.scroll_by(by, width);
+                    }
+                    self.pan.x = 0.0;
+                    let left = rect.center().x - width * 0.5;
+                    let mut top = rect.top() - self.scroll_offset;
+                    let mut page = self.current_page;
+                    let mut shown = Vec::new();
+                    while page < self.total_pages && top < rect.bottom() {
+                        let height = self.scroll_height(page, width);
+                        let place = egui::Rect::from_min_size(
+                            egui::pos2(left, top),
+                            egui::vec2(width, height),
+                        );
+                        match self.textures.get(&page) {
+                            Some(tex) => {
+                                comfort::draw_page(&painter, tex, place, 0);
+                                drawn.push((page, place));
+                            }
+                            None => draw_loading(&painter, place.intersect(rect)),
+                        }
+                        shown.push(page);
+                        top += height;
+                        page += 1;
+                    }
+                    // The next few are wanted too, so that scrolling does not wait for them.
+                    shown.extend(page..(page + 3).min(self.total_pages));
+                    self.scroll_shown = shown;
+                }
                 SpreadMode::Single => {
                     if let Some(tex) = self.textures.get(&self.current_page) {
                         let quarters = self.quarters(self.current_page);
@@ -3421,6 +3584,14 @@ impl CbzApp {
         let now = Self::now(ui.ctx());
         let smooth = ui.input(|i| i.smooth_scroll_delta().y);
         let lines = ui.input(|i| crate::wheel::lines(&i.events));
+        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+            // The wheel only ever scrolls the strip; it never turns a page.
+            if smooth != 0.0 {
+                self.scroll_by(-smooth, self.scroll_width(rect));
+                ui.ctx().request_repaint();
+            }
+            return;
+        }
         let direction = if lines != 0.0 { lines } else { smooth };
         let room = if direction < 0.0 {
             content.bottom() - rect.bottom()
@@ -3930,6 +4101,15 @@ impl CbzApp {
     }
 
     fn forward(&mut self, now: f64) {
+        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+            let width =
+                self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
+            let before = (self.current_page, self.scroll_offset);
+            self.scroll_by(self.scroll_view_height * 0.85, width);
+            self.past_the_end = before == (self.current_page, self.scroll_offset)
+                && self.current_page + 1 >= self.total_pages;
+            return;
+        }
         if self.guided {
             self.guided_next(now);
         } else if !self.settings.cover_unread
@@ -3940,6 +4120,12 @@ impl CbzApp {
     }
 
     fn backward(&mut self, now: f64) {
+        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+            let width =
+                self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
+            self.scroll_by(-self.scroll_view_height * 0.85, width);
+            return;
+        }
         if self.guided {
             self.guided_prev(now);
         } else {
@@ -6761,11 +6947,13 @@ self.pins.close();
                     let spread_label = match self.spread_mode {
                         SpreadMode::Single => "1 Page",
                         SpreadMode::Double => "2 Pages",
+                        SpreadMode::Scroll => "Scroll",
                     };
                     if ui
                         .button(spread_label)
                         .on_hover_text(format!(
-                            "Toggle 1-Page / 2-Page spread ({})",
+                            "One page, two pages side by side, or all pages in one strip to \
+                             scroll through, as webtoons are read ({})",
                             hotkeys::primary_label(Action::ToggleSpread)
                         ))
                         .clicked()

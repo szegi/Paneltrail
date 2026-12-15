@@ -136,6 +136,10 @@ Not yet there: the settings of a source other than its language, the home page o
 
 Builds without the `online` feature, such as the one for the Microsoft Store (`cargo build --release --no-default-features --features onnx,llama`, made by the `windows-store` job of the GitHub build), hold nothing of reading online. Installed from a package, Paneltrail keeps its files in `%LOCALAPPDATA%\Paneltrail`.
 
+### Scroll view for webtoons
+
+Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and goes back to one page for the next comic that is not.
+
 ### Bird's-eye view
 
 ![Zooming through all pages of a comic](docs/media/overview.gif)
@@ -254,7 +258,7 @@ The settings window (`Ctrl + ,`) has the options on tabs and a search field that
 | **Next Page** | `Space`, `Right Arrow` (LTR), or `Left Arrow` (RTL) |
 | **Previous Page** | `Backspace`, `Left Arrow` (LTR), or `Right Arrow` (RTL) |
 | **First / Last Page** | `Home` / `End` |
-| **Toggle 1-Page / 2-Page Spread** | `D` |
+| **1 page, 2 pages or Scroll** | `D` |
 | **Toggle LTR / RTL Direction** | `M` |
 | **Toggle Guided View** | `G` |
 | **Show / Hide Panel Map** | `P` |
