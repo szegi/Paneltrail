@@ -2522,6 +2522,7 @@ impl CbzApp {
         let Some((path, page)) = self.opening.take() else {
             return;
         };
+        crate::translate::offline::forget_comic_language();
         self.comic_title = comic.info.as_ref().and_then(|info| info.header_label());
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
         if right_to_left && !self.rtl_mode {
@@ -4388,11 +4389,15 @@ impl CbzApp {
                         if compact {
                             let mut waiting = 0;
                             let mut balloons = 0;
+                            let mut untouched = 0;
                             let mut failed = None;
                             for &page in &pages {
                                 match self.translations.get(&(page, fingerprint.clone())) {
                                     None => waiting += 1,
-                                    Some(Ok(t)) => balloons += t.bubbles.len(),
+                                    Some(Ok(t)) => {
+                                        balloons += t.bubbles.len();
+                                        untouched += usize::from(t.untouched);
+                                    }
                                     Some(Err(_)) => failed = failed.or(Some(page)),
                                 }
                             }
@@ -4402,6 +4407,11 @@ impl CbzApp {
                                     ui.label(format!(
                                         "Translating {waiting} of {} pages in view...",
                                         pages.len()
+                                    ));
+                                } else if untouched == pages.len() {
+                                    ui.label(format!(
+                                        "Already in {}",
+                                        self.settings.translation.target_language
                                     ));
                                 } else {
                                     ui.label(format!(
@@ -4419,6 +4429,13 @@ impl CbzApp {
                                     None => {
                                         ui.spinner();
                                         ui.label(format!("Translating page {}...", page + 1));
+                                    }
+                                    Some(Ok(t)) if t.untouched => {
+                                        ui.label(format!(
+                                            "Page {}: already in {}",
+                                            page + 1,
+                                            self.settings.translation.target_language
+                                        ));
                                     }
                                     Some(Ok(t)) => {
                                         ui.label(format!(
@@ -5895,6 +5912,9 @@ impl CbzApp {
     /// The window stands beside the page, which shows every change at once.
     fn draw_settings_window(&mut self, ctx: &egui::Context, window: egui::Rect) {
         if !self.show_settings {
+            // Closed by a key: the page gets its room back.
+            self.settings_search.clear();
+            self.settings_place = None;
             return;
         }
 

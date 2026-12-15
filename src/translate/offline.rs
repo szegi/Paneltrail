@@ -142,12 +142,46 @@ fn sentence_case(text: &str) -> String {
     out
 }
 
+/// Text read so far in the open comic, the latest at the end, to tell the language of pages
+/// with too little text of their own.
+static COMIC_TEXT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// How much of the comic's text is kept for that.
+const COMIC_TEXT_KEPT: usize = 3000;
+
+/// Forgets the text of the comic that was open before.
+pub fn forget_comic_language() {
+    COMIC_TEXT.lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
 /// ISO 639-1 code of the comic's language: the one chosen in Settings, or detected from the text.
+///
+/// A page with little text, such as "¡Cuidado!", is not enough to tell: it is told together
+/// with what was read before in this comic. Only a page with nothing to go on counts as being
+/// in the language to translate into.
 pub fn source_language(settings: &TranslationSettings, texts: &[String]) -> Result<String, String> {
     if let Some(code) = super::iso_code(&settings.source_language) {
         return Ok(code.to_string());
     }
-    let joined = texts.join("\n");
+    let page = texts.join("\n");
+    let found = {
+        let mut comic = COMIC_TEXT.lock().unwrap_or_else(|e| e.into_inner());
+        let found = detect_language(&page, &comic);
+        remember_text(&mut comic, &page);
+        found
+    };
+    found
+        .or_else(|| super::iso_code(&settings.target_language))
+        .map(str::to_string)
+        .ok_or_else(|| {
+            "Cannot tell which language the comic is in; choose the source language in Settings."
+                .into()
+        })
+}
+
+/// The language of `page`, alone if it says enough, else together with `before`, the text
+/// read earlier in the same comic.
+fn detect_language(page: &str, before: &str) -> Option<&'static str> {
     // Only languages there is a code for: short English lines otherwise come out as Latin or
     // Esperanto.
     let known: Vec<whatlang::Lang> = whatlang::Lang::all()
@@ -155,21 +189,31 @@ pub fn source_language(settings: &TranslationSettings, texts: &[String]) -> Resu
         .copied()
         .filter(|lang| iso_639_1(lang.code()).is_some())
         .collect();
-    let detected = whatlang::Detector::with_allowlist(known)
-        .detect(&joined)
-        .filter(|info| info.is_reliable())
-        .and_then(|info| iso_639_1(info.lang().code()));
-    if let Some(code) = detected {
-        return Ok(code.to_string());
+    let detector = whatlang::Detector::with_allowlist(known);
+    let code = |info: &whatlang::Info| iso_639_1(info.lang().code());
+    let alone = detector.detect(page)?;
+    if alone.is_reliable() || before.trim().is_empty() {
+        return code(&alone);
     }
-    // Too little text to tell, such as "HUH?!": most likely the comic is already in the
-    // language to translate into, so the page is left as it is instead of stopping.
-    super::iso_code(&settings.target_language)
-        .map(str::to_string)
-        .ok_or_else(|| {
-            "Cannot tell which language the comic is in; choose the source language in Settings."
-                .into()
-        })
+    detector
+        .detect(&format!("{before}\n{page}"))
+        .and_then(|together| code(&together))
+        .or_else(|| code(&alone))
+}
+
+fn remember_text(comic: &mut String, page: &str) {
+    if page.trim().is_empty() {
+        return;
+    }
+    comic.push('\n');
+    comic.push_str(page);
+    if comic.len() > COMIC_TEXT_KEPT {
+        let mut cut = comic.len() - COMIC_TEXT_KEPT;
+        while !comic.is_char_boundary(cut) {
+            cut += 1;
+        }
+        comic.drain(..cut);
+    }
 }
 
 fn iso_639_1(code: &str) -> Option<&'static str> {
@@ -552,13 +596,47 @@ mod tests {
     }
 
     #[test]
-    fn too_little_text_counts_as_the_target_language() {
+    fn short_lines_take_the_language_of_the_comic() {
+        let spanish = "Tenemos que salir de aquí antes de que vuelva.\n¿Qué haces aquí?\n\
+                       No lo sé, pero no hay tiempo que perder. Vámonos ahora mismo.";
+        let polish = "Musimy stąd uciekać, zanim on wróci. Nie ma czasu do stracenia!";
+        let english = "We have to get out of here before he comes back.";
+        let cases = [
+            ("", "¡Cuidado!", "es"),
+            ("", "Aku tidak tahu.", "id"),
+            ("", "Що ти тут робиш?", "uk"),
+            (spanish, "No lo sé.", "es"),
+            (spanish, "¿Qué haces aquí?", "es"),
+            (spanish, "¡Cuidado!", "es"),
+            (polish, "Co ty tu robisz?", "pl"),
+            (polish, "Nie wiem.", "pl"),
+            (english, "HUH?!", "en"),
+            (english, "Watch out!", "en"),
+            (english, "I don't know.", "en"),
+            (english, "Okay.", "en"),
+            (polish, english, "en"),
+        ];
+        for (before, page, language) in cases {
+            assert_eq!(detect_language(page, before), Some(language), "{page}");
+        }
+    }
+
+    #[test]
+    fn nothing_to_go_on_counts_as_the_target_language() {
         let settings = TranslationSettings {
             target_language: "English".into(),
             ..TranslationSettings::default()
         };
-        let texts = vec!["HUH?!".to_string()];
-        assert_eq!(source_language(&settings, &texts).unwrap(), "en");
+        assert_eq!(source_language(&settings, &["".into()]).unwrap(), "en");
+    }
+
+    #[test]
+    fn only_the_latest_text_is_kept() {
+        let mut comic = String::new();
+        for _ in 0..1000 {
+            remember_text(&mut comic, "Że ąę");
+        }
+        assert!(comic.len() <= COMIC_TEXT_KEPT);
     }
 
     #[test]
