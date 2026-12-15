@@ -701,60 +701,6 @@ fn fit_size(image_size: egui::Vec2, viewport: egui::Vec2) -> egui::Vec2 {
     image_size * scale
 }
 
-fn clamp_pan(pan: egui::Vec2, content_size: egui::Vec2, viewport: egui::Vec2) -> egui::Vec2 {
-    let max_x = ((content_size.x + viewport.x) * 0.5 - 60.0).max(0.0);
-    let max_y = ((content_size.y + viewport.y) * 0.5 - 60.0).max(0.0);
-    egui::vec2(pan.x.clamp(-max_x, max_x), pan.y.clamp(-max_y, max_y))
-}
-
-fn draw_loading(painter: &egui::Painter, rect: egui::Rect) {
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        "Loading page...",
-        egui::FontId::proportional(16.0),
-        egui::Color32::GRAY,
-    );
-}
-
-fn draw_arrow_button(ctx: &egui::Context, center: egui::Pos2, point_left: bool, id: &str) -> bool {
-    let radius = 24.0;
-    let top_left = egui::pos2(center.x - radius, center.y - radius);
-
-    egui::Area::new(egui::Id::unique(id))
-        .order(egui::Order::Foreground)
-        .fixed_pos(top_left)
-        .show(ctx, |ui| {
-            let (btn_rect, resp) = ui
-                .allocate_exact_size(egui::vec2(radius * 2.0, radius * 2.0), egui::Sense::click());
-            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-            let c = btn_rect.center();
-
-            let bg = if resp.hovered() {
-                egui::Color32::from_black_alpha(200)
-            } else {
-                egui::Color32::from_black_alpha(130)
-            };
-            let fg = egui::Color32::from_gray(235);
-
-            let painter = ui.painter();
-            painter.circle_filled(c, radius, bg);
-
-            // Draw a crisp vector chevron (< or >)
-            let dir = if point_left { -1.0 } else { 1.0 };
-            let tip = egui::pos2(c.x + dir * 5.0, c.y);
-            let top = egui::pos2(c.x - dir * 4.0, c.y - 9.0);
-            let bot = egui::pos2(c.x - dir * 4.0, c.y + 9.0);
-            let stroke = egui::Stroke::new(2.5, fg);
-
-            painter.line_segment([top, tip], stroke);
-            painter.line_segment([tip, bot], stroke);
-
-            resp.clicked()
-        })
-        .inner
-}
-
 /// Darkens everything in `area` outside `keep`, spotlighting the current panel.
 fn dim_outside(painter: &egui::Painter, area: egui::Rect, keep: egui::Rect) {
     let color = if area.width() > 600.0 {
