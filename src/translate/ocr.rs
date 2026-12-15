@@ -376,20 +376,29 @@ fn read_line(
 fn reading_order(text: &str) -> String {
     let kept = |c: char| c.is_ascii_alphanumeric() || " :*./%+-".contains(c);
     let mut units: Vec<String> = Vec::new();
+    // Spaces around a run of digits or Latin letters part it from the Arabic beside it, so
+    // they turn around with the letters instead of staying stuck to the run.
+    let flush = |run: &mut String, units: &mut Vec<String>| {
+        let core = run.trim_matches(' ');
+        let before = run.len() - run.trim_start_matches(' ').len();
+        let after = run.len() - run.trim_end_matches(' ').len();
+        units.extend(std::iter::repeat_n(" ".to_string(), before));
+        if !core.is_empty() {
+            units.push(core.to_string());
+            units.extend(std::iter::repeat_n(" ".to_string(), after));
+        }
+        run.clear();
+    };
     let mut run = String::new();
     for c in text.chars() {
         if kept(c) {
             run.push(c);
         } else {
-            if !run.is_empty() {
-                units.push(std::mem::take(&mut run));
-            }
+            flush(&mut run, &mut units);
             units.push(c.to_string());
         }
     }
-    if !run.is_empty() {
-        units.push(run);
-    }
+    flush(&mut run, &mut units);
     units.into_iter().rev().collect()
 }
 
