@@ -42,6 +42,13 @@ tokenizers = { version = "0.22", optional = true, default-features = false, feat
 whatlang = "0.18"
 # llama.cpp for the GGUF translators; building it needs CMake, a C++ compiler and libclang (LIBCLANG_PATH).
 llama-cpp-2 = { version = "0.1.161", optional = true }
+# Runs Aidoku sources for reading online (WebAssembly, so no Java and no server).
+wasmer = { version = "6.1", optional = true }
+scraper = { version = "0.25", optional = true }
+ego-tree = { version = "0.10", optional = true }
+postcard = { version = "1.1", default-features = false, features = ["alloc"], optional = true }
+chrono-tz = { version = "0.10", optional = true }
+url = { version = "2.5", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # Lets the models for pictures run on the graphics card.
@@ -54,10 +61,12 @@ windows = { version = "0.62", features = ["Devices_Sensors", "Win32_Graphics_Gdi
 eframe = { version = "0.37", default-features = false, features = ["x11", "wayland"] }
 
 [features]
-default = ["onnx", "llama"]
+default = ["onnx", "llama", "online"]
 # Build without it (`--no-default-features`) for a heuristic-only detector and a smaller binary.
 onnx = ["dep:ort", "dep:tokenizers"]
 llama = ["dep:llama-cpp-2"]
+# Reading online through Aidoku sources that the user adds.
+online = ["dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url"]
 
 # Reading pages is far too slow without this, also while working on the program.
 [profile.dev.package.fast_image_resize]

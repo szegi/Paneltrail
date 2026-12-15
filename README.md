@@ -120,6 +120,16 @@ A small model can find the rest, such as "Asteriks" and "Asterix" or "The Smurfs
 
 A large language model can sort the names too (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
+### Reading online (Aidoku sources)
+
+**Online...** in the library, or on the start screen, finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
+
+Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
+
+Under **Browse**, pick a source, then one of its lists or a search, and a title. **Read** saves a chapter as a CBZ with a ComicInfo.xml and opens it; **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
+
+Not yet there: filters, the settings of a source other than its language, the home page of a source, logging in, and the few sources that draw their pages on a canvas or run scripts in a web view.
+
 ### Bird's-eye view
 
 ![Zooming through all pages of a comic](docs/media/overview.gif)
@@ -286,7 +296,7 @@ Linux and macOS are new and have hardly been tried on real computers. Tilting a 
 ### Prerequisites
 
 - [Rust](https://www.rust-lang.org/tools/install) (Edition 2024)
-- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows, Xcode's command line tools on a Mac) and libclang. On Ubuntu: `sudo apt install build-essential cmake pkg-config libclang-dev libssl-dev`. On Windows: point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx`.
+- For the built-in llama.cpp (`llama` feature, on by default): CMake, a C++ compiler (Visual Studio on Windows, Xcode's command line tools on a Mac) and libclang. On Ubuntu: `sudo apt install build-essential cmake pkg-config libclang-dev libssl-dev`. On Windows: point `LIBCLANG_PATH` at the folder with `libclang.dll` (LLVM, or the Android NDK's `toolchains/llvm/prebuilt/windows-x86_64/bin`). To build without it: `cargo build --release --no-default-features --features onnx,online`. Leave out `online` as well for a build without reading online.
 
 ### Build & Run
 
@@ -321,6 +331,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
 - `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
 - `src/history.rs` — Remembers the last page of every comic.
+- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving chapters as CBZ (`fetch.rs`), and the window (`mod.rs`).
 - `src/identity.rs` — Recognises comics whose files were moved, renamed or tagged, by their fingerprints.
 - `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
@@ -404,6 +415,7 @@ This is how the authors stated their licences in December 2026. Check the linked
 ### Online services and your comics
 
 - Online translators and lookups send the text or the picture of the page to the service you chose, and its terms and privacy rules apply. The key-free Google and Microsoft translators use unofficial addresses. Paneltrail is not connected with any of these companies. Their names are trademarks of their owners and only say what works with it.
+- Online sources ask the sites they were written for, as any browser would. Paneltrail is not connected with Aidoku or with any of those sites.
 - Paneltrail brings no comics along. Cards, clips, cut-outs, colored pages and translations can contain protected work, so check that you may share them before you do.
 
 ## Comics in the Pictures

@@ -1,0 +1,930 @@
+//! Reading online through Aidoku sources: repositories the user adds list sources, a source is
+//! a WebAssembly program that finds manga and their pages on one site, and chapters are saved as
+//! CBZ files, so that everything else in Paneltrail works on them as on any comic.
+//!
+//! Paneltrail comes with no repository. Many sources lead to sites that publish comics without
+//! the permission of those who made them, so which ones to add is left to the user.
+
+pub mod fetch;
+mod host;
+pub mod repo;
+pub mod source;
+pub mod types;
+
+use repo::{Listed, Repo};
+use serde::{Deserialize, Serialize};
+use source::Source;
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use types::{Chapter, Listing, Manga, MangaPageResult};
+
+type Settings = BTreeMap<String, serde_json::Value>;
+
+/// What is kept between runs, in `config/paneltrail_online.json`.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct OnlineConfig {
+    repos: Vec<String>,
+    /// Where chapters are saved; by default a folder in the data folder.
+    folder: Option<PathBuf>,
+    show_adult: bool,
+    /// What the user changed in the settings of each source.
+    settings: BTreeMap<String, Settings>,
+}
+
+impl OnlineConfig {
+    fn path() -> PathBuf {
+        crate::state::data_dir()
+            .join("config")
+            .join("paneltrail_online.json")
+    }
+
+    fn load() -> Self {
+        crate::state::read_json(&Self::path())
+    }
+
+    fn save(&self) {
+        let path = Self::path();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            crate::state::write_file(&path, &json);
+        }
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.folder
+            .clone()
+            .unwrap_or_else(|| crate::state::data_dir().join("Online"))
+    }
+}
+
+/// A source on this computer.
+#[derive(Clone)]
+struct Installed {
+    folder: PathBuf,
+    info: source::SourceInfo,
+}
+
+fn installed_sources() -> Vec<Installed> {
+    let mut found: Vec<Installed> = std::fs::read_dir(repo::sources_dir())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| repo::valid_id(&e.file_name().to_string_lossy()))
+        .filter_map(|e| {
+            let folder = e.path();
+            let info = source::read_source_file(&folder).ok()?.info;
+            Some(Installed { folder, info })
+        })
+        .collect();
+    found.sort_by_key(|s| s.info.name.to_lowercase());
+    found
+}
+
+enum Find {
+    Listing(Listing),
+    Search(String),
+}
+
+enum Job {
+    Repos(Vec<String>),
+    Install(Repo, Listed),
+    Listings {
+        source: Installed,
+        settings: Settings,
+    },
+    Find {
+        source: Installed,
+        settings: Settings,
+        find: Find,
+        page: i32,
+        turn: u64,
+    },
+    Details {
+        source: Installed,
+        settings: Settings,
+        manga: Manga,
+    },
+    Save {
+        source: Installed,
+        settings: Settings,
+        manga: Manga,
+        chapters: Vec<Chapter>,
+        folder: PathBuf,
+        open: bool,
+    },
+}
+
+enum Done {
+    Repos(Vec<(String, Result<Repo, String>)>),
+    Installed(Result<String, String>),
+    Listings(String, Result<Vec<Listing>, String>),
+    Found {
+        turn: u64,
+        page: i32,
+        result: Result<MangaPageResult, String>,
+    },
+    Details(String, Box<Result<Manga, String>>),
+    Progress(String),
+    Saved {
+        result: Result<PathBuf, String>,
+        open: bool,
+        left: usize,
+    },
+}
+
+/// Runs the sources, one job after another, on a thread of its own: a source must stay on the
+/// thread that loaded it, and sites can take long to answer.
+fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) {
+    let (jobs, job_receiver) = channel::<Job>();
+    let (done_sender, done) = channel::<Done>();
+    std::thread::Builder::new()
+        .name("online sources".into())
+        .spawn(move || {
+            let mut loaded: HashMap<String, (Settings, Source)> = HashMap::new();
+            let send = |message: Done| {
+                let _ = done_sender.send(message);
+                ctx.request_repaint();
+            };
+            while let Ok(job) = job_receiver.recv() {
+                match job {
+                    Job::Repos(urls) => {
+                        let repos = urls
+                            .into_iter()
+                            .map(|url| {
+                                let repo = repo::fetch(&url);
+                                (url, repo)
+                            })
+                            .collect();
+                        send(Done::Repos(repos));
+                    }
+                    Job::Install(repo, listed) => {
+                        loaded.remove(&listed.id);
+                        let result = repo::install(&repo, &listed).map(|_| listed.name.clone());
+                        send(Done::Installed(result));
+                    }
+                    Job::Listings { source, settings } => {
+                        let id = source.info.id.clone();
+                        let result =
+                            with_source(&mut loaded, &source, &settings, |s| Ok(s.listings()));
+                        send(Done::Listings(id, result));
+                    }
+                    Job::Find {
+                        source,
+                        settings,
+                        find,
+                        page,
+                        turn,
+                    } => {
+                        let result =
+                            with_source(&mut loaded, &source, &settings, |s| match &find {
+                                Find::Listing(listing) => s.manga_list(listing, page),
+                                Find::Search(query) => s.search(query, page),
+                            });
+                        send(Done::Found { turn, page, result });
+                    }
+                    Job::Details {
+                        source,
+                        settings,
+                        manga,
+                    } => {
+                        let key = manga.key.clone();
+                        let result = with_source(&mut loaded, &source, &settings, |s| {
+                            s.manga_details(&manga)
+                        });
+                        send(Done::Details(key, Box::new(result)));
+                    }
+                    Job::Save {
+                        source,
+                        settings,
+                        manga,
+                        chapters,
+                        folder,
+                        open,
+                    } => {
+                        let count = chapters.len();
+                        for (index, chapter) in chapters.iter().enumerate() {
+                            let label = chapter.label();
+                            let result = with_source(&mut loaded, &source, &settings, |s| {
+                                fetch::save_chapter(s, &manga, chapter, &folder, &|done, all| {
+                                    send(Done::Progress(format!(
+                                        "Saving {label}: page {done} of {all}"
+                                    )));
+                                })
+                            });
+                            let failed = result.is_err();
+                            send(Done::Saved {
+                                result: result.map_err(|e| format!("{label}: {e}")),
+                                open: open && index == 0,
+                                left: count - index - 1,
+                            });
+                            if failed {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        })
+        .expect("cannot start the thread for online sources");
+    (jobs, done)
+}
+
+/// Runs something with a source, loading it first if it is not loaded with these settings.
+fn with_source<T>(
+    loaded: &mut HashMap<String, (Settings, Source)>,
+    source: &Installed,
+    settings: &Settings,
+    work: impl FnOnce(&mut Source) -> Result<T, String>,
+) -> Result<T, String> {
+    let id = &source.info.id;
+    if loaded.get(id).is_none_or(|(known, _)| known != settings) {
+        loaded.remove(id);
+        let fresh = Source::load(&source.folder, settings)?;
+        loaded.insert(id.clone(), (settings.clone(), fresh));
+    }
+    let (_, running) = loaded.get_mut(id).expect("loaded just now");
+    work(running)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Tab {
+    #[default]
+    Browse,
+    Sources,
+    Repositories,
+}
+
+/// What the window asks of the rest of the program.
+#[derive(Default)]
+pub struct Outcome {
+    /// A chapter to read.
+    pub open: Option<PathBuf>,
+    /// The folder chapters were saved in, to be put in the library.
+    pub saved_into: Option<PathBuf>,
+}
+
+pub struct Online {
+    pub open: bool,
+    config: OnlineConfig,
+    worker: Option<(Sender<Job>, Receiver<Done>)>,
+    tab: Tab,
+    repo_input: String,
+    repos: Vec<(String, Result<Repo, String>)>,
+    repos_loading: bool,
+    source_filter: String,
+    installed: Vec<Installed>,
+    current: Option<String>,
+    listings: Vec<Listing>,
+    /// The listing shown, or none for the search.
+    listing: Option<usize>,
+    query: String,
+    results: Vec<Manga>,
+    page: i32,
+    has_next: bool,
+    turn: u64,
+    finding: bool,
+    picked: Option<Manga>,
+    details_loading: bool,
+    busy: Option<String>,
+    note: Option<String>,
+}
+
+impl Default for Online {
+    fn default() -> Self {
+        Self {
+            open: false,
+            config: OnlineConfig::load(),
+            worker: None,
+            tab: Tab::default(),
+            repo_input: String::new(),
+            repos: Vec::new(),
+            repos_loading: false,
+            source_filter: String::new(),
+            installed: installed_sources(),
+            current: None,
+            listings: Vec::new(),
+            listing: None,
+            query: String::new(),
+            results: Vec::new(),
+            page: 1,
+            has_next: false,
+            turn: 0,
+            finding: false,
+            picked: None,
+            details_loading: false,
+            busy: None,
+            note: None,
+        }
+    }
+}
+
+impl Online {
+    fn send(&mut self, ctx: &egui::Context, job: Job) {
+        let (jobs, _) = self.worker.get_or_insert_with(|| spawn_worker(ctx.clone()));
+        let _ = jobs.send(job);
+    }
+
+    fn current_source(&self) -> Option<Installed> {
+        let id = self.current.as_ref()?;
+        self.installed.iter().find(|s| &s.info.id == id).cloned()
+    }
+
+    fn settings_of(&self, source: &Installed) -> Settings {
+        let empty = Settings::new();
+        let changed = self.config.settings.get(&source.info.id).unwrap_or(&empty);
+        source::starting_settings(&source.folder, &source.info, changed)
+    }
+
+    /// Opens a source: asks for its listings and shows the first one.
+    fn choose_source(&mut self, ctx: &egui::Context, id: String) {
+        self.current = Some(id);
+        self.listings.clear();
+        self.listing = None;
+        self.results.clear();
+        self.picked = None;
+        self.note = None;
+        if let Some(source) = self.current_source() {
+            let settings = self.settings_of(&source);
+            self.send(ctx, Job::Listings { source, settings });
+            self.find(ctx, 1);
+        }
+    }
+
+    fn find(&mut self, ctx: &egui::Context, page: i32) {
+        let Some(source) = self.current_source() else {
+            return;
+        };
+        let find = match self.listing.and_then(|i| self.listings.get(i)) {
+            Some(listing) => Find::Listing(listing.clone()),
+            None => Find::Search(self.query.trim().to_string()),
+        };
+        if page == 1 {
+            self.results.clear();
+            self.picked = None;
+        }
+        self.turn += 1;
+        self.finding = true;
+        let settings = self.settings_of(&source);
+        self.send(
+            ctx,
+            Job::Find {
+                source,
+                settings,
+                find,
+                page,
+                turn: self.turn,
+            },
+        );
+    }
+
+    fn pick(&mut self, ctx: &egui::Context, manga: Manga) {
+        let Some(source) = self.current_source() else {
+            return;
+        };
+        self.picked = Some(manga.clone());
+        self.details_loading = true;
+        let settings = self.settings_of(&source);
+        self.send(
+            ctx,
+            Job::Details {
+                source,
+                settings,
+                manga,
+            },
+        );
+    }
+
+    fn save(&mut self, ctx: &egui::Context, chapters: Vec<Chapter>, open: bool) {
+        let (Some(source), Some(manga)) = (self.current_source(), self.picked.clone()) else {
+            return;
+        };
+        let settings = self.settings_of(&source);
+        self.busy = Some(format!("Saving {} chapter(s)…", chapters.len()));
+        self.note = None;
+        let folder = self.config.folder();
+        self.send(
+            ctx,
+            Job::Save {
+                source,
+                settings,
+                manga,
+                chapters,
+                folder,
+                open,
+            },
+        );
+    }
+
+    fn take_answers(&mut self, outcome: &mut Outcome) {
+        let Some((_, done)) = &self.worker else {
+            return;
+        };
+        let answers: Vec<Done> = done.try_iter().collect();
+        for answer in answers {
+            match answer {
+                Done::Repos(repos) => {
+                    self.repos = repos;
+                    self.repos_loading = false;
+                }
+                Done::Installed(result) => {
+                    self.busy = None;
+                    self.installed = installed_sources();
+                    self.note = Some(match result {
+                        Ok(name) => format!("{name} is installed."),
+                        Err(e) => format!("Cannot install: {e}"),
+                    });
+                }
+                Done::Listings(id, result) => {
+                    if self.current.as_ref() == Some(&id) {
+                        match result {
+                            Ok(listings) => self.listings = listings,
+                            Err(e) => self.note = Some(e),
+                        }
+                    }
+                }
+                Done::Found { turn, page, result } => {
+                    if turn != self.turn {
+                        continue;
+                    }
+                    self.finding = false;
+                    match result {
+                        Ok(found) => {
+                            self.page = page;
+                            self.has_next = found.has_next_page;
+                            self.results.extend(found.entries);
+                        }
+                        Err(e) => {
+                            self.has_next = false;
+                            self.note = Some(e);
+                        }
+                    }
+                }
+                Done::Details(key, result) => {
+                    if self.picked.as_ref().is_some_and(|m| m.key == key) {
+                        self.details_loading = false;
+                        match *result {
+                            Ok(manga) => self.picked = Some(manga),
+                            Err(e) => self.note = Some(e),
+                        }
+                    }
+                }
+                Done::Progress(text) => self.busy = Some(text),
+                Done::Saved { result, open, left } => {
+                    if left == 0 {
+                        self.busy = None;
+                    }
+                    match result {
+                        Ok(path) => {
+                            outcome.saved_into = Some(self.config.folder());
+                            self.note = Some(format!("Saved {}", path.display()));
+                            if open {
+                                outcome.open = Some(path);
+                            }
+                        }
+                        Err(e) => {
+                            self.busy = None;
+                            self.note = Some(format!("Cannot save {e}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn show_window(&mut self, ctx: &egui::Context) -> Outcome {
+        let mut outcome = Outcome::default();
+        self.take_answers(&mut outcome);
+        if !self.open {
+            return outcome;
+        }
+        let mut open = self.open;
+        egui::Window::new("Online")
+            .open(&mut open)
+            .resizable(true)
+            .default_size([720.0, 520.0])
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    for (tab, name) in [
+                        (Tab::Browse, "Browse"),
+                        (Tab::Sources, "Sources"),
+                        (Tab::Repositories, "Repositories"),
+                    ] {
+                        if ui.selectable_label(self.tab == tab, name).clicked() {
+                            self.tab = tab;
+                        }
+                    }
+                });
+                if let Some(busy) = &self.busy {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(busy);
+                    });
+                }
+                if let Some(note) = &self.note {
+                    ui.label(egui::RichText::new(note).weak());
+                }
+                ui.separator();
+                match self.tab {
+                    Tab::Browse => self.draw_browse(ui, ctx),
+                    Tab::Sources => self.draw_sources(ui, ctx),
+                    Tab::Repositories => self.draw_repos(ui, ctx),
+                }
+            });
+        self.open = open;
+        outcome
+    }
+
+    fn draw_repos(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.label(
+            "Paneltrail comes with no repositories. Add the address of an Aidoku source list \
+             you trust (its index.min.json, or the folder it is in). Many sources lead to sites \
+             that publish comics without permission, so choose with care.",
+        );
+        ui.add_space(4.0);
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut self.repo_input)
+                    .hint_text("https://…/index.min.json")
+                    .desired_width(420.0),
+            );
+            let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if (ui.button("Add").clicked() || entered) && !self.repo_input.trim().is_empty() {
+                let url = self.repo_input.trim().to_string();
+                if !self.config.repos.contains(&url) {
+                    self.config.repos.push(url);
+                    changed = true;
+                }
+                self.repo_input.clear();
+            }
+        });
+        ui.add_space(4.0);
+        let mut remove = None;
+        for (index, url) in self.config.repos.iter().enumerate() {
+            ui.horizontal(|ui| {
+                if ui.small_button("Remove").clicked() {
+                    remove = Some(index);
+                }
+                let state = self.repos.iter().find(|(u, _)| u == url).map(|(_, r)| r);
+                match state {
+                    Some(Ok(repo)) => {
+                        ui.label(format!("{} ({} sources)", repo.name, repo.sources.len()))
+                            .on_hover_text(url);
+                    }
+                    Some(Err(e)) => {
+                        ui.label(url.as_str());
+                        ui.colored_label(ui.visuals().error_fg_color, e);
+                    }
+                    None => {
+                        ui.label(url.as_str());
+                    }
+                }
+            });
+        }
+        if let Some(index) = remove {
+            self.config.repos.remove(index);
+            changed = true;
+        }
+        if changed {
+            self.config.save();
+            self.refresh_repos(ctx);
+        }
+    }
+
+    fn refresh_repos(&mut self, ctx: &egui::Context) {
+        self.repos_loading = true;
+        let urls = self.config.repos.clone();
+        self.send(ctx, Job::Repos(urls));
+    }
+
+    fn draw_sources(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if self.config.repos.is_empty() && self.installed.is_empty() {
+            ui.label("Add a repository first.");
+            return;
+        }
+        if self.repos.is_empty() && !self.repos_loading && !self.config.repos.is_empty() {
+            self.refresh_repos(ctx);
+        }
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.source_filter)
+                    .hint_text("Find a source or language")
+                    .desired_width(240.0),
+            );
+            if ui
+                .checkbox(&mut self.config.show_adult, "Show 18+ sources")
+                .changed()
+            {
+                self.config.save();
+            }
+            if ui.button("Reload lists").clicked() {
+                self.refresh_repos(ctx);
+            }
+            if self.repos_loading {
+                ui.spinner();
+            }
+        });
+        ui.separator();
+        let filter = crate::library::fold(&self.source_filter);
+        let mut install = None;
+        let mut uninstall = None;
+        egui::ScrollArea::vertical()
+            .id_salt("online_sources")
+            .show(ui, |ui| {
+                let installed_ids: HashMap<&str, i64> = self
+                    .installed
+                    .iter()
+                    .map(|s| (s.info.id.as_str(), s.info.version))
+                    .collect();
+                for (_, repo) in &self.repos {
+                    let Ok(repo) = repo else { continue };
+                    ui.strong(&repo.name);
+                    for listed in &repo.sources {
+                        if listed.rating() >= 2 && !self.config.show_adult {
+                            continue;
+                        }
+                        let languages = listed.languages();
+                        let text = format!("{} {}", listed.name, languages.join(" "));
+                        if !filter.is_empty() && !crate::library::fold(&text).contains(&filter) {
+                            continue;
+                        }
+                        ui.horizontal(|ui| {
+                            let have = installed_ids.get(listed.id.as_str()).copied();
+                            match have {
+                                Some(version) if version >= listed.version => {
+                                    if ui.small_button("Remove").clicked() {
+                                        uninstall = Some(listed.id.clone());
+                                    }
+                                }
+                                Some(_) => {
+                                    if ui.small_button("Update").clicked() {
+                                        install = Some((repo.clone(), listed.clone()));
+                                    }
+                                }
+                                None => {
+                                    if ui.small_button("Install").clicked() {
+                                        install = Some((repo.clone(), listed.clone()));
+                                    }
+                                }
+                            }
+                            ui.label(&listed.name);
+                            let mut details = format!("v{}", listed.version);
+                            if !languages.is_empty() {
+                                let shown: Vec<_> = languages.iter().take(4).cloned().collect();
+                                details.push_str(&format!(" · {}", shown.join(", ")));
+                                if languages.len() > 4 {
+                                    details.push_str(&format!(" +{}", languages.len() - 4));
+                                }
+                            }
+                            if listed.rating() >= 2 {
+                                details.push_str(" · 18+");
+                            }
+                            ui.label(egui::RichText::new(details).weak());
+                        });
+                    }
+                    ui.add_space(6.0);
+                }
+            });
+        if let Some((repo, listed)) = install {
+            self.busy = Some(format!("Installing {}…", listed.name));
+            self.send(ctx, Job::Install(repo, listed));
+        }
+        if let Some(id) = uninstall
+            && repo::valid_id(&id)
+        {
+            let _ = std::fs::remove_dir_all(repo::sources_dir().join(&id));
+            self.installed = installed_sources();
+            if self.current.as_ref() == Some(&id) {
+                self.current = None;
+                self.results.clear();
+                self.picked = None;
+            }
+        }
+    }
+
+    fn draw_browse(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if self.installed.is_empty() {
+            ui.label("Install a source first, from the Sources tab.");
+            return;
+        }
+        let mut chosen = None;
+        ui.horizontal(|ui| {
+            let name = self
+                .current_source()
+                .map_or("Pick a source".to_string(), |s| s.info.name);
+            egui::ComboBox::from_id_salt("online_source")
+                .selected_text(name)
+                .show_ui(ui, |ui| {
+                    for source in &self.installed {
+                        let on = self.current.as_ref() == Some(&source.info.id);
+                        if ui.selectable_label(on, &source.info.name).clicked() {
+                            chosen = Some(source.info.id.clone());
+                        }
+                    }
+                });
+            self.draw_language(ui, ctx);
+            ui.label("Saved to");
+            let folder = self.config.folder();
+            if ui
+                .link(folder.display().to_string())
+                .on_hover_text("Choose another folder")
+                .clicked()
+                && let Some(picked) = rfd::FileDialog::new().set_directory(&folder).pick_folder()
+            {
+                self.config.folder = Some(picked);
+                self.config.save();
+            }
+        });
+        if let Some(id) = chosen {
+            self.choose_source(ctx, id);
+        }
+        if self.current.is_none() {
+            return;
+        }
+        let mut find_again = false;
+        ui.horizontal(|ui| {
+            for (index, listing) in self.listings.iter().enumerate() {
+                if ui
+                    .selectable_label(self.listing == Some(index), &listing.name)
+                    .clicked()
+                {
+                    self.listing = Some(index);
+                    find_again = true;
+                }
+            }
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut self.query)
+                    .hint_text("Search")
+                    .desired_width(200.0),
+            );
+            if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                self.listing = None;
+                find_again = true;
+            }
+            if ui.button("Search").clicked() {
+                self.listing = None;
+                find_again = true;
+            }
+        });
+        if find_again {
+            self.find(ctx, 1);
+        }
+        ui.separator();
+
+        let mut pick = None;
+        let mut more = false;
+        let mut save = None;
+        egui::Panel::left("online_results")
+            .resizable(true)
+            .default_size(260.0)
+            .min_size(180.0)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("online_results_list")
+                    .show(ui, |ui| {
+                        for manga in &self.results {
+                            let on = self.picked.as_ref().is_some_and(|p| p.key == manga.key);
+                            if ui.selectable_label(on, &manga.title).clicked() {
+                                pick = Some(manga.clone());
+                            }
+                        }
+                        if self.finding {
+                            ui.spinner();
+                        } else if self.results.is_empty() {
+                            ui.label(egui::RichText::new("Nothing found.").weak());
+                        } else if self.has_next && ui.button("More").clicked() {
+                            more = true;
+                        }
+                    });
+            });
+        egui::CentralPanel::default().show(ui, |ui| {
+            let Some(manga) = &self.picked else {
+                ui.label(egui::RichText::new("Pick a title to see its chapters.").weak());
+                return;
+            };
+            ui.heading(&manga.title);
+            if let Some(authors) = &manga.authors {
+                ui.label(authors.join(", "));
+            }
+            if self.details_loading {
+                ui.spinner();
+                return;
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("online_details")
+                .show(ui, |ui| {
+                    if let Some(description) = &manga.description {
+                        ui.label(description);
+                        ui.add_space(6.0);
+                    }
+                    let chapters = manga.chapters.clone().unwrap_or_default();
+                    let readable: Vec<Chapter> =
+                        chapters.iter().filter(|c| !c.locked).cloned().collect();
+                    ui.horizontal(|ui| {
+                        ui.strong(format!("{} chapters", chapters.len()));
+                        if !readable.is_empty()
+                            && self.busy.is_none()
+                            && ui
+                                .button("Save all")
+                                .on_hover_text("Save every chapter as a CBZ file")
+                                .clicked()
+                        {
+                            save = Some((readable.clone(), false));
+                        }
+                    });
+                    for chapter in &chapters {
+                        ui.horizontal(|ui| {
+                            let free = !chapter.locked && self.busy.is_none();
+                            if ui
+                                .add_enabled(free, egui::Button::new("Read").small())
+                                .on_hover_text("Save the chapter and open it")
+                                .clicked()
+                            {
+                                save = Some((vec![chapter.clone()], true));
+                            }
+                            if ui
+                                .add_enabled(free, egui::Button::new("Save").small())
+                                .clicked()
+                            {
+                                save = Some((vec![chapter.clone()], false));
+                            }
+                            ui.label(chapter.label());
+                            let mut extra = Vec::new();
+                            if let Some(language) = &chapter.language {
+                                extra.push(language.clone());
+                            }
+                            if let Some(groups) = &chapter.scanlators {
+                                extra.push(groups.join(", "));
+                            }
+                            if chapter.locked {
+                                extra.push("locked".into());
+                            }
+                            if !extra.is_empty() {
+                                ui.label(egui::RichText::new(extra.join(" · ")).weak());
+                            }
+                        });
+                    }
+                });
+        });
+        if let Some(manga) = pick {
+            self.pick(ctx, manga);
+        }
+        if more {
+            self.find(ctx, self.page + 1);
+        }
+        if let Some((chapters, open)) = save {
+            self.save(ctx, chapters, open);
+        }
+    }
+
+    /// The language a source with several shows its manga in.
+    fn draw_language(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let Some(source) = self.current_source() else {
+            return;
+        };
+        let Some(key) = source.info.language_key() else {
+            return;
+        };
+        let settings = self.settings_of(&source);
+        let now = match settings.get(key) {
+            Some(serde_json::Value::String(one)) => one.clone(),
+            Some(serde_json::Value::Array(many)) => many
+                .first()
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string(),
+            _ => String::new(),
+        };
+        let mut picked = None;
+        egui::ComboBox::from_id_salt("online_language")
+            .selected_text(&now)
+            .show_ui(ui, |ui| {
+                for language in &source.info.languages {
+                    if ui.selectable_label(*language == now, language).clicked() {
+                        picked = Some(language.clone());
+                    }
+                }
+            });
+        if let Some(language) = picked
+            && language != now
+        {
+            let value = if key == "language" {
+                serde_json::Value::String(language)
+            } else {
+                serde_json::json!([language])
+            };
+            self.config
+                .settings
+                .entry(source.info.id.clone())
+                .or_default()
+                .insert(key.to_string(), value);
+            self.config.save();
+            let id = source.info.id.clone();
+            self.choose_source(ctx, id);
+        }
+    }
+}

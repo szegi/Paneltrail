@@ -292,6 +292,8 @@ pub struct CbzApp {
     clip_mode: bool,
     clip_picks: Vec<(usize, cards::Pick)>,
     clip_studio: crate::clips::Studio,
+    #[cfg(feature = "online")]
+    online: crate::online::Online,
     /// Speech balloons of the pages seen in card mode.
     balloon_boxes: HashMap<usize, Result<Vec<NormRect>, String>>,
     balloon_boxes_requested: HashSet<usize>,
@@ -446,6 +448,8 @@ impl CbzApp {
             clip_mode: false,
             clip_picks: Vec::new(),
             clip_studio: Default::default(),
+            #[cfg(feature = "online")]
+            online: Default::default(),
             balloon_boxes: HashMap::new(),
             balloon_boxes_requested: HashSet::new(),
             cut_balloons: HashMap::new(),
@@ -2191,6 +2195,10 @@ impl CbzApp {
             if actions.contains(&Action::Escape) {
                 self.show_about = false;
                 self.show_settings = false;
+                #[cfg(feature = "online")]
+                {
+                    self.online.open = false;
+                }
             }
             if actions.contains(&Action::ToggleAbout) {
                 self.show_about = !self.show_about;
@@ -2424,6 +2432,10 @@ impl CbzApp {
             self.filter_colors(&ui.painter_at(area), area);
         }
         self.change_library_folders(ui.ctx(), &outcome);
+        #[cfg(feature = "online")]
+        if outcome.online {
+            self.online.open = true;
+        }
         if let Some(path) = outcome.open {
             if self.current_file.as_ref() == Some(&path) {
                 self.library.close();
@@ -2500,6 +2512,14 @@ impl CbzApp {
                     .clicked()
                 {
                     self.open_library(ui.ctx());
+                }
+                #[cfg(feature = "online")]
+                if ui
+                    .button("Online...")
+                    .on_hover_text("Find manga through Aidoku sources and save chapters to read")
+                    .clicked()
+                {
+                    self.online.open = true;
                 }
                 if !self.history.entries.is_empty() {
                     ui.add_space(20.0);
@@ -6183,7 +6203,31 @@ impl CbzApp {
     /// Whether a window that stops page turning is open. The settings do not: the page beside
     /// them shows what they change.
     fn dialog_open(&self) -> bool {
-        self.show_about || self.habits.open || self.pins.is_open()
+        self.show_about || self.habits.open || self.pins.is_open() || self.online_open()
+    }
+
+    #[cfg(feature = "online")]
+    fn online_open(&self) -> bool {
+        self.online.open
+    }
+
+    #[cfg(not(feature = "online"))]
+    fn online_open(&self) -> bool {
+        false
+    }
+
+    /// The window for reading online. A chapter saved there joins the library, and one asked
+    /// for is opened.
+    #[cfg(feature = "online")]
+    fn show_online(&mut self, ctx: &egui::Context) {
+        let outcome = self.online.show_window(ctx);
+        if let Some(folder) = outcome.saved_into {
+            let _ = self.settings.library.add_folder(folder);
+        }
+        if let Some(path) = outcome.open {
+            self.online.open = false;
+            self.open_file(path);
+        }
     }
 
     fn open_habits(&mut self) {
@@ -6690,6 +6734,8 @@ impl eframe::App for CbzApp {
         self.card_studio
             .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
         self.clip_studio.show_window(&ctx, &mut self.settings.clip);
+        #[cfg(feature = "online")]
+        self.show_online(&ctx);
 
         // The bird's-eye view has its own strip to slide along.
         let has_slider =

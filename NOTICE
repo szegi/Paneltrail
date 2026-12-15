@@ -21,4 +21,9 @@ paragraph, starting from "UnRAR source code" words, is included in license, or
 in documentation if license is not available, and in source code comments of
 resulting package.
 
+The code in src/online/host and the layout of the data in src/online/types.rs
+are based on aidoku-rs (https://github.com/Aidoku/aidoku-rs),
+Copyright (c) 2022-2025 Skittyblock, licensed under the MIT License.
+The mock source in src/online/testdata is built with it.
+
 The other libraries and their licences are listed in THIRD-PARTY-LICENSES.md.
