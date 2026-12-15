@@ -68,6 +68,8 @@ pub struct XraySettings {
     pub describer: Reader,
     pub model: String,
     pub lookup: Lookup,
+    /// Kept in a file of their own; see [`crate::secrets`].
+    #[serde(skip_serializing_if = "crate::secrets::kept_apart")]
     pub brave_key: String,
 }
 

@@ -197,6 +197,7 @@ impl AppState {
     /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
     pub fn load() -> Self {
         let mut state: Self = read_json(&Self::path());
+        crate::secrets::fill(&mut state.settings);
         if state.settings.resume_mode == ResumeMode::Off {
             if state.last_file.is_some() || state.last_page != 0 {
                 state.last_file = None;
@@ -264,6 +265,7 @@ impl AppState {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
+        crate::secrets::store(&self.settings);
         let on_disk: Self = read_json(&path);
         self.history.merge(on_disk.history);
         if let Ok(json) = serde_json::to_string_pretty(&self) {

@@ -38,6 +38,7 @@ mod pins;
 mod pop;
 mod reading;
 mod retouch;
+mod secrets;
 mod rewards;
 mod scale;
 mod series;

@@ -275,6 +275,8 @@ pub struct TranslationSettings {
     /// The comic's language for the offline engines; empty (or unknown) means detect it.
     pub source_language: String,
     pub target_language: String,
+    /// Kept in a file of their own; see [`crate::secrets`].
+    #[serde(skip_serializing_if = "crate::secrets::kept_apart")]
     pub keys: ApiKeys,
 }
 
