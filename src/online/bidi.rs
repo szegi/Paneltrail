@@ -63,16 +63,53 @@ pub fn text(
         color,
         ..Default::default()
     };
+    // Lines are broken here, in reading order, and each is then turned around on its own.
+    // Turning the whole paragraph first would let egui break it from the wrong end.
+    let width = ui.available_width().max(40.0);
+    let fits = |candidate: &str| {
+        ui.painter()
+            .layout_no_wrap(candidate.to_string(), format.font_id.clone(), color)
+            .size()
+            .x
+            <= width
+    };
     let mut job = LayoutJob::default();
-    for (index, line) in text.lines().enumerate() {
-        if index > 0 {
-            push(&mut job, "\n", &format);
-        }
-        for piece in visual_pieces(line) {
-            push(&mut job, &piece, &format);
+    let mut first = true;
+    for paragraph in text.lines() {
+        for line in break_lines(paragraph, &fits) {
+            if !first {
+                push(&mut job, "\n", &format);
+            }
+            first = false;
+            for piece in visual_pieces(&line) {
+                push(&mut job, &piece, &format);
+            }
         }
     }
     job.into()
+}
+
+/// Breaks a paragraph into lines that `fits` accepts, at spaces, keeping reading order.
+/// A single word too wide for a line gets a line of its own.
+fn break_lines(paragraph: &str, fits: &dyn Fn(&str) -> bool) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in paragraph.split_whitespace() {
+        if line.is_empty() {
+            line.push_str(word);
+            continue;
+        }
+        let candidate = format!("{line} {word}");
+        if fits(&candidate) {
+            line = candidate;
+        } else {
+            lines.push(std::mem::replace(&mut line, word.to_string()));
+        }
+    }
+    if !line.is_empty() || lines.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// Adds a piece as a section of its own. `LayoutJob::append` would join it to the one before,
@@ -106,6 +143,17 @@ mod tests {
         );
         assert_eq!(visual_pieces("Tom & Jerry"), vec!["Tom & Jerry"]);
         assert!(!has_rtl("ワンピース"));
+    }
+
+    #[test]
+    fn long_text_breaks_before_it_turns_around() {
+        // Lines of at most 11 bytes: the first words of the sentence stay on the first line.
+        let fits = |line: &str| line.len() <= 11;
+        let lines = break_lines("واحد اثنان ثلاثة أربعة", &fits);
+        assert_eq!(lines, vec!["واحد", "اثنان", "ثلاثة", "أربعة"]);
+        let lines = break_lines("one two three four", &fits);
+        assert_eq!(lines, vec!["one two", "three four"]);
+        assert_eq!(break_lines("", &fits), vec![String::new()]);
     }
 
     #[test]
