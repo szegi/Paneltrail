@@ -5,6 +5,7 @@
 //! Paneltrail comes with no repository. Many sources lead to sites that publish comics without
 //! the permission of those who made them, so which ones to add is left to the user.
 
+mod bidi;
 mod covers;
 pub mod fetch;
 mod host;
@@ -624,6 +625,8 @@ impl Online {
         }
         let mut open = self.open;
         egui::Window::new("Online")
+            // Below the toolbar, which it would hide.
+            .default_pos([24.0, 64.0])
             .open(&mut open)
             .resizable(true)
             .default_size([720.0, 520.0])
@@ -923,7 +926,8 @@ impl Online {
                                         headers.as_deref().unwrap_or_default(),
                                         egui::vec2(36.0, 52.0),
                                     );
-                                    let label = ui.selectable_label(on, &manga.title);
+                                    let title = bidi::plain(ui, &manga.title);
+                                    let label = ui.selectable_label(on, title);
                                     cover.clicked() || label.clicked()
                                 })
                                 .inner;
@@ -958,9 +962,15 @@ impl Online {
                     egui::vec2(90.0, 130.0),
                 );
                 ui.vertical(|ui| {
-                    ui.heading(&manga.title);
+                    let strong = ui.visuals().strong_text_color();
+                    ui.label(bidi::text(
+                        ui,
+                        &manga.title,
+                        egui::TextStyle::Heading,
+                        strong,
+                    ));
                     if let Some(authors) = &manga.authors {
-                        ui.label(authors.join(", "));
+                        ui.label(bidi::plain(ui, &authors.join(", ")));
                     }
                 });
             });
@@ -972,7 +982,7 @@ impl Online {
                 .id_salt("online_details")
                 .show(ui, |ui| {
                     if let Some(description) = &manga.description {
-                        ui.label(description);
+                        ui.label(bidi::plain(ui, description));
                         ui.add_space(6.0);
                     }
                     let chapters = manga.chapters.clone().unwrap_or_default();
@@ -1006,7 +1016,7 @@ impl Online {
                             {
                                 save = Some((vec![chapter.clone()], false));
                             }
-                            ui.label(chapter.label());
+                            ui.label(bidi::plain(ui, &chapter.label()));
                             let mut extra = Vec::new();
                             if let Some(language) = &chapter.language {
                                 extra.push(language.clone());
@@ -1108,9 +1118,12 @@ impl Online {
                                             egui::vec2(84.0, 120.0),
                                         );
                                         let title = ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(&manga.title).small(),
-                                            )
+                                            egui::Label::new(bidi::text(
+                                                ui,
+                                                &manga.title,
+                                                egui::TextStyle::Small,
+                                                ui.visuals().text_color(),
+                                            ))
                                             .truncate()
                                             .sense(egui::Sense::click()),
                                         );

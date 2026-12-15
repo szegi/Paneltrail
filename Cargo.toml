@@ -49,6 +49,8 @@ ego-tree = { version = "0.10", optional = true }
 postcard = { version = "1.1", default-features = false, features = ["alloc"], optional = true }
 chrono-tz = { version = "0.10", optional = true }
 url = { version = "2.5", optional = true }
+# Puts Arabic and Hebrew words in reading order, which egui does not do yet.
+unicode-bidi = { version = "0.3", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # Lets the models for pictures run on the graphics card.
@@ -66,7 +68,7 @@ default = ["onnx", "llama", "online"]
 onnx = ["dep:ort", "dep:tokenizers"]
 llama = ["dep:llama-cpp-2"]
 # Reading online through Aidoku sources that the user adds.
-online = ["dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url"]
+online = ["dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi"]
 
 # Reading pages is far too slow without this, also while working on the program.
 [profile.dev.package.fast_image_resize]
