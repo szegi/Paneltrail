@@ -9,6 +9,7 @@ mod bidi;
 mod covers;
 pub mod fetch;
 mod filters;
+pub mod follow;
 mod host;
 pub mod repo;
 pub mod source;
@@ -250,6 +251,50 @@ fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) {
     (jobs, done)
 }
 
+/// What a check for new chapters found for one series: source, series and its chapters.
+type Checked = (String, String, Result<Vec<Chapter>, String>);
+
+/// Looks for new chapters of followed series on a thread of its own, one series after another,
+/// a few seconds apart, asking only for chapter lists and never for pictures.
+fn spawn_checker(
+    ctx: egui::Context,
+    series: Vec<(Installed, Settings, Manga)>,
+) -> Receiver<Checked> {
+    let (sender, answers) = channel::<Checked>();
+    std::thread::Builder::new()
+        .name("online updates".into())
+        .spawn(move || {
+            let mut loaded: HashMap<String, (Settings, Source)> = HashMap::new();
+            for (index, (source, settings, manga)) in series.into_iter().enumerate() {
+                if index > 0 {
+                    std::thread::sleep(CHECK_PAUSE);
+                }
+                let result =
+                    with_source(&mut loaded, &source, &settings, |s| s.manga_details(&manga))
+                        .map(|m| m.chapters.unwrap_or_default());
+                if sender
+                    .send((source.info.id.clone(), manga.key.clone(), result))
+                    .is_err()
+                {
+                    return;
+                }
+                ctx.request_repaint();
+            }
+        })
+        .expect("cannot start the thread for online updates");
+    answers
+}
+
+/// How long the check for new chapters waits between two series.
+const CHECK_PAUSE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// What the reader asked for about following the series shown.
+enum FollowAsk {
+    Follow,
+    Unfollow(usize),
+    MoveHere(usize),
+}
+
 /// Runs something with a source, loading it first if it is not loaded with these settings.
 fn with_source<T>(
     loaded: &mut HashMap<String, (Settings, Source)>,
@@ -272,6 +317,7 @@ enum Tab {
     #[default]
     Browse,
     SearchAll,
+    Following,
     Sources,
     Repositories,
 }
@@ -299,6 +345,14 @@ pub struct Online {
     installed: Vec<Installed>,
     current: Option<String>,
     listings: Vec<Listing>,
+    following: follow::Following,
+    checker: Option<Receiver<Checked>>,
+    /// Series the running check has still to look at.
+    checking: usize,
+    /// When to see again whether a check is due, in seconds of the window's clock.
+    next_look: f64,
+    /// The followed series the reader is looking for in other sources, to move it there.
+    migrating: Option<usize>,
     filters: filters::Filters,
     show_filters: bool,
     /// The listing shown, or none for the search.
@@ -337,6 +391,11 @@ impl Default for Online {
             installed: installed_sources(),
             current: None,
             listings: Vec::new(),
+            following: follow::Following::load(),
+            checker: None,
+            checking: 0,
+            next_look: 0.0,
+            migrating: None,
             filters: filters::Filters::default(),
             show_filters: false,
             listing: None,
@@ -513,12 +572,25 @@ impl Online {
             .find(|(source, _)| *source == id)
             .and_then(|(_, r)| r.as_ref()?.as_ref().ok())
             .map(|found| (found.entries.clone(), found.has_next_page));
+        let query = self.global_query.trim().to_string();
+        self.show_in_source(ctx, id, manga, entries, query);
+    }
+
+    /// Shows a series in Browse, in its source, with these results beside it.
+    fn show_in_source(
+        &mut self,
+        ctx: &egui::Context,
+        id: String,
+        manga: Manga,
+        entries: Option<(Vec<Manga>, bool)>,
+        query: String,
+    ) {
         self.tab = Tab::Browse;
         self.current = Some(id);
         self.listings.clear();
         self.filters = filters::Filters::default();
         self.listing = None;
-        self.query = self.global_query.trim().to_string();
+        self.query = query;
         self.turn += 1;
         self.finding = false;
         self.page = 1;
@@ -587,7 +659,12 @@ impl Online {
                     if self.picked.as_ref().is_some_and(|m| m.key == key) {
                         self.details_loading = false;
                         match *result {
-                            Ok(manga) => self.picked = Some(manga),
+                            Ok(manga) => {
+                                if let Some(id) = &self.current {
+                                    self.following.seen(id, &manga);
+                                }
+                                self.picked = Some(manga);
+                            }
                             Err(e) => self.note = Some(e),
                         }
                     }
@@ -630,6 +707,7 @@ impl Online {
     pub fn show_window(&mut self, ctx: &egui::Context) -> Outcome {
         let mut outcome = Outcome::default();
         self.take_answers(&mut outcome);
+        self.look_for_updates(ctx);
         self.covers.take_answers(ctx);
         if !self.open {
             return outcome;
@@ -646,9 +724,16 @@ impl Online {
                     for (tab, name) in [
                         (Tab::Browse, "Browse"),
                         (Tab::SearchAll, "Search all"),
+                        (Tab::Following, "Following"),
                         (Tab::Sources, "Sources"),
                         (Tab::Repositories, "Repositories"),
                     ] {
+                        let new = follow::new_chapters();
+                        let name = if tab == Tab::Following && new > 0 {
+                            format!("{name} ({new} new)")
+                        } else {
+                            name.to_string()
+                        };
                         if ui.selectable_label(self.tab == tab, name).clicked() {
                             self.tab = tab;
                         }
@@ -667,6 +752,7 @@ impl Online {
                 match self.tab {
                     Tab::Browse => self.draw_browse(ui, ctx),
                     Tab::SearchAll => self.draw_search_all(ui, ctx),
+                    Tab::Following => self.draw_following(ui, ctx),
                     Tab::Sources => self.draw_sources(ui, ctx),
                     Tab::Repositories => self.draw_repos(ui, ctx),
                 }
@@ -948,6 +1034,7 @@ impl Online {
         let mut pick = None;
         let mut more = false;
         let mut save = None;
+        let mut follow_ask = None;
         egui::Panel::left("online_results")
             .resizable(true)
             .default_size(260.0)
@@ -1043,6 +1130,52 @@ impl Online {
                         {
                             save = Some((readable.clone(), false));
                         }
+                        if let Some(id) = &self.current {
+                            match self.following.find(id, &manga.key) {
+                                Some(index) => {
+                                    if ui
+                                        .button("Following ✔")
+                                        .on_hover_text("Stop following this series")
+                                        .clicked()
+                                    {
+                                        follow_ask = Some(FollowAsk::Unfollow(index));
+                                    }
+                                }
+                                None => {
+                                    if ui
+                                        .button("Follow")
+                                        .on_hover_text(
+                                            "Look for new chapters now and then, without \
+                                             saving any",
+                                        )
+                                        .clicked()
+                                    {
+                                        follow_ask = Some(FollowAsk::Follow);
+                                    }
+                                    let elsewhere = self.migrating.or_else(|| {
+                                        self.following.items.iter().position(|f| {
+                                            &f.source != id
+                                                && follow::same_title(&f.manga.title, &manga.title)
+                                        })
+                                    });
+                                    if let Some(from) = elsewhere
+                                        && let Some(old) = self.following.items.get(from)
+                                        && ui
+                                            .button(format!(
+                                                "Follow here instead of {}",
+                                                old.source_name
+                                            ))
+                                            .on_hover_text(
+                                                "Move the series to this source. Chapters up \
+                                                 to the last one seen there count as seen here.",
+                                            )
+                                            .clicked()
+                                    {
+                                        follow_ask = Some(FollowAsk::MoveHere(from));
+                                    }
+                                }
+                            }
+                        }
                     });
                     for chapter in &chapters {
                         ui.horizontal(|ui| {
@@ -1086,6 +1219,210 @@ impl Online {
         }
         if let Some((chapters, open)) = save {
             self.save(ctx, chapters, open);
+        }
+        if let (Some(ask), Some(source), Some(manga)) =
+            (follow_ask, self.current_source(), self.picked.clone())
+        {
+            let (id, name) = (source.info.id.clone(), source.info.name.clone());
+            match ask {
+                FollowAsk::Follow => self.following.follow(&id, &name, &manga),
+                FollowAsk::Unfollow(index) => self.following.unfollow(index),
+                FollowAsk::MoveHere(from) => {
+                    self.following.migrate(from, &id, &name, &manga);
+                    self.migrating = None;
+                    self.note = Some(format!("{} is now followed in {name}.", manga.title));
+                }
+            }
+        }
+    }
+
+    /// Starts a check for new chapters when one is due, and takes in what it found.
+    fn look_for_updates(&mut self, ctx: &egui::Context) {
+        if let Some(answers) = &self.checker {
+            let found: Vec<Checked> = answers.try_iter().collect();
+            for (source, key, result) in found {
+                self.checking = self.checking.saturating_sub(1);
+                self.following.checked(&source, &key, result);
+            }
+            if self.checking == 0 {
+                self.checker = None;
+            }
+        }
+        let time = ctx.input(|i| i.time);
+        if self.checker.is_some() || time < self.next_look {
+            return;
+        }
+        self.next_look = time + 600.0;
+        if !self.following.items.is_empty()
+            && follow::now() - self.following.last_check >= follow::CHECK_EVERY_SECONDS
+        {
+            self.check_now(ctx);
+        }
+    }
+
+    fn check_now(&mut self, ctx: &egui::Context) {
+        if self.checker.is_some() {
+            return;
+        }
+        let series: Vec<(Installed, Settings, Manga)> = self
+            .following
+            .items
+            .iter()
+            .filter_map(|f| {
+                let source = self
+                    .installed
+                    .iter()
+                    .find(|s| s.info.id == f.source)?
+                    .clone();
+                let settings = self.settings_of(&source);
+                Some((source, settings, f.manga.clone()))
+            })
+            .collect();
+        self.following.last_check = follow::now();
+        self.following.save();
+        if series.is_empty() {
+            return;
+        }
+        self.checking = series.len();
+        self.checker = Some(spawn_checker(ctx.clone(), series));
+    }
+
+    fn draw_following(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.horizontal(|ui| {
+            if self.checker.is_some() {
+                ui.spinner();
+                ui.label(format!(
+                    "Looking for new chapters, {} to go…",
+                    self.checking
+                ));
+            } else if ui
+                .add_enabled(
+                    !self.following.items.is_empty(),
+                    egui::Button::new("Check now"),
+                )
+                .clicked()
+            {
+                self.check_now(ctx);
+            }
+            if self.following.last_check > 0 {
+                let minutes = (follow::now() - self.following.last_check).max(0) / 60;
+                let ago = match minutes {
+                    0 => "just now".to_string(),
+                    1..=59 => format!("{minutes} min ago"),
+                    _ => format!("{} h ago", minutes / 60),
+                };
+                ui.label(
+                    egui::RichText::new(format!("Last checked {ago}; again every 6 hours.")).weak(),
+                );
+            }
+        });
+        ui.separator();
+        if self.following.items.is_empty() {
+            ui.label(
+                egui::RichText::new(
+                    "Open a series in Browse and press Follow to hear of its new chapters.",
+                )
+                .weak(),
+            );
+            return;
+        }
+        let mut open = None;
+        let mut unfollow = None;
+        let mut elsewhere = None;
+        egui::ScrollArea::vertical()
+            .id_salt("online_following")
+            .show(ui, |ui| {
+                for (index, followed) in self.following.items.iter().enumerate() {
+                    let installed = self.installed.iter().find(|s| s.info.id == followed.source);
+                    ui.horizontal(|ui| {
+                        let headers = installed
+                            .map(|s| source::plain_request(&s.info, "").headers)
+                            .unwrap_or_default();
+                        self.covers.show(
+                            ui,
+                            ctx,
+                            followed.manga.cover.as_deref(),
+                            &headers,
+                            egui::vec2(36.0, 52.0),
+                        );
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(bidi::text(
+                                    ui,
+                                    &followed.manga.title,
+                                    egui::TextStyle::Body,
+                                    ui.visuals().strong_text_color(),
+                                ));
+                                if followed.new > 0 {
+                                    ui.label(
+                                        egui::RichText::new(format!("{} new", followed.new))
+                                            .color(ui.visuals().warn_fg_color)
+                                            .strong(),
+                                    );
+                                }
+                            });
+                            let mut about = followed.source_name.clone();
+                            if let Some(latest) = followed.latest {
+                                about.push_str(&format!(
+                                    " · seen up to Ch. {}",
+                                    types::number(latest)
+                                ));
+                            }
+                            if installed.is_none() {
+                                about.push_str(" · source not installed");
+                            }
+                            ui.label(egui::RichText::new(about).weak());
+                            if let Some(error) = &followed.error {
+                                ui.colored_label(ui.visuals().error_fg_color, error);
+                            }
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .add_enabled(installed.is_some(), egui::Button::new("Open"))
+                                    .clicked()
+                                {
+                                    open = Some(index);
+                                }
+                                if ui
+                                    .button("Find elsewhere")
+                                    .on_hover_text(
+                                        "Search every source for this title, to move the \
+                                         series to one that works better",
+                                    )
+                                    .clicked()
+                                {
+                                    elsewhere = Some(index);
+                                }
+                                if ui.button("Unfollow").clicked() {
+                                    unfollow = Some(index);
+                                }
+                            });
+                        });
+                    });
+                    ui.add_space(4.0);
+                }
+            });
+        if let Some(index) = open
+            && let Some(followed) = self.following.items.get(index).cloned()
+        {
+            self.show_in_source(
+                ctx,
+                followed.source.clone(),
+                followed.manga.clone(),
+                None,
+                String::new(),
+            );
+        }
+        if let Some(index) = elsewhere
+            && let Some(followed) = self.following.items.get(index)
+        {
+            self.migrating = Some(index);
+            self.global_query = followed.manga.title.clone();
+            self.tab = Tab::SearchAll;
+            self.search_all(ctx);
+        }
+        if let Some(index) = unfollow {
+            self.following.unfollow(index);
+            self.migrating = None;
         }
     }
 

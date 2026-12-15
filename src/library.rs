@@ -1472,8 +1472,14 @@ impl Library {
                         outcome.close = true;
                     }
                     #[cfg(feature = "online")]
+                    let new = crate::online::follow::new_chapters();
+                    #[cfg(feature = "online")]
                     if ui
-                        .button("Online...")
+                        .button(if new > 0 {
+                            format!("Online... ({new} new)")
+                        } else {
+                            "Online...".to_string()
+                        })
                         .on_hover_text(
                             "Find manga through Aidoku sources from repositories you add, \
                                  and save chapters here to read",
