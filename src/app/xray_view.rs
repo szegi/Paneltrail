@@ -1,0 +1,284 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! X-ray: asking about what is in the picture, and showing the answer.
+
+use super::{ACCENT, CbzApp, XrayChoice, XrayPopup, draw_xray_answer, model_picker};
+use crate::hotkeys::CTRL;
+use crate::translate::Reader;
+
+impl CbzApp {
+    /// The answer goes away with the mode, but stays in a window of its own.
+    pub(super) fn drop_xray_answer(&mut self) {
+        if !self.settings.windows.xray.own {
+            self.xray_popup = None;
+        }
+    }
+
+    pub(super) fn toggle_xray(&mut self) {
+        self.xray_mode = !self.xray_mode;
+        if self.xray_mode {
+            self.extract_mode = false;
+            self.card_mode = false;
+            self.clip_mode = false;
+        }
+        if !self.xray_mode {
+            self.drop_xray_answer();
+        }
+    }
+
+    pub(super) fn start_xray(&mut self, page: usize, target: crate::xray::Target) {
+        self.xray_requests += 1;
+        let point = match target {
+            crate::xray::Target::Point(x, y) => (x, y),
+            crate::xray::Target::Area(area) => area.center(),
+        };
+        let panel = match self.panels.get(&(page, self.settings.detector)) {
+            Some(Ok(panels)) => panels
+                .iter()
+                .filter(|p| p.contains_point(point.0, point.1))
+                .min_by(|a, b| a.area().total_cmp(&b.area()))
+                .copied(),
+            _ => None,
+        };
+        self.xray_popup = Some(XrayPopup {
+            request: self.xray_requests,
+            page,
+            target,
+            result: None,
+        });
+        self.analyzer.xray(
+            self.generation,
+            self.xray_requests,
+            page,
+            target,
+            panel,
+            self.settings.xray.clone(),
+            self.settings.translation.clone(),
+        );
+    }
+
+    /// The ring on the clicked spot and the answer card next to it.
+    pub(super) fn draw_xray(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        drawn: &[(usize, egui::Rect)],
+    ) {
+        let Some(popup) = &self.xray_popup else {
+            return;
+        };
+        if self.settings.windows.xray.own && !self.xray_mode {
+            return;
+        }
+        let Some(&(_, page_rect)) = drawn.iter().find(|(p, _)| *p == popup.page) else {
+            return;
+        };
+        let red = egui::Color32::from_rgb(255, 0, 40);
+        let spot = match popup.target {
+            crate::xray::Target::Point(x, y) => {
+                let spot = egui::pos2(
+                    page_rect.min.x + x * page_rect.width(),
+                    page_rect.min.y + y * page_rect.height(),
+                );
+                painter.circle_stroke(spot, 14.0, egui::Stroke::new(3.0, red));
+                painter.circle_stroke(spot, 17.0, egui::Stroke::new(1.0, egui::Color32::WHITE));
+                spot
+            }
+            crate::xray::Target::Area(area) => {
+                let rect = area.on_screen(page_rect);
+                painter.rect_stroke(
+                    rect,
+                    0.0,
+                    egui::Stroke::new(2.0, red),
+                    egui::StrokeKind::Outside,
+                );
+                // Put the card beside the selection, not on top of it.
+                egui::pos2(rect.max.x - 10.0, rect.center().y)
+            }
+        };
+
+        if self.settings.windows.xray.own {
+            return;
+        }
+        let screen = painter.clip_rect();
+        let width = 340.0;
+        let x = if spot.x + 24.0 + width < screen.max.x {
+            spot.x + 24.0
+        } else {
+            (spot.x - 24.0 - width).max(screen.min.x + 8.0)
+        };
+        let y = (spot.y - 40.0).clamp(
+            screen.min.y + 8.0,
+            (screen.max.y - 200.0).max(screen.min.y + 8.0),
+        );
+        let mut close = false;
+        let mut choice = None;
+        egui::Area::new(egui::Id::unique("xray_popup"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(egui::pos2(x, y))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.set_width(width);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("X-ray").small().color(ACCENT));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.small_button("x").on_hover_text("Close (Esc)").clicked() {
+                                close = true;
+                            }
+                        });
+                    });
+                    choice = draw_xray_answer(ui, popup, false);
+                });
+            });
+        if close {
+            self.xray_popup = None;
+        } else if let Some(choice) = choice {
+            self.act_on_xray(choice);
+        }
+    }
+
+    fn act_on_xray(&mut self, choice: XrayChoice) {
+        match choice {
+            XrayChoice::Retry => {
+                if let Some(popup) = &self.xray_popup {
+                    let (page, target) = (popup.page, popup.target);
+                    self.start_xray(page, target);
+                }
+            }
+            XrayChoice::Switch => {
+                self.settings.windows.xray.own = !self.settings.windows.xray.own;
+                self.xray_window.close();
+            }
+        }
+    }
+
+    pub(super) fn draw_xray_window(&mut self, ctx: &egui::Context) {
+        let own = self.settings.windows.xray.own;
+        let Some(popup) = self.xray_popup.as_ref().filter(|_| own) else {
+            self.xray_window.close();
+            return;
+        };
+        self.xray_window.open();
+        let place = &mut self.settings.windows.xray;
+        // Opens without taking the keys away from the page.
+        let answer = self.xray_window.show(ctx, place, false, |ui| {
+            let margin = egui::Frame::new().inner_margin(12.0);
+            let scroll = egui::ScrollArea::vertical().auto_shrink(false);
+            let answer = margin.show(ui, |ui| {
+                scroll
+                    .show(ui, |ui| draw_xray_answer(ui, popup, true))
+                    .inner
+            });
+            let close = ui.input(|i| i.key_pressed(egui::Key::Escape));
+            (answer.inner, close)
+        });
+        match answer {
+            None | Some((_, true)) => {
+                self.xray_popup = None;
+                self.xray_window.close();
+            }
+            Some((Some(choice), _)) => self.act_on_xray(choice),
+            Some((None, _)) => {}
+        }
+    }
+
+    pub(super) fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
+        use crate::xray::Lookup;
+        let mut fetch = None;
+        let lists = &self.model_lists;
+        let x = &mut self.settings.xray;
+        let t = &mut self.settings.translation;
+        egui::Grid::new("xray_grid")
+            .num_columns(2)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
+                ui.label("Describe with:")
+                    .on_hover_text("A vision model names and describes what you clicked.");
+                let before = x.describer;
+                egui::ComboBox::from_id_salt("xray_describer")
+                    .width(250.0)
+                    .truncate()
+                    .selected_text(x.describer.label())
+                    .show_ui(ui, |ui| {
+                        for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
+                            ui.selectable_value(&mut x.describer, reader, reader.label());
+                        }
+                    });
+                if before != x.describer {
+                    x.model = x.describer.default_model().into();
+                }
+                ui.end_row();
+
+                if let Some(source) = x.describer.model_source() {
+                    ui.label("Model:");
+                    if model_picker(
+                        ui,
+                        "xray_model",
+                        &mut x.model,
+                        x.describer.suggested_models(),
+                        lists.get(&source),
+                    ) {
+                        fetch = Some(source);
+                    }
+                    ui.end_row();
+                }
+
+                ui.label("Look it up on:");
+                egui::ComboBox::from_id_salt("xray_lookup")
+                    .selected_text(x.lookup.label())
+                    .show_ui(ui, |ui| {
+                        for lookup in Lookup::ALL {
+                            ui.selectable_value(&mut x.lookup, lookup, lookup.label());
+                        }
+                    });
+                ui.end_row();
+
+                if x.describer == Reader::OpenAiCompatible {
+                    ui.label("Server URL:");
+                    ui.add(egui::TextEdit::singleline(&mut t.openai_base_url).desired_width(260.0))
+                        .on_hover_text("Shared with the translation settings.");
+                    ui.end_row();
+                }
+                let key_row = |ui: &mut egui::Ui, label: &str, key: &mut String, env: &str| {
+                    ui.label(label);
+                    ui.add(
+                        egui::TextEdit::singleline(key)
+                            .password(true)
+                            .hint_text(format!("or set {env}")),
+                    );
+                    ui.end_row();
+                };
+                if x.describer == Reader::Claude || x.lookup == Lookup::ClaudeWebSearch {
+                    key_row(
+                        ui,
+                        "Anthropic API key:",
+                        &mut t.keys.claude,
+                        "ANTHROPIC_API_KEY",
+                    );
+                }
+                if x.describer == Reader::Gemini || x.lookup == Lookup::GoogleViaGemini {
+                    key_row(ui, "Gemini API key:", &mut t.keys.gemini, "GEMINI_API_KEY");
+                }
+                if x.lookup == Lookup::Brave {
+                    key_row(
+                        ui,
+                        "Brave Search key:",
+                        &mut x.brave_key,
+                        "BRAVE_SEARCH_API_KEY",
+                    );
+                }
+            });
+        if let Some(source) = fetch {
+            self.fetch_models(source, ui.ctx());
+        }
+        ui.label(
+            egui::RichText::new(format!(
+                "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
+                 with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
+                 takes new users, so Google results come through Gemini's Google Search tool. The card \
+                 always has a link that opens the search in your browser. Keys are shared with Translation.",
+            ))
+            .small()
+            .weak(),
+        );
+    }
+}
