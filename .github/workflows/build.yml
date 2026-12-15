@@ -74,7 +74,7 @@ jobs:
         run: if (Test-Path target/publish) { Remove-Item -Recurse -Force target/publish }
 
       - name: Build
-        run: .github/run.ps1 cargo build --release --locked --no-default-features --features onnx,llama
+        run: .github/run.ps1 cargo build --release --locked --no-default-features --features 'onnx,llama'
 
       - name: Check that nothing of reading online is left
         run: |
