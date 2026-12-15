@@ -555,7 +555,9 @@ impl ComicArchive {
                 return Err(format!("Page index {first} out of bounds"));
             }
             let last = (first + READ_AHEAD).min(names.len());
-            Ok((first..last).map(|page| (names[page].clone(), page)).collect())
+            Ok((first..last)
+                .map(|page| (names[page].clone(), page))
+                .collect())
         };
         let mut pages = Vec::new();
         match &self.backend {
@@ -603,7 +605,9 @@ impl ComicArchive {
                 }
             }
             ArchiveBackend::Zip(_) | ArchiveBackend::SevenZCached { .. } => {
-                return self.page_file(first).map(|file| vec![(first, file.to_vec())]);
+                return self
+                    .page_file(first)
+                    .map(|file| vec![(first, file.to_vec())]);
             }
         }
         Ok(pages)

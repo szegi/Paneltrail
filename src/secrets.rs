@@ -38,8 +38,12 @@ fn path() -> Option<PathBuf> {
         return None;
     }
     let variable = |name| std::env::var_os(name).map(PathBuf::from);
-    folder(variable("APPDATA"), variable("HOME"), variable("XDG_CONFIG_HOME"))
-        .map(|folder| folder.join("keys.json"))
+    folder(
+        variable("APPDATA"),
+        variable("HOME"),
+        variable("XDG_CONFIG_HOME"),
+    )
+    .map(|folder| folder.join("keys.json"))
 }
 
 fn folder(
@@ -55,7 +59,11 @@ fn folder(
         return Some(absolute(home?)?.join("Library/Application Support/Paneltrail"));
     }
     let config = config.and_then(absolute);
-    Some(config.or_else(|| Some(absolute(home?)?.join(".config")))?.join("paneltrail"))
+    Some(
+        config
+            .or_else(|| Some(absolute(home?)?.join(".config")))?
+            .join("paneltrail"),
+    )
 }
 
 /// What was last read from or written to the file, so that unchanged keys are not written again.
@@ -100,7 +108,10 @@ pub fn store(settings: &AppSettings) {
         *written = Some(secrets);
         APART.store(true, Ordering::Relaxed);
     } else {
-        eprintln!("Cannot write {}; the keys stay in the settings", path.display());
+        eprintln!(
+            "Cannot write {}; the keys stay in the settings",
+            path.display()
+        );
     }
 }
 

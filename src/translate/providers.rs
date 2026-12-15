@@ -714,6 +714,9 @@ mod key_tests {
         assert!(!is_openai("https://api.openai.com.example.org/v1"));
         assert!(!is_openai("http://localhost:11434/v1"));
         assert_eq!(openai_compatible_key("", "http://localhost:11434/v1"), "");
-        assert_eq!(openai_compatible_key(" own ", "http://localhost:11434/v1"), "own");
+        assert_eq!(
+            openai_compatible_key(" own ", "http://localhost:11434/v1"),
+            "own"
+        );
     }
 }

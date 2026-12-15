@@ -130,6 +130,8 @@ pub struct Board {
     card_open: bool,
     /// Where an object on the canvas was before it was dragged.
     dragged_from: Option<(u64, egui::Pos2)>,
+    /// "Clear all" was clicked and waits to be confirmed.
+    clearing: bool,
 }
 
 impl Default for Board {
@@ -142,6 +144,7 @@ impl Default for Board {
             canvas: [1600, 1200],
             background: Background::Transparent,
             message: None,
+            clearing: false,
             for_card: None,
             card_open: false,
             dragged_from: None,
@@ -390,9 +393,21 @@ impl Board {
                         ui.selectable_value(&mut self.background, Background::White, "White");
                         ui.selectable_value(&mut self.background, Background::Black, "Black");
                     });
-                if ui.button("Clear all").clicked() {
-                    self.items.clear();
-                    self.active = None;
+                if self.items.is_empty() {
+                    self.clearing = false;
+                } else if self.clearing {
+                    ui.label(format!("Remove all {}?", self.items.len()));
+                    // First, so that a double click on "Clear all" removes nothing.
+                    if ui.button("Keep").clicked() {
+                        self.clearing = false;
+                    }
+                    if ui.button("Remove all").clicked() {
+                        self.items.clear();
+                        self.active = None;
+                        self.clearing = false;
+                    }
+                } else if ui.button("Clear all...").clicked() {
+                    self.clearing = true;
                 }
             });
             if let Some(message) = &self.message {
