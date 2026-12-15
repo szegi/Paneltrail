@@ -13,11 +13,14 @@ The Linux and macOS versions are new and have hardly been tried on real computer
 - **Guided reading** panel by panel, with a choice of panel detectors, a spoiler cover and enlarged speech balloons
 - **Translation** of pages, offline on your computer or with online services
 - **Library** with covers, folders and a filter, plus a bird's-eye view of all pages and a pinboard
+- **Series on stacks** in the library, also when their files are named in different ways
 - **Windows of their own** for the bird's-eye view, the pinboard and the X-ray view, for a second monitor
 - **Reading stats** with calendar, goals, records and finished series
 - **X-ray, cut-outs and cards** to look things up, cut out figures and make pictures to share
 - **Color filters** for color blindness and high contrast, and a depth effect
 - Comics keep their place, pins and translations when their files are **renamed or tagged**
+- **Settings** with tabs, a search field and a live page beside them
+- **Comfort options**: softly stopping pages, a middle click to zoom, a stop at the page edge, `Tab` from balloon to balloon and more
 - Faster page jumps, and the next comic in a folder with one key
 
 The [README](https://github.com/szegi/Paneltrail#readme) shows every feature in a short recording.
