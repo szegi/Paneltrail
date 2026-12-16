@@ -11,7 +11,7 @@ use crate::translate::{self, PageTranslation, TranslationCache, TranslationSetti
 use crate::trim;
 use image::RgbaImage;
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -89,6 +89,25 @@ enum Cmd {
 }
 
 /// Something the user can download from Settings: a detector or the offline manga reader.
+impl Cmd {
+    /// The comic the command is about, for commands that go stale when another one opens.
+    fn generation(&self) -> Option<u64> {
+        match self {
+            Self::Open { .. } | Self::Download { .. } => None,
+            Self::Detect { generation, .. }
+            | Self::Translate { generation, .. }
+            | Self::LoadTranslation { generation, .. }
+            | Self::Depth { generation, .. }
+            | Self::Balloons { generation, .. }
+            | Self::Paper { generation, .. }
+            | Self::CutBalloons { generation, .. }
+            | Self::Card { generation, .. }
+            | Self::Extract { generation, .. }
+            | Self::Xray { generation, .. } => Some(*generation),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Downloadable {
     Detector(DetectorKind),
@@ -421,28 +440,18 @@ impl Worker {
     }
 
     fn handle(&mut self, cmd: Cmd) {
+        // Work for a comic that is no longer open is dropped.
+        if cmd.generation().is_some_and(|g| g != self.generation) {
+            return;
+        }
         match cmd {
-            Cmd::Open { generation, path } => {
-                self.generation = generation;
-                self.decoded.clear();
-                self.archive = ComicArchive::open(&path).ok();
-                self.comic.clone_from(&path);
-                let cache = TranslationCache::for_comic(&path);
-                self.send(AnalysisEvent::TranslationsKept {
-                    generation,
-                    pages: cache.pages(),
-                });
-                self.cache = Some(Arc::new(Mutex::new(cache)));
-            }
+            Cmd::Open { generation, path } => self.open(generation, &path),
             Cmd::Detect {
                 generation,
                 page,
                 kind,
                 custom_model,
             } => {
-                if generation != self.generation {
-                    return;
-                }
                 let result = self
                     .page(page)
                     .and_then(|image| self.detectors.detect(&image, kind, custom_model.as_ref()));
@@ -459,64 +468,45 @@ impl Worker {
                 settings,
                 rtl,
                 refresh,
-            } => {
-                if generation != self.generation {
-                    return;
-                }
-                self.translate(generation, page, *settings, rtl, refresh);
-            }
+            } => self.translate(generation, page, *settings, rtl, refresh),
             Cmd::LoadTranslation {
                 generation,
                 page,
                 fingerprint,
-            } => {
-                if generation == self.generation {
-                    self.load_translation(generation, page, fingerprint);
-                }
-            }
+            } => self.load_translation(generation, page, fingerprint),
             Cmd::Download { item } => self.download(item),
             Cmd::Balloons { generation, page } => {
-                if generation == self.generation {
-                    let result = self.page(page).and_then(|image| self.find_balloons(&image));
-                    self.send(AnalysisEvent::Balloons {
-                        generation,
-                        page,
-                        result,
-                    });
-                }
+                let result = self.page(page).and_then(|image| self.find_balloons(&image));
+                self.send(AnalysisEvent::Balloons {
+                    generation,
+                    page,
+                    result,
+                });
             }
             Cmd::Paper { generation, page } => {
-                if generation == self.generation {
-                    let map = self
-                        .page(page)
-                        .ok()
-                        .and_then(|image| crate::fog::PaperMap::find(&image));
-                    self.send(AnalysisEvent::Paper {
-                        generation,
-                        page,
-                        map,
-                    });
-                }
+                let map = self
+                    .page(page)
+                    .ok()
+                    .and_then(|image| crate::fog::PaperMap::find(&image));
+                self.send(AnalysisEvent::Paper {
+                    generation,
+                    page,
+                    map,
+                });
             }
             Cmd::CutBalloons {
                 generation,
                 page,
                 balloons,
             } => {
-                if generation != self.generation {
-                    return;
-                }
                 let Ok(image) = self.page(page) else { return };
-                let events = self.events.clone();
-                let ctx = self.ctx.clone();
-                thread::spawn(move || {
+                self.in_background(move || {
                     let cut = crate::cards::cut_balloons(&image, &balloons);
-                    let _ = events.send(AnalysisEvent::BalloonsCut {
+                    AnalysisEvent::BalloonsCut {
                         generation,
                         page,
                         cut,
-                    });
-                    ctx.request_repaint();
+                    }
                 });
             }
             Cmd::Card {
@@ -524,59 +514,41 @@ impl Worker {
                 page,
                 pick,
             } => {
-                if generation == self.generation {
-                    // As it is on screen, with its colors.
-                    let image = match crate::retouch::finished(&self.comic, page) {
-                        Some(image) => {
-                            let image = image::DynamicImage::ImageRgb8(image);
-                            Ok(Arc::new(image.into_rgba8()))
-                        }
-                        None => self.page(page),
-                    };
-                    let result = image.map(|image| crate::cards::Source::cut(&image, page, &pick));
-                    self.send(AnalysisEvent::Card {
-                        generation,
-                        page,
-                        result,
-                    });
-                }
+                let result = self
+                    .as_on_screen(page)
+                    .map(|image| crate::cards::Source::cut(&image, page, &pick));
+                self.send(AnalysisEvent::Card {
+                    generation,
+                    page,
+                    result,
+                });
             }
             Cmd::Depth {
                 generation,
                 page,
                 kind,
                 panels,
-            } => {
-                if generation == self.generation {
-                    self.measure_depth(generation, page, kind, panels);
-                }
-            }
+            } => self.measure_depth(generation, page, kind, panels),
             Cmd::Extract {
                 generation,
                 request,
                 page,
                 prompts,
             } => {
-                if generation != self.generation {
-                    return;
-                }
                 let result = self
                     .page(page)
                     .and_then(|image| self.segment(generation, page, &image, &prompts));
                 self.send(AnalysisEvent::Extracted { request, result });
             }
             Cmd::Xray {
-                generation,
                 request,
                 page,
                 target,
                 panel,
                 xray,
                 translation,
+                ..
             } => {
-                if generation != self.generation {
-                    return;
-                }
                 let image = match self.page(page) {
                     Ok(image) => image,
                     Err(e) => {
@@ -586,14 +558,45 @@ impl Worker {
                         });
                     }
                 };
-                let events = self.events.clone();
-                let ctx = self.ctx.clone();
-                thread::spawn(move || {
+                self.in_background(move || {
                     let result = crate::xray::inspect(&image, target, panel, &xray, &translation);
-                    let _ = events.send(AnalysisEvent::Xray { request, result });
-                    ctx.request_repaint();
+                    AnalysisEvent::Xray { request, result }
                 });
             }
+        }
+    }
+
+    fn open(&mut self, generation: u64, path: &Path) {
+        self.generation = generation;
+        self.decoded.clear();
+        self.archive = ComicArchive::open(path).ok();
+        self.comic = path.to_path_buf();
+        let cache = TranslationCache::for_comic(path);
+        self.send(AnalysisEvent::TranslationsKept {
+            generation,
+            pages: cache.pages(),
+        });
+        self.cache = Some(Arc::new(Mutex::new(cache)));
+    }
+
+    /// Does `work` on a thread of its own, and sends what it returns.
+    fn in_background(&self, work: impl FnOnce() -> AnalysisEvent + Send + 'static) {
+        let events = self.events.clone();
+        let ctx = self.ctx.clone();
+        thread::spawn(move || {
+            let _ = events.send(work());
+            ctx.request_repaint();
+        });
+    }
+
+    /// The page as it is on screen, with its colors.
+    fn as_on_screen(&mut self, page: usize) -> Result<Arc<image::RgbaImage>, String> {
+        match crate::retouch::finished(&self.comic, page) {
+            Some(image) => {
+                let image = image::DynamicImage::ImageRgb8(image);
+                Ok(Arc::new(image.into_rgba8()))
+            }
+            None => self.page(page),
         }
     }
 

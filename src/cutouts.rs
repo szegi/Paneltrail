@@ -323,228 +323,167 @@ impl Board {
     fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.take_keys(&ctx);
-        egui::Panel::top("cutouts_toolbar").show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Export composition…").clicked() {
-                    self.export_composition();
-                }
-                if ui
-                    .button("Copy composition")
-                    .on_hover_text("Copy to the clipboard as an image")
-                    .clicked()
-                {
-                    ctx.copy_image(to_color_image(&self.compose()));
-                    self.message = Some("Composition copied to the clipboard.".into());
-                }
-                if ui
-                    .button("Open in image editor")
-                    .on_hover_text("Saves a PNG and opens it with your default image app")
-                    .clicked()
-                {
-                    let image = self.compose();
-                    self.message = Some(
-                        match save_temp(&image, "composition").and_then(|p| open_path(&p)) {
-                            Ok(()) => "Opened in your image editor.".into(),
-                            Err(e) => e,
-                        },
-                    );
-                }
-                if ui
-                    .button("Paste")
-                    .on_hover_text(format!(
-                        "Adds a picture from the clipboard ({}+V)",
-                        crate::hotkeys::CTRL
-                    ))
-                    .clicked()
-                {
-                    // Stays only if nothing arrives.
-                    self.message = Some("There is no picture on the clipboard.".into());
-                    ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
-                    ctx.request_repaint();
-                }
-                if ui.button("Save all as PNGs…").clicked() {
-                    self.save_all();
-                }
-                ui.separator();
-                ui.label("Canvas:");
-                ui.add(
-                    egui::DragValue::new(&mut self.canvas[0])
-                        .range(64..=8000)
-                        .suffix(" px"),
-                );
-                ui.label("×");
-                ui.add(
-                    egui::DragValue::new(&mut self.canvas[1])
-                        .range(64..=8000)
-                        .suffix(" px"),
-                );
-                egui::ComboBox::from_id_salt("cutouts_background")
-                    .selected_text(match self.background {
-                        Background::Transparent => "Transparent",
-                        Background::White => "White",
-                        Background::Black => "Black",
-                    })
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.background,
-                            Background::Transparent,
-                            "Transparent",
-                        );
-                        ui.selectable_value(&mut self.background, Background::White, "White");
-                        ui.selectable_value(&mut self.background, Background::Black, "Black");
-                    });
-                if self.items.is_empty() {
-                    self.clearing = false;
-                } else if self.clearing {
-                    ui.label(format!("Remove all {}?", self.items.len()));
-                    // First, so that a double click on "Clear all" removes nothing.
-                    if ui.button("Keep").clicked() {
-                        self.clearing = false;
-                    }
-                    if ui.button("Remove all").clicked() {
-                        self.items.clear();
-                        self.active = None;
-                        self.clearing = false;
-                    }
-                } else if ui.button("Clear all...").clicked() {
-                    self.clearing = true;
-                }
-            });
-            if let Some(message) = &self.message {
-                ui.label(egui::RichText::new(message).small().weak());
-            }
-        });
+        egui::Panel::top("cutouts_toolbar").show(ui, |ui| self.draw_toolbar(ui, &ctx));
 
         egui::Panel::left("cutouts_list")
             .resizable(true)
             .default_size(260.0)
-            .show(ui, |ui| {
-                ui.label(egui::RichText::new("Objects").strong());
-                ui.label(
-                    egui::RichText::new(format!(
-                        "In the reader press E, then click an object. Shift+click adds to the last \
-                         object, right-click removes a part of it. {}+V pastes a picture, Delete \
-                         removes the selected one.",
-                        crate::hotkeys::CTRL,
-                    ))
-                    .small()
-                    .weak(),
-                );
-                if dragout::WORKS {
-                    let hint = "Drag an object from this list, or from the canvas over the edge \
-                                of the window, into another program or onto the desktop.";
-                    ui.label(egui::RichText::new(hint).small().weak());
-                }
-                ui.separator();
-                let mut remove = None;
-                let mut out = None;
-                let card_hint = self.card_hint();
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    for item in &mut self.items {
-                        let selected = self.active == Some(item.id);
-                        let frame = egui::Frame::group(ui.style()).fill(if selected {
-                            ui.visuals().selection.bg_fill.gamma_multiply(0.3)
-                        } else {
-                            egui::Color32::TRANSPARENT
-                        });
-                        frame.show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                let texture = item.texture(&ctx).clone();
-                                let size = texture.size_vec2();
-                                let fit = (THUMB / size.x.max(size.y)).min(1.0);
-                                let response = ui.add(
-                                    egui::Image::new((texture.id(), size * fit))
-                                        .sense(if dragout::WORKS {
-                                            egui::Sense::click_and_drag()
-                                        } else {
-                                            egui::Sense::click()
-                                        })
-                                        .bg_fill(egui::Color32::from_gray(60)),
-                                );
-                                if response.clicked() {
-                                    self.active = Some(item.id);
-                                }
-                                if response.drag_started_by(egui::PointerButton::Primary) {
-                                    self.active = Some(item.id);
-                                    out = Some(item.id);
-                                }
-                                if dragout::WORKS && response.hovered() {
-                                    ctx.set_cursor_icon(egui::CursorIcon::Grab);
-                                }
-                                ui.vertical(|ui| {
-                                    ui.label(format!("#{} · {}", item.id, item.origin()));
-                                    ui.label(
-                                        egui::RichText::new(format!(
-                                            "{}×{} px",
-                                            item.cutout.image.width(),
-                                            item.cutout.image.height()
-                                        ))
-                                        .small()
-                                        .weak(),
-                                    );
-                                    ui.checkbox(&mut item.on_canvas, "On canvas");
-                                    ui.horizontal(|ui| {
-                                        if ui.small_button("Save…").clicked()
-                                            && let Some(path) = rfd::FileDialog::new()
-                                                .add_filter("PNG image", &["png"])
-                                                .set_file_name(format!("cutout-{}.png", item.id))
-                                                .save_file()
-                                        {
-                                            self.message = Some(save(&item.cutout.image, &path));
-                                        }
-                                        if ui.small_button("Copy").clicked() {
-                                            ctx.copy_image(to_color_image(&item.cutout.image));
-                                            self.message = Some(format!("#{} copied.", item.id));
-                                        }
-                                        if ui
-                                            .small_button("Edit")
-                                            .on_hover_text("Open in your image editor")
-                                            .clicked()
-                                        {
-                                            self.message = Some(
-                                                match save_temp(
-                                                    &item.cutout.image,
-                                                    &format!("cutout-{}", item.id),
-                                                )
-                                                .and_then(|p| open_path(&p))
-                                                {
-                                                    Ok(()) => {
-                                                        format!(
-                                                            "#{} opened in your image editor.",
-                                                            item.id
-                                                        )
-                                                    }
-                                                    Err(e) => e,
-                                                },
-                                            );
-                                        }
-                                        if ui
-                                            .small_button("Card")
-                                            .on_hover_text(card_hint)
-                                            .clicked()
-                                        {
-                                            self.for_card = Some(item.id);
-                                        }
-                                        if ui.small_button("x").on_hover_text("Remove").clicked() {
-                                            remove = Some(item.id);
-                                        }
-                                    });
-                                });
-                            });
-                        });
-                    }
-                });
-                if let Some(id) = remove {
-                    self.remove(id);
-                }
-                if let Some(id) = out {
-                    self.drag_out(id);
-                }
-            });
+            .show(ui, |ui| self.draw_objects(ui, &ctx));
 
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
             .show(ui, |ui| self.canvas_ui(ui));
+    }
+
+    fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.horizontal_wrapped(|ui| {
+            self.draw_composition_buttons(ui, ctx);
+            ui.separator();
+            self.draw_canvas_options(ui);
+            self.draw_clear_all(ui);
+        });
+        if let Some(message) = &self.message {
+            ui.label(egui::RichText::new(message).small().weak());
+        }
+    }
+
+    fn draw_composition_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if ui.button("Export composition…").clicked() {
+            self.export_composition();
+        }
+        if ui
+            .button("Copy composition")
+            .on_hover_text("Copy to the clipboard as an image")
+            .clicked()
+        {
+            ctx.copy_image(to_color_image(&self.compose()));
+            self.message = Some("Composition copied to the clipboard.".into());
+        }
+        if ui
+            .button("Open in image editor")
+            .on_hover_text("Saves a PNG and opens it with your default image app")
+            .clicked()
+        {
+            let image = self.compose();
+            self.message = Some(
+                match save_temp(&image, "composition").and_then(|p| open_path(&p)) {
+                    Ok(()) => "Opened in your image editor.".into(),
+                    Err(e) => e,
+                },
+            );
+        }
+        if ui
+            .button("Paste")
+            .on_hover_text(format!(
+                "Adds a picture from the clipboard ({}+V)",
+                crate::hotkeys::CTRL
+            ))
+            .clicked()
+        {
+            // Stays only if nothing arrives.
+            self.message = Some("There is no picture on the clipboard.".into());
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+            ctx.request_repaint();
+        }
+        if ui.button("Save all as PNGs…").clicked() {
+            self.save_all();
+        }
+    }
+
+    fn draw_canvas_options(&mut self, ui: &mut egui::Ui) {
+        ui.label("Canvas:");
+        ui.add(
+            egui::DragValue::new(&mut self.canvas[0])
+                .range(64..=8000)
+                .suffix(" px"),
+        );
+        ui.label("×");
+        ui.add(
+            egui::DragValue::new(&mut self.canvas[1])
+                .range(64..=8000)
+                .suffix(" px"),
+        );
+        egui::ComboBox::from_id_salt("cutouts_background")
+            .selected_text(match self.background {
+                Background::Transparent => "Transparent",
+                Background::White => "White",
+                Background::Black => "Black",
+            })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.background, Background::Transparent, "Transparent");
+                ui.selectable_value(&mut self.background, Background::White, "White");
+                ui.selectable_value(&mut self.background, Background::Black, "Black");
+            });
+    }
+
+    fn draw_clear_all(&mut self, ui: &mut egui::Ui) {
+        if self.items.is_empty() {
+            self.clearing = false;
+        } else if self.clearing {
+            ui.label(format!("Remove all {}?", self.items.len()));
+            // First, so that a double click on "Clear all" removes nothing.
+            if ui.button("Keep").clicked() {
+                self.clearing = false;
+            }
+            if ui.button("Remove all").clicked() {
+                self.items.clear();
+                self.active = None;
+                self.clearing = false;
+            }
+        } else if ui.button("Clear all...").clicked() {
+            self.clearing = true;
+        }
+    }
+
+    /// The list of objects, each with its picture and buttons.
+    fn draw_objects(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.label(egui::RichText::new("Objects").strong());
+        ui.label(
+            egui::RichText::new(format!(
+                "In the reader press E, then click an object. Shift+click adds to the last \
+                 object, right-click removes a part of it. {}+V pastes a picture, Delete \
+                 removes the selected one.",
+                crate::hotkeys::CTRL,
+            ))
+            .small()
+            .weak(),
+        );
+        if dragout::WORKS {
+            let hint = "Drag an object from this list, or from the canvas over the edge \
+                        of the window, into another program or onto the desktop.";
+            ui.label(egui::RichText::new(hint).small().weak());
+        }
+        ui.separator();
+        let mut remove = None;
+        let mut out = None;
+        let card_hint = self.card_hint();
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            for item in &mut self.items {
+                let selected = self.active == Some(item.id);
+                let clicks = draw_item(ui, ctx, item, selected, card_hint);
+                if clicks.select {
+                    self.active = Some(item.id);
+                }
+                if clicks.drag_out {
+                    out = Some(item.id);
+                }
+                if let Some(message) = clicks.message {
+                    self.message = Some(message);
+                }
+                if clicks.card {
+                    self.for_card = Some(item.id);
+                }
+                if clicks.remove {
+                    remove = Some(item.id);
+                }
+            }
+        });
+        if let Some(id) = remove {
+            self.remove(id);
+        }
+        if let Some(id) = out {
+            self.drag_out(id);
+        }
     }
 
     fn drag_out(&mut self, id: u64) {
@@ -564,22 +503,36 @@ impl Board {
             .max(0.01);
         let frame = egui::Rect::from_center_size(area.center(), canvas * zoom);
         let painter = ui.painter_at(area.expand(16.0));
-        match self.background {
-            Background::Transparent => checkerboard(&painter, frame),
-            Background::White => {
-                painter.rect_filled(frame, 0.0, egui::Color32::WHITE);
-            }
-            Background::Black => {
-                painter.rect_filled(frame, 0.0, egui::Color32::BLACK);
-            }
-        }
-        painter.rect_stroke(
-            frame,
-            0.0,
-            egui::Stroke::new(1.0, egui::Color32::GRAY),
-            egui::StrokeKind::Outside,
-        );
+        paint_paper(&painter, frame, self.background);
 
+        self.draw_canvas_items(ui, &ctx, &painter, frame, zoom);
+
+        // Controls for the selected object.
+        if let Some(index) = self
+            .active
+            .and_then(|id| self.items.iter().position(|i| i.id == id))
+        {
+            self.draw_controls(ui, &ctx, area, index);
+        }
+        if self.items.is_empty() {
+            painter.text(
+                frame.center(),
+                egui::Align2::CENTER_CENTER,
+                "Press E in the reader and click objects to collect them here, or paste a picture",
+                egui::FontId::proportional(16.0),
+                egui::Color32::GRAY,
+            );
+        }
+    }
+
+    fn draw_canvas_items(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        frame: egui::Rect,
+        zoom: f32,
+    ) {
         let mut clicked_item = None;
         let mut out = None;
         // Over the edge of the window an object leaves the canvas as a file.
@@ -624,7 +577,7 @@ impl Board {
             } else {
                 egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0))
             };
-            let texture = item.texture(&ctx).id();
+            let texture = item.texture(ctx).id();
             painter.image(texture, rect, uv, egui::Color32::WHITE);
             if self.active == Some(item.id) {
                 painter.rect_stroke(
@@ -641,59 +594,53 @@ impl Board {
         if let Some(id) = out {
             self.drag_out(id);
         }
+    }
 
-        // Controls for the selected object.
-        if let Some(index) = self
-            .active
-            .and_then(|id| self.items.iter().position(|i| i.id == id))
-        {
-            egui::Area::new(ui.scope_id().with("cutout_controls"))
-                .fixed_pos(area.left_top() + egui::vec2(4.0, -12.0))
-                .show(&ctx, |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            let card_hint = self.card_hint();
-                            let item = &mut self.items[index];
-                            ui.label(format!("#{}", item.id));
-                            ui.add(
-                                egui::Slider::new(&mut item.scale, 0.02..=4.0)
-                                    .logarithmic(true)
-                                    .text("size"),
-                            );
-                            if ui.small_button("Flip").clicked() {
-                                item.flipped = !item.flipped;
-                            }
-                            if ui.small_button("Front").clicked() {
-                                let item = self.items.remove(index);
-                                self.items.push(item);
-                            } else if ui.small_button("Back").clicked() {
-                                let item = self.items.remove(index);
-                                self.items.insert(0, item);
-                            } else if ui.small_button("Card").on_hover_text(card_hint).clicked() {
-                                self.for_card = Some(self.items[index].id);
-                            } else if ui.small_button("Hide").clicked() {
-                                self.items[index].on_canvas = false;
-                            } else if ui
-                                .small_button("Delete")
-                                .on_hover_text("Delete key")
-                                .clicked()
-                            {
-                                let id = self.items[index].id;
-                                self.remove(id);
-                            }
-                        });
+    /// Controls for the selected object.
+    fn draw_controls(
+        &mut self,
+        ui: &egui::Ui,
+        ctx: &egui::Context,
+        area: egui::Rect,
+        index: usize,
+    ) {
+        egui::Area::new(ui.scope_id().with("cutout_controls"))
+            .fixed_pos(area.left_top() + egui::vec2(4.0, -12.0))
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let card_hint = self.card_hint();
+                        let item = &mut self.items[index];
+                        ui.label(format!("#{}", item.id));
+                        ui.add(
+                            egui::Slider::new(&mut item.scale, 0.02..=4.0)
+                                .logarithmic(true)
+                                .text("size"),
+                        );
+                        if ui.small_button("Flip").clicked() {
+                            item.flipped = !item.flipped;
+                        }
+                        if ui.small_button("Front").clicked() {
+                            let item = self.items.remove(index);
+                            self.items.push(item);
+                        } else if ui.small_button("Back").clicked() {
+                            let item = self.items.remove(index);
+                            self.items.insert(0, item);
+                        } else if ui.small_button("Card").on_hover_text(card_hint).clicked() {
+                            self.for_card = Some(self.items[index].id);
+                        } else if ui.small_button("Hide").clicked() {
+                            self.items[index].on_canvas = false;
+                        } else if ui
+                            .small_button("Delete")
+                            .on_hover_text("Delete key")
+                            .clicked()
+                        {
+                            let id = self.items[index].id;
+                            self.remove(id);
+                        }
                     });
                 });
-        }
-        if self.items.is_empty() {
-            painter.text(
-                frame.center(),
-                egui::Align2::CENTER_CENTER,
-                "Press E in the reader and click objects to collect them here, or paste a picture",
-                egui::FontId::proportional(16.0),
-                egui::Color32::GRAY,
-            );
-        }
+            });
     }
 
     /// Renders the canvas at full resolution.
@@ -798,6 +745,133 @@ fn checkerboard(painter: &egui::Painter, rect: egui::Rect) {
         }
         y += cell;
         row += 1;
+    }
+}
+
+/// The empty canvas in its background color, with a thin border.
+fn paint_paper(painter: &egui::Painter, frame: egui::Rect, background: Background) {
+    match background {
+        Background::Transparent => checkerboard(painter, frame),
+        Background::White => {
+            painter.rect_filled(frame, 0.0, egui::Color32::WHITE);
+        }
+        Background::Black => {
+            painter.rect_filled(frame, 0.0, egui::Color32::BLACK);
+        }
+    }
+    painter.rect_stroke(
+        frame,
+        0.0,
+        egui::Stroke::new(1.0, egui::Color32::GRAY),
+        egui::StrokeKind::Outside,
+    );
+}
+
+/// What was clicked on one object of the list.
+#[derive(Default)]
+struct ItemClicks {
+    select: bool,
+    drag_out: bool,
+    message: Option<String>,
+    card: bool,
+    remove: bool,
+}
+
+/// One object of the list: its picture, size, and buttons.
+fn draw_item(
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    item: &mut Item,
+    selected: bool,
+    card_hint: &str,
+) -> ItemClicks {
+    let mut clicks = ItemClicks::default();
+    let frame = egui::Frame::group(ui.style()).fill(if selected {
+        ui.visuals().selection.bg_fill.gamma_multiply(0.3)
+    } else {
+        egui::Color32::TRANSPARENT
+    });
+    frame.show(ui, |ui| {
+        ui.horizontal(|ui| {
+            let texture = item.texture(ctx).clone();
+            let size = texture.size_vec2();
+            let fit = (THUMB / size.x.max(size.y)).min(1.0);
+            let response = ui.add(
+                egui::Image::new((texture.id(), size * fit))
+                    .sense(if dragout::WORKS {
+                        egui::Sense::click_and_drag()
+                    } else {
+                        egui::Sense::click()
+                    })
+                    .bg_fill(egui::Color32::from_gray(60)),
+            );
+            if response.clicked() {
+                clicks.select = true;
+            }
+            if response.drag_started_by(egui::PointerButton::Primary) {
+                clicks.select = true;
+                clicks.drag_out = true;
+            }
+            if dragout::WORKS && response.hovered() {
+                ctx.set_cursor_icon(egui::CursorIcon::Grab);
+            }
+            ui.vertical(|ui| {
+                ui.label(format!("#{} · {}", item.id, item.origin()));
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{}×{} px",
+                        item.cutout.image.width(),
+                        item.cutout.image.height()
+                    ))
+                    .small()
+                    .weak(),
+                );
+                ui.checkbox(&mut item.on_canvas, "On canvas");
+                ui.horizontal(|ui| draw_item_buttons(ui, ctx, item, card_hint, &mut clicks));
+            });
+        });
+    });
+    clicks
+}
+
+fn draw_item_buttons(
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    item: &Item,
+    card_hint: &str,
+    clicks: &mut ItemClicks,
+) {
+    if ui.small_button("Save…").clicked()
+        && let Some(path) = rfd::FileDialog::new()
+            .add_filter("PNG image", &["png"])
+            .set_file_name(format!("cutout-{}.png", item.id))
+            .save_file()
+    {
+        clicks.message = Some(save(&item.cutout.image, &path));
+    }
+    if ui.small_button("Copy").clicked() {
+        ctx.copy_image(to_color_image(&item.cutout.image));
+        clicks.message = Some(format!("#{} copied.", item.id));
+    }
+    if ui
+        .small_button("Edit")
+        .on_hover_text("Open in your image editor")
+        .clicked()
+    {
+        clicks.message = Some(
+            match save_temp(&item.cutout.image, &format!("cutout-{}", item.id))
+                .and_then(|p| open_path(&p))
+            {
+                Ok(()) => format!("#{} opened in your image editor.", item.id),
+                Err(e) => e,
+            },
+        );
+    }
+    if ui.small_button("Card").on_hover_text(card_hint).clicked() {
+        clicks.card = true;
+    }
+    if ui.small_button("x").on_hover_text("Remove").clicked() {
+        clicks.remove = true;
     }
 }
 

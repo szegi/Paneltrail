@@ -184,39 +184,8 @@ impl Model {
 
     fn generate(&mut self, source: &[i64], prefix: &[i64]) -> Result<Vec<i64>, String> {
         let width = source.len();
-        let ids = Tensor::from_array(([1usize, width], source.to_vec().into_boxed_slice()))
-            .map_err(|e| e.to_string())?;
-        let mask = Tensor::from_array(([1usize, width], vec![1i64; width].into_boxed_slice()))
-            .map_err(|e| e.to_string())?;
-        let outputs = self
-            .encoder
-            .run(ort::inputs!["input_ids" => ids, "attention_mask" => mask])
-            .map_err(|e| format!("Encoder failed: {e}"))?;
-        let (shape, states) = outputs["last_hidden_state"]
-            .try_extract_tensor::<f32>()
-            .map_err(|e| e.to_string())?;
-        let hidden = shape[2] as usize;
-        let states: Vec<f32> = states.repeat(BEAMS);
-        drop(outputs);
-
-        let pasts: Vec<(String, i64, i64)> = self
-            .decoder
-            .inputs()
-            .iter()
-            .filter(|i| i.name().starts_with("past_key_values"))
-            .map(|i| {
-                let shape = i
-                    .dtype()
-                    .tensor_shape()
-                    .map(|s| s.to_vec())
-                    .unwrap_or_default();
-                (
-                    i.name().to_string(),
-                    shape.get(1).copied().unwrap_or(0),
-                    shape.get(3).copied().unwrap_or(0),
-                )
-            })
-            .collect();
+        let (states, hidden) = self.encode(source)?;
+        let pasts = self.pasts();
 
         let max_new = (2 * width + 8).min(LONGEST_TRANSLATION_TOKENS);
         let forbidden = if self.family == Family::Marian {
@@ -224,11 +193,11 @@ impl Model {
         } else {
             Vec::new()
         };
-        let mut beams: Vec<(Vec<i64>, f32)> = vec![(Vec::new(), 0.0)];
-        let mut finished: Vec<(Vec<i64>, f32)> = Vec::new();
+        let mut beams: Vec<Beam> = vec![(Vec::new(), 0.0)];
+        let mut finished: Vec<Beam> = Vec::new();
         // Cache: name -> (shape, data) for every beam row.
-        let mut encoder_cache: Vec<(String, Vec<usize>, Vec<f32>)> = Vec::new();
-        let mut decoder_cache: Vec<(String, Vec<usize>, Vec<f32>)> = Vec::new();
+        let mut encoder_cache: Cache = Vec::new();
+        let mut decoder_cache: Cache = Vec::new();
 
         for step in 0..max_new {
             let rows = BEAMS;
@@ -246,47 +215,20 @@ impl Model {
                     .collect()
             };
             let width_in = if first { prefix.len() } else { 1 };
-            let mut inputs: Vec<(Cow<'static, str>, SessionInputValue<'_>)> = Vec::new();
-            let tensor_i64 = |shape: Vec<usize>, data: Vec<i64>| {
-                Tensor::from_array((shape, data.into_boxed_slice())).map_err(|e| e.to_string())
+            let shapes = Shapes {
+                rows,
+                width,
+                width_in,
+                hidden,
             };
-            inputs.push((
-                "input_ids".into(),
-                tensor_i64(vec![rows, width_in], tokens)?.into(),
-            ));
-            inputs.push((
-                "encoder_attention_mask".into(),
-                tensor_i64(vec![rows, width], vec![1; rows * width])?.into(),
-            ));
-            inputs.push((
-                "encoder_hidden_states".into(),
-                Tensor::from_array((vec![rows, width, hidden], states.clone().into_boxed_slice()))
-                    .map_err(|e| e.to_string())?
-                    .into(),
-            ));
-            inputs.push((
-                "use_cache_branch".into(),
-                Tensor::from_array(([1usize], vec![!first].into_boxed_slice()))
-                    .map_err(|e| e.to_string())?
-                    .into(),
-            ));
-            for (name, heads, size) in &pasts {
-                let cached = encoder_cache
-                    .iter()
-                    .chain(decoder_cache.iter())
-                    .find(|(n, _, _)| n == name);
-                let tensor = match cached {
-                    Some((_, shape, data)) if !first => {
-                        Tensor::from_array((shape.clone(), data.clone().into_boxed_slice()))
-                    }
-                    _ => Tensor::<f32>::new(
-                        &ort::memory::Allocator::default(),
-                        [rows, *heads as usize, 0, *size as usize],
-                    ),
-                }
-                .map_err(|e| e.to_string())?;
-                inputs.push((name.clone().into(), tensor.into()));
-            }
+            let inputs = decoder_inputs(
+                shapes,
+                tokens,
+                &states,
+                first,
+                &pasts,
+                encoder_cache.iter().chain(decoder_cache.iter()),
+            )?;
             let outputs = self
                 .decoder
                 .run(inputs)
@@ -296,55 +238,8 @@ impl Model {
                 .map_err(|e| e.to_string())?;
             let (positions, vocabulary) = (shape[1] as usize, shape[2] as usize);
 
-            // Score every (beam, token) continuation.
-            let mut candidates: Vec<(usize, i64, f32)> = Vec::new();
-            for (row, (_, score)) in beams.iter().enumerate() {
-                let offset = (row * positions + positions - 1) * vocabulary;
-                let row_logits = &logits[offset..offset + vocabulary];
-                let max = row_logits.iter().copied().fold(f32::MIN, f32::max);
-                let log_sum = row_logits.iter().map(|l| (l - max).exp()).sum::<f32>().ln() + max;
-                let mut top: Vec<(i64, f32)> = Vec::with_capacity(2 * BEAMS + 1);
-                for (token, &logit) in row_logits.iter().enumerate() {
-                    let token = token as i64;
-                    if forbidden.contains(&token) {
-                        continue;
-                    }
-                    if top.len() < 2 * BEAMS || logit > top[top.len() - 1].1 {
-                        let at = top.partition_point(|(_, l)| *l >= logit);
-                        top.insert(at, (token, logit));
-                        top.truncate(2 * BEAMS);
-                    }
-                }
-                candidates.extend(
-                    top.into_iter()
-                        .map(|(token, logit)| (row, token, score + logit - log_sum)),
-                );
-            }
-            candidates.sort_by(|a, b| b.2.total_cmp(&a.2));
-
-            let mut next: Vec<(Vec<i64>, f32)> = Vec::new();
-            let mut parents: Vec<usize> = Vec::new();
-            for (rank, (row, token, score)) in candidates.into_iter().enumerate() {
-                let mut tokens = beams[row].0.clone();
-                if token == self.eos {
-                    // Like HF, an ending only counts when it ranks among the top BEAMS candidates.
-                    if rank >= BEAMS {
-                        continue;
-                    }
-                    // Keep the best BEAMS finished hypotheses by length-normalised score.
-                    let normalised = score / (tokens.len() + 1) as f32;
-                    finished.push((tokens.clone(), normalised));
-                    finished.sort_by(|a, b| b.1.total_cmp(&a.1));
-                    finished.truncate(BEAMS);
-                    continue;
-                }
-                tokens.push(token);
-                next.push((tokens, score));
-                parents.push(row);
-                if next.len() == BEAMS {
-                    break;
-                }
-            }
+            let candidates = score(&beams, logits, positions, vocabulary, &forbidden);
+            let (next, parents) = pick(candidates, &beams, self.eos, &mut finished);
 
             // Keep the cache for the surviving beams.
             let mut new_decoder = Vec::new();
@@ -360,13 +255,7 @@ impl Model {
                     }
                     continue;
                 }
-                let row_size: usize = shape[1..].iter().product();
-                let mut gathered = vec![0f32; rows * row_size];
-                for row in 0..rows {
-                    let parent = parents.get(row).copied().unwrap_or(0);
-                    gathered[row * row_size..(row + 1) * row_size]
-                        .copy_from_slice(&data[parent * row_size..(parent + 1) * row_size]);
-                }
+                let (shape, gathered) = gather(shape, data, &parents, rows);
                 new_decoder.push((name.clone(), shape, gathered));
             }
             decoder_cache = new_decoder;
@@ -393,6 +282,210 @@ impl Model {
             .unwrap_or_default();
         Ok(best)
     }
+
+    /// Runs the encoder once, and returns its states repeated for every beam, with their width.
+    fn encode(&mut self, source: &[i64]) -> Result<(Vec<f32>, usize), String> {
+        let width = source.len();
+        let ids = Tensor::from_array(([1usize, width], source.to_vec().into_boxed_slice()))
+            .map_err(|e| e.to_string())?;
+        let mask = Tensor::from_array(([1usize, width], vec![1i64; width].into_boxed_slice()))
+            .map_err(|e| e.to_string())?;
+        let outputs = self
+            .encoder
+            .run(ort::inputs!["input_ids" => ids, "attention_mask" => mask])
+            .map_err(|e| format!("Encoder failed: {e}"))?;
+        let (shape, states) = outputs["last_hidden_state"]
+            .try_extract_tensor::<f32>()
+            .map_err(|e| e.to_string())?;
+        let hidden = shape[2] as usize;
+        let states: Vec<f32> = states.repeat(BEAMS);
+        drop(outputs);
+        Ok((states, hidden))
+    }
+
+    /// The decoder's cache inputs: their names, heads and head sizes.
+    fn pasts(&self) -> Vec<Past> {
+        self.decoder
+            .inputs()
+            .iter()
+            .filter(|i| i.name().starts_with("past_key_values"))
+            .map(|i| {
+                let shape = i
+                    .dtype()
+                    .tensor_shape()
+                    .map(|s| s.to_vec())
+                    .unwrap_or_default();
+                (
+                    i.name().to_string(),
+                    shape.get(1).copied().unwrap_or(0),
+                    shape.get(3).copied().unwrap_or(0),
+                )
+            })
+            .collect()
+    }
+}
+
+/// A hypothesis: its tokens and its score.
+type Beam = (Vec<i64>, f32);
+/// Cached keys and values: name, shape, and data for every beam row.
+type Cache = Vec<(String, Vec<usize>, Vec<f32>)>;
+/// A cache input of the decoder: its name, heads and head size.
+type Past = (String, i64, i64);
+type Inputs = Vec<(Cow<'static, str>, SessionInputValue<'static>)>;
+
+/// The sizes of one decoder step.
+#[derive(Clone, Copy)]
+struct Shapes {
+    rows: usize,
+    width: usize,
+    width_in: usize,
+    hidden: usize,
+}
+
+/// Everything the decoder takes for one step: the newest tokens, the encoder's states, and the
+/// cache, which is empty on the first step.
+fn decoder_inputs<'a>(
+    shapes: Shapes,
+    tokens: Vec<i64>,
+    states: &[f32],
+    first: bool,
+    pasts: &[Past],
+    cache: impl Iterator<Item = &'a (String, Vec<usize>, Vec<f32>)> + Clone,
+) -> Result<Inputs, String> {
+    let Shapes {
+        rows,
+        width,
+        width_in,
+        hidden,
+    } = shapes;
+    let mut inputs: Inputs = Vec::new();
+    let tensor_i64 = |shape: Vec<usize>, data: Vec<i64>| {
+        Tensor::from_array((shape, data.into_boxed_slice())).map_err(|e| e.to_string())
+    };
+    inputs.push((
+        "input_ids".into(),
+        tensor_i64(vec![rows, width_in], tokens)?.into(),
+    ));
+    inputs.push((
+        "encoder_attention_mask".into(),
+        tensor_i64(vec![rows, width], vec![1; rows * width])?.into(),
+    ));
+    inputs.push((
+        "encoder_hidden_states".into(),
+        Tensor::from_array((
+            vec![rows, width, hidden],
+            states.to_vec().into_boxed_slice(),
+        ))
+        .map_err(|e| e.to_string())?
+        .into(),
+    ));
+    inputs.push((
+        "use_cache_branch".into(),
+        Tensor::from_array(([1usize], vec![!first].into_boxed_slice()))
+            .map_err(|e| e.to_string())?
+            .into(),
+    ));
+    for (name, heads, size) in pasts {
+        let cached = cache.clone().find(|(n, _, _)| n == name);
+        let tensor = match cached {
+            Some((_, shape, data)) if !first => {
+                Tensor::from_array((shape.clone(), data.clone().into_boxed_slice()))
+            }
+            _ => Tensor::<f32>::new(
+                &ort::memory::Allocator::default(),
+                [rows, *heads as usize, 0, *size as usize],
+            ),
+        }
+        .map_err(|e| e.to_string())?;
+        inputs.push((name.clone().into(), tensor.into()));
+    }
+    Ok(inputs)
+}
+
+/// Scores every (beam, token) continuation, best first.
+fn score(
+    beams: &[Beam],
+    logits: &[f32],
+    positions: usize,
+    vocabulary: usize,
+    forbidden: &[i64],
+) -> Vec<(usize, i64, f32)> {
+    let mut candidates: Vec<(usize, i64, f32)> = Vec::new();
+    for (row, (_, score)) in beams.iter().enumerate() {
+        let offset = (row * positions + positions - 1) * vocabulary;
+        let row_logits = &logits[offset..offset + vocabulary];
+        let max = row_logits.iter().copied().fold(f32::MIN, f32::max);
+        let log_sum = row_logits.iter().map(|l| (l - max).exp()).sum::<f32>().ln() + max;
+        let mut top: Vec<(i64, f32)> = Vec::with_capacity(2 * BEAMS + 1);
+        for (token, &logit) in row_logits.iter().enumerate() {
+            let token = token as i64;
+            if forbidden.contains(&token) {
+                continue;
+            }
+            if top.len() < 2 * BEAMS || logit > top[top.len() - 1].1 {
+                let at = top.partition_point(|(_, l)| *l >= logit);
+                top.insert(at, (token, logit));
+                top.truncate(2 * BEAMS);
+            }
+        }
+        candidates.extend(
+            top.into_iter()
+                .map(|(token, logit)| (row, token, score + logit - log_sum)),
+        );
+    }
+    candidates.sort_by(|a, b| b.2.total_cmp(&a.2));
+    candidates
+}
+
+/// The next beams from the best candidates, with the beam each one grew from. Endings go to
+/// `finished` instead.
+fn pick(
+    candidates: Vec<(usize, i64, f32)>,
+    beams: &[Beam],
+    eos: i64,
+    finished: &mut Vec<Beam>,
+) -> (Vec<Beam>, Vec<usize>) {
+    let mut next: Vec<Beam> = Vec::new();
+    let mut parents: Vec<usize> = Vec::new();
+    for (rank, (row, token, score)) in candidates.into_iter().enumerate() {
+        let mut tokens = beams[row].0.clone();
+        if token == eos {
+            // Like HF, an ending only counts when it ranks among the top BEAMS candidates.
+            if rank >= BEAMS {
+                continue;
+            }
+            // Keep the best BEAMS finished hypotheses by length-normalised score.
+            let normalised = score / (tokens.len() + 1) as f32;
+            finished.push((tokens.clone(), normalised));
+            finished.sort_by(|a, b| b.1.total_cmp(&a.1));
+            finished.truncate(BEAMS);
+            continue;
+        }
+        tokens.push(token);
+        next.push((tokens, score));
+        parents.push(row);
+        if next.len() == BEAMS {
+            break;
+        }
+    }
+    (next, parents)
+}
+
+/// The cache rows of the beams that live on, each copied from its parent's row.
+fn gather(
+    shape: Vec<usize>,
+    data: &[f32],
+    parents: &[usize],
+    rows: usize,
+) -> (Vec<usize>, Vec<f32>) {
+    let row_size: usize = shape[1..].iter().product();
+    let mut gathered = vec![0f32; rows * row_size];
+    for row in 0..rows {
+        let parent = parents.get(row).copied().unwrap_or(0);
+        gathered[row * row_size..(row + 1) * row_size]
+            .copy_from_slice(&data[parent * row_size..(parent + 1) * row_size]);
+    }
+    (shape, gathered)
 }
 
 /// Splits a balloon into sentences after `.`, `!`, `?`, `…` (and their full-width forms),
