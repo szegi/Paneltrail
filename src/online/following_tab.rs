@@ -57,34 +57,7 @@ impl Online {
     }
 
     pub(super) fn draw_following(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal(|ui| {
-            if self.checker.is_some() {
-                ui.spinner();
-                ui.label(format!(
-                    "Looking for new chapters, {} to go…",
-                    self.checking
-                ));
-            } else if ui
-                .add_enabled(
-                    !self.following.items.is_empty(),
-                    egui::Button::new("Check now"),
-                )
-                .clicked()
-            {
-                self.check_now(ctx);
-            }
-            if self.following.last_check > 0 {
-                let minutes = (follow::now() - self.following.last_check).max(0) / 60;
-                let ago = match minutes {
-                    0 => "just now".to_string(),
-                    1..=59 => format!("{minutes} min ago"),
-                    _ => format!("{} h ago", minutes / 60),
-                };
-                ui.label(
-                    egui::RichText::new(format!("Last checked {ago}; again every 6 hours.")).weak(),
-                );
-            }
-        });
+        ui.horizontal(|ui| self.draw_check_bar(ui, ctx));
         ui.separator();
         if self.following.items.is_empty() {
             ui.label(
@@ -95,78 +68,23 @@ impl Online {
             );
             return;
         }
-        let mut open = None;
-        let mut unfollow = None;
-        let mut elsewhere = None;
+        let (mut open, mut unfollow, mut elsewhere) = (None, None, None);
         egui::ScrollArea::vertical()
             .id_salt("online_following")
             .show(ui, |ui| {
                 for (index, followed) in self.following.items.iter().enumerate() {
                     let installed = self.installed.iter().find(|s| s.info.id == followed.source);
-                    ui.horizontal(|ui| {
-                        let headers = installed
-                            .map(|s| source::plain_request(&s.info, "").headers)
-                            .unwrap_or_default();
-                        self.covers.show(
-                            ui,
-                            ctx,
-                            followed.manga.cover.as_deref(),
-                            &headers,
-                            egui::vec2(36.0, 52.0),
-                        );
-                        ui.vertical(|ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(bidi::text(
-                                    ui,
-                                    &followed.manga.title,
-                                    egui::TextStyle::Body,
-                                    ui.visuals().strong_text_color(),
-                                ));
-                                if followed.new > 0 {
-                                    ui.label(
-                                        egui::RichText::new(format!("{} new", followed.new))
-                                            .color(ui.visuals().warn_fg_color)
-                                            .strong(),
-                                    );
-                                }
-                            });
-                            let mut about = followed.source_name.clone();
-                            if let Some(latest) = followed.latest {
-                                about.push_str(&format!(
-                                    " · seen up to Ch. {}",
-                                    types::number(latest)
-                                ));
-                            }
-                            if installed.is_none() {
-                                about.push_str(" · source not installed");
-                            }
-                            ui.label(egui::RichText::new(about).weak());
-                            if let Some(error) = &followed.error {
-                                ui.colored_label(ui.visuals().error_fg_color, error);
-                            }
-                            ui.horizontal(|ui| {
-                                if ui
-                                    .add_enabled(installed.is_some(), egui::Button::new("Open"))
-                                    .clicked()
-                                {
-                                    open = Some(index);
-                                }
-                                if ui
-                                    .button("Find elsewhere")
-                                    .on_hover_text(
-                                        "Search every source for this title, to move the \
-                                         series to one that works better",
-                                    )
-                                    .clicked()
-                                {
-                                    elsewhere = Some(index);
-                                }
-                                if ui.button("Unfollow").clicked() {
-                                    unfollow = Some(index);
-                                }
-                            });
-                        });
-                    });
+                    let act = ui
+                        .horizontal(|ui| {
+                            draw_followed(ui, ctx, &mut self.covers, followed, installed)
+                        })
+                        .inner;
+                    match act {
+                        Some(FollowedAct::Open) => open = Some(index),
+                        Some(FollowedAct::Elsewhere) => elsewhere = Some(index),
+                        Some(FollowedAct::Unfollow) => unfollow = Some(index),
+                        None => {}
+                    }
                     ui.add_space(4.0);
                 }
             });
@@ -199,4 +117,112 @@ impl Online {
             self.migrating = None;
         }
     }
+
+    /// Looking for new chapters, or a button to look now, and when it was done last.
+    fn draw_check_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if self.checker.is_some() {
+            ui.spinner();
+            ui.label(format!(
+                "Looking for new chapters, {} to go…",
+                self.checking
+            ));
+        } else if ui
+            .add_enabled(
+                !self.following.items.is_empty(),
+                egui::Button::new("Check now"),
+            )
+            .clicked()
+        {
+            self.check_now(ctx);
+        }
+        if self.following.last_check > 0 {
+            let minutes = (follow::now() - self.following.last_check).max(0) / 60;
+            let ago = match minutes {
+                0 => "just now".to_string(),
+                1..=59 => format!("{minutes} min ago"),
+                _ => format!("{} h ago", minutes / 60),
+            };
+            ui.label(
+                egui::RichText::new(format!("Last checked {ago}; again every 6 hours.")).weak(),
+            );
+        }
+    }
+}
+
+/// What the buttons of a followed series ask for.
+enum FollowedAct {
+    Open,
+    Elsewhere,
+    Unfollow,
+}
+
+/// One followed series: its cover, title, what is new, and its buttons.
+fn draw_followed(
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    covers: &mut super::covers::Covers,
+    followed: &follow::Followed,
+    installed: Option<&Installed>,
+) -> Option<FollowedAct> {
+    let mut act = None;
+    let headers = installed
+        .map(|s| source::plain_request(&s.info, "").headers)
+        .unwrap_or_default();
+    covers.show(
+        ui,
+        ctx,
+        followed.manga.cover.as_deref(),
+        &headers,
+        egui::vec2(36.0, 52.0),
+    );
+    ui.vertical(|ui| {
+        ui.horizontal(|ui| {
+            ui.label(bidi::text(
+                ui,
+                &followed.manga.title,
+                egui::TextStyle::Body,
+                ui.visuals().strong_text_color(),
+            ));
+            if followed.new > 0 {
+                ui.label(
+                    egui::RichText::new(format!("{} new", followed.new))
+                        .color(ui.visuals().warn_fg_color)
+                        .strong(),
+                );
+            }
+        });
+        let mut about = followed.source_name.clone();
+        if let Some(latest) = followed.latest {
+            about.push_str(&format!(" · seen up to Ch. {}", types::number(latest)));
+        }
+        if installed.is_none() {
+            about.push_str(" · source not installed");
+        }
+        ui.label(egui::RichText::new(about).weak());
+        if let Some(error) = &followed.error {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(installed.is_some(), egui::Button::new("Open"))
+                .clicked()
+            {
+                act = Some(FollowedAct::Open);
+            }
+            if ui
+                .button("Find elsewhere")
+                .on_hover_text(
+                    "Search every source for this title, to move the \
+                         series to one that works better",
+                )
+                .clicked()
+            {
+                act = Some(FollowedAct::Elsewhere);
+            }
+            if ui.button("Unfollow").clicked() {
+                act = Some(FollowedAct::Unfollow);
+            }
+        });
+    });
+    act
 }
