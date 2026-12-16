@@ -155,7 +155,7 @@ impl CbzApp {
         }
     }
 
-    fn do_action(&mut self, ctx: &egui::Context, action: Action, now: f64) {
+    pub(super) fn do_action(&mut self, ctx: &egui::Context, action: Action, now: f64) {
         match action {
             Action::Open => self.pick_file(),
             Action::NextPage => self.forward(now),

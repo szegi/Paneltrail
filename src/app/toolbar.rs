@@ -126,17 +126,18 @@ impl CbzApp {
     }
 
     pub(super) fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let mut clicks = Vec::new();
         ui.horizontal_wrapped(|ui| {
             // Keeps all the buttons on one row in a window of the usual size.
             ui.spacing_mut().item_spacing.x = 4.0;
-            self.draw_comic_buttons(ui, ctx);
+            self.draw_comic_buttons(ui, &mut clicks);
             ui.separator();
-            self.draw_view_buttons(ui);
-            self.draw_tool_buttons(ui);
+            self.draw_view_buttons(ui, &mut clicks);
+            self.draw_tool_buttons(ui, &mut clicks);
             ui.separator();
-            self.draw_zoom_buttons(ui);
+            self.draw_zoom_buttons(ui, &mut clicks);
             ui.separator();
-            self.draw_window_buttons(ui, ctx);
+            draw_window_buttons(ui, &mut clicks);
 
             /* if let Some(name) = self
                 .current_file
@@ -149,10 +150,64 @@ impl CbzApp {
                 });
             } */
         });
+        for click in clicks {
+            self.click(ctx, click);
+        }
+    }
+
+    /// Does what a toolbar button asks for, once the toolbar is drawn.
+    fn click(&mut self, ctx: &egui::Context, click: Click) {
+        match click {
+            Click::Key(action) => self.do_action(ctx, action, Self::now(ctx)),
+            Click::Library => {
+                if self.library.is_open() {
+                    self.library.close();
+                } else {
+                    self.open_library(ctx);
+                }
+            }
+            Click::Stats => {
+                if self.habits.open {
+                    self.habits.open = false;
+                    self.pins.close();
+                } else {
+                    self.open_habits();
+                }
+            }
+            Click::Spread => self.toggle_spread_mode(),
+            Click::Overview => {
+                if self.overview.is_open() {
+                    self.leave_overview(self.current_page);
+                } else {
+                    self.toggle_overview();
+                }
+            }
+            Click::Retranslate => self.retranslate_page = self.current_page + 1,
+            Click::Cutouts => self.cutouts.open = !self.cutouts.open,
+            Click::Zoom(factor) => self.apply_zoom(factor),
+            Click::ResetView => self.reset_view(),
+            Click::Hide => self.show_hud = false,
+            Click::Settings => {
+                self.show_settings = !self.show_settings;
+                if self.show_settings {
+                    self.show_about = false;
+                    self.habits.open = false;
+                    self.pins.close();
+                }
+            }
+            Click::About => {
+                self.show_about = !self.show_about;
+                if self.show_about {
+                    self.show_settings = false;
+                    self.habits.open = false;
+                    self.pins.close();
+                }
+            }
+        }
     }
 
     /// Opening comics, the library, history, contents, pins and stats.
-    fn draw_comic_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn draw_comic_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
             .button("Open")
             .on_hover_text(format!(
@@ -161,7 +216,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.pick_file();
+            clicks.push(Click::Key(Action::Open));
         }
         if ui
             .selectable_label(self.library.is_open(), "Library")
@@ -171,11 +226,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            if self.library.is_open() {
-                self.library.close();
-            } else {
-                self.open_library(ctx);
-            }
+            clicks.push(Click::Library);
         }
         lasting_menu("History")
             .ui(ui, |ui| {
@@ -213,7 +264,7 @@ impl CbzApp {
                 ))
                 .clicked()
             {
-                self.open_pinboard();
+                clicks.push(Click::Key(Action::TogglePinboard));
             }
         }
 
@@ -225,17 +276,12 @@ impl CbzApp {
             ))
             .clicked()
         {
-            if self.habits.open {
-                self.habits.open = false;
-                self.pins.close();
-            } else {
-                self.open_habits();
-            }
+            clicks.push(Click::Stats);
         }
     }
 
     /// How the pages are shown: spread, reading direction, guided view, overview and panel map.
-    fn draw_view_buttons(&mut self, ui: &mut egui::Ui) {
+    fn draw_view_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         let spread_label = match self.spread_mode {
             SpreadMode::Single => "1 Page",
             SpreadMode::Double => "2 Pages",
@@ -250,7 +296,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.toggle_spread_mode();
+            clicks.push(Click::Spread);
         }
 
         let rtl_label = if self.rtl_mode { "RTL" } else { "LTR" };
@@ -262,7 +308,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.rtl_mode = !self.rtl_mode;
+            clicks.push(Click::Key(Action::ToggleRtl));
         }
 
         if ui
@@ -273,7 +319,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.toggle_guided();
+            clicks.push(Click::Key(Action::ToggleGuided));
         }
         if ui
             .selectable_label(
@@ -287,11 +333,7 @@ impl CbzApp {
             .clicked()
             && self.total_pages > 0
         {
-            if self.overview.is_open() {
-                self.leave_overview(self.current_page);
-            } else {
-                self.toggle_overview();
-            }
+            clicks.push(Click::Overview);
         }
         if ui
             .selectable_label(self.show_panel_map, "Panels")
@@ -301,12 +343,12 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.show_panel_map = !self.show_panel_map;
+            clicks.push(Click::Key(Action::TogglePanelMap));
         }
     }
 
     /// Translation, the picture tools and the effects.
-    fn draw_tool_buttons(&mut self, ui: &mut egui::Ui) {
+    fn draw_tool_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
             .selectable_label(self.show_translation, "Translate")
             .on_hover_text(format!(
@@ -315,7 +357,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.show_translation = !self.show_translation;
+            clicks.push(Click::Key(Action::ToggleTranslation));
         }
         let menu = lasting_menu("...").ui(ui, |ui| self.draw_translation_menu(ui));
         if menu
@@ -323,7 +365,7 @@ impl CbzApp {
             .on_hover_text("Translate the whole comic or one page again")
             .clicked()
         {
-            self.retranslate_page = self.current_page + 1;
+            clicks.push(Click::Retranslate);
         }
         if ui
             .selectable_label(self.tool == PickTool::Extract, "Extract")
@@ -333,7 +375,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.toggle_extract();
+            clicks.push(Click::Key(Action::ToggleExtract));
         }
         if !self.cutouts.items.is_empty()
             && ui
@@ -344,7 +386,7 @@ impl CbzApp {
                 .on_hover_text("Show the cut-outs window")
                 .clicked()
         {
-            self.cutouts.open = !self.cutouts.open;
+            clicks.push(Click::Cutouts);
         }
         if ui
             .selectable_label(self.tool == PickTool::Card, "Card")
@@ -354,7 +396,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.toggle_card();
+            clicks.push(Click::Key(Action::ToggleCard));
         }
         if ui
             .selectable_label(self.tool == PickTool::Xray, "X-ray")
@@ -364,7 +406,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.toggle_xray();
+            clicks.push(Click::Key(Action::ToggleXray));
         }
         lasting_menu("Effects")
             .ui(ui, |ui| self.draw_effects_menu(ui))
@@ -378,13 +420,13 @@ impl CbzApp {
     }
 
     /// Zoom out, reset, zoom in.
-    fn draw_zoom_buttons(&mut self, ui: &mut egui::Ui) {
+    fn draw_zoom_buttons(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
             .button("-")
             .on_hover_text(format!("Zoom out ({CTRL} + Scroll)"))
             .clicked()
         {
-            self.apply_zoom(0.8);
+            clicks.push(Click::Zoom(0.8));
         }
         let zoom_pct = format!("{}%", (self.zoom * 100.0).round() as u32);
         if ui
@@ -395,72 +437,79 @@ impl CbzApp {
             ))
             .clicked()
         {
-            self.reset_view();
+            clicks.push(Click::ResetView);
         }
         if ui
             .button("+")
             .on_hover_text(format!("Zoom in ({CTRL} + Scroll)"))
             .clicked()
         {
-            self.apply_zoom(1.25);
+            clicks.push(Click::Zoom(1.25));
         }
     }
+}
 
-    /// Full screen, hiding the toolbar, Settings and About.
-    fn draw_window_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        if ui
-            .button("Full")
-            .on_hover_text(format!(
-                "Toggle fullscreen ({})",
-                hotkeys::primary_label(Action::ToggleFullscreen)
-            ))
-            .clicked()
-        {
-            self.toggle_fullscreen(ctx);
-        }
+/// What a toolbar button asks for. Most do what their key does; the others are here.
+enum Click {
+    Key(Action),
+    Library,
+    Stats,
+    /// Unlike the key, also in the guided view.
+    Spread,
+    Overview,
+    Retranslate,
+    Cutouts,
+    Zoom(f32),
+    ResetView,
+    Hide,
+    Settings,
+    About,
+}
 
-        if ui
-            .button("Hide")
-            .on_hover_text(format!(
-                "Hide toolbar ({})",
-                hotkeys::primary_label(Action::ToggleHud)
-            ))
-            .clicked()
-        {
-            self.show_hud = false;
-        }
+/// Full screen, hiding the toolbar, Settings and About.
+fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+    if ui
+        .button("Full")
+        .on_hover_text(format!(
+            "Toggle fullscreen ({})",
+            hotkeys::primary_label(Action::ToggleFullscreen)
+        ))
+        .clicked()
+    {
+        clicks.push(Click::Key(Action::ToggleFullscreen));
+    }
 
-        if ui
-            .button("Settings")
-            .on_hover_text(format!(
-                "Open settings ({})",
-                hotkeys::primary_label(Action::ToggleSettings)
-            ))
-            .clicked()
-        {
-            self.show_settings = !self.show_settings;
-            if self.show_settings {
-                self.show_about = false;
-                self.habits.open = false;
-                self.pins.close();
-            }
-        }
+    if ui
+        .button("Hide")
+        .on_hover_text(format!(
+            "Hide toolbar ({})",
+            hotkeys::primary_label(Action::ToggleHud)
+        ))
+        .clicked()
+    {
+        clicks.push(Click::Hide);
+    }
 
-        if ui
-            .button("About")
-            .on_hover_text(format!(
-                "About Paneltrail & hotkeys ({})",
-                hotkeys::primary_label(Action::ToggleAbout)
-            ))
-            .clicked()
-        {
-            self.show_about = !self.show_about;
-            if self.show_about {
-                self.show_settings = false;
-                self.habits.open = false;
-                self.pins.close();
-            }
-        }
+    if ui
+        .button("Settings")
+        .on_hover_text(format!(
+            "Open settings ({})",
+            hotkeys::primary_label(Action::ToggleSettings)
+        ))
+        .clicked()
+    {
+        clicks.push(Click::Settings);
+    }
+
+    if ui
+        .button("About")
+        .on_hover_text(format!(
+            "About Paneltrail & hotkeys ({})",
+            hotkeys::primary_label(Action::ToggleAbout)
+        ))
+        .clicked()
+    {
+        clicks.push(Click::About);
     }
 }
 
