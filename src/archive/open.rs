@@ -2,9 +2,10 @@
 //! Opening each kind of archive: ZIP, 7z, RAR and streamed chapters, told apart by their first bytes.
 
 use super::info::parse_comic_info;
+use super::read::read_page;
 use super::{
     ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, ZipPage,
-    ZipPages, is_comic_info, is_ignored_path, is_supported_image, may_map, read_page,
+    ZipPages, is_comic_info, is_ignored_path, is_supported_image, may_map,
 };
 use sevenz_rust2::{ArchiveReader as SevenZReader, Password};
 use std::fs::File;
