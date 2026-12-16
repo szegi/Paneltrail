@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The line of reading status, the note at the end of a comic and the color filters.
 
+use super::dialogs::Dialog;
 use super::drawing::percent_slider;
 use super::tool::PickTool;
 use super::{CbzApp, SLIDER_OVERLAY_ZONE, SpreadMode};
@@ -102,7 +103,7 @@ impl CbzApp {
         }
         if let Some(tab) = open_settings {
             self.settings_ui.tab = tab;
-            self.settings_ui.open = true;
+            self.open_dialog(Dialog::Settings);
         }
     }
     /// Which panel of the page the guided view is on, or that it is still looking for them.

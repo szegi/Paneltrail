@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Keys, the mouse wheel and clicks on the sides of the page.
 
+use super::dialogs::Dialog;
 use super::tool::PickTool;
 use super::{ACCENT, CbzApp, SpreadMode};
 use crate::archive::is_supported_archive;
@@ -84,47 +85,33 @@ impl CbzApp {
         }
     }
 
-    /// Keys while About, the reading habits or the pinboard is open: Esc and their own
-    /// shortcuts close them, page keys wait.
+    /// Keys while About, the reading habits, the pinboard or reading online is open: Esc closes
+    /// them, the keys of dialogs open or close theirs, page keys wait.
     fn keys_in_dialog(&mut self, actions: &[Action]) {
-        if actions.contains(&Action::Escape) || actions.contains(&Action::TogglePinboard) {
-            self.pins.close();
-        }
-        if actions.contains(&Action::Escape) || actions.contains(&Action::ToggleReading) {
-            self.habits.open = false;
-            self.pins.close();
-        }
         if actions.contains(&Action::Escape) {
-            self.chrome.about = false;
-            self.settings_ui.open = false;
-            #[cfg(feature = "online")]
-            {
-                self.online.open = false;
+            self.close_dialogs();
+            return;
+        }
+        for action in actions {
+            match action {
+                Action::ToggleAbout => self.toggle_dialog(Dialog::About),
+                Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
+                Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
+                Action::TogglePinboard => self.toggle_pinboard(),
+                _ => {}
             }
-        }
-        if actions.contains(&Action::ToggleAbout) {
-            self.chrome.about = !self.chrome.about;
-            self.settings_ui.open = false;
-            self.habits.open = false;
-            self.pins.close();
-        }
-        if actions.contains(&Action::ToggleSettings) {
-            self.settings_ui.open = !self.settings_ui.open;
-            self.chrome.about = false;
-            self.habits.open = false;
-            self.pins.close();
         }
     }
 
     /// Keys while Settings is open. Says whether they were all for Settings.
     fn keys_in_settings(&mut self, ctx: &egui::Context, actions: &[Action]) -> bool {
         if actions.contains(&Action::ToggleSettings) {
-            self.settings_ui.open = false;
+            self.close_dialog(Dialog::Settings);
             return true;
         }
         if actions.contains(&Action::Escape) {
             if self.settings_ui.search.is_empty() {
-                self.settings_ui.open = false;
+                self.close_dialog(Dialog::Settings);
             } else {
                 self.settings_ui.search.clear();
             }
@@ -142,11 +129,8 @@ impl CbzApp {
         for action in actions {
             match action {
                 Action::Open => self.pick_file(),
-                Action::ToggleSettings => self.settings_ui.open = true,
-                Action::ToggleAbout => {
-                    self.settings_ui.open = false;
-                    self.chrome.about = true;
-                }
+                Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
+                Action::ToggleAbout => self.toggle_dialog(Dialog::About),
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
                     self.toggle_fullscreen(ctx);
                 }
@@ -191,18 +175,12 @@ impl CbzApp {
             }
             Action::ToggleHud => self.toggle_hud(),
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
-            Action::ToggleSettings => {
-                self.settings_ui.open = true;
-                self.chrome.about = false;
-            }
-            Action::ToggleAbout => {
-                self.settings_ui.open = false;
-                self.chrome.about = true;
-            }
-            Action::ToggleReading => self.open_habits(),
+            Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
+            Action::ToggleAbout => self.toggle_dialog(Dialog::About),
+            Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
             Action::ToggleOverview => self.toggle_overview(),
             Action::Pin => self.ask_for_pin(),
-            Action::TogglePinboard => self.open_pinboard(),
+            Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),
             Action::NextComic => self.open_next_comic(),
             Action::TurnPage => self.turn_page(ctx),

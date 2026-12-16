@@ -1,6 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The reading area: drawing the pages and what goes over them.
 
+#[cfg(feature = "online")]
+use super::dialogs::Dialog;
 use super::drawing::to_page;
 use super::session::Extracting;
 use super::tool::PickTool;
@@ -162,7 +164,7 @@ impl CbzApp {
                 .on_hover_text("Find manga through Aidoku sources and save chapters to read")
                 .clicked()
             {
-                self.online.open = true;
+                self.open_dialog(Dialog::Online);
             }
             if !self.history.entries.is_empty() {
                 ui.add_space(20.0);

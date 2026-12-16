@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Pins: pinning what is on screen, the pinboard window and jumping to a pin.
 
+use super::dialogs::Dialog;
 use super::drawing::to_page;
 use super::{ACCENT, CbzApp, StopTarget};
 use crate::geometry::NormRect;
@@ -16,7 +17,9 @@ impl CbzApp {
         }
     }
 
-    pub(super) fn open_pinboard(&mut self) {
+    /// Opens or closes the pinboard: in a window of its own if the reader chose that, else
+    /// over the pages in place of any other dialog.
+    pub(super) fn toggle_pinboard(&mut self) {
         if self.settings.windows.pins.own {
             if self.windows.pins.is_open() {
                 self.close_pins_window();
@@ -26,11 +29,10 @@ impl CbzApp {
             }
             return;
         }
-        if self.book.pages > 0 && !self.pins.is_open() {
-            self.settings_ui.open = false;
-            self.chrome.about = false;
-            self.habits.open = false;
-            self.pins.open();
+        if self.pins.is_open() {
+            self.close_dialog(Dialog::Pinboard);
+        } else if self.book.pages > 0 {
+            self.open_dialog(Dialog::Pinboard);
         }
     }
 
@@ -280,7 +282,7 @@ impl CbzApp {
                 // Closes the one it is in.
                 self.close_pins_window();
                 self.settings.windows.pins.own = own;
-                self.open_pinboard();
+                self.toggle_pinboard();
             }
             Some(pins::Choice::Jump(pin)) => self.jump_to_pin(&pin),
             Some(pins::Choice::Add) => self.ask_for_pin(),

@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The settings window and its tabs.
 
+use super::dialogs::Dialog;
 use std::collections::HashMap;
 
 use super::settings_models::{ModelList, model_picker};
@@ -201,8 +202,7 @@ impl CbzApp {
                     .weak(),
                 );
                 if ui.button("All shortcuts...").clicked() {
-                    self.settings_ui.open = false;
-                    self.chrome.about = true;
+                    self.open_dialog(Dialog::About);
                 }
             }
             Item::Colors => self.draw_color_filter_choice(ui, true),

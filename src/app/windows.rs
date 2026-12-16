@@ -2,6 +2,8 @@
 //! Windows over the reader: About, the library, the accordion, habits and reading online.
 
 use super::CbzApp;
+#[cfg(feature = "online")]
+use super::dialogs::Dialog;
 use crate::accordion;
 use crate::hotkeys::{self, Action};
 use crate::identity;
@@ -71,7 +73,7 @@ impl CbzApp {
         self.change_library_folders(ui.ctx(), &outcome);
         #[cfg(feature = "online")]
         if outcome.online {
-            self.online.open = true;
+            self.open_dialog(Dialog::Online);
         }
         if let Some(path) = outcome.open {
             if self.book.path.as_ref() == Some(&path) {
@@ -251,22 +253,6 @@ impl CbzApp {
         }
     }
 
-    /// Whether a window that stops page turning is open. The settings do not: the page beside
-    /// them shows what they change.
-    pub(super) fn dialog_open(&self) -> bool {
-        self.chrome.about || self.habits.open || self.pins.is_open() || self.online_open()
-    }
-
-    #[cfg(feature = "online")]
-    fn online_open(&self) -> bool {
-        self.online.open
-    }
-
-    #[cfg(not(feature = "online"))]
-    fn online_open(&self) -> bool {
-        false
-    }
-
     /// The window for reading online. A chapter saved there joins the library, and one asked
     /// for is opened.
     #[cfg(feature = "online")]
@@ -276,19 +262,8 @@ impl CbzApp {
             let _ = self.settings.library.add_folder(folder);
         }
         if let Some(path) = outcome.open {
-            self.online.open = false;
+            self.close_dialog(Dialog::Online);
             self.open_file(path);
         }
-    }
-
-    pub(super) fn open_habits(&mut self) {
-        let bedtime = self.settings.bedtime_on.then_some(self.settings.bedtime);
-        self.habits.news = self
-            .reading
-            .look_back(bedtime, chrono::Local::now().naive_local());
-        self.pins.close();
-        self.habits.open = true;
-        self.settings_ui.open = false;
-        self.chrome.about = false;
     }
 }

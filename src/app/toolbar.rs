@@ -167,14 +167,6 @@ impl CbzApp {
                     self.open_library(ctx);
                 }
             }
-            Click::Stats => {
-                if self.habits.open {
-                    self.habits.open = false;
-                    self.pins.close();
-                } else {
-                    self.open_habits();
-                }
-            }
             Click::Spread => self.toggle_spread_mode(),
             Click::Overview => {
                 if self.overview.is_open() {
@@ -187,23 +179,6 @@ impl CbzApp {
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
-            Click::Hide => self.chrome.hud = false,
-            Click::Settings => {
-                self.settings_ui.open = !self.settings_ui.open;
-                if self.settings_ui.open {
-                    self.chrome.about = false;
-                    self.habits.open = false;
-                    self.pins.close();
-                }
-            }
-            Click::About => {
-                self.chrome.about = !self.chrome.about;
-                if self.chrome.about {
-                    self.settings_ui.open = false;
-                    self.habits.open = false;
-                    self.pins.close();
-                }
-            }
         }
     }
 
@@ -277,7 +252,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            clicks.push(Click::Stats);
+            clicks.push(Click::Key(Action::ToggleReading));
         }
     }
 
@@ -454,7 +429,6 @@ impl CbzApp {
 enum Click {
     Key(Action),
     Library,
-    Stats,
     /// Unlike the key, also in the guided view.
     Spread,
     Overview,
@@ -462,9 +436,6 @@ enum Click {
     Cutouts,
     Zoom(f32),
     ResetView,
-    Hide,
-    Settings,
-    About,
 }
 
 /// Full screen, hiding the toolbar, Settings and About.
@@ -488,7 +459,7 @@ fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         ))
         .clicked()
     {
-        clicks.push(Click::Hide);
+        clicks.push(Click::Key(Action::ToggleHud));
     }
 
     if ui
@@ -499,7 +470,7 @@ fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         ))
         .clicked()
     {
-        clicks.push(Click::Settings);
+        clicks.push(Click::Key(Action::ToggleSettings));
     }
 
     if ui
@@ -510,7 +481,7 @@ fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         ))
         .clicked()
     {
-        clicks.push(Click::About);
+        clicks.push(Click::Key(Action::ToggleAbout));
     }
 }
 
