@@ -503,22 +503,36 @@ impl Board {
             .max(0.01);
         let frame = egui::Rect::from_center_size(area.center(), canvas * zoom);
         let painter = ui.painter_at(area.expand(16.0));
-        match self.background {
-            Background::Transparent => checkerboard(&painter, frame),
-            Background::White => {
-                painter.rect_filled(frame, 0.0, egui::Color32::WHITE);
-            }
-            Background::Black => {
-                painter.rect_filled(frame, 0.0, egui::Color32::BLACK);
-            }
-        }
-        painter.rect_stroke(
-            frame,
-            0.0,
-            egui::Stroke::new(1.0, egui::Color32::GRAY),
-            egui::StrokeKind::Outside,
-        );
+        paint_paper(&painter, frame, self.background);
 
+        self.draw_canvas_items(ui, &ctx, &painter, frame, zoom);
+
+        // Controls for the selected object.
+        if let Some(index) = self
+            .active
+            .and_then(|id| self.items.iter().position(|i| i.id == id))
+        {
+            self.draw_controls(ui, &ctx, area, index);
+        }
+        if self.items.is_empty() {
+            painter.text(
+                frame.center(),
+                egui::Align2::CENTER_CENTER,
+                "Press E in the reader and click objects to collect them here, or paste a picture",
+                egui::FontId::proportional(16.0),
+                egui::Color32::GRAY,
+            );
+        }
+    }
+
+    fn draw_canvas_items(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        frame: egui::Rect,
+        zoom: f32,
+    ) {
         let mut clicked_item = None;
         let mut out = None;
         // Over the edge of the window an object leaves the canvas as a file.
@@ -563,7 +577,7 @@ impl Board {
             } else {
                 egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0))
             };
-            let texture = item.texture(&ctx).id();
+            let texture = item.texture(ctx).id();
             painter.image(texture, rect, uv, egui::Color32::WHITE);
             if self.active == Some(item.id) {
                 painter.rect_stroke(
@@ -580,59 +594,53 @@ impl Board {
         if let Some(id) = out {
             self.drag_out(id);
         }
+    }
 
-        // Controls for the selected object.
-        if let Some(index) = self
-            .active
-            .and_then(|id| self.items.iter().position(|i| i.id == id))
-        {
-            egui::Area::new(ui.scope_id().with("cutout_controls"))
-                .fixed_pos(area.left_top() + egui::vec2(4.0, -12.0))
-                .show(&ctx, |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            let card_hint = self.card_hint();
-                            let item = &mut self.items[index];
-                            ui.label(format!("#{}", item.id));
-                            ui.add(
-                                egui::Slider::new(&mut item.scale, 0.02..=4.0)
-                                    .logarithmic(true)
-                                    .text("size"),
-                            );
-                            if ui.small_button("Flip").clicked() {
-                                item.flipped = !item.flipped;
-                            }
-                            if ui.small_button("Front").clicked() {
-                                let item = self.items.remove(index);
-                                self.items.push(item);
-                            } else if ui.small_button("Back").clicked() {
-                                let item = self.items.remove(index);
-                                self.items.insert(0, item);
-                            } else if ui.small_button("Card").on_hover_text(card_hint).clicked() {
-                                self.for_card = Some(self.items[index].id);
-                            } else if ui.small_button("Hide").clicked() {
-                                self.items[index].on_canvas = false;
-                            } else if ui
-                                .small_button("Delete")
-                                .on_hover_text("Delete key")
-                                .clicked()
-                            {
-                                let id = self.items[index].id;
-                                self.remove(id);
-                            }
-                        });
+    /// Controls for the selected object.
+    fn draw_controls(
+        &mut self,
+        ui: &egui::Ui,
+        ctx: &egui::Context,
+        area: egui::Rect,
+        index: usize,
+    ) {
+        egui::Area::new(ui.scope_id().with("cutout_controls"))
+            .fixed_pos(area.left_top() + egui::vec2(4.0, -12.0))
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let card_hint = self.card_hint();
+                        let item = &mut self.items[index];
+                        ui.label(format!("#{}", item.id));
+                        ui.add(
+                            egui::Slider::new(&mut item.scale, 0.02..=4.0)
+                                .logarithmic(true)
+                                .text("size"),
+                        );
+                        if ui.small_button("Flip").clicked() {
+                            item.flipped = !item.flipped;
+                        }
+                        if ui.small_button("Front").clicked() {
+                            let item = self.items.remove(index);
+                            self.items.push(item);
+                        } else if ui.small_button("Back").clicked() {
+                            let item = self.items.remove(index);
+                            self.items.insert(0, item);
+                        } else if ui.small_button("Card").on_hover_text(card_hint).clicked() {
+                            self.for_card = Some(self.items[index].id);
+                        } else if ui.small_button("Hide").clicked() {
+                            self.items[index].on_canvas = false;
+                        } else if ui
+                            .small_button("Delete")
+                            .on_hover_text("Delete key")
+                            .clicked()
+                        {
+                            let id = self.items[index].id;
+                            self.remove(id);
+                        }
                     });
                 });
-        }
-        if self.items.is_empty() {
-            painter.text(
-                frame.center(),
-                egui::Align2::CENTER_CENTER,
-                "Press E in the reader and click objects to collect them here, or paste a picture",
-                egui::FontId::proportional(16.0),
-                egui::Color32::GRAY,
-            );
-        }
+            });
     }
 
     /// Renders the canvas at full resolution.
@@ -738,6 +746,25 @@ fn checkerboard(painter: &egui::Painter, rect: egui::Rect) {
         y += cell;
         row += 1;
     }
+}
+
+/// The empty canvas in its background color, with a thin border.
+fn paint_paper(painter: &egui::Painter, frame: egui::Rect, background: Background) {
+    match background {
+        Background::Transparent => checkerboard(&painter, frame),
+        Background::White => {
+            painter.rect_filled(frame, 0.0, egui::Color32::WHITE);
+        }
+        Background::Black => {
+            painter.rect_filled(frame, 0.0, egui::Color32::BLACK);
+        }
+    }
+    painter.rect_stroke(
+        frame,
+        0.0,
+        egui::Stroke::new(1.0, egui::Color32::GRAY),
+        egui::StrokeKind::Outside,
+    );
 }
 
 /// What was clicked on one object of the list.
