@@ -318,13 +318,44 @@ impl Manager {
         } else {
             format!("{} models, {}", present.len(), readable(total))
         });
-        let weak = |text: String| egui::RichText::new(text).small().weak();
+        self.draw_models(ui, &present, settings, busy, &mut download);
+
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            self.draw_check(ui, &files, busy);
+            self.draw_delete_unneeded(ui, &unneeded, busy);
+            self.draw_left_over(ui, busy);
+            let folder = models::models_dir();
+            if folder.is_dir() && ui.button("Open folder").clicked() {
+                self.message = crate::cutouts::open_path(&folder).err();
+            }
+        });
+        if let Some(message) = &self.message {
+            ui.label(message);
+        }
+        if self.others > 0 {
+            ui.label(weak(format!(
+                "The folder also has {} in files that Paneltrail did not download.",
+                readable(self.others)
+            )));
+        }
+        download
+    }
+
+    fn draw_models(
+        &mut self,
+        ui: &mut egui::Ui,
+        present: &[&Model],
+        settings: &AppSettings,
+        busy: bool,
+        download: &mut Option<Downloadable>,
+    ) {
         egui::Grid::new("downloaded_models")
             .num_columns(4)
             .striped(true)
             .spacing([14.0, 4.0])
             .show(ui, |ui| {
-                for model in &present {
+                for model in present {
                     let size = self.size_of(model);
                     ui.vertical(|ui| {
                         // The column would become as narrow as the longest word.
@@ -335,7 +366,7 @@ impl Manager {
                     .response
                     .on_hover_ui(|ui| self.describe(ui, model));
                     ui.label(readable(size));
-                    self.draw_state(ui, model, settings, busy, &mut download);
+                    self.draw_state(ui, model, settings, busy, download);
                     if self.asked == Some(Deletion::One(model.item)) {
                         ui.horizontal(|ui| {
                             // First, so that a double click on the button before deletes nothing.
@@ -356,80 +387,73 @@ impl Manager {
                     ui.end_row();
                 }
             });
+    }
 
-        ui.add_space(4.0);
-        ui.horizontal_wrapped(|ui| {
-            if let Some(check) = &self.check {
-                let part = check.done as f32 / check.total.max(1) as f32;
-                ui.add(
-                    egui::ProgressBar::new(part)
-                        .desired_width(180.0)
-                        .text("Checking..."),
-                );
-                if ui.button("Stop").clicked() {
-                    self.check = None;
-                }
-            } else if !files.is_empty()
-                && ui
-                    .add_enabled(!busy, egui::Button::new("Check files (SHA-256)"))
-                    .on_hover_text("Compares every file with the checksum published for it.")
-                    .clicked()
-            {
-                self.start_check(ui.ctx(), files.clone());
+    /// Checking the files against their checksums, or the button that starts it.
+    fn draw_check(&mut self, ui: &mut egui::Ui, files: &[ModelPack], busy: bool) {
+        if let Some(check) = &self.check {
+            let part = check.done as f32 / check.total.max(1) as f32;
+            ui.add(
+                egui::ProgressBar::new(part)
+                    .desired_width(180.0)
+                    .text("Checking..."),
+            );
+            if ui.button("Stop").clicked() {
+                self.check = None;
             }
-            if !unneeded.is_empty() {
-                let size = readable(unneeded.iter().map(|m| self.size_of(m)).sum());
-                if self.asked == Some(Deletion::Unneeded) {
-                    let names: Vec<&str> = unneeded.iter().map(|m| m.name.as_str()).collect();
-                    ui.label(format!("Delete {} ({size})?", names.join(", ")));
-                    if ui.button("Delete").clicked() {
-                        self.asked = None;
-                        let files: Vec<ModelPack> =
-                            unneeded.iter().flat_map(|m| &m.files).copied().collect();
-                        self.delete(&files);
-                    }
-                    if ui.button("Keep").clicked() {
-                        self.asked = None;
-                    }
-                } else if ui
-                    .add_enabled(!busy, egui::Button::new(format!("Delete unused ({size})")))
-                    .on_hover_text("Models that nothing in your current settings uses.")
-                    .clicked()
-                {
-                    self.asked = Some(Deletion::Unneeded);
-                }
-            }
-            if self.left_over > 0
-                && !busy
-                && ui
-                    .button(format!(
-                        "Remove unfinished downloads ({})",
-                        readable(self.left_over)
-                    ))
-                    .clicked()
-            {
-                visit(&models::models_dir(), &mut |path, _| {
-                    if is_left_over(path) {
-                        let _ = std::fs::remove_file(path);
-                    }
-                });
-                self.looked = None;
-            }
-            let folder = models::models_dir();
-            if folder.is_dir() && ui.button("Open folder").clicked() {
-                self.message = crate::cutouts::open_path(&folder).err();
-            }
-        });
-        if let Some(message) = &self.message {
-            ui.label(message);
+        } else if !files.is_empty()
+            && ui
+                .add_enabled(!busy, egui::Button::new("Check files (SHA-256)"))
+                .on_hover_text("Compares every file with the checksum published for it.")
+                .clicked()
+        {
+            self.start_check(ui.ctx(), files.to_vec());
         }
-        if self.others > 0 {
-            ui.label(weak(format!(
-                "The folder also has {} in files that Paneltrail did not download.",
-                readable(self.others)
-            )));
+    }
+
+    /// Deleting the models nothing in the settings uses, after asking.
+    fn draw_delete_unneeded(&mut self, ui: &mut egui::Ui, unneeded: &[&&Model], busy: bool) {
+        if !unneeded.is_empty() {
+            let size = readable(unneeded.iter().map(|m| self.size_of(m)).sum());
+            if self.asked == Some(Deletion::Unneeded) {
+                let names: Vec<&str> = unneeded.iter().map(|m| m.name.as_str()).collect();
+                ui.label(format!("Delete {} ({size})?", names.join(", ")));
+                if ui.button("Delete").clicked() {
+                    self.asked = None;
+                    let files: Vec<ModelPack> =
+                        unneeded.iter().flat_map(|m| &m.files).copied().collect();
+                    self.delete(&files);
+                }
+                if ui.button("Keep").clicked() {
+                    self.asked = None;
+                }
+            } else if ui
+                .add_enabled(!busy, egui::Button::new(format!("Delete unused ({size})")))
+                .on_hover_text("Models that nothing in your current settings uses.")
+                .clicked()
+            {
+                self.asked = Some(Deletion::Unneeded);
+            }
         }
-        download
+    }
+
+    fn draw_left_over(&mut self, ui: &mut egui::Ui, busy: bool) {
+        if self.left_over > 0
+            && !busy
+            && ui
+                .button(format!(
+                    "Remove unfinished downloads ({})",
+                    readable(self.left_over)
+                ))
+                .clicked()
+        {
+            visit(&models::models_dir(), &mut |path, _| {
+                if is_left_over(path) {
+                    let _ = std::fs::remove_file(path);
+                }
+            });
+            self.looked = None;
+        }
     }
 
     fn draw_state(
@@ -486,6 +510,10 @@ impl Manager {
             ui.small(format!("SHA-256 {}", file.sha256()));
         }
     }
+}
+
+fn weak(text: String) -> egui::RichText {
+    egui::RichText::new(text).small().weak()
 }
 
 fn is_left_over(path: &Path) -> bool {

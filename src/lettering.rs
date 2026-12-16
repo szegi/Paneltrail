@@ -100,6 +100,38 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
 
     // Letters are the holes in it; the outline and the art around it reach the crop's edge.
     let (labels, count) = label(&balloon, false, w, h);
+    let holes = find_holes(&labels, count, (w, h), in_text, text_pixels);
+    let letter_height = letter_height(&holes)?;
+
+    let fill = Rgba([color[0], color[1], color[2], 255]);
+    let (patch, columns, lines) = erase_letters(&labels, &holes, &mut balloon, (w, h), fill);
+
+    let spots = find_spots(&balloon, (w, h), columns, lines);
+    let luma = 0.3 * f32::from(color[0]) + 0.59 * f32::from(color[1]) + 0.11 * f32::from(color[2]);
+    Some(Balloon {
+        patch,
+        area: NormRect::new(
+            left as f32 / page_w,
+            top as f32 / page_h,
+            (left as usize + w) as f32 / page_w,
+            (top as usize + h) as f32 / page_h,
+        ),
+        shape: Shape {
+            spots,
+            letter_height: letter_height as f32 / h as f32,
+        },
+        dark: luma < 110.0,
+    })
+}
+
+/// The holes in the balloon, with the letters among them marked.
+fn find_holes(
+    labels: &[usize],
+    count: usize,
+    (w, h): (usize, usize),
+    in_text: impl Fn(usize, usize) -> bool,
+    text_pixels: f32,
+) -> Vec<Hole> {
     let mut holes = vec![Hole::default(); count];
     for (i, &l) in labels.iter().enumerate() {
         if l != usize::MAX {
@@ -114,6 +146,11 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
             && in_text((hole.x0 + hole.x1) / 2, (hole.y0 + hole.y1) / 2)
             && (hole.pixels as f32) < text_pixels * LARGEST_LETTER_SHARE;
     }
+    holes
+}
+
+/// Height of the capital letters, in pixels; `None` without letters.
+fn letter_height(holes: &[Hole]) -> Option<usize> {
     let mut letter_heights: Vec<usize> = holes
         .iter()
         .filter(|hole| hole.is_letter && hole.pixels >= 12)
@@ -123,8 +160,18 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
         return None;
     }
     letter_heights.sort_unstable();
-    let letter_height = letter_heights[letter_heights.len() * 3 / 5];
+    Some(letter_heights[letter_heights.len() * 3 / 5])
+}
 
+/// Fills the letters into the balloon, and returns the patch that covers them, with the columns
+/// and lines they were on.
+fn erase_letters(
+    labels: &[usize],
+    holes: &[Hole],
+    balloon: &mut [bool],
+    (w, h): (usize, usize),
+    fill: Rgba<u8>,
+) -> (RgbaImage, Vec<usize>, Vec<usize>) {
     let (mut columns, mut lines) = (Vec::new(), Vec::new());
     let mut erase = vec![false; w * h];
     for (i, &l) in labels.iter().enumerate() {
@@ -136,7 +183,6 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
         }
     }
     let mut patch = RgbaImage::new(w as u32, h as u32);
-    let fill = Rgba([color[0], color[1], color[2], 255]);
     for i in (0..w * h).filter(|&i| erase[i]) {
         let (x, y) = (i % w, i / w);
         for ny in y.saturating_sub(FEATHER)..(y + FEATHER + 1).min(h) {
@@ -147,8 +193,12 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
             }
         }
     }
+    (patch, columns, lines)
+}
 
-    let spot = |center_x: usize, center_y: f32| Spot {
+/// The room around a point of the balloon.
+fn spot(balloon: &[bool], (w, h): (usize, usize), center_x: usize, center_y: f32) -> Spot {
+    Spot {
         rows: (0..ROWS)
             .map(|row| {
                 let y = (row * 2 + 1) * h / (ROWS * 2);
@@ -165,8 +215,20 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
             })
             .collect(),
         center: ((center_x as f32 + 0.5) / w as f32, center_y),
-    };
+    }
+}
+
+/// Places for the text: the middle of the old lettering first, then the widest runs at some
+/// heights.
+fn find_spots(
+    balloon: &[bool],
+    (w, h): (usize, usize),
+    columns: Vec<usize>,
+    lines: Vec<usize>,
+) -> Vec<Spot> {
     let mut spots = vec![spot(
+        balloon,
+        (w, h),
         middle(columns),
         (middle(lines) as f32 + 0.5) / h as f32,
     )];
@@ -184,24 +246,15 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
             }
         }
         if !widest.is_empty() {
-            spots.push(spot((widest.start + widest.end) / 2, step as f32 / 20.0));
+            spots.push(spot(
+                balloon,
+                (w, h),
+                (widest.start + widest.end) / 2,
+                step as f32 / 20.0,
+            ));
         }
     }
-    let luma = 0.3 * f32::from(color[0]) + 0.59 * f32::from(color[1]) + 0.11 * f32::from(color[2]);
-    Some(Balloon {
-        patch,
-        area: NormRect::new(
-            left as f32 / page_w,
-            top as f32 / page_h,
-            (left as usize + w) as f32 / page_w,
-            (top as usize + h) as f32 / page_h,
-        ),
-        shape: Shape {
-            spots,
-            letter_height: letter_height as f32 / h as f32,
-        },
-        dark: luma < 110.0,
-    })
+    spots
 }
 
 /// Middle of the range the values cover, leaving out stray specks at either end.
