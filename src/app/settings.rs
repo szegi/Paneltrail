@@ -17,7 +17,7 @@ use crate::translate::{ModelSource, Reader};
 impl CbzApp {
     /// Where the guided view has to be on for a change to show.
     fn draw_pacing_settings(&mut self, ui: &mut egui::Ui) {
-        if self.total_pages > 0 && !self.guide.on {
+        if self.book.pages > 0 && !self.guide.on {
             let start = format!(
                 "Start the guided view to see the changes ({})",
                 hotkeys::primary_label(Action::ToggleGuided)
@@ -295,7 +295,7 @@ impl CbzApp {
 
     /// Keeps the page out from under the settings window, so that all of it shows the changes.
     pub(super) fn make_room_for_settings(&self, ui: &mut egui::Ui) {
-        let reading = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let reading = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let area = ui.available_rect_before_wrap();
         let Some((left, width)) = self
             .settings_ui

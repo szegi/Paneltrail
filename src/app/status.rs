@@ -107,7 +107,7 @@ impl CbzApp {
     }
     /// Which panel of the page the guided view is on, or that it is still looking for them.
     fn draw_guided_status(&self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| match self.stops_for(self.current_page) {
+        ui.horizontal(|ui| match self.stops_for(self.book.page) {
             None => {
                 ui.spinner();
                 ui.label(format!(
@@ -126,7 +126,7 @@ impl CbzApp {
                     .comic
                     .analysis
                     .panels
-                    .get(&(self.current_page, self.settings.detector))
+                    .get(&(self.book.page, self.settings.detector))
                 {
                     ui.colored_label(egui::Color32::LIGHT_RED, message)
                         .on_hover_text("Reading the page whole instead");

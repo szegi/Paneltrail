@@ -11,8 +11,8 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Downloads, Effects, GuidedView, Overlays, Picking, Retouching, SettingsWindow, SideWindows,
-    Studios, ZoomPan,
+    Book, Downloads, Effects, GuidedView, Overlays, Picking, Retouching, SettingsWindow,
+    SideWindows, Studios, ZoomPan,
 };
 use session::ComicSession;
 use std::collections::HashMap;
@@ -83,10 +83,8 @@ pub struct CbzApp {
     shelf: Shelf,
     /// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
     retouch: Retouching,
-    generation: u64,
-    current_file: Option<PathBuf>,
-    total_pages: usize,
-    current_page: usize,
+    /// Which comic is open, how many pages it has, and where the reader is in it.
+    book: Book,
     spread_mode: SpreadMode,
     /// Where the scroll view is, and what it knows of the pages.
     scroll: ScrollView,
@@ -122,8 +120,6 @@ pub struct CbzApp {
     status_msg: Option<String>,
     /// Where the pages are drawn.
     page_area: egui::Vec2,
-    /// The comic being opened and the page to start at.
-    opening: Option<(PathBuf, usize)>,
     pins: pins::Pinboard,
     /// Views that can move to windows of their own.
     windows: SideWindows,
@@ -131,7 +127,6 @@ pub struct CbzApp {
     pin_jump: PinJump,
     /// The window title to set.
     new_title: Option<String>,
-    resume_target: Option<(PathBuf, usize)>,
 
     /// The comic that is open, and what was found on its pages.
     comic: ComicSession,
@@ -144,8 +139,6 @@ pub struct CbzApp {
     /// What is shown over the pages: the panel map and the translation, with the page to translate again.
     overlays: Overlays,
     history: crate::history::History,
-    /// The page last written to disk, and when the reader moved on from it.
-    saved_place: (usize, Option<f64>),
     /// Models: what is being downloaded, the list of those on disk, and what each service offers.
     downloads: Downloads,
     /// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
@@ -171,6 +164,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            book: Book::default(),
             overlays: Overlays::default(),
             downloads: Downloads::default(),
             studios: Studios::default(),
@@ -186,11 +180,6 @@ impl CbzApp {
             slider: SliderHold::default(),
             scroll: ScrollView::default(),
             shelf,
-            generation: 0,
-            current_file: None,
-            total_pages: 0,
-            current_page: 0,
-            resume_target: None,
             spread_mode: SpreadMode::Single,
             rtl_mode: false,
             rtl_from_comic: false,
@@ -211,14 +200,12 @@ impl CbzApp {
             fullscreen_fallback: false,
             status_msg: None,
             page_area: egui::Vec2::ZERO,
-            opening: None,
             pins: pins::Pinboard::default(),
             new_title: None,
             comic: ComicSession::default(),
             analyzer,
             wheel: crate::wheel::Wheel::default(),
             history: state.history,
-            saved_place: (0, None),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
@@ -237,7 +224,7 @@ impl CbzApp {
         } else if let Some((path, page)) = resume_target {
             match resume_mode {
                 ResumeMode::Auto => app.open_file_at(path, page),
-                ResumeMode::Prompt => app.resume_target = Some((path, page)),
+                ResumeMode::Prompt => app.book.resume_target = Some((path, page)),
                 ResumeMode::Off => {}
             }
         }
@@ -280,15 +267,14 @@ impl eframe::App for CbzApp {
         self.show_online(&ctx);
 
         // The bird's-eye view has its own strip to slide along.
-        let has_slider =
-            self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let has_slider = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let floating = self.watch_rest(&ctx, viewport_rect);
         let dock_slider =
             self.show_hud && self.settings.always_show_slider && has_slider && !floating;
 
         self.draw_hud(ui, &ctx, viewport_rect, floating, dock_slider);
 
-        if self.overlays.panel_map && self.total_pages > 0 && !self.library.is_open() {
+        if self.overlays.panel_map && self.book.pages > 0 && !self.library.is_open() {
             egui::Panel::right("panel_map")
                 .resizable(true)
                 .default_size(300.0)
@@ -312,7 +298,8 @@ impl eframe::App for CbzApp {
         self.draw_settings_window(&ctx, viewport_rect);
         self.draw_about_window(&ctx);
         let name = self
-            .current_file
+            .book
+            .path
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy());

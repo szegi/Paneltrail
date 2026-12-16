@@ -41,7 +41,7 @@ impl CbzApp {
         if self.overview.is_open() {
             self.handle_overview_keys(ctx, &actions);
         } else if self.settings.bubble_pop
-            && self.total_pages > 0
+            && self.book.pages > 0
             && !self.picking()
             && !self.settings_ui.open
             && ctx.memory(|m| m.focused().is_none())
@@ -161,7 +161,7 @@ impl CbzApp {
             Action::NextPage => self.forward(now),
             Action::PrevPage => self.backward(now),
             Action::FirstPage => self.jump_to_page(0),
-            Action::LastPage if self.total_pages > 0 => self.jump_to_page(self.total_pages - 1),
+            Action::LastPage if self.book.pages > 0 => self.jump_to_page(self.book.pages - 1),
             Action::LastPage => {}
             Action::ToggleSpread if self.guide.on => {}
             Action::ToggleSpread => self.toggle_spread_mode(),
@@ -246,7 +246,7 @@ impl CbzApp {
         response: &egui::Response,
         ctrl_held: bool,
     ) {
-        if self.total_pages <= 1
+        if self.book.pages <= 1
             || self.dialog_open()
             || self.slider.dragging
             || ctrl_held

@@ -11,8 +11,8 @@ impl CbzApp {
     // ---- Pinboard ----------------------------------------------------------------------
 
     pub(super) fn ask_for_pin(&mut self) {
-        if self.total_pages > 0 && !self.overview.is_open() {
-            self.pin_jump.asked = Some(self.current_page);
+        if self.book.pages > 0 && !self.overview.is_open() {
+            self.pin_jump.asked = Some(self.book.page);
         }
     }
 
@@ -26,7 +26,7 @@ impl CbzApp {
             }
             return;
         }
-        if self.total_pages > 0 && !self.pins.is_open() {
+        if self.book.pages > 0 && !self.pins.is_open() {
             self.settings_ui.open = false;
             self.show_about = false;
             self.habits.open = false;
@@ -46,7 +46,7 @@ impl CbzApp {
         let Some(asked) = self.pin_jump.asked else {
             return;
         };
-        if asked != self.current_page {
+        if asked != self.book.page {
             self.pin_jump.asked = None;
             return;
         }
@@ -75,7 +75,7 @@ impl CbzApp {
         let Some(&(page, _)) = turned.first() else {
             return;
         };
-        if self.pin_jump.asked.take() != Some(self.current_page) {
+        if self.pin_jump.asked.take() != Some(self.book.page) {
             return;
         }
         let read = !self.covering() || self.comic.progress.clear(page, 1) > 0;
@@ -89,14 +89,14 @@ impl CbzApp {
 
     /// Pins are kept as they are on the page in the file.
     fn part_in_file(&self, mut part: pins::Part) -> pins::Part {
-        if let Some(comic) = &self.current_file {
+        if let Some(comic) = &self.book.path {
             part.area = crate::trim::in_file(comic, part.page, part.area);
         }
         part
     }
 
     pub(super) fn part_on_page(&self, part: &pins::Part) -> NormRect {
-        match &self.current_file {
+        match &self.book.path {
             Some(comic) => crate::trim::shown(comic, part.page, part.area),
             None => part.area,
         }
@@ -167,9 +167,9 @@ impl CbzApp {
     }
 
     fn jump_to_pin(&mut self, pin: &pins::Pin) {
-        let page = pin.page().min(self.total_pages.saturating_sub(1));
-        if self.normalize_page(page) != self.current_page {
-            self.pin_jump.left_for = Some(self.current_page);
+        let page = pin.page().min(self.book.pages.saturating_sub(1));
+        if self.normalize_page(page) != self.book.page {
+            self.pin_jump.left_for = Some(self.book.page);
         }
         self.turn_to_page(page);
         self.reset_view();
@@ -250,7 +250,7 @@ impl CbzApp {
         let mut window = std::mem::replace(&mut self.windows.pins, nothing);
         let mut board = std::mem::take(&mut self.pins);
         let mut place = self.settings.windows.pins;
-        let can_add = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let can_add = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let shown = window.show(ctx, &mut place, true, |ui| {
             let typing = board.typing_outside();
             let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);

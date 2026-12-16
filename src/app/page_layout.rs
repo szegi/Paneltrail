@@ -22,21 +22,21 @@ impl CbzApp {
         self.camera.pan.x = 0.0;
         // A page above the window that came in taller or shorter than taken for
         // it: the window stays on the same picture.
-        if let Some(ratio) = self.scroll.guesses.get(&self.current_page).copied()
-            && self.comic.textures.contains_key(&self.current_page)
+        if let Some(ratio) = self.scroll.guesses.get(&self.book.page).copied()
+            && self.comic.textures.contains_key(&self.book.page)
         {
-            self.scroll.guesses.remove(&self.current_page);
-            let real = self.scroll_height(self.current_page, width);
+            self.scroll.guesses.remove(&self.book.page);
+            let real = self.scroll_height(self.book.page, width);
             self.scroll.offset = (self.scroll.offset + real - ratio * width).clamp(0.0, real);
         }
         self.scroll
             .guesses
-            .retain(|page, _| *page <= self.current_page);
+            .retain(|page, _| *page <= self.book.page);
         let left = rect.center().x - width * 0.5;
         let mut top = rect.top() - self.scroll.offset;
-        let mut page = self.current_page;
+        let mut page = self.book.page;
         let mut shown = Vec::new();
-        while page < self.total_pages && top < rect.bottom() {
+        while page < self.book.pages && top < rect.bottom() {
             let height = self.scroll_height(page, width);
             let place = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, height));
             match self.comic.textures.get(&page) {
@@ -51,7 +51,7 @@ impl CbzApp {
             page += 1;
         }
         // The next few are wanted too, so that scrolling does not wait for them.
-        shown.extend(page..(page + 3).min(self.total_pages));
+        shown.extend(page..(page + 3).min(self.book.pages));
         self.scroll.shown = shown;
     }
 
@@ -64,16 +64,16 @@ impl CbzApp {
             pan,
             ..
         } = *canvas;
-        let Some(tex) = self.comic.textures.get(&self.current_page) else {
+        let Some(tex) = self.comic.textures.get(&self.book.page) else {
             return false;
         };
-        let quarters = self.quarters(self.current_page);
+        let quarters = self.quarters(self.book.page);
         let size = comfort::turned_size(tex.size_vec2(), quarters);
         let fitted = fit_size(size, rect.size());
         self.camera.pan = clamp_pan(self.camera.pan, fitted * self.camera.zoom, rect.size());
         let img_rect = egui::Rect::from_center_size(rect.center() + pan, fitted * zoom);
         comfort::draw_page(painter, tex, img_rect, quarters);
-        drawn.push(self.current_page, img_rect, quarters);
+        drawn.push(self.book.page, img_rect, quarters);
         true
     }
 
@@ -86,13 +86,13 @@ impl CbzApp {
             pan,
             ..
         } = *canvas;
-        let first = self.comic.textures.get(&self.current_page);
-        let second = self.comic.textures.get(&(self.current_page + 1));
+        let first = self.comic.textures.get(&self.book.page);
+        let second = self.comic.textures.get(&(self.book.page + 1));
 
         match (first, second) {
             (Some(first_tex), Some(second_tex)) => {
-                let first_page = self.current_page;
-                let second_page = self.current_page + 1;
+                let first_page = self.book.page;
+                let second_page = self.book.page + 1;
                 let ((l_tex, l_page), (r_tex, r_page)) = if self.rtl_mode {
                     ((second_tex, second_page), (first_tex, first_page))
                 } else {
@@ -131,7 +131,7 @@ impl CbzApp {
                 drawn.push(l_page, l_rect, l_turns);
                 drawn.push(r_page, r_rect, r_turns);
             }
-            (Some(_), None) if self.current_page + 1 >= self.total_pages => {
+            (Some(_), None) if self.book.page + 1 >= self.book.pages => {
                 self.draw_single_page(canvas, drawn);
             }
             _ => draw_loading(painter, rect),

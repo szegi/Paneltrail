@@ -16,7 +16,7 @@ impl CbzApp {
             self.draw_library(ui);
             return;
         }
-        if self.total_pages == 0 {
+        if self.book.pages == 0 {
             self.draw_start_screen(ui);
             return;
         }
@@ -122,7 +122,7 @@ impl CbzApp {
 
             if self.status_msg.is_none()
                 && self.settings.resume_mode != ResumeMode::Off
-                && let Some((path, page)) = self.resume_target.clone()
+                && let Some((path, page)) = self.book.resume_target.clone()
             {
                 let name = path
                     .file_name()
@@ -450,7 +450,7 @@ impl CbzApp {
     }
 
     fn draw_nav_arrows(&mut self, ui: &mut egui::Ui, rect: egui::Rect, allow_hover: bool) {
-        if !allow_hover || self.total_pages <= 1 {
+        if !allow_hover || self.book.pages <= 1 {
             return;
         }
         let Some(pos) = ui.input(|i| i.pointer.hover_pos().or_else(|| i.pointer.interact_pos()))

@@ -12,6 +12,7 @@ use crate::guided;
 use crate::options::Tab;
 use crate::parallax;
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
 #[derive(Default)]
@@ -168,4 +169,18 @@ impl Default for Overlays {
             retranslate_page: 1,
         }
     }
+}
+
+/// Which comic is open, how many pages it has, and where the reader is in it.
+#[derive(Default)]
+pub(super) struct Book {
+    pub(super) generation: u64,
+    pub(super) path: Option<PathBuf>,
+    pub(super) pages: usize,
+    pub(super) page: usize,
+    /// The comic being opened and the page to start at.
+    pub(super) opening: Option<(PathBuf, usize)>,
+    pub(super) resume_target: Option<(PathBuf, usize)>,
+    /// The page last written to disk, and when the reader moved on from it.
+    pub(super) saved_place: (usize, Option<f64>),
 }

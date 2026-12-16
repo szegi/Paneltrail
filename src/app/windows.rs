@@ -16,7 +16,7 @@ impl CbzApp {
         self.library.enter(
             ctx,
             &self.settings.library.folders,
-            self.current_file.as_deref(),
+            self.book.path.as_deref(),
             &self.history,
         );
     }
@@ -74,7 +74,7 @@ impl CbzApp {
             self.online.open = true;
         }
         if let Some(path) = outcome.open {
-            if self.current_file.as_ref() == Some(&path) {
+            if self.book.path.as_ref() == Some(&path) {
                 self.library.close();
             } else {
                 identity::meet(&path);
@@ -175,12 +175,12 @@ impl CbzApp {
 
     /// Draws the fanned-out pages over everything else.
     pub(super) fn draw_accordion(&mut self, ctx: &egui::Context, window: egui::Rect) {
-        if !self.accordion.is_visible() || self.total_pages == 0 {
+        if !self.accordion.is_visible() || self.book.pages == 0 {
             return;
         }
-        if let Some(path) = &self.current_file {
+        if let Some(path) = &self.book.path {
             self.overview
-                .prepare(ctx, path, self.total_pages, self.current_page);
+                .prepare(ctx, path, self.book.pages, self.book.page);
         }
         let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("accordion"));
         let painter = ctx.layer_painter(layer);
@@ -188,7 +188,7 @@ impl CbzApp {
             let small = self.overview.picture(page);
             small.or_else(|| self.comic.textures.get(&page))
         };
-        let aspect = picture(self.current_page).map_or(0.7, |texture| {
+        let aspect = picture(self.book.page).map_or(0.7, |texture| {
             let size = texture.size_vec2();
             size.x / size.y.max(1.0)
         });
@@ -197,7 +197,7 @@ impl CbzApp {
         let area = self.accordion.draw(
             &painter,
             window,
-            self.total_pages,
+            self.book.pages,
             aspect,
             filtered,
             |page| {
@@ -215,7 +215,7 @@ impl CbzApp {
             self.filter_colors(&painter, solid);
         }
         if let Some((page, center)) = self.accordion.label() {
-            let page = page.min(self.total_pages - 1);
+            let page = page.min(self.book.pages - 1);
             let mut text = format!("Page {}", page + 1);
             if let Some((_, chapter)) = self
                 .comic

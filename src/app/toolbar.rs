@@ -54,7 +54,7 @@ impl CbzApp {
     /// Hides the toolbar and the pointer while nothing moves. Says whether the toolbar lies
     /// over the page, which keeps its size while the bar comes and goes.
     pub(super) fn watch_rest(&mut self, ctx: &egui::Context, window: egui::Rect) -> bool {
-        let reading = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let reading = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         if !self.settings.comfort.auto_hide || !reading {
             self.rest = comfort::Rest::default();
             return false;
@@ -140,7 +140,7 @@ impl CbzApp {
             draw_window_buttons(ui, &mut clicks);
 
             /* if let Some(name) = self
-                .current_file
+                .book.path
                 .as_ref()
                 .and_then(|p| p.file_name())
                 .and_then(|n| n.to_str())
@@ -177,12 +177,12 @@ impl CbzApp {
             Click::Spread => self.toggle_spread_mode(),
             Click::Overview => {
                 if self.overview.is_open() {
-                    self.leave_overview(self.current_page);
+                    self.leave_overview(self.book.page);
                 } else {
                     self.toggle_overview();
                 }
             }
-            Click::Retranslate => self.overlays.retranslate_page = self.current_page + 1,
+            Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
@@ -249,7 +249,7 @@ impl CbzApp {
                 .on_hover_text("Chapters marked in this comic");
         }
 
-        if self.total_pages > 0 {
+        if self.book.pages > 0 {
             let label = match self.pins.len() {
                 0 => "Pins".into(),
                 n => format!("Pins ({n})"),
@@ -331,7 +331,7 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleOverview)
             ))
             .clicked()
-            && self.total_pages > 0
+            && self.book.pages > 0
         {
             clicks.push(Click::Overview);
         }

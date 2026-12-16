@@ -61,7 +61,7 @@ impl CbzApp {
             result: None,
         });
         self.analyzer.xray(
-            self.generation,
+            self.book.generation,
             self.pick.xray_requests,
             page,
             target,
