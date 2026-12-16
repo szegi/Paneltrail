@@ -16,7 +16,7 @@ const PACE: std::time::Duration = std::time::Duration::from_millis(350);
 const LONGEST_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// A picture, once it was fetched or failed.
-type Fetched = Option<Result<Vec<u8>, String>>;
+type Fetched = Option<Result<Vec<u8>, OnlineError>>;
 
 /// Where a page picture comes from.
 enum Wanted {
@@ -54,14 +54,14 @@ pub fn save_chapter(
     }
     let total = wanted.len();
     progress(0, total);
-    let pictures = fetch_all(&wanted, progress).map_err(OnlineError::Network)?;
+    let pictures = fetch_all(&wanted, progress)?;
 
     let target = target_of(manga, chapter, folder);
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", parent.display())))?;
     }
-    write_cbz(&target, manga, chapter, &pictures).map_err(OnlineError::File)?;
+    write_cbz(&target, manga, chapter, &pictures)?;
     Ok(target)
 }
 
@@ -138,8 +138,7 @@ pub fn stream_chapter(
         ));
     }
     let total = pages.len();
-    let (stream, manifest_path) =
-        prepare_stream(source_id, manga, chapter, total).map_err(OnlineError::File)?;
+    let (stream, manifest_path) = prepare_stream(source_id, manga, chapter, total)?;
     let present = |index: usize| streamed::page_path(&stream, index).is_file();
     let mut assigned: Vec<bool> = (0..total).map(present).collect();
     progress(assigned.iter().filter(|a| **a).count(), total);
@@ -184,12 +183,12 @@ pub fn stream_chapter(
     if stop.load(Ordering::Relaxed) {
         return Ok(None);
     }
-    let pictures = streamed_pictures(&stream, total).map_err(OnlineError::Network)?;
+    let pictures = streamed_pictures(&stream, total)?;
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", parent.display())))?;
     }
-    write_cbz(&target, manga, chapter, &pictures).map_err(OnlineError::File)?;
+    write_cbz(&target, manga, chapter, &pictures)?;
     Ok(Some(target))
 }
 
@@ -200,11 +199,11 @@ fn prepare_stream(
     manga: &Manga,
     chapter: &Chapter,
     total: usize,
-) -> Result<(PathBuf, PathBuf), String> {
+) -> Result<(PathBuf, PathBuf), OnlineError> {
     use crate::streamed;
     let stream = stream_folder(source_id, manga, chapter);
     std::fs::create_dir_all(&stream)
-        .map_err(|e| format!("Cannot make {}: {e}", stream.display()))?;
+        .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", stream.display())))?;
     clear_old_streams(&stream);
     // Pages that failed before are tried again.
     for index in 0..total {
@@ -221,7 +220,8 @@ fn prepare_stream(
             pages: total,
             comic_info: Some(comic_info(manga, chapter, total)),
         },
-    )?;
+    )
+    .map_err(OnlineError::File)?;
     Ok((stream, manifest_path))
 }
 
@@ -249,12 +249,12 @@ fn fetch_wished(
             Wanted::Picture(request) => fetch_picture(request),
             Wanted::InZip { url, path } => from_zip(zips, url, path),
         };
-        let written = match result {
-            Ok(bytes) => streamed::write_whole(&streamed::page_path(stream, index), &bytes),
-            Err(e) => Err(e),
-        };
+        let written = result.and_then(|bytes| {
+            streamed::write_whole(&streamed::page_path(stream, index), &bytes)
+                .map_err(OnlineError::File)
+        });
         if let Err(e) = written {
-            let _ = std::fs::write(streamed::failed_path(stream, index), e);
+            let _ = std::fs::write(streamed::failed_path(stream, index), e.to_string());
         }
         arrived.fetch_add(1, Ordering::Relaxed);
         progress(arrived.load(Ordering::Relaxed), total);
@@ -287,7 +287,7 @@ fn next_page(
 }
 
 /// All pages of a finished stream, or which one failed and why.
-fn streamed_pictures(stream: &Path, total: usize) -> Result<Vec<Vec<u8>>, String> {
+fn streamed_pictures(stream: &Path, total: usize) -> Result<Vec<Vec<u8>>, OnlineError> {
     use crate::streamed;
     let mut pictures = Vec::with_capacity(total);
     for index in 0..total {
@@ -296,14 +296,18 @@ fn streamed_pictures(stream: &Path, total: usize) -> Result<Vec<Vec<u8>>, String
             Err(_) => {
                 let why = std::fs::read_to_string(streamed::failed_path(stream, index))
                     .unwrap_or_else(|_| "not fetched".into());
-                return Err(format!("Page {}: {why}", index + 1));
+                // Only the message was kept; nearly always the site did not give the picture.
+                return Err(OnlineError::Network(format!("Page {}: {why}", index + 1)));
             }
         }
     }
     Ok(pictures)
 }
 
-fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(usize, usize)) -> Result<Vec<Vec<u8>>, String> {
+fn fetch_all(
+    wanted: &[Wanted],
+    progress: &dyn Fn(usize, usize),
+) -> Result<Vec<Vec<u8>>, OnlineError> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
@@ -349,15 +353,20 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(usize, usize)) -> Result<Vec<V
     for (index, result) in results.into_iter().enumerate() {
         match result {
             Some(Ok(bytes)) => pictures.push(bytes),
-            Some(Err(e)) => return Err(format!("Page {}: {e}", index + 1)),
-            None => return Err(format!("Page {} was not fetched", index + 1)),
+            Some(Err(e)) => return Err(e.context(format!("Page {}", index + 1))),
+            None => {
+                return Err(OnlineError::Network(format!(
+                    "Page {} was not fetched",
+                    index + 1
+                )));
+            }
         }
     }
     Ok(pictures)
 }
 
-fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, String> {
-    let mut last_error = String::new();
+fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, OnlineError> {
+    let mut last_error = OnlineError::Network("Not fetched".into());
     let mut wait = std::time::Duration::ZERO;
     // Picture servers drop a request now and then, or ask to slow down.
     for attempt in 0..5u32 {
@@ -376,15 +385,17 @@ fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, String> {
                     .with_config()
                     .limit(100 * 1024 * 1024)
                     .read_to_vec()
-                    .map_err(|e| e.to_string())?;
+                    .map_err(|e| OnlineError::Network(e.to_string()))?;
                 if image::guess_format(&bytes).is_err() {
-                    return Err("The site sent something that is not a picture".into());
+                    return Err(OnlineError::Unreadable(
+                        "The site sent something that is not a picture".into(),
+                    ));
                 }
                 return Ok(bytes);
             }
             Ok(response) => {
                 let status = response.status();
-                last_error = format!("The site answered {status}");
+                last_error = OnlineError::Network(format!("The site answered {status}"));
                 let busy = status.as_u16() == 429 || status.as_u16() == 503;
                 if !busy && status.is_client_error() {
                     // Missing or forbidden: asking again does not help.
@@ -392,7 +403,7 @@ fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, String> {
                 }
                 wait = retry_after(response.headers()).unwrap_or_default();
             }
-            Err(e) => last_error = e.to_string(),
+            Err(e) => last_error = OnlineError::Network(e.to_string()),
         }
     }
     Err(last_error)
@@ -412,7 +423,7 @@ fn from_zip(
     zips: &std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
     url: &str,
     path: &str,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, OnlineError> {
     let held = zips
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -428,32 +439,37 @@ fn from_zip(
             bytes
         }
     };
+    let unreadable = |e: &dyn std::fmt::Display| OnlineError::Unreadable(e.to_string());
     let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    let mut entry = archive.by_name(path).map_err(|e| e.to_string())?;
+        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| unreadable(&e))?;
+    let mut entry = archive.by_name(path).map_err(|e| unreadable(&e))?;
     let mut data = Vec::new();
     entry
         .by_ref()
         .take(100 * 1024 * 1024)
         .read_to_end(&mut data)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| unreadable(&e))?;
     Ok(data)
 }
 
-fn fetch_picture_or_file(url: &str) -> Result<Vec<u8>, String> {
+fn fetch_picture_or_file(url: &str) -> Result<Vec<u8>, OnlineError> {
+    let network = |e: &dyn std::fmt::Display| OnlineError::Network(e.to_string());
     let mut response = super::host::agent()
         .get(url)
         .call()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| network(&e))?;
     if !response.status().is_success() {
-        return Err(format!("The site answered {}", response.status()));
+        return Err(OnlineError::Network(format!(
+            "The site answered {}",
+            response.status()
+        )));
     }
     response
         .body_mut()
         .with_config()
         .limit(1024 * 1024 * 1024)
         .read_to_vec()
-        .map_err(|e| e.to_string())
+        .map_err(|e| network(&e))
 }
 
 /// A name that every system takes for a file.
@@ -548,7 +564,7 @@ fn write_cbz(
     manga: &Manga,
     chapter: &Chapter,
     pictures: &[Vec<u8>],
-) -> Result<(), String> {
+) -> Result<(), OnlineError> {
     let draft = target.with_extension("cbz.part");
     let write = || -> Result<(), String> {
         let file = std::fs::File::create(&draft).map_err(|e| e.to_string())?;
@@ -575,9 +591,13 @@ fn write_cbz(
     };
     if let Err(e) = write() {
         let _ = std::fs::remove_file(&draft);
-        return Err(format!("Cannot write {}: {e}", target.display()));
+        return Err(OnlineError::File(format!(
+            "Cannot write {}: {e}",
+            target.display()
+        )));
     }
-    std::fs::rename(&draft, target).map_err(|e| format!("Cannot write {}: {e}", target.display()))
+    std::fs::rename(&draft, target)
+        .map_err(|e| OnlineError::File(format!("Cannot write {}: {e}", target.display())))
 }
 
 #[cfg(test)]

@@ -525,7 +525,7 @@ impl Online {
         }
     }
 
-    fn streamed(&mut self, result: Result<Option<PathBuf>, String>, outcome: &mut Outcome) {
+    fn streamed(&mut self, result: Result<Option<PathBuf>, OnlineError>, outcome: &mut Outcome) {
         self.streaming = None;
         match result {
             Ok(Some(path)) => {
@@ -540,7 +540,7 @@ impl Online {
 
     fn saved(
         &mut self,
-        result: Result<PathBuf, String>,
+        result: Result<PathBuf, OnlineError>,
         open: bool,
         left: usize,
         outcome: &mut Outcome,

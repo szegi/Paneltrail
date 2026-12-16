@@ -21,12 +21,31 @@ impl OnlineError {
     pub fn file(error: impl std::fmt::Display) -> Self {
         Self::File(error.to_string())
     }
-}
 
-impl From<OnlineError> for String {
-    fn from(error: OnlineError) -> Self {
-        error.to_string()
+    /// The same kind of error, with where it happened in front of its message.
+    pub fn context(self, place: impl std::fmt::Display) -> Self {
+        let at = |message: String| format!("{place}: {message}");
+        match self {
+            Self::Network(message) => Self::Network(at(message)),
+            Self::Unreadable(message) => Self::Unreadable(at(message)),
+            Self::Source(message) => Self::Source(at(message)),
+            Self::File(message) => Self::File(at(message)),
+        }
     }
 }
 
 pub type Result<T> = std::result::Result<T, OnlineError>;
+
+#[cfg(test)]
+mod tests {
+    use super::OnlineError;
+
+    #[test]
+    fn the_place_goes_in_front_and_the_kind_stays() {
+        let error = OnlineError::Unreadable("not a picture".into()).context("Page 3");
+        assert_eq!(
+            error,
+            OnlineError::Unreadable("Page 3: not a picture".into())
+        );
+    }
+}
