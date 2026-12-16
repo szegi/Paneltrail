@@ -391,23 +391,6 @@ fn room_beside(area: egui::Rect, place: egui::Rect) -> Option<(bool, f32)> {
     (width > 0.0 && area.width() - width >= LEAST).then_some((left, width))
 }
 
-#[cfg(test)]
-mod room_tests {
-    use super::*;
-
-    #[test]
-    fn the_page_goes_beside_the_settings_where_there_is_room() {
-        let rect = |x0: f32, x1: f32| {
-            egui::Rect::from_min_max(egui::pos2(x0, 50.0), egui::pos2(x1, 600.0))
-        };
-        let area = rect(0.0, 1200.0);
-        assert_eq!(room_beside(area, rect(650.0, 1180.0)), Some((false, 550.0)));
-        assert_eq!(room_beside(area, rect(20.0, 560.0)), Some((true, 560.0)));
-        assert_eq!(room_beside(area, rect(330.0, 870.0)), None);
-        assert_eq!(room_beside(rect(0.0, 700.0), rect(150.0, 690.0)), None);
-    }
-}
-
 /// The options that are a switch or two and a note, with nothing to download.
 fn plain_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
     match item {
@@ -592,4 +575,21 @@ fn namer_rows(
     ui.add(egui::TextEdit::singleline(key).password(true))
         .on_hover_text("Shared with the translation settings.");
     ui.end_row();
+}
+
+#[cfg(test)]
+mod room_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_goes_beside_the_settings_where_there_is_room() {
+        let rect = |x0: f32, x1: f32| {
+            egui::Rect::from_min_max(egui::pos2(x0, 50.0), egui::pos2(x1, 600.0))
+        };
+        let area = rect(0.0, 1200.0);
+        assert_eq!(room_beside(area, rect(650.0, 1180.0)), Some((false, 550.0)));
+        assert_eq!(room_beside(area, rect(20.0, 560.0)), Some((true, 560.0)));
+        assert_eq!(room_beside(area, rect(330.0, 870.0)), None);
+        assert_eq!(room_beside(rect(0.0, 700.0), rect(150.0, 690.0)), None);
+    }
 }
