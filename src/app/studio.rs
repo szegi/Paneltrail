@@ -138,7 +138,7 @@ impl CbzApp {
                             let picks = self.comic.picks.clip_picks.clone();
                             self.studios
                                 .clips
-                                .start(ctx, comic, name, picks, self.rtl_mode);
+                                .start(ctx, comic, name, picks, self.direction.rtl());
                         }
                         if ui
                             .add_enabled(count > 0, egui::Button::new("Clear"))

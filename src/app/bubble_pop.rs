@@ -151,7 +151,7 @@ impl CbzApp {
                 .panels
                 .get(&(page, self.settings.detector));
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
-            let order = pop::reading_order(&areas, panels, self.rtl_mode);
+            let order = pop::reading_order(&areas, panels, self.direction.rtl());
             in_order.extend(order.into_iter().map(|i| *here[i]));
         }
         match self.comic.picks.pops.take_step(&in_order) {

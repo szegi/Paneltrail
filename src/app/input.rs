@@ -3,7 +3,7 @@
 
 use super::dialogs::Dialog;
 use super::tool::PickTool;
-use super::{ACCENT, CbzApp, SpreadMode};
+use super::{ACCENT, CbzApp};
 use crate::archive::is_supported_archive;
 use crate::hotkeys::{self, Action};
 
@@ -23,7 +23,7 @@ impl CbzApp {
             // Keys are letters of a note.
             return;
         }
-        let actions = hotkeys::poll_actions(ctx, self.rtl_mode);
+        let actions = hotkeys::poll_actions(ctx, self.direction.rtl());
 
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
@@ -170,8 +170,7 @@ impl CbzApp {
                 self.settings.depth_effect = !self.settings.depth_effect;
             }
             Action::ToggleRtl => {
-                self.rtl_mode = !self.rtl_mode;
-                self.rtl_from_comic = false;
+                self.direction.toggle();
             }
             Action::ToggleHud => self.toggle_hud(),
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
@@ -268,7 +267,7 @@ impl CbzApp {
         let now = Self::now(ui.ctx());
         let smooth = ui.input(|i| i.smooth_scroll_delta().y);
         let lines = ui.input(|i| crate::wheel::lines(&i.events));
-        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
+        if self.in_strip() {
             // The wheel only ever scrolls the strip; it never turns a page.
             if smooth != 0.0 {
                 self.scroll_by(-smooth, self.scroll_width(rect));

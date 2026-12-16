@@ -1,8 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The spoiler cover over panels not read yet, the ghost of the next panel and the depth effect.
 
+use super::CbzApp;
 use super::drawing::to_page;
-use super::{CbzApp, SpreadMode};
 use crate::analysis::{Downloadable, PageIndex};
 use crate::comfort;
 use crate::fog;
@@ -91,7 +91,7 @@ impl CbzApp {
         let Some(&next) = stops.get(panel + 1) else {
             return;
         };
-        let Some(spot) = ghost::spot(view, page_rect, next, canvas, self.rtl_mode) else {
+        let Some(spot) = ghost::spot(view, page_rect, next, canvas, self.direction.rtl()) else {
             return;
         };
         let since = now - self.view.start - f64::from(guided::TRANSITION_SECONDS);
@@ -125,7 +125,7 @@ impl CbzApp {
         else {
             return;
         };
-        if !comfort::is_unusual(&stops, panel, self.rtl_mode) {
+        if !comfort::is_unusual(&stops, panel, self.direction.rtl()) {
             return;
         }
         let next = guided::core(&stops[panel + 1]).on_screen(page_rect);
@@ -140,7 +140,7 @@ impl CbzApp {
     /// Whether the spoiler cover is at work. In the scroll view nothing comes into sight
     /// before you scroll to it, so there is nothing to hide there.
     pub(super) fn covering(&self) -> bool {
-        self.settings.cover_unread && !(self.spread_mode == SpreadMode::Scroll && !self.guide.on)
+        self.settings.cover_unread && !self.in_strip()
     }
 
     /// Covers the panels of a page that were not read yet.
@@ -474,7 +474,7 @@ impl CbzApp {
                 return;
             };
             let panels = found.as_deref().unwrap_or_default();
-            let panels = guided::stops(panels, self.rtl_mode);
+            let panels = guided::stops(panels, self.direction.rtl());
             self.comic.analysis.depth_pending = Some((page, kind));
             self.analyzer
                 .depth(self.book.generation, PageIndex::new(page), kind, panels);

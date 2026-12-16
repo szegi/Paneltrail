@@ -502,7 +502,7 @@ impl CbzApp {
                 total: self.book.pages,
                 page: self.book.page,
                 // In the scroll view several pages are on screen at once, and a few below.
-                step: if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
+                step: if self.in_strip() {
                     self.scroll.shown.len().max(1)
                 } else {
                     self.step_size()
