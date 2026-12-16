@@ -35,6 +35,26 @@ impl std::fmt::Display for Generation {
     }
 }
 
+/// A page of the open comic, counted from 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PageIndex(usize);
+
+impl PageIndex {
+    pub fn new(page: usize) -> Self {
+        Self(page)
+    }
+
+    pub fn get(self) -> usize {
+        self.0
+    }
+}
+
+impl std::fmt::Display for PageIndex {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 enum Cmd {
     Open {
         generation: Generation,
@@ -42,13 +62,13 @@ enum Cmd {
     },
     Detect {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         kind: DetectorKind,
         custom_model: Option<PathBuf>,
     },
     Translate {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         settings: Box<TranslationSettings>,
         rtl: bool,
         refresh: bool,
@@ -56,7 +76,7 @@ enum Cmd {
     /// Fetches a translation that is already there, with the page's blank balloons.
     LoadTranslation {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         fingerprint: String,
     },
     Download {
@@ -64,40 +84,40 @@ enum Cmd {
     },
     Depth {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         kind: DetectorKind,
         panels: Vec<NormRect>,
     },
     Balloons {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
     },
     /// Find the bare paper around the panels of a page.
     Paper {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
     },
     /// Cut the balloons of a page out of it.
     CutBalloons {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         balloons: Vec<NormRect>,
     },
     Card {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         pick: crate::cards::Pick,
     },
     Extract {
         generation: Generation,
         request: u64,
-        page: usize,
+        page: PageIndex,
         prompts: Vec<crate::extract::Prompt>,
     },
     Xray {
         generation: Generation,
         request: u64,
-        page: usize,
+        page: PageIndex,
         target: crate::xray::Target,
         panel: Option<NormRect>,
         xray: Box<crate::xray::XraySettings>,
@@ -182,26 +202,26 @@ pub enum AnalysisEvent {
     /// Where the speech balloons of a page are.
     Balloons {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         result: Result<Vec<NormRect>, String>,
     },
     /// The balloons of a page without what is around them, and where exactly they are; `None`
     /// for those without a closed outline.
     BalloonsCut {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         cut: Vec<Option<(RgbaImage, NormRect)>>,
     },
     /// The pictures for a card.
     Card {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         result: Result<crate::cards::Source, String>,
     },
     /// How near everything on a page is; `kind` found the panels it was measured in.
     Depth {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         kind: DetectorKind,
         result: Result<crate::depth::DepthMap, String>,
     },
@@ -215,31 +235,31 @@ pub enum AnalysisEvent {
     },
     Panels {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         kind: DetectorKind,
         result: Result<Vec<NormRect>, String>,
     },
     /// The bare paper around the panels of a page; `None` when it has none to trust.
     Paper {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         map: Option<crate::fog::PaperMap>,
     },
     /// Pages translated on earlier occasions, with the settings they were translated with.
     TranslationsKept {
         generation: Generation,
-        pages: Vec<(usize, String)>,
+        pages: Vec<(PageIndex, String)>,
     },
     /// A page went through the translator; the result waits to be loaded.
     Translated {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         fingerprint: String,
         result: Result<(), String>,
     },
     TranslationLoaded {
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         fingerprint: String,
         translation: PageTranslation,
         /// The balloon around each translated bubble, where one was found.
@@ -334,7 +354,7 @@ impl Analyzer {
     pub fn detect(
         &self,
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         kind: DetectorKind,
         custom_model: Option<PathBuf>,
     ) {
@@ -349,7 +369,7 @@ impl Analyzer {
     pub fn translate(
         &self,
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         settings: TranslationSettings,
         rtl: bool,
         refresh: bool,
@@ -363,7 +383,7 @@ impl Analyzer {
         });
     }
 
-    pub fn load_translation(&self, generation: Generation, page: usize, fingerprint: String) {
+    pub fn load_translation(&self, generation: Generation, page: PageIndex, fingerprint: String) {
         let _ = self.tx.send(Cmd::LoadTranslation {
             generation,
             page,
@@ -375,15 +395,15 @@ impl Analyzer {
         let _ = self.tx.send(Cmd::Download { item });
     }
 
-    pub fn paper(&self, generation: Generation, page: usize) {
+    pub fn paper(&self, generation: Generation, page: PageIndex) {
         let _ = self.tx.send(Cmd::Paper { generation, page });
     }
 
-    pub fn balloons(&self, generation: Generation, page: usize) {
+    pub fn balloons(&self, generation: Generation, page: PageIndex) {
         let _ = self.tx.send(Cmd::Balloons { generation, page });
     }
 
-    pub fn cut_balloons(&self, generation: Generation, page: usize, balloons: Vec<NormRect>) {
+    pub fn cut_balloons(&self, generation: Generation, page: PageIndex, balloons: Vec<NormRect>) {
         let _ = self.tx.send(Cmd::CutBalloons {
             generation,
             page,
@@ -391,7 +411,7 @@ impl Analyzer {
         });
     }
 
-    pub fn card(&self, generation: Generation, page: usize, pick: crate::cards::Pick) {
+    pub fn card(&self, generation: Generation, page: PageIndex, pick: crate::cards::Pick) {
         let _ = self.tx.send(Cmd::Card {
             generation,
             page,
@@ -402,7 +422,7 @@ impl Analyzer {
     pub fn depth(
         &self,
         generation: Generation,
-        page: usize,
+        page: PageIndex,
         kind: DetectorKind,
         panels: Vec<NormRect>,
     ) {
@@ -419,7 +439,7 @@ impl Analyzer {
         &self,
         generation: Generation,
         request: u64,
-        page: usize,
+        page: PageIndex,
         target: crate::xray::Target,
         panel: Option<NormRect>,
         xray: crate::xray::XraySettings,
@@ -440,7 +460,7 @@ impl Analyzer {
         &self,
         generation: Generation,
         request: u64,
-        page: usize,
+        page: PageIndex,
         prompts: Vec<crate::extract::Prompt>,
     ) {
         let _ = self.tx.send(Cmd::Extract {
@@ -476,7 +496,7 @@ impl Worker {
                 custom_model,
             } => {
                 let result = self
-                    .page(page)
+                    .page(page.get())
                     .and_then(|image| self.detectors.detect(&image, kind, custom_model.as_ref()));
                 self.send(AnalysisEvent::Panels {
                     generation,
@@ -491,15 +511,17 @@ impl Worker {
                 settings,
                 rtl,
                 refresh,
-            } => self.translate(generation, page, *settings, rtl, refresh),
+            } => self.translate(generation, page.get(), *settings, rtl, refresh),
             Cmd::LoadTranslation {
                 generation,
                 page,
                 fingerprint,
-            } => self.load_translation(generation, page, fingerprint),
+            } => self.load_translation(generation, page.get(), fingerprint),
             Cmd::Download { item } => self.download(item),
             Cmd::Balloons { generation, page } => {
-                let result = self.page(page).and_then(|image| self.find_balloons(&image));
+                let result = self
+                    .page(page.get())
+                    .and_then(|image| self.find_balloons(&image));
                 self.send(AnalysisEvent::Balloons {
                     generation,
                     page,
@@ -508,7 +530,7 @@ impl Worker {
             }
             Cmd::Paper { generation, page } => {
                 let map = self
-                    .page(page)
+                    .page(page.get())
                     .ok()
                     .and_then(|image| crate::fog::PaperMap::find(&image));
                 self.send(AnalysisEvent::Paper {
@@ -522,7 +544,9 @@ impl Worker {
                 page,
                 balloons,
             } => {
-                let Ok(image) = self.page(page) else { return };
+                let Ok(image) = self.page(page.get()) else {
+                    return;
+                };
                 self.in_background(move || {
                     let cut = crate::cards::cut_balloons(&image, &balloons);
                     AnalysisEvent::BalloonsCut {
@@ -538,8 +562,8 @@ impl Worker {
                 pick,
             } => {
                 let result = self
-                    .as_on_screen(page)
-                    .map(|image| crate::cards::Source::cut(&image, page, &pick));
+                    .as_on_screen(page.get())
+                    .map(|image| crate::cards::Source::cut(&image, page.get(), &pick));
                 self.send(AnalysisEvent::Card {
                     generation,
                     page,
@@ -551,7 +575,7 @@ impl Worker {
                 page,
                 kind,
                 panels,
-            } => self.measure_depth(generation, page, kind, panels),
+            } => self.measure_depth(generation, page.get(), kind, panels),
             Cmd::Extract {
                 generation,
                 request,
@@ -559,8 +583,8 @@ impl Worker {
                 prompts,
             } => {
                 let result = self
-                    .page(page)
-                    .and_then(|image| self.segment(generation, page, &image, &prompts));
+                    .page(page.get())
+                    .and_then(|image| self.segment(generation, page.get(), &image, &prompts));
                 self.send(AnalysisEvent::Extracted { request, result });
             }
             Cmd::Xray {
@@ -572,7 +596,7 @@ impl Worker {
                 translation,
                 ..
             } => {
-                let image = match self.page(page) {
+                let image = match self.page(page.get()) {
                     Ok(image) => image,
                     Err(e) => {
                         return self.send(AnalysisEvent::Xray {
@@ -597,7 +621,9 @@ impl Worker {
         let cache = TranslationCache::for_comic(path);
         self.send(AnalysisEvent::TranslationsKept {
             generation,
-            pages: cache.pages(),
+            pages: (cache.pages().into_iter())
+                .map(|(page, how)| (PageIndex::new(page), how))
+                .collect(),
         });
         self.cache = Some(Arc::new(Mutex::new(cache)));
     }
@@ -658,7 +684,7 @@ impl Worker {
             });
             let _ = events.send(AnalysisEvent::Depth {
                 generation,
-                page,
+                page: PageIndex::new(page),
                 kind,
                 result,
             });
@@ -702,7 +728,7 @@ impl Worker {
         };
         let done = |result| AnalysisEvent::Translated {
             generation,
-            page,
+            page: PageIndex::new(page),
             fingerprint: fingerprint.clone(),
             result,
         };
@@ -731,7 +757,7 @@ impl Worker {
                 });
             let _ = events.send(AnalysisEvent::Translated {
                 generation,
-                page,
+                page: PageIndex::new(page),
                 fingerprint,
                 result,
             });
@@ -763,7 +789,7 @@ impl Worker {
             });
             let _ = events.send(AnalysisEvent::TranslationLoaded {
                 generation,
-                page,
+                page: PageIndex::new(page),
                 fingerprint,
                 translation,
                 balloons,

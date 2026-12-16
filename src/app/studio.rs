@@ -5,6 +5,7 @@ use super::drawing::to_page;
 use super::session::Extracting;
 use super::tool::PickTool;
 use super::{ACCENT, CbzApp};
+use crate::analysis::PageIndex;
 use crate::cards;
 use crate::geometry::NormRect;
 
@@ -200,7 +201,8 @@ impl CbzApp {
         if let Some((page, pick, pos)) = pick {
             self.comic.card_error = None;
             self.comic.picks.card_pending = Some((page, pos));
-            self.analyzer.card(self.book.generation, page, pick);
+            self.analyzer
+                .card(self.book.generation, PageIndex::new(page), pick);
         }
         if let Some((_, spot)) = self.comic.picks.card_pending {
             painter.circle_filled(spot, 6.0, ACCENT);
@@ -301,7 +303,11 @@ impl CbzApp {
             replace,
             spot: pos,
         });
-        self.analyzer
-            .extract(self.book.generation, self.pick.xray_requests, page, prompts);
+        self.analyzer.extract(
+            self.book.generation,
+            self.pick.xray_requests,
+            PageIndex::new(page),
+            prompts,
+        );
     }
 }

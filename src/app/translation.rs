@@ -3,6 +3,7 @@
 
 use super::CbzApp;
 use super::balloon_text::paint_balloon;
+use crate::analysis::PageIndex;
 use crate::geometry::NormRect;
 use crate::translate;
 
@@ -46,8 +47,11 @@ impl CbzApp {
             if self.comic.analysis.translated.contains(&key(page))
                 && self.comic.analysis.translations_requested.insert(key(page))
             {
-                self.analyzer
-                    .load_translation(self.book.generation, page, fingerprint.clone());
+                self.analyzer.load_translation(
+                    self.book.generation,
+                    PageIndex::new(page),
+                    fingerprint.clone(),
+                );
             }
         }
 
@@ -91,7 +95,7 @@ impl CbzApp {
             .insert((page, self.settings.translation.fingerprint()));
         self.analyzer.translate(
             self.book.generation,
-            page,
+            PageIndex::new(page),
             self.settings.translation.clone(),
             self.rtl_mode,
             refresh,
