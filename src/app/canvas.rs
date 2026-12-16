@@ -111,7 +111,7 @@ impl CbzApp {
         let rect = ui.max_rect();
         ui.vertical_centered(|ui| {
             ui.add_space((rect.height() * 0.42).max(20.0));
-            let msg = self.status_msg.clone().unwrap_or_else(|| {
+            let msg = self.chrome.status.clone().unwrap_or_else(|| {
                 format!("Drop a comic archive (.cbz, .cbr, .cb7) here or press {CTRL}+O to open")
             });
             ui.label(
@@ -120,7 +120,7 @@ impl CbzApp {
                     .color(egui::Color32::LIGHT_GRAY),
             );
 
-            if self.status_msg.is_none()
+            if self.chrome.status.is_none()
                 && self.settings.resume_mode != ResumeMode::Off
                 && let Some((path, page)) = self.book.resume_target.clone()
             {

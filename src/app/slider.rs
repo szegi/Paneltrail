@@ -188,7 +188,7 @@ impl CbzApp {
                 }
             } else if !self.slider.scrub_cancelled && !self.just_jumped(&resp) {
                 // The cards end above the frame around the strip.
-                let docked = self.show_hud
+                let docked = self.chrome.hud
                     && self.settings.always_show_slider
                     && !self.settings.comfort.auto_hide;
                 let top = rect.top() - if docked { 2.0 } else { 7.0 };

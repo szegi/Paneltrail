@@ -16,7 +16,7 @@ impl CbzApp {
         floating: bool,
         dock_slider: bool,
     ) {
-        if self.show_hud {
+        if self.chrome.hud {
             if floating {
                 self.draw_floating_toolbar(ctx, viewport_rect);
             } else {
@@ -40,14 +40,14 @@ impl CbzApp {
                         ))
                         .clicked()
                     {
-                        self.show_hud = true;
+                        self.chrome.hud = true;
                     }
                 });
         }
     }
 
     pub(super) fn toggle_hud(&mut self) {
-        self.show_hud = !self.show_hud;
+        self.chrome.hud = !self.chrome.hud;
         self.aids.rest.show_bar();
     }
 
@@ -111,7 +111,7 @@ impl CbzApp {
             comfort::Pick::Translate => self.overlays.translation,
             comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
-            comfort::Pick::Toolbar => self.show_hud,
+            comfort::Pick::Toolbar => self.chrome.hud,
         });
         self.aids.thumb_menu = menu;
         let Some(pick) = pick else { return };
@@ -187,18 +187,18 @@ impl CbzApp {
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
-            Click::Hide => self.show_hud = false,
+            Click::Hide => self.chrome.hud = false,
             Click::Settings => {
                 self.settings_ui.open = !self.settings_ui.open;
                 if self.settings_ui.open {
-                    self.show_about = false;
+                    self.chrome.about = false;
                     self.habits.open = false;
                     self.pins.close();
                 }
             }
             Click::About => {
-                self.show_about = !self.show_about;
-                if self.show_about {
+                self.chrome.about = !self.chrome.about;
+                if self.chrome.about {
                     self.settings_ui.open = false;
                     self.habits.open = false;
                     self.pins.close();

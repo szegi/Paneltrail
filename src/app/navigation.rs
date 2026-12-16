@@ -55,7 +55,7 @@ impl CbzApp {
         self.book.path = None;
         self.book.pages = 0;
         self.book.page = 0;
-        self.status_msg = Some(format!("Loading {}...", path.display()));
+        self.chrome.status = Some(format!("Loading {}...", path.display()));
         self.guide.place = guided::Place::Panel(0);
         self.guide.whole_page = false;
         self.guide.pending_stop = Some(StopTarget::First);
@@ -406,11 +406,11 @@ impl CbzApp {
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {
         ctx.input(|i| i.viewport().fullscreen)
-            .unwrap_or(self.fullscreen_fallback)
+            .unwrap_or(self.chrome.fullscreen_fallback)
     }
 
     pub(super) fn set_fullscreen(&mut self, ctx: &egui::Context, fullscreen: bool) {
-        self.fullscreen_fallback = fullscreen;
+        self.chrome.fullscreen_fallback = fullscreen;
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(fullscreen));
     }
 
@@ -449,7 +449,7 @@ impl CbzApp {
         self.comic
             .bookmarks
             .retain(|(page, _)| *page < comic.total_pages);
-        self.new_title = self
+        self.chrome.new_title = self
             .comic
             .title
             .clone()
@@ -458,7 +458,7 @@ impl CbzApp {
         self.book.resume_target = None;
         self.book.pages = comic.total_pages;
         self.book.page = self.normalize_page(page);
-        self.status_msg = None;
+        self.chrome.status = None;
         self.save_state();
     }
 

@@ -557,7 +557,7 @@ impl CbzApp {
                         .is_some_and(|(p, _)| **p == *path)
                     {
                         self.book.opening = None;
-                        self.status_msg = Some(message);
+                        self.chrome.status = Some(message);
                     }
                 }
                 Event::Page(id, Ok(image)) => {
@@ -577,7 +577,7 @@ impl CbzApp {
                 Event::Following(..) => {}
             }
         }
-        if let Some(title) = self.new_title.take() {
+        if let Some(title) = self.chrome.new_title.take() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!(
                 "{title} — Paneltrail"
             )));

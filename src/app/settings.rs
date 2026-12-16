@@ -202,7 +202,7 @@ impl CbzApp {
                 );
                 if ui.button("All shortcuts...").clicked() {
                     self.settings_ui.open = false;
-                    self.show_about = true;
+                    self.chrome.about = true;
                 }
             }
             Item::Colors => self.draw_color_filter_choice(ui, true),

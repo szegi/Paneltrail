@@ -90,11 +90,11 @@ impl CbzApp {
     }
 
     pub(super) fn draw_about_window(&mut self, ctx: &egui::Context) {
-        if !self.show_about {
+        if !self.chrome.about {
             return;
         }
 
-        let mut open = self.show_about;
+        let mut open = self.chrome.about;
         let mut close_clicked = false;
 
         egui::Window::new("About Paneltrail")
@@ -170,7 +170,7 @@ impl CbzApp {
                 });
             });
 
-        self.show_about = open && !close_clicked;
+        self.chrome.about = open && !close_clicked;
     }
 
     /// Draws the fanned-out pages over everything else.
@@ -254,7 +254,7 @@ impl CbzApp {
     /// Whether a window that stops page turning is open. The settings do not: the page beside
     /// them shows what they change.
     pub(super) fn dialog_open(&self) -> bool {
-        self.show_about || self.habits.open || self.pins.is_open() || self.online_open()
+        self.chrome.about || self.habits.open || self.pins.is_open() || self.online_open()
     }
 
     #[cfg(feature = "online")]
@@ -289,6 +289,6 @@ impl CbzApp {
         self.pins.close();
         self.habits.open = true;
         self.settings_ui.open = false;
-        self.show_about = false;
+        self.chrome.about = false;
     }
 }

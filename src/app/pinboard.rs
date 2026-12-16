@@ -28,7 +28,7 @@ impl CbzApp {
         }
         if self.book.pages > 0 && !self.pins.is_open() {
             self.settings_ui.open = false;
-            self.show_about = false;
+            self.chrome.about = false;
             self.habits.open = false;
             self.pins.open();
         }
@@ -224,7 +224,7 @@ impl CbzApp {
     pub(super) fn draw_pins(&mut self, ctx: &egui::Context) {
         let mut board = std::mem::take(&mut self.pins);
         let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
-        let top = if self.show_hud { 34.0 } else { 0.0 };
+        let top = if self.chrome.hud { 34.0 } else { 0.0 };
         board.show_popup(ctx, top, &filter);
         let choice = board.show(
             ctx,

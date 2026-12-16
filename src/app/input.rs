@@ -95,7 +95,7 @@ impl CbzApp {
             self.pins.close();
         }
         if actions.contains(&Action::Escape) {
-            self.show_about = false;
+            self.chrome.about = false;
             self.settings_ui.open = false;
             #[cfg(feature = "online")]
             {
@@ -103,14 +103,14 @@ impl CbzApp {
             }
         }
         if actions.contains(&Action::ToggleAbout) {
-            self.show_about = !self.show_about;
+            self.chrome.about = !self.chrome.about;
             self.settings_ui.open = false;
             self.habits.open = false;
             self.pins.close();
         }
         if actions.contains(&Action::ToggleSettings) {
             self.settings_ui.open = !self.settings_ui.open;
-            self.show_about = false;
+            self.chrome.about = false;
             self.habits.open = false;
             self.pins.close();
         }
@@ -145,7 +145,7 @@ impl CbzApp {
                 Action::ToggleSettings => self.settings_ui.open = true,
                 Action::ToggleAbout => {
                     self.settings_ui.open = false;
-                    self.show_about = true;
+                    self.chrome.about = true;
                 }
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
                     self.toggle_fullscreen(ctx);
@@ -193,11 +193,11 @@ impl CbzApp {
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
             Action::ToggleSettings => {
                 self.settings_ui.open = true;
-                self.show_about = false;
+                self.chrome.about = false;
             }
             Action::ToggleAbout => {
                 self.settings_ui.open = false;
-                self.show_about = true;
+                self.chrome.about = true;
             }
             Action::ToggleReading => self.open_habits(),
             Action::ToggleOverview => self.toggle_overview(),

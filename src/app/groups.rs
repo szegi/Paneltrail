@@ -203,3 +203,25 @@ impl Default for ReadingAids {
         }
     }
 }
+
+/// Around the pages: the toolbar, the about window, the status line and the window title.
+pub(super) struct Chrome {
+    pub(super) hud: bool,
+    pub(super) about: bool,
+    pub(super) status: Option<String>,
+    pub(super) fullscreen_fallback: bool,
+    /// The window title to set.
+    pub(super) new_title: Option<String>,
+}
+
+impl Default for Chrome {
+    fn default() -> Self {
+        Self {
+            hud: true,
+            about: Default::default(),
+            status: Default::default(),
+            fullscreen_fallback: Default::default(),
+            new_title: Default::default(),
+        }
+    }
+}

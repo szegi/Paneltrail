@@ -10,7 +10,7 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Book, Downloads, Effects, GuidedView, Overlays, Picking, ReadingAids, Retouching,
+    Book, Chrome, Downloads, Effects, GuidedView, Overlays, Picking, ReadingAids, Retouching,
     SettingsWindow, SideWindows, Studios, ZoomPan,
 };
 use session::ComicSession;
@@ -91,8 +91,8 @@ pub struct CbzApp {
     /// Right to left was turned on because the comic says it is read so, and goes off again for
     /// one that does not.
     rtl_from_comic: bool,
-    show_hud: bool,
-    show_about: bool,
+    /// Around the pages: the toolbar, the about window, the status line and the window title.
+    chrome: Chrome,
     settings: AppSettings,
     /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
     settings_ui: SettingsWindow,
@@ -113,8 +113,6 @@ pub struct CbzApp {
     aids: ReadingAids,
     /// Quarter turns of pages, until the program is closed.
     turned: HashMap<PathBuf, HashMap<usize, u8>>,
-    fullscreen_fallback: bool,
-    status_msg: Option<String>,
     /// Where the pages are drawn.
     page_area: egui::Vec2,
     pins: pins::Pinboard,
@@ -122,8 +120,6 @@ pub struct CbzApp {
     windows: SideWindows,
     /// Jumping to a pin and back.
     pin_jump: PinJump,
-    /// The window title to set.
-    new_title: Option<String>,
 
     /// The comic that is open, and what was found on its pages.
     comic: ComicSession,
@@ -161,6 +157,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            chrome: Chrome::default(),
             aids: ReadingAids::default(),
             book: Book::default(),
             overlays: Overlays::default(),
@@ -181,7 +178,6 @@ impl CbzApp {
             spread_mode: SpreadMode::Single,
             rtl_mode: false,
             rtl_from_comic: false,
-            show_hud: true,
             settings: state.settings,
             reading: crate::reading::Tracker::load(),
             habits: crate::habits::Window::default(),
@@ -189,13 +185,9 @@ impl CbzApp {
             library: Library::default(),
             open_overview: false,
             accordion: Accordion::default(),
-            show_about: false,
             turned: HashMap::new(),
-            fullscreen_fallback: false,
-            status_msg: None,
             page_area: egui::Vec2::ZERO,
             pins: pins::Pinboard::default(),
-            new_title: None,
             comic: ComicSession::default(),
             analyzer,
             wheel: crate::wheel::Wheel::default(),
@@ -235,7 +227,7 @@ impl eframe::App for CbzApp {
         let ctx = ui.ctx().clone();
         let viewport_rect = ui.max_rect();
         if let Some(note) = crate::state::take_damaged() {
-            self.status_msg = Some(note);
+            self.chrome.status = Some(note);
         }
         self.follow_cleanup(&ctx);
         self.handle_worker_events(&ctx);
@@ -264,7 +256,7 @@ impl eframe::App for CbzApp {
         let has_slider = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let floating = self.watch_rest(&ctx, viewport_rect);
         let dock_slider =
-            self.show_hud && self.settings.always_show_slider && has_slider && !floating;
+            self.chrome.hud && self.settings.always_show_slider && has_slider && !floating;
 
         self.draw_hud(ui, &ctx, viewport_rect, floating, dock_slider);
 
