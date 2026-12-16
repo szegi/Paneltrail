@@ -1,10 +1,10 @@
 //! The library window: its bar, the row of begun comics, the path of folders and the empty sheet.
 
 use super::covers::Covers;
+use super::shelf::{comics_in, printable};
 use super::{
     ACCENT, BACKGROUND, BEGUN_HEIGHT, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library,
-    LibrarySettings, Order, Outcome, SHAPE, Sheet, Shown, comics_in, draw_folders, names_of,
-    printable,
+    LibrarySettings, Order, Outcome, SHAPE, Sheet, Shown, draw_folders, names_of,
 };
 use crate::history::History;
 use egui::{Align2, Color32, FontId, Key, Rect, vec2};
