@@ -2,7 +2,6 @@
 
 use crate::accordion::Accordion;
 use crate::analysis::Analyzer;
-use crate::geometry::NormRect;
 use crate::identity;
 use crate::library::Library;
 use crate::pins;
@@ -10,13 +9,13 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Book, Chrome, Downloads, Effects, GuidedView, Overlays, Picking, ReadingAids, Retouching,
-    SettingsWindow, SideWindows, Studios, ZoomPan,
+    Book, Chrome, Direction, Downloads, Effects, GuidedView, Overlays, Picking, PinJump,
+    ReadingAids, Retouching, ScrollView, SettingsWindow, SideWindows, SliderHold, SpreadMode,
+    Studios, ViewMove, ZoomPan,
 };
 use session::ComicSession;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use view_state::{Direction, PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
 mod balloon_text;
@@ -44,39 +43,8 @@ mod studio;
 mod tool;
 mod toolbar;
 mod translation;
-mod view_state;
 mod windows;
 mod xray_view;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum SpreadMode {
-    Single,
-    Double,
-    /// The pages one under another in a strip to scroll through, as webtoons are read.
-    Scroll,
-}
-
-/// The widest the strip of the scroll view is drawn, before zooming.
-const SCROLL_WIDTH: f32 = 800.0;
-
-/// Which stop to land on once a page's panels are known.
-#[derive(Clone, Copy, PartialEq)]
-enum StopTarget {
-    First,
-    Last,
-    /// The panel that fills this area.
-    At(NormRect),
-    Panel(usize),
-}
-
-/// How close the middle mouse button brings a page.
-const MIDDLE_ZOOM: f32 = 2.0;
-const MIN_ZOOM: f32 = 0.25;
-const DIM_OUTSIDE_STOP: egui::Color32 = egui::Color32::from_black_alpha(200);
-const MAP_DIM: egui::Color32 = egui::Color32::from_black_alpha(140);
-/// Height at the bottom of the window that the floating page slider reacts to and covers.
-const SLIDER_OVERLAY_ZONE: f32 = 60.0;
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
 
 pub struct CbzApp {
     /// Loads pages and keeps those of other comics.

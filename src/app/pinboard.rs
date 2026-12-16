@@ -1,9 +1,11 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Pins: pinning what is on screen, the pinboard window and jumping to a pin.
 
+use super::CbzApp;
 use super::dialogs::Dialog;
+use super::drawing::ACCENT;
 use super::drawing::to_page;
-use super::{ACCENT, CbzApp, StopTarget};
+use super::groups::StopTarget;
 use crate::geometry::NormRect;
 use crate::guided;
 use crate::pins;

@@ -1,8 +1,10 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The side panel with the map of pages and panels, the history and the contents.
 
+use super::CbzApp;
+use super::drawing::{ACCENT, MAP_DIM};
 use super::drawing::{dim_outside, fit_size};
-use super::{ACCENT, CbzApp, MAP_DIM, StopTarget};
+use super::groups::StopTarget;
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::identity;

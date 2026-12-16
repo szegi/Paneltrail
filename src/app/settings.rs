@@ -4,8 +4,9 @@
 use super::dialogs::Dialog;
 use std::collections::HashMap;
 
+use super::CbzApp;
+use super::groups::StopTarget;
 use super::settings_models::{ModelList, model_picker};
-use super::{CbzApp, StopTarget};
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::hotkeys::{self, Action, CTRL};

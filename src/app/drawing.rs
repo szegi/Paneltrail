@@ -1,7 +1,9 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Small helpers for drawing, shared by the parts of the window.
 
-use super::{DIM_OUTSIDE_STOP, MAP_DIM};
+const DIM_OUTSIDE_STOP: egui::Color32 = egui::Color32::from_black_alpha(200);
+pub(super) const MAP_DIM: egui::Color32 = egui::Color32::from_black_alpha(140);
+pub(super) const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
 
 /// Between two pages next to each other, in points.
 pub(super) const SPREAD_GAP: f32 = 6.0;

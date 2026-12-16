@@ -1,15 +1,20 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The reading area: drawing the pages and what goes over them.
 
+use super::CbzApp;
 #[cfg(feature = "online")]
 use super::dialogs::Dialog;
+use super::drawing::ACCENT;
 use super::drawing::to_page;
+use super::groups::SpreadMode;
 use super::session::Extracting;
 use super::tool::PickTool;
-use super::{ACCENT, CbzApp, MIDDLE_ZOOM, SpreadMode};
 use crate::geometry::NormRect;
 use crate::hotkeys::{self, Action, CTRL};
 use crate::state::{PageNavMode, PanMode, ResumeMode};
+
+/// How close the middle mouse button brings a page.
+const MIDDLE_ZOOM: f32 = 2.0;
 
 impl CbzApp {
     pub(super) fn draw_canvas(&mut self, ui: &mut egui::Ui) {

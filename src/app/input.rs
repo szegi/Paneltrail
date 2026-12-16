@@ -1,9 +1,10 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Keys, the mouse wheel and clicks on the sides of the page.
 
+use super::CbzApp;
 use super::dialogs::Dialog;
+use super::drawing::ACCENT;
 use super::tool::PickTool;
-use super::{ACCENT, CbzApp};
 use crate::archive::is_supported_archive;
 use crate::hotkeys::{self, Action};
 
