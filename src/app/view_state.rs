@@ -24,6 +24,16 @@ pub(super) struct ScrollView {
     pub(super) guesses: HashMap<usize, f32>,
 }
 
+impl ScrollView {
+    /// Another comic is opened: what the strip knew of the last one's pages goes. Whether the
+    /// view was turned on by the comic stays, as the next comic decides that.
+    pub(super) fn forget_comic(&mut self) {
+        self.offset = 0.0;
+        self.shown.clear();
+        self.guesses.clear();
+    }
+}
+
 impl Default for ScrollView {
     fn default() -> Self {
         Self {
@@ -50,6 +60,14 @@ pub(super) struct SliderHold {
     pub(super) wheeled_part: f32,
 }
 
+impl SliderHold {
+    /// Another comic is opened: where the slider was taken hold of means nothing for it.
+    pub(super) fn forget_comic(&mut self) {
+        self.slid_from = None;
+        self.wheeled = None;
+    }
+}
+
 /// Jumping to a pin and back.
 #[derive(Default)]
 pub(super) struct PinJump {
@@ -68,6 +86,14 @@ pub(super) struct ViewMove {
     pub(super) start: f64,
 }
 
+impl ViewMove {
+    /// Stands still on the whole page.
+    pub(super) fn whole_page(&mut self) {
+        self.from = NormRect::FULL;
+        self.to = NormRect::FULL;
+    }
+}
+
 impl Default for ViewMove {
     fn default() -> Self {
         Self {
@@ -75,5 +101,25 @@ impl Default for ViewMove {
             to: NormRect::FULL,
             start: Default::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_comic_starts_at_the_top_of_the_strip() {
+        let mut scroll = ScrollView {
+            offset: 120.0,
+            shown: vec![4, 5],
+            from_comic: true,
+            ..ScrollView::default()
+        };
+        scroll.guesses.insert(4, 1.5);
+        scroll.forget_comic();
+        assert_eq!(scroll.offset, 0.0);
+        assert!(scroll.shown.is_empty() && scroll.guesses.is_empty());
+        assert!(scroll.from_comic, "the next comic decides that");
     }
 }

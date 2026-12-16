@@ -2,11 +2,11 @@
 //! Opening comics and moving through them: turning and jumping to pages, spreads, the scroll view, zoom and full screen.
 
 use super::session::ComicSession;
+use super::view_state::PinJump;
 use super::{CbzApp, MIN_ZOOM, SCROLL_WIDTH, SpreadMode, StopTarget};
 use crate::accordion::Accordion;
 use crate::comfort;
 use crate::fog;
-use crate::geometry::NormRect;
 use crate::guided;
 use crate::identity;
 use crate::loader::{Opened, PageId};
@@ -44,23 +44,19 @@ impl CbzApp {
         };
         self.accordion = Accordion::default();
         self.pins.turn_to(&path);
-        self.pin_jump.asked = None;
-        self.pin_jump.shown = None;
-        self.pin_jump.left_for = None;
+        self.pin_jump = PinJump::default();
         self.aids.jumps = comfort::Jumps::default();
-        self.slider.slid_from = None;
-        self.slider.wheeled = None;
+        self.slider.forget_comic();
+        self.scroll.forget_comic();
+        self.pick.forget_comic();
         self.aids.thumb_menu.close();
         self.overview.clear();
         self.book.path = None;
         self.book.pages = 0;
         self.book.page = 0;
         self.chrome.status = Some(format!("Loading {}...", path.display()));
-        self.guide.place = guided::Place::Panel(0);
-        self.guide.whole_page = false;
-        self.guide.pending_stop = Some(StopTarget::First);
-        self.view.from = NormRect::FULL;
-        self.view.to = NormRect::FULL;
+        self.guide.restart_at_first_stop();
+        self.view.whole_page();
         self.analyzer.open(self.book.generation, path.clone());
         self.book.opening = Some((path, start_page));
         if let Some(comic) = known {
@@ -135,11 +131,8 @@ impl CbzApp {
         if target != self.book.page {
             self.book.page = target;
             self.reset_view();
-            self.guide.place = guided::Place::Panel(0);
-            self.guide.whole_page = false;
-            self.guide.pending_stop = Some(StopTarget::First);
-            self.view.from = NormRect::FULL;
-            self.view.to = NormRect::FULL;
+            self.guide.restart_at_first_stop();
+            self.view.whole_page();
         }
     }
 
@@ -209,11 +202,8 @@ impl CbzApp {
         *quarters = (*quarters + 1) % 4;
         self.reset_view();
         if self.guide.on {
-            self.guide.place = guided::Place::Panel(0);
-            self.guide.whole_page = false;
-            self.guide.pending_stop = Some(StopTarget::First);
-            self.view.from = NormRect::FULL;
-            self.view.to = NormRect::FULL;
+            self.guide.restart_at_first_stop();
+            self.view.whole_page();
         }
     }
 
@@ -443,8 +433,6 @@ impl CbzApp {
             self.spread_mode = SpreadMode::Single;
             self.scroll.from_comic = false;
         }
-        self.scroll.shown.clear();
-        self.scroll.guesses.clear();
         self.comic.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.comic
             .bookmarks
