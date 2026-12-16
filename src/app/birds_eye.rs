@@ -118,8 +118,13 @@ impl CbzApp {
         };
         self.tool = PickTool::None;
         self.drop_xray_answer();
-        self.overview
-            .enter(ctx, path, self.total_pages, self.current_page, self.zoom);
+        self.overview.enter(
+            ctx,
+            path,
+            self.total_pages,
+            self.current_page,
+            self.camera.zoom,
+        );
         self.reset_view();
     }
 
@@ -163,7 +168,7 @@ impl CbzApp {
             !self.dialog_open() && !self.settings_ui.open,
         );
         // The page comes back as it is meant to be, without another way there.
-        self.glide_on = None;
+        self.camera.glide_on = None;
         let painter = ui.painter_at(area);
         self.filter_colors(&painter, area);
         self.draw_color_filter_name(&painter, area, now);

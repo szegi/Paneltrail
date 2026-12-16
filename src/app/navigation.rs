@@ -225,13 +225,17 @@ impl CbzApp {
             .fold(0, |all, page| all * 4 + self.quarters(*page));
         let double = self.spread_mode == SpreadMode::Double;
         let on = Some((self.generation, self.current_page, double, turns));
-        if self.glide_on != on || !self.settings.comfort.smooth {
-            self.glide_on = on;
-            self.glide.jump(self.zoom, self.pan);
+        if self.camera.glide_on != on || !self.settings.comfort.smooth {
+            self.camera.glide_on = on;
+            self.camera.glide.jump(self.camera.zoom, self.camera.pan);
             return;
         }
         let seconds = ctx.input(|i| i.stable_dt).min(0.05);
-        if self.glide.step(self.zoom, self.pan, seconds) {
+        if self
+            .camera
+            .glide
+            .step(self.camera.zoom, self.camera.pan, seconds)
+        {
             ctx.request_repaint();
         }
     }
@@ -285,8 +289,8 @@ impl CbzApp {
     }
 
     pub(super) fn reset_view(&mut self) {
-        self.zoom = 1.0;
-        self.pan = egui::Vec2::ZERO;
+        self.camera.zoom = 1.0;
+        self.camera.pan = egui::Vec2::ZERO;
         self.scroll.offset = 0.0;
     }
 
@@ -380,24 +384,24 @@ impl CbzApp {
 
     /// Width of the strip in the scroll view.
     pub(super) fn scroll_width(&self, area: egui::Rect) -> f32 {
-        area.width().min(SCROLL_WIDTH) * self.zoom
+        area.width().min(SCROLL_WIDTH) * self.camera.zoom
     }
 
     /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
     /// the edges of the page allow.
     pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
-        let off = (at - rect.center() - self.glide.pan()) / self.glide.zoom();
-        self.pan = -off * self.zoom;
+        let off = (at - rect.center() - self.camera.glide.pan()) / self.camera.glide.zoom();
+        self.camera.pan = -off * self.camera.zoom;
     }
 
     pub(super) fn apply_zoom(&mut self, zoom_delta: f32) {
         let scaled = zoom_delta.powf(self.settings.zoom_sensitivity);
-        if scaled < 1.0 && self.zoom <= MIN_ZOOM {
+        if scaled < 1.0 && self.camera.zoom <= MIN_ZOOM {
             // Even further away there are the other pages.
             self.open_overview = true;
             return;
         }
-        self.zoom = (self.zoom * scaled).clamp(MIN_ZOOM, 5.0);
+        self.camera.zoom = (self.camera.zoom * scaled).clamp(MIN_ZOOM, 5.0);
     }
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {

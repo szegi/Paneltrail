@@ -14,7 +14,7 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{GuidedView, SettingsWindow, SideWindows};
+use groups::{GuidedView, SettingsWindow, SideWindows, ZoomPan};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -113,14 +113,8 @@ pub struct CbzApp {
     slider: SliderHold,
     accordion: Accordion,
     ghost: ghost::Renderer,
-    /// What the reader asked for; `glide` is on its way there.
-    zoom: f32,
-    pan: egui::Vec2,
-    glide: comfort::Glide,
-    /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
-    glide_on: Option<(u64, usize, bool, u8)>,
-    /// The page is being dragged along.
-    panning: bool,
+    /// Zoom and pan of the page, and the glide towards them.
+    camera: ZoomPan,
     jumps: comfort::Jumps,
     rest: comfort::Rest,
     bar_height: f32,
@@ -195,6 +189,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            camera: ZoomPan::default(),
             guide: GuidedView::default(),
             windows: SideWindows::default(),
             settings_ui: SettingsWindow::default(),
@@ -224,11 +219,6 @@ impl CbzApp {
             accordion: Accordion::default(),
             ghost: ghost::Renderer::default(),
             show_about: false,
-            zoom: 1.0,
-            pan: egui::Vec2::ZERO,
-            glide: comfort::Glide::default(),
-            glide_on: None,
-            panning: false,
             jumps: comfort::Jumps::default(),
             rest: comfort::Rest::default(),
             bar_height: 30.0,

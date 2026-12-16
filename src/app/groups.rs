@@ -1,6 +1,7 @@
 //! Small groups of the reader's state that belong together.
 
 use super::{SpreadMode, StopTarget};
+use crate::comfort;
 use crate::guided;
 use crate::options::Tab;
 
@@ -57,6 +58,30 @@ impl Default for GuidedView {
             whole_page: Default::default(),
             pending_stop: Default::default(),
             spread_before: Default::default(),
+        }
+    }
+}
+
+/// Zoom and pan of the page, and the glide towards them.
+pub(super) struct ZoomPan {
+    /// What the reader asked for; `glide` is on its way there.
+    pub(super) zoom: f32,
+    pub(super) pan: egui::Vec2,
+    pub(super) glide: comfort::Glide,
+    /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
+    pub(super) glide_on: Option<(u64, usize, bool, u8)>,
+    /// The page is being dragged along.
+    pub(super) panning: bool,
+}
+
+impl Default for ZoomPan {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            pan: egui::Vec2::ZERO,
+            glide: Default::default(),
+            glide_on: Default::default(),
+            panning: Default::default(),
         }
     }
 }

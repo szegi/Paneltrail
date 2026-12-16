@@ -305,7 +305,7 @@ impl CbzApp {
             rect.top() - content.top()
         };
         if direction != 0.0 && room > 1.0 {
-            self.pan.y += smooth.clamp(-room, room);
+            self.camera.pan.y += smooth.clamp(-room, room);
             if self.settings.comfort.edge_stop {
                 self.wheel.hold_until_rest(now);
             } else {

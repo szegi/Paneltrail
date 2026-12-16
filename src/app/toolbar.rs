@@ -428,7 +428,7 @@ impl CbzApp {
         {
             clicks.push(Click::Zoom(0.8));
         }
-        let zoom_pct = format!("{}%", (self.zoom * 100.0).round() as u32);
+        let zoom_pct = format!("{}%", (self.camera.zoom * 100.0).round() as u32);
         if ui
             .button(zoom_pct)
             .on_hover_text(format!(

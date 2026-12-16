@@ -177,8 +177,8 @@ impl CbzApp {
         }
         let busy = self.guide.whole_page
             || self.is_animating(now)
-            || self.zoom != 1.0
-            || self.pan != egui::Vec2::ZERO
+            || self.camera.zoom != 1.0
+            || self.camera.pan != egui::Vec2::ZERO
             || self.dialog_open()
             || self.picking()
             || (self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own);

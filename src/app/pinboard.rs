@@ -128,7 +128,7 @@ impl CbzApp {
                 return Some(last.into_iter().collect());
             }
         }
-        let close_up = self.zoom != 1.0 || self.pan != egui::Vec2::ZERO;
+        let close_up = self.camera.zoom != 1.0 || self.camera.pan != egui::Vec2::ZERO;
         let mut parts = Vec::new();
         for &(page, page_rect) in drawn {
             let visible = page_rect.intersect(canvas);

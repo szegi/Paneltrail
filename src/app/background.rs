@@ -495,7 +495,7 @@ impl CbzApp {
                 fits: self
                     .visible_pages()
                     .into_iter()
-                    .map(|page| (page, self.room_for(page, self.zoom, density)))
+                    .map(|page| (page, self.room_for(page, self.camera.zoom, density)))
                     .collect(),
                 usual,
                 improved: self.comic.improved.clone(),
