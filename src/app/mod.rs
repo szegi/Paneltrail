@@ -24,6 +24,7 @@ mod birds_eye;
 mod bubble_pop;
 mod canvas;
 mod cover;
+mod dialogs;
 mod drawing;
 mod groups;
 mod guided_view;
