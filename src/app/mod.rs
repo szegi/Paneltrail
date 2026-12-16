@@ -4,17 +4,14 @@ use crate::accordion::Accordion;
 use crate::analysis::{Analyzer, Downloadable};
 use crate::cards;
 use crate::comfort;
-use crate::fog;
 use crate::geometry::NormRect;
-use crate::ghost;
 use crate::identity;
 use crate::library::Library;
-use crate::parallax;
 use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{GuidedView, SettingsWindow, SideWindows, ZoomPan};
+use groups::{Effects, GuidedView, SettingsWindow, SideWindows, ZoomPan};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -112,7 +109,8 @@ pub struct CbzApp {
     /// What the page slider is doing: dragged, scrubbed, or moved with the wheel.
     slider: SliderHold,
     accordion: Accordion,
-    ghost: ghost::Renderer,
+    /// What is drawn over or instead of the plain page: the ghost of the next page, color filters, the spoiler cover and depth.
+    effects: Effects,
     /// Zoom and pan of the page, and the glide towards them.
     camera: ZoomPan,
     jumps: comfort::Jumps,
@@ -159,14 +157,8 @@ pub struct CbzApp {
     clip_studio: crate::clips::Studio,
     #[cfg(feature = "online")]
     online: crate::online::Online,
-    color_filters: crate::colorfilter::Renderer,
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
-    fog: fog::Renderer,
-    parallax: parallax::Renderer,
-    sway: parallax::Sway,
-    /// When the filter was last changed with the key; its name shows for a moment.
-    color_filter_changed: Option<f64>,
     /// The tool that clicks on the page go to, instead of turning pages.
     tool: PickTool,
     /// Where an area selection for X-ray or a card started (screen position), while dragging.
@@ -189,6 +181,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            effects: Effects::default(),
             camera: ZoomPan::default(),
             guide: GuidedView::default(),
             windows: SideWindows::default(),
@@ -217,7 +210,6 @@ impl CbzApp {
             library: Library::default(),
             open_overview: false,
             accordion: Accordion::default(),
-            ghost: ghost::Renderer::default(),
             show_about: false,
             jumps: comfort::Jumps::default(),
             rest: comfort::Rest::default(),
@@ -246,12 +238,7 @@ impl CbzApp {
             clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
-            color_filters: crate::colorfilter::Renderer::default(),
-            color_filter_changed: None,
             cover_on,
-            fog: fog::Renderer::default(),
-            parallax: parallax::Renderer::default(),
-            sway: parallax::Sway::default(),
             tool: PickTool::None,
             area_start: None,
             xray_requests: 0,
@@ -360,10 +347,10 @@ impl eframe::App for CbzApp {
 
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
         if let Some(gl) = gl {
-            self.color_filters.destroy(gl);
-            self.fog.destroy(gl);
-            self.parallax.destroy(gl);
-            self.ghost.destroy(gl);
+            self.effects.color_filters.destroy(gl);
+            self.effects.fog.destroy(gl);
+            self.effects.parallax.destroy(gl);
+            self.effects.ghost.destroy(gl);
         }
         self.pins.set_outside(false);
         self.pins.close();

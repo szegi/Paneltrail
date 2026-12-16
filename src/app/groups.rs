@@ -2,8 +2,11 @@
 
 use super::{SpreadMode, StopTarget};
 use crate::comfort;
+use crate::fog;
+use crate::ghost;
 use crate::guided;
 use crate::options::Tab;
+use crate::parallax;
 
 /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
 #[derive(Default)]
@@ -84,4 +87,16 @@ impl Default for ZoomPan {
             panning: Default::default(),
         }
     }
+}
+
+/// What is drawn over or instead of the plain page: the ghost of the next page, color filters, the spoiler cover and depth.
+#[derive(Default)]
+pub(super) struct Effects {
+    pub(super) ghost: ghost::Renderer,
+    pub(super) color_filters: crate::colorfilter::Renderer,
+    pub(super) fog: fog::Renderer,
+    pub(super) parallax: parallax::Renderer,
+    pub(super) sway: parallax::Sway,
+    /// When the filter was last changed with the key; its name shows for a moment.
+    pub(super) filter_changed: Option<f64>,
 }

@@ -174,7 +174,7 @@ impl CbzApp {
             Action::ToggleClip => self.toggle_clip(),
             Action::NextColorFilter => {
                 self.settings.color_filter = self.settings.color_filter.next();
-                self.color_filter_changed = Some(now);
+                self.effects.filter_changed = Some(now);
             }
             Action::ToggleCover => {
                 self.settings.cover_unread = !self.settings.cover_unread;

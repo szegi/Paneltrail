@@ -51,7 +51,7 @@ impl CbzApp {
         if self.settings.depth_effect {
             // Clicks that cut something out have to hit what they point at.
             let hold = self.picking() || self.dialog_open();
-            self.sway.follow(ui.ctx(), rect, hold);
+            self.effects.sway.follow(ui.ctx(), rect, hold);
         }
 
         let pop_clicked = self.pop_clicked(ui, &response);

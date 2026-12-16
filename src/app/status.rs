@@ -331,7 +331,7 @@ impl CbzApp {
 
     /// Puts the chosen colour filter over what has been painted in `area`.
     pub(super) fn filter_colors(&self, painter: &egui::Painter, area: egui::Rect) {
-        self.color_filters.apply(
+        self.effects.color_filters.apply(
             painter,
             area,
             self.settings.color_filter,
@@ -347,12 +347,12 @@ impl CbzApp {
         now: f64,
     ) {
         const SHOWN_SECONDS: f64 = 1.5;
-        let Some(changed) = self.color_filter_changed else {
+        let Some(changed) = self.effects.filter_changed else {
             return;
         };
         let left = changed + SHOWN_SECONDS - now;
         if left <= 0.0 {
-            self.color_filter_changed = None;
+            self.effects.filter_changed = None;
             return;
         }
         let galley = painter.layout_no_wrap(
@@ -390,7 +390,7 @@ impl CbzApp {
             self.settings.color_filter != ColorFilter::Off,
             percent_slider(&mut self.settings.color_filter_strength),
         );
-        if let Some(error) = self.color_filters.error() {
+        if let Some(error) = self.effects.color_filters.error() {
             ui.colored_label(
                 ui.visuals().error_fg_color,
                 format!("Color filters do not work on this computer: {error}"),

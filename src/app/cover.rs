@@ -99,7 +99,7 @@ impl CbzApp {
         if shown < 1.0 {
             painter.ctx().request_repaint();
         }
-        self.ghost.apply(
+        self.effects.ghost.apply(
             painter,
             spot,
             texture,
@@ -219,7 +219,7 @@ impl CbzApp {
             paper,
             ..fog::Look::new(self.settings.cover, self.settings.cover_strength)
         };
-        self.fog.apply(painter, page_rect, &panels, look);
+        self.effects.fog.apply(painter, page_rect, &panels, look);
     }
 
     /// Whether dragging over the pages wipes the cover off.
@@ -500,7 +500,8 @@ impl CbzApp {
             painter.ctx().request_repaint();
         }
         let strength = self.settings.depth_strength * guided::ease(started);
-        self.parallax
-            .apply(painter, page_rect, depth, &self.sway, strength);
+        self.effects
+            .parallax
+            .apply(painter, page_rect, depth, &self.effects.sway, strength);
     }
 }
