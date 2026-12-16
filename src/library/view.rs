@@ -42,29 +42,7 @@ impl Library {
         ]
         .map(|(key, by, rows)| if pressed(key) { (by, rows) } else { (0, 0) });
         let enter = pressed(Key::Enter);
-        let above = (settings.by_folder && self.filter.is_empty())
-            .then(|| self.at.parent().map(Path::to_owned))
-            .flatten();
-        // Out of a stack one comes back to the folder it is in.
-        let above = match &self.stack {
-            Some(_) => self.filter.is_empty().then(|| self.at.clone()),
-            None => above,
-        };
-        if let Some(above) = &above
-            && pressed(Key::Backspace)
-        {
-            self.go_to(above.clone());
-        } else if pressed(Key::Escape) {
-            if let Some(above) = above {
-                self.go_to(above);
-            } else if self.filter.is_empty() {
-                outcome.close = true;
-            } else {
-                self.filter.clear();
-                self.selected = 0;
-                self.scroll_to_selected = true;
-            }
-        }
+        self.go_up_on_keys(ui, active, settings, &mut outcome);
 
         if settings.by_folder {
             self.look_for_folder();
@@ -79,36 +57,7 @@ impl Library {
         // The bar may have changed what is listed.
         let items = self.items(&self.listed(history, settings.order), settings);
         self.selected = self.selected.min(items.len().saturating_sub(1));
-        let mut show = None;
-        if self.scanning.is_none()
-            && let Some(wanted) = self.find.take()
-        {
-            show = items.iter().position(|item| match item {
-                Item::Folder(_) => false,
-                Item::Stack(stack) => stack.comics.iter().any(|index| {
-                    let comic = &self.comics[*index];
-                    comic.path == wanted || comic.copies.iter().any(|(copy, _)| *copy == wanted)
-                }),
-                Item::Comic { index, path, .. } => {
-                    *path == wanted
-                        || self.comics[*index]
-                            .copies
-                            .iter()
-                            .any(|(copy, _)| *copy == wanted)
-                }
-            });
-        } else if let Some(left) = self.left_stack.take() {
-            self.left = None;
-            show = items
-                .iter()
-                .position(|item| matches!(item, Item::Stack(stack) if stack.key == left));
-        } else if let Some(left) = self.left.take() {
-            show = items.iter().position(|item| match item {
-                Item::Folder(folder) => left.starts_with(&folder.path),
-                _ => false,
-            });
-        }
-        if let Some(at) = show {
+        if let Some(at) = self.item_to_show(&items) {
             self.selected = at;
             self.scroll_to_selected = true;
         }
@@ -153,9 +102,106 @@ impl Library {
             }
         }
 
+        self.draw_sheet(
+            ui,
+            settings.by_folder,
+            (&before, &sheet),
+            &items,
+            active,
+            &mut outcome,
+        );
+        if let Some(folder) = go {
+            self.go_to(folder);
+            ui.ctx().request_repaint();
+        }
+        if let Some(key) = spread {
+            self.open_stack(key);
+            ui.ctx().request_repaint();
+        }
+        outcome
+    }
+
+    /// Backspace goes up a folder or out of a stack; Escape too, or clears the filter, or
+    /// closes the library.
+    fn go_up_on_keys(
+        &mut self,
+        ui: &egui::Ui,
+        active: bool,
+        settings: &LibrarySettings,
+        outcome: &mut Outcome,
+    ) {
+        let pressed = |key| active && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+        let above = (settings.by_folder && self.filter.is_empty())
+            .then(|| self.at.parent().map(Path::to_owned))
+            .flatten();
+        // Out of a stack one comes back to the folder it is in.
+        let above = match &self.stack {
+            Some(_) => self.filter.is_empty().then(|| self.at.clone()),
+            None => above,
+        };
+        if let Some(above) = &above
+            && pressed(Key::Backspace)
+        {
+            self.go_to(above.clone());
+        } else if pressed(Key::Escape) {
+            if let Some(above) = above {
+                self.go_to(above);
+            } else if self.filter.is_empty() {
+                outcome.close = true;
+            } else {
+                self.filter.clear();
+                self.selected = 0;
+                self.scroll_to_selected = true;
+            }
+        }
+    }
+
+    /// The item to bring into view: the comic asked for, or the stack or folder just left.
+    fn item_to_show(&mut self, items: &[Item]) -> Option<usize> {
+        if self.scanning.is_none()
+            && let Some(wanted) = self.find.take()
+        {
+            return items.iter().position(|item| match item {
+                Item::Folder(_) => false,
+                Item::Stack(stack) => stack.comics.iter().any(|index| {
+                    let comic = &self.comics[*index];
+                    comic.path == wanted || comic.copies.iter().any(|(copy, _)| *copy == wanted)
+                }),
+                Item::Comic { index, path, .. } => {
+                    *path == wanted
+                        || self.comics[*index]
+                            .copies
+                            .iter()
+                            .any(|(copy, _)| *copy == wanted)
+                }
+            });
+        } else if let Some(left) = self.left_stack.take() {
+            self.left = None;
+            return items
+                .iter()
+                .position(|item| matches!(item, Item::Stack(stack) if stack.key == left));
+        } else if let Some(left) = self.left.take() {
+            return items.iter().position(|item| match item {
+                Item::Folder(folder) => left.starts_with(&folder.path),
+                _ => false,
+            });
+        }
+        None
+    }
+
+    /// The covers in a scroll area of their own for every folder, which keeps the comic at the
+    /// top in place when the covers change size from `before` to `sheet`.
+    fn draw_sheet(
+        &mut self,
+        ui: &mut egui::Ui,
+        by_folder: bool,
+        (before, sheet): (&Sheet, &Sheet),
+        items: &[Item],
+        active: bool,
+        outcome: &mut Outcome,
+    ) {
         // Every folder keeps its own place.
-        let scroll_id =
-            egui::Id::unique("library_sheet").with((settings.by_folder, &self.at, &self.stack));
+        let scroll_id = egui::Id::unique("library_sheet").with((by_folder, &self.at, &self.stack));
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(scroll_id)
             .auto_shrink(false)
@@ -171,21 +217,11 @@ impl Library {
             scroll = scroll.vertical_scroll_offset(offset);
         }
         let output = scroll.show_viewport(ui, |ui, viewport| {
-            self.draw_covers(ui, viewport, &sheet, &items, active, &mut outcome);
+            self.draw_covers(ui, viewport, sheet, items, active, outcome);
         });
         let offset = output.state.clamped_offset().y;
         ui.data_mut(|d| d.insert_temp(scroll_id.with("offset"), offset));
-        if let Some(folder) = go {
-            self.go_to(folder);
-            ui.ctx().request_repaint();
-        }
-        if let Some(key) = spread {
-            self.open_stack(key);
-            ui.ctx().request_repaint();
-        }
-        outcome
     }
-
     fn draw_bar(
         &mut self,
         ui: &mut egui::Ui,
