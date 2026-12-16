@@ -92,16 +92,16 @@ impl CbzApp {
                  A click on a covered panel opens all of it. Not in the guided view.",
         );
         let passed = self.comic.progress.reached();
-        if self.total_pages > 0
+        if self.book.pages > 0
             && ui
                 .add_enabled(
-                    passed > self.current_page,
+                    passed > self.book.page,
                     egui::Button::new("Cover again from this page"),
                 )
                 .on_hover_text("Forget that the pages after this one were opened before")
                 .clicked()
         {
-            self.comic.progress = fog::Progress::new(self.current_page);
+            self.comic.progress = fog::Progress::new(self.book.page);
             self.comic.picks.scratches.clear();
         }
         if let Some(error) = self.effects.fog.error() {

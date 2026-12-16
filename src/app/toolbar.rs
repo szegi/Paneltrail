@@ -16,7 +16,7 @@ impl CbzApp {
         floating: bool,
         dock_slider: bool,
     ) {
-        if self.show_hud {
+        if self.chrome.hud {
             if floating {
                 self.draw_floating_toolbar(ctx, viewport_rect);
             } else {
@@ -40,29 +40,29 @@ impl CbzApp {
                         ))
                         .clicked()
                     {
-                        self.show_hud = true;
+                        self.chrome.hud = true;
                     }
                 });
         }
     }
 
     pub(super) fn toggle_hud(&mut self) {
-        self.show_hud = !self.show_hud;
-        self.rest.show_bar();
+        self.chrome.hud = !self.chrome.hud;
+        self.aids.rest.show_bar();
     }
 
     /// Hides the toolbar and the pointer while nothing moves. Says whether the toolbar lies
     /// over the page, which keeps its size while the bar comes and goes.
     pub(super) fn watch_rest(&mut self, ctx: &egui::Context, window: egui::Rect) -> bool {
-        let reading = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let reading = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         if !self.settings.comfort.auto_hide || !reading {
-            self.rest = comfort::Rest::default();
+            self.aids.rest = comfort::Rest::default();
             return false;
         }
         let hold = self.dialog_open()
             || self.settings_ui.open
             || self.slider.dragging
-            || self.thumb_menu.is_open()
+            || self.aids.thumb_menu.is_open()
             || self.pins.typing()
             || egui::Popup::is_any_open(ctx);
         let pointer = ctx.input(|i| comfort::Pointer {
@@ -74,9 +74,10 @@ impl CbzApp {
         });
         let now = Self::now(ctx);
         let seconds = ctx.input(|i| i.stable_dt).min(0.05);
-        let again = self
-            .rest
-            .watch(now, seconds, &pointer, window.top(), self.bar_height);
+        let again =
+            self.aids
+                .rest
+                .watch(now, seconds, &pointer, window.top(), self.aids.bar_height);
         if let Some(seconds) = again {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(seconds));
         }
@@ -85,11 +86,11 @@ impl CbzApp {
 
     /// The toolbar over the page, as much of it as has slid in.
     pub(super) fn draw_floating_toolbar(&mut self, ctx: &egui::Context, window: egui::Rect) {
-        let shown = self.rest.shown();
+        let shown = self.aids.rest.shown();
         if shown <= 0.0 {
             return;
         }
-        let corner = window.min - egui::vec2(0.0, self.bar_height * (1.0 - shown));
+        let corner = window.min - egui::vec2(0.0, self.aids.bar_height * (1.0 - shown));
         let bar = egui::Area::new(egui::Id::unique("floating_toolbar"))
             .fixed_pos(corner)
             .constrain(false)
@@ -100,19 +101,19 @@ impl CbzApp {
                     self.draw_toolbar(ui, ctx);
                 });
             });
-        self.bar_height = bar.response.rect.height();
+        self.aids.bar_height = bar.response.rect.height();
     }
 
     pub(super) fn draw_thumb_menu(&mut self, ctx: &egui::Context, window: egui::Rect) {
-        let mut menu = std::mem::take(&mut self.thumb_menu);
+        let mut menu = std::mem::take(&mut self.aids.thumb_menu);
         let pick = menu.show(ctx, window, |pick| match pick {
             comfort::Pick::Guided => self.guide.on,
             comfort::Pick::Translate => self.overlays.translation,
             comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
-            comfort::Pick::Toolbar => self.show_hud,
+            comfort::Pick::Toolbar => self.chrome.hud,
         });
-        self.thumb_menu = menu;
+        self.aids.thumb_menu = menu;
         let Some(pick) = pick else { return };
         match pick {
             comfort::Pick::Guided => self.toggle_guided(),
@@ -140,7 +141,7 @@ impl CbzApp {
             draw_window_buttons(ui, &mut clicks);
 
             /* if let Some(name) = self
-                .current_file
+                .book.path
                 .as_ref()
                 .and_then(|p| p.file_name())
                 .and_then(|n| n.to_str())
@@ -177,27 +178,27 @@ impl CbzApp {
             Click::Spread => self.toggle_spread_mode(),
             Click::Overview => {
                 if self.overview.is_open() {
-                    self.leave_overview(self.current_page);
+                    self.leave_overview(self.book.page);
                 } else {
                     self.toggle_overview();
                 }
             }
-            Click::Retranslate => self.overlays.retranslate_page = self.current_page + 1,
+            Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
-            Click::Hide => self.show_hud = false,
+            Click::Hide => self.chrome.hud = false,
             Click::Settings => {
                 self.settings_ui.open = !self.settings_ui.open;
                 if self.settings_ui.open {
-                    self.show_about = false;
+                    self.chrome.about = false;
                     self.habits.open = false;
                     self.pins.close();
                 }
             }
             Click::About => {
-                self.show_about = !self.show_about;
-                if self.show_about {
+                self.chrome.about = !self.chrome.about;
+                if self.chrome.about {
                     self.settings_ui.open = false;
                     self.habits.open = false;
                     self.pins.close();
@@ -249,7 +250,7 @@ impl CbzApp {
                 .on_hover_text("Chapters marked in this comic");
         }
 
-        if self.total_pages > 0 {
+        if self.book.pages > 0 {
             let label = match self.pins.len() {
                 0 => "Pins".into(),
                 n => format!("Pins ({n})"),
@@ -331,7 +332,7 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleOverview)
             ))
             .clicked()
-            && self.total_pages > 0
+            && self.book.pages > 0
         {
             clicks.push(Click::Overview);
         }

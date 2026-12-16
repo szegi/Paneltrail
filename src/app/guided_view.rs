@@ -41,7 +41,7 @@ impl CbzApp {
         self.guide.on = false;
         if let Some(mode) = self.guide.spread_before.take() {
             self.spread_mode = mode;
-            self.current_page = self.normalize_page(self.current_page);
+            self.book.page = self.normalize_page(self.book.page);
         }
         self.reset_view();
     }
@@ -91,7 +91,7 @@ impl CbzApp {
     }
 
     fn set_place(&mut self, place: guided::Place, now: f64) {
-        let Some(stops) = self.stops_for(self.current_page) else {
+        let Some(stops) = self.stops_for(self.book.page) else {
             return;
         };
         self.guide.place = match place {
@@ -109,13 +109,13 @@ impl CbzApp {
         let Some(target) = self.guide.pending_stop else {
             return;
         };
-        let Some(stops) = self.stops_for(self.current_page) else {
+        let Some(stops) = self.stops_for(self.book.page) else {
             return;
         };
         let pacing = self.settings.guided_pacing;
         let place = match target {
             StopTarget::At(area) => {
-                let page = self.current_page;
+                let page = self.book.page;
                 let area = self.part_on_page(&pins::Part { page, area });
                 let fit = |i: &usize| pins::overlap(&guided::core(&stops[*i]), &area);
                 let best = (0..stops.len()).max_by(|a, b| fit(a).total_cmp(&fit(b)));
@@ -136,19 +136,19 @@ impl CbzApp {
 
     pub(super) fn guided_next(&mut self, now: f64) {
         let next = self
-            .stops_for(self.current_page)
+            .stops_for(self.book.page)
             .filter(|_| self.guide.pending_stop.is_none())
             .and_then(|stops| self.guide.place.next(self.settings.guided_pacing, &stops));
         if let Some(place) = next {
             self.set_place(place, now);
-        } else if self.current_page + 1 < self.total_pages {
-            self.go_to_page(self.current_page + 1);
+        } else if self.book.page + 1 < self.book.pages {
+            self.go_to_page(self.book.page + 1);
         }
     }
 
     pub(super) fn guided_prev(&mut self, now: f64) {
         let previous = self
-            .stops_for(self.current_page)
+            .stops_for(self.book.page)
             .filter(|_| self.guide.pending_stop.is_none())
             .and_then(|stops| {
                 self.guide
@@ -157,8 +157,8 @@ impl CbzApp {
             });
         if let Some(place) = previous {
             self.set_place(place, now);
-        } else if self.current_page > 0 {
-            self.go_to_page(self.current_page - 1);
+        } else if self.book.page > 0 {
+            self.go_to_page(self.book.page - 1);
             self.guide.pending_stop = Some(StopTarget::Last);
         }
     }
@@ -169,7 +169,7 @@ impl CbzApp {
         let Some(seconds) = self.guide.place.seconds_shown(self.settings.guided_pacing) else {
             return;
         };
-        let last_page = self.current_page + 1 >= self.total_pages;
+        let last_page = self.book.page + 1 >= self.book.pages;
         if self.guide.pending_stop.is_some()
             || (last_page && self.guide.place == guided::Place::Closing)
         {
@@ -199,7 +199,7 @@ impl CbzApp {
     /// Jumps to a stop picked on the panel map, entering the guided view if needed.
     pub(super) fn pick_stop(&mut self, page: usize, index: usize, now: f64) {
         self.enter_guided();
-        if page != self.current_page {
+        if page != self.book.page {
             self.jump_to_page(page);
         }
         self.set_stop(index, now);
@@ -237,9 +237,9 @@ impl CbzApp {
         } = *canvas;
         self.resolve_pending_stop(now);
         self.watch_progress();
-        if let Some(tex) = self.comic.textures.get(&self.current_page) {
+        if let Some(tex) = self.comic.textures.get(&self.book.page) {
             let view = self.animated_view(now);
-            let quarters = self.quarters(self.current_page);
+            let quarters = self.quarters(self.book.page);
             let size = comfort::turned_size(tex.size_vec2(), quarters);
             let fitted = guided::page_rect_for_view(view, size, rect);
             let page_rect = egui::Rect::from_center_size(
@@ -250,16 +250,16 @@ impl CbzApp {
             let plain = quarters == 0;
             if self.overlays.translation && plain {
                 // Before the dimming, so balloons of other panels fade with them.
-                self.draw_translation_overlay(ui, painter, &[(self.current_page, page_rect)]);
+                self.draw_translation_overlay(ui, painter, &[(self.book.page, page_rect)]);
             }
             if plain {
-                self.shift_layers(painter, self.current_page, page_rect, now);
+                self.shift_layers(painter, self.book.page, page_rect, now);
             }
-            self.cover_unread(painter, self.current_page, page_rect, None);
+            self.cover_unread(painter, self.book.page, page_rect, None);
             if self.is_animating(now) {
                 ui.ctx().request_repaint();
             } else {
-                let lit = match (self.guide.place, self.stops_for(self.current_page)) {
+                let lit = match (self.guide.place, self.stops_for(self.book.page)) {
                     (guided::Place::Panel(i), Some(stops)) if stops.get(i) == Some(&view) => {
                         guided::lit(&stops, i)
                     }
@@ -270,7 +270,7 @@ impl CbzApp {
                 self.draw_ghost(painter, rect, page_rect, place, now);
                 self.draw_next_arrow(painter, rect, page_rect, place, now);
             }
-            drawn.push(self.current_page, page_rect, quarters);
+            drawn.push(self.book.page, page_rect, quarters);
             if self.picking() || pop_clicked {
                 // Clicks ask about (or cut out) the picture instead of turning panels.
             } else if response.clicked() {

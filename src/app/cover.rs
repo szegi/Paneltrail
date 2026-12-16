@@ -41,10 +41,10 @@ impl CbzApp {
 
     /// Keeps track of what has been read, also while nothing is covered.
     pub(super) fn watch_progress(&mut self) {
-        if self.total_pages == 0 {
+        if self.book.pages == 0 {
             return;
         }
-        let page = self.current_page;
+        let page = self.book.page;
         if self.covering() && !self.cover_on {
             // Switched on just now: what comes next is to be hidden, even if it was opened
             // some time before.
@@ -83,8 +83,8 @@ impl CbzApp {
             return;
         };
         let (Some(stops), Some(texture)) = (
-            self.stops_for(self.current_page),
-            self.comic.textures.get(&self.current_page),
+            self.stops_for(self.book.page),
+            self.comic.textures.get(&self.book.page),
         ) else {
             return;
         };
@@ -121,7 +121,7 @@ impl CbzApp {
             return;
         }
         let (guided::Place::Panel(panel), Some(stops)) =
-            (self.guide.place, self.stops_for(self.current_page))
+            (self.guide.place, self.stops_for(self.book.page))
         else {
             return;
         };
@@ -166,7 +166,7 @@ impl CbzApp {
             fog::FADE_SECONDS
         };
         let fade = |panel: usize, covered: bool| {
-            let id = egui::Id::unique(("cover", self.generation, page, panel));
+            let id = egui::Id::unique(("cover", self.book.generation, page, panel));
             ctx.animate_bool_with_time(id, covered, seconds)
         };
         let panels: Vec<(NormRect, f32)> = match self.stops_for(page) {
@@ -229,7 +229,7 @@ impl CbzApp {
             && !self.guide.on
             && !self.picking()
             && !self.overview.is_open()
-            && self.total_pages > 0
+            && self.book.pages > 0
             && self.visible_pages().into_iter().any(|page| {
                 // The wiping does not know about turned pages.
                 self.quarters(page) == 0
@@ -308,8 +308,8 @@ impl CbzApp {
 
     /// Asks for the paper around the panels of the pages in view and the next one.
     pub(super) fn request_paper(&mut self, wanted: &[usize]) {
-        let near = self.current_page.saturating_sub(shelf::PAGES_BEHIND)
-            ..=self.current_page + shelf::PAGES_AHEAD;
+        let near = self.book.page.saturating_sub(shelf::PAGES_BEHIND)
+            ..=self.book.page + shelf::PAGES_AHEAD;
         self.comic
             .analysis
             .paper
@@ -324,7 +324,7 @@ impl CbzApp {
             .retain(|page, _| near.contains(page));
         for &page in wanted {
             if self.comic.analysis.paper_requested.insert(page) {
-                self.analyzer.paper(self.generation, page);
+                self.analyzer.paper(self.book.generation, page);
             }
         }
     }
@@ -456,8 +456,8 @@ impl CbzApp {
     /// Asks for the depth of one page at a time: the visible ones, then the next.
     pub(super) fn request_depth(&mut self, wanted: &[usize]) {
         let kind = self.settings.detector;
-        let near = self.current_page.saturating_sub(shelf::PAGES_BEHIND)
-            ..=self.current_page + shelf::PAGES_AHEAD;
+        let near = self.book.page.saturating_sub(shelf::PAGES_BEHIND)
+            ..=self.book.page + shelf::PAGES_AHEAD;
         self.comic
             .analysis
             .depths
@@ -475,7 +475,8 @@ impl CbzApp {
             let panels = found.as_deref().unwrap_or_default();
             let panels = guided::stops(panels, self.rtl_mode);
             self.comic.analysis.depth_pending = Some((page, kind));
-            self.analyzer.depth(self.generation, page, kind, panels);
+            self.analyzer
+                .depth(self.book.generation, page, kind, panels);
             return;
         }
     }

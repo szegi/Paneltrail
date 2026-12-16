@@ -16,7 +16,7 @@ impl CbzApp {
             self.draw_library(ui);
             return;
         }
-        if self.total_pages == 0 {
+        if self.book.pages == 0 {
             self.draw_start_screen(ui);
             return;
         }
@@ -99,7 +99,7 @@ impl CbzApp {
         self.draw_reading_status(ui, rect);
         // Draw hover-only left/right navigation arrows on top of the canvas.
         if !click_zones {
-            let still = !response.dragged() && !self.dialog_open() && !self.rest.is_asleep();
+            let still = !response.dragged() && !self.dialog_open() && !self.aids.rest.is_asleep();
             self.draw_nav_arrows(ui, rect, still);
         }
     }
@@ -111,7 +111,7 @@ impl CbzApp {
         let rect = ui.max_rect();
         ui.vertical_centered(|ui| {
             ui.add_space((rect.height() * 0.42).max(20.0));
-            let msg = self.status_msg.clone().unwrap_or_else(|| {
+            let msg = self.chrome.status.clone().unwrap_or_else(|| {
                 format!("Drop a comic archive (.cbz, .cbr, .cb7) here or press {CTRL}+O to open")
             });
             ui.label(
@@ -120,9 +120,9 @@ impl CbzApp {
                     .color(egui::Color32::LIGHT_GRAY),
             );
 
-            if self.status_msg.is_none()
+            if self.chrome.status.is_none()
                 && self.settings.resume_mode != ResumeMode::Off
-                && let Some((path, page)) = self.resume_target.clone()
+                && let Some((path, page)) = self.book.resume_target.clone()
             {
                 let name = path
                     .file_name()
@@ -238,7 +238,7 @@ impl CbzApp {
             && response.long_touched()
             && let Some(at) = response.interact_pointer_pos()
         {
-            self.thumb_menu.open(at, Self::now(ui.ctx()));
+            self.aids.thumb_menu.open(at, Self::now(ui.ctx()));
         }
         let back_clicked = if thumb {
             response.clicked_by(egui::PointerButton::Secondary)
@@ -246,7 +246,7 @@ impl CbzApp {
             response.secondary_clicked()
         };
         let can_pan = match self.settings.pan_mode {
-            _ if self.thumb_menu.is_open() => false,
+            _ if self.aids.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if matches!(
                 self.pick.tool,
@@ -260,7 +260,8 @@ impl CbzApp {
             PanMode::CtrlDrag => ctrl_held,
             PanMode::Drag => true,
         };
-        if response.drag_started() && !can_pan && !self.thumb_menu.is_open() && self.can_wipe() {
+        if response.drag_started() && !can_pan && !self.aids.thumb_menu.is_open() && self.can_wipe()
+        {
             // From where it was pressed, not from where that became a drag.
             self.comic.picks.wiping = ui.input(|i| i.pointer.press_origin());
         }
@@ -275,7 +276,7 @@ impl CbzApp {
         }
         if self.settings.comfort.middle_zoom
             && response.clicked_by(egui::PointerButton::Middle)
-            && !self.thumb_menu.is_open()
+            && !self.aids.thumb_menu.is_open()
             && let Some(at) = response.interact_pointer_pos()
         {
             if self.camera.zoom > 1.01 {
@@ -450,7 +451,7 @@ impl CbzApp {
     }
 
     fn draw_nav_arrows(&mut self, ui: &mut egui::Ui, rect: egui::Rect, allow_hover: bool) {
-        if !allow_hover || self.total_pages <= 1 {
+        if !allow_hover || self.book.pages <= 1 {
             return;
         }
         let Some(pos) = ui.input(|i| i.pointer.hover_pos().or_else(|| i.pointer.interact_pos()))

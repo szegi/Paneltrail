@@ -33,7 +33,7 @@ impl CbzApp {
             self.windows.overview.open();
         } else {
             self.close_overview_window();
-            self.open_overview = self.total_pages > 0;
+            self.open_overview = self.book.pages > 0;
         }
     }
 
@@ -41,9 +41,9 @@ impl CbzApp {
         if !self.windows.overview.is_open() {
             return;
         }
-        if let Some(path) = &self.current_file {
+        if let Some(path) = &self.book.path {
             self.overview
-                .prepare(ctx, path, self.total_pages, self.current_page);
+                .prepare(ctx, path, self.book.pages, self.book.page);
         }
         // Taken out while they are drawn, which needs the rest of the program.
         let nothing = crate::side::Window::new("", "", [0.0; 2]);
@@ -53,11 +53,11 @@ impl CbzApp {
         let outcome = window.show(ctx, &mut place, true, |ui| {
             let pressed = |key| ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::B);
-            if self.total_pages == 0 {
+            if self.book.pages == 0 {
                 ui.centered_and_justified(|ui| ui.label("No comic is open."));
                 return (crate::overview::Outcome::default(), close);
             }
-            sheet.follow(self.current_page);
+            sheet.follow(self.book.page);
             let onwards = if self.rtl_mode { -1 } else { 1 };
             for (key, pages, rows) in [
                 (egui::Key::ArrowLeft, -onwards, 0),
@@ -72,8 +72,8 @@ impl CbzApp {
             let enter = pressed(egui::Key::Enter).then(|| sheet.cursor());
             let (area, mut outcome) = sheet.show(
                 ui,
-                self.total_pages,
-                self.current_page,
+                self.book.pages,
+                self.book.page,
                 self.rtl_mode,
                 &self.comic.textures,
                 true,
@@ -96,7 +96,7 @@ impl CbzApp {
         if let Some(sharp) = outcome.sharp {
             self.comic.sharp_pages = sharp;
         }
-        if let (Some(page), Some(path)) = (outcome.pointed, &self.current_file) {
+        if let (Some(page), Some(path)) = (outcome.pointed, &self.book.path) {
             self.shelf.point_at(path, self.normalize_page(page));
         }
         if let Some(page) = outcome.open {
@@ -113,18 +113,13 @@ impl CbzApp {
     }
 
     pub(super) fn enter_overview(&mut self, ctx: &egui::Context) {
-        let Some(path) = self.current_file.clone() else {
+        let Some(path) = self.book.path.clone() else {
             return;
         };
         self.pick.tool = PickTool::None;
         self.drop_xray_answer();
-        self.overview.enter(
-            ctx,
-            path,
-            self.total_pages,
-            self.current_page,
-            self.camera.zoom,
-        );
+        self.overview
+            .enter(ctx, path, self.book.pages, self.book.page, self.camera.zoom);
         self.reset_view();
     }
 
@@ -137,11 +132,11 @@ impl CbzApp {
     pub(super) fn handle_overview_keys(&mut self, ctx: &egui::Context, actions: &[Action]) {
         for action in actions {
             match action {
-                Action::Escape | Action::ToggleOverview => self.leave_overview(self.current_page),
+                Action::Escape | Action::ToggleOverview => self.leave_overview(self.book.page),
                 Action::NextPage => self.overview.step(1, 0),
                 Action::PrevPage => self.overview.step(-1, 0),
                 Action::FirstPage => self.overview.pick(0),
-                Action::LastPage => self.overview.pick(self.total_pages.saturating_sub(1)),
+                Action::LastPage => self.overview.pick(self.book.pages.saturating_sub(1)),
                 _ => {}
             }
         }
@@ -161,8 +156,8 @@ impl CbzApp {
         let now = Self::now(ui.ctx());
         let (area, outcome) = self.overview.show(
             ui,
-            self.total_pages,
-            self.current_page,
+            self.book.pages,
+            self.book.page,
             self.rtl_mode,
             &self.comic.textures,
             !self.dialog_open() && !self.settings_ui.open,
@@ -180,7 +175,7 @@ impl CbzApp {
             if let Some(sharp) = outcome.sharp {
                 self.comic.sharp_pages = sharp;
             }
-            if let (Some(page), Some(path)) = (outcome.pointed, &self.current_file) {
+            if let (Some(page), Some(path)) = (outcome.pointed, &self.book.path) {
                 self.shelf.point_at(path, self.normalize_page(page));
             }
         }

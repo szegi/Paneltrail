@@ -26,13 +26,14 @@ impl CbzApp {
                 matches!(result, Some(Ok(t)) if !t.bubbles.is_empty())
             });
         let shown = self
-            .current_file
+            .book
+            .path
             .as_deref()
             .filter(|_| self.settings.track_reading && !pages.is_empty())
             .map(|path| crate::reading::Shown {
                 path,
                 pages,
-                total: self.total_pages,
+                total: self.book.pages,
                 readable,
                 by_panel: self.guide.on || self.overlays.panel_map,
                 translated,
@@ -47,12 +48,12 @@ impl CbzApp {
     /// Writes the reading place a moment after a page turn, so it survives a crash.
     pub(super) fn save_place(&mut self, ctx: &egui::Context) {
         const DELAY: f64 = 1.5;
-        if self.current_file.is_none() || self.current_page == self.saved_place.0 {
-            self.saved_place.1 = None;
+        if self.book.path.is_none() || self.book.page == self.book.saved_place.0 {
+            self.book.saved_place.1 = None;
             return;
         }
         let now = Self::now(ctx);
-        let since = *self.saved_place.1.get_or_insert(now);
+        let since = *self.book.saved_place.1.get_or_insert(now);
         if now - since >= DELAY {
             self.save_state();
         } else {
@@ -66,18 +67,17 @@ impl CbzApp {
     }
 
     pub(super) fn state_to_save(&mut self) -> AppState {
-        if let Some(file) = &self.current_file {
-            self.history
-                .visit(file, self.current_page, self.total_pages);
+        if let Some(file) = &self.book.path {
+            self.history.visit(file, self.book.page, self.book.pages);
             self.history
                 .set_reached(file, self.comic.progress.reached());
         }
-        self.saved_place = (self.current_page, None);
+        self.book.saved_place = (self.book.page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {
             (None, 0)
-        } else if let Some(ref file) = self.current_file {
-            (Some(file.clone()), self.current_page)
-        } else if let Some((ref file, page)) = self.resume_target {
+        } else if let Some(ref file) = self.book.path {
+            (Some(file.clone()), self.book.page)
+        } else if let Some((ref file, page)) = self.book.resume_target {
             (Some(file.clone()), page)
         } else {
             (None, 0)

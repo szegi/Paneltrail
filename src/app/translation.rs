@@ -17,7 +17,7 @@ impl CbzApp {
         /// The same for offline engines, where pages the reader has left only wait their turn.
         const MOST_AT_ONCE_OFFLINE: usize = 6;
 
-        translate::turns::show(self.generation, visible);
+        translate::turns::show(self.book.generation, visible);
         let most_at_once = if self.settings.translation.engine.is_offline() {
             MOST_AT_ONCE_OFFLINE
         } else {
@@ -42,12 +42,12 @@ impl CbzApp {
             .translations_requested
             .retain(|key| near(key));
 
-        for page in first..=(last + 1).min(self.total_pages - 1) {
+        for page in first..=(last + 1).min(self.book.pages - 1) {
             if self.comic.analysis.translated.contains(&key(page))
                 && self.comic.analysis.translations_requested.insert(key(page))
             {
                 self.analyzer
-                    .load_translation(self.generation, page, fingerprint.clone());
+                    .load_translation(self.book.generation, page, fingerprint.clone());
             }
         }
 
@@ -73,7 +73,7 @@ impl CbzApp {
         } else if !self.translating_ahead_paused() {
             let next = translate::ahead::next_page(
                 last,
-                self.total_pages,
+                self.book.pages,
                 self.pages_ahead(),
                 self.comic.translate_whole,
                 |page| settled(self, page),
@@ -90,7 +90,7 @@ impl CbzApp {
             .translating
             .insert((page, self.settings.translation.fingerprint()));
         self.analyzer.translate(
-            self.generation,
+            self.book.generation,
             page,
             self.settings.translation.clone(),
             self.rtl_mode,
@@ -160,7 +160,7 @@ impl CbzApp {
             .analysis
             .translated
             .iter()
-            .filter(|(page, f)| *page < self.total_pages && *f == fingerprint)
+            .filter(|(page, f)| *page < self.book.pages && *f == fingerprint)
             .count()
     }
 
@@ -259,7 +259,7 @@ impl CbzApp {
             ui.weak(format!(
                 "{} of {} pages translated{text}",
                 self.translated_count(),
-                self.total_pages
+                self.book.pages
             ));
             if !paused {
                 self.draw_whole_comic_button(ui);
@@ -274,7 +274,7 @@ impl CbzApp {
             // These services block whoever sends them entire comics.
             return;
         }
-        if self.translated_count() >= self.total_pages {
+        if self.translated_count() >= self.book.pages {
             self.comic.translate_whole = false;
         } else if self.comic.translate_whole {
             if ui
@@ -295,7 +295,7 @@ impl CbzApp {
 
     /// Toolbar menu next to "Translate".
     pub(super) fn draw_translation_menu(&mut self, ui: &mut egui::Ui) {
-        let total = self.total_pages;
+        let total = self.book.pages;
         if total == 0 {
             ui.label("Open a comic to translate it.");
         } else {

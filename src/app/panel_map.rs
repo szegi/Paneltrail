@@ -22,7 +22,7 @@ impl CbzApp {
         let mut forget = None;
         for (i, entry) in self.history.entries.iter().take(most).enumerate() {
             ui.horizontal(|ui| {
-                let is_open = self.current_file.as_ref() == Some(&entry.path);
+                let is_open = self.book.path.as_ref() == Some(&entry.path);
                 if ui
                     .add_enabled(!is_open, egui::Button::new("x").small())
                     .on_hover_text("Remove from the history")
@@ -56,7 +56,7 @@ impl CbzApp {
         let Some((path, page)) = open else {
             return false;
         };
-        if self.current_file.as_ref() != Some(&path) {
+        if self.book.path.as_ref() != Some(&path) {
             self.open_file_at(path, page);
         }
         true
@@ -71,7 +71,7 @@ impl CbzApp {
                 for (page, name) in &self.comic.bookmarks {
                     let entry = ui.button(format!("{name}   (page {})", page + 1));
                     if entry.hovered()
-                        && let Some(path) = &self.current_file
+                        && let Some(path) = &self.book.path
                     {
                         self.shelf.point_at(path, self.normalize_page(*page));
                     }
@@ -128,7 +128,7 @@ impl CbzApp {
         ui.separator();
 
         let pages = if self.guide.on {
-            vec![self.current_page]
+            vec![self.book.page]
         } else {
             self.visible_pages()
         };
@@ -149,7 +149,7 @@ impl CbzApp {
                 .on_hover_text("Show the whole page")
                 .clicked()
         {
-            picked = Some((self.current_page, MapPick::WholePage));
+            picked = Some((self.book.page, MapPick::WholePage));
         }
         match picked {
             Some((page, MapPick::Panel(stop))) => self.pick_stop(page, stop, now),
@@ -201,7 +201,7 @@ impl CbzApp {
         });
         let active = match self.guide.place {
             guided::Place::Panel(i)
-                if self.guide.on && !self.guide.whole_page && page == self.current_page =>
+                if self.guide.on && !self.guide.whole_page && page == self.book.page =>
             {
                 Some(i)
             }

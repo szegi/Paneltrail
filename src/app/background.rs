@@ -20,7 +20,7 @@ impl CbzApp {
     // ---- Background analysis -----------------------------------------------------------
 
     pub(super) fn request_analysis(&mut self) {
-        if self.total_pages == 0 {
+        if self.book.pages == 0 {
             return;
         }
         let visible = self.visible_pages();
@@ -33,7 +33,7 @@ impl CbzApp {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
             if let Some(&last) = visible.last()
-                && last + 1 < self.total_pages
+                && last + 1 < self.book.pages
             {
                 wanted.push(last + 1);
             }
@@ -45,7 +45,7 @@ impl CbzApp {
                 if self.settings.cover_bleed_guard && Downloadable::BalloonFinder.is_installed() {
                     for &page in &wanted {
                         if self.comic.analysis.balloon_boxes_requested.insert(page) {
-                            self.analyzer.balloons(self.generation, page);
+                            self.analyzer.balloons(self.book.generation, page);
                         }
                     }
                 }
@@ -53,7 +53,7 @@ impl CbzApp {
             for page in wanted {
                 if self.comic.analysis.panels_requested.insert((page, kind)) {
                     self.analyzer.detect(
-                        self.generation,
+                        self.book.generation,
                         page,
                         kind,
                         self.settings.custom_model.clone(),
@@ -69,11 +69,11 @@ impl CbzApp {
                 visible
                     .last()
                     .map(|last| last + 1)
-                    .filter(|next| pop && *next < self.total_pages),
+                    .filter(|next| pop && *next < self.book.pages),
             );
             for &page in &wanted {
                 if self.comic.analysis.balloon_boxes_requested.insert(page) {
-                    self.analyzer.balloons(self.generation, page);
+                    self.analyzer.balloons(self.book.generation, page);
                 }
             }
             if pop {
@@ -91,7 +91,7 @@ impl CbzApp {
     /// Has the balloons of `wanted` pages cut out, and forgets those of pages far away.
     fn request_cut_balloons(&mut self, wanted: &[usize]) {
         const KEPT_AROUND: usize = 3;
-        let near = |page: &usize| page.abs_diff(self.current_page) <= KEPT_AROUND;
+        let near = |page: &usize| page.abs_diff(self.book.page) <= KEPT_AROUND;
         self.comic
             .analysis
             .cut_balloons
@@ -103,7 +103,7 @@ impl CbzApp {
                 && self.comic.analysis.cut_balloons_requested.insert(page)
             {
                 self.analyzer
-                    .cut_balloons(self.generation, page, balloons.clone());
+                    .cut_balloons(self.book.generation, page, balloons.clone());
             }
         }
     }
@@ -147,11 +147,11 @@ impl CbzApp {
                     page,
                     kind,
                     result,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.comic.analysis.panels.insert((page, kind), result);
                 }
                 AnalysisEvent::TranslationsKept { generation, pages }
-                    if generation == self.generation =>
+                    if generation == self.book.generation =>
                 {
                     self.comic.analysis.translated.extend(pages);
                 }
@@ -160,7 +160,7 @@ impl CbzApp {
                     page,
                     fingerprint,
                     result,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.page_translated((page, fingerprint), result);
                 }
                 AnalysisEvent::TranslationLoaded {
@@ -169,7 +169,7 @@ impl CbzApp {
                     fingerprint,
                     translation,
                     balloons,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.translation_loaded(ctx, (page, fingerprint), translation, balloons);
                 }
                 AnalysisEvent::Depth {
@@ -177,35 +177,35 @@ impl CbzApp {
                     page,
                     kind,
                     result,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.depth_found(ctx, generation, (page, kind), result);
                 }
                 AnalysisEvent::Paper {
                     generation,
                     page,
                     map,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.comic.analysis.paper.insert(page, map);
                 }
                 AnalysisEvent::Balloons {
                     generation,
                     page,
                     result,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.comic.analysis.balloon_boxes.insert(page, result);
                 }
                 AnalysisEvent::BalloonsCut {
                     generation,
                     page,
                     cut,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.balloons_cut(ctx, page, cut);
                 }
                 AnalysisEvent::Card {
                     generation,
                     page,
                     result,
-                } if generation == self.generation => {
+                } if generation == self.book.generation => {
                     self.card_cut(ctx, page, result);
                 }
                 AnalysisEvent::Extracted { request, result } => {
@@ -313,7 +313,7 @@ impl CbzApp {
         self.comic.picks.card_pending = None;
         match result {
             Ok(source) => {
-                let path = self.current_file.clone().unwrap_or_default();
+                let path = self.book.path.clone().unwrap_or_default();
                 let title = self.comic.title.as_deref();
                 let citation = cards::citation(title, &path, page);
                 self.studios.cards.start(ctx, source, citation);
@@ -338,7 +338,7 @@ impl CbzApp {
         {
             match result {
                 Ok(cutout) => {
-                    let path = self.current_file.clone().unwrap_or_default();
+                    let path = self.book.path.clone().unwrap_or_default();
                     let title = self.comic.title.as_deref();
                     let citation = cards::citation(title, &path, page);
                     self.studios
@@ -400,9 +400,9 @@ impl CbzApp {
 
     /// Everything measured on the pages is out of date: they have another shape now.
     fn forget_places(&mut self) {
-        self.generation = self.generation.wrapping_add(1);
-        if let Some(path) = self.current_file.clone() {
-            self.analyzer.open(self.generation, path);
+        self.book.generation = self.book.generation.wrapping_add(1);
+        if let Some(path) = self.book.path.clone() {
+            self.analyzer.open(self.book.generation, path);
         }
         self.overview.clear();
         self.comic.forget_places();
@@ -412,7 +412,7 @@ impl CbzApp {
 
     /// Has the pages on screen and the next ones improved in the background.
     pub(super) fn retouch_pages(&mut self, ctx: &egui::Context) {
-        let Some(comic) = self.current_file.as_deref() else {
+        let Some(comic) = self.book.path.as_deref() else {
             return;
         };
         let comic: std::sync::Arc<std::path::Path> = comic.into();
@@ -445,7 +445,7 @@ impl CbzApp {
             return;
         }
         let step = self.step_size();
-        let pages = self.current_page..(self.current_page + 3 * step).min(self.total_pages);
+        let pages = self.book.page..(self.book.page + 3 * step).min(self.book.pages);
         let pages: Vec<PageId> = pages
             .filter(|page| {
                 self.comic.textures.contains_key(page) && !self.comic.retouched.contains(page)
@@ -470,7 +470,7 @@ impl CbzApp {
             return None;
         }
         let mut area = self.page_area;
-        if self.spread_mode == SpreadMode::Double && page + 1 - page % 2 < self.total_pages {
+        if self.spread_mode == SpreadMode::Double && page + 1 - page % 2 < self.book.pages {
             area.x = (area.x - SPREAD_GAP) * 0.5;
         }
         if self.quarters(page) % 2 == 1 {
@@ -482,14 +482,14 @@ impl CbzApp {
     /// Keeps the pages in graphics memory that can be needed next. See [`Shelf`].
     pub(super) fn arrange_pages(&mut self, ctx: &egui::Context) {
         let density = ctx.pixels_per_point();
-        let usual = self.room_for(self.current_page, 1.0, density);
-        if let Some((path, page)) = &self.opening {
+        let usual = self.room_for(self.book.page, 1.0, density);
+        if let Some((path, page)) = &self.book.opening {
             self.shelf.want_first(path, *page, usual);
-        } else if let Some(path) = &self.current_file {
+        } else if let Some(path) = &self.book.path {
             let place = Place {
                 comic: path.as_path().into(),
-                total: self.total_pages,
-                page: self.current_page,
+                total: self.book.pages,
+                page: self.book.page,
                 // In the scroll view several pages are on screen at once, and a few below.
                 step: if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
                     self.scroll.shown.len().max(1)
@@ -518,19 +518,19 @@ impl CbzApp {
                 &mut self.comic.textures,
                 &mut self.comic.page_errors,
             );
-        } else if let Some((path, page)) = &self.resume_target {
+        } else if let Some((path, page)) = &self.book.resume_target {
             self.shelf.want_first(path, *page, usual);
         }
     }
 
     pub(super) fn handle_worker_events(&mut self, ctx: &egui::Context) {
-        let open = match &self.opening {
+        let open = match &self.book.opening {
             Some((path, _)) => Some(path.clone()),
-            None => self.current_file.clone(),
+            None => self.book.path.clone(),
         };
         let visible = self.visible_pages();
         let sharp = self.comic.sharp_pages.clone();
-        let first = self.opening.as_ref().map(|(_, page)| *page);
+        let first = self.book.opening.as_ref().map(|(_, page)| *page);
         let events = self.shelf.poll(ctx, open.as_deref(), |id| {
             open.as_deref() == Some(&*id.comic)
                 && (first == Some(id.page)
@@ -540,14 +540,24 @@ impl CbzApp {
         for event in events {
             match event {
                 Event::Opened(path, comic) => {
-                    if self.opening.as_ref().is_some_and(|(p, _)| **p == *path) {
+                    if self
+                        .book
+                        .opening
+                        .as_ref()
+                        .is_some_and(|(p, _)| **p == *path)
+                    {
                         self.show_opened(comic);
                     }
                 }
                 Event::OpenError(path, message) => {
-                    if self.opening.as_ref().is_some_and(|(p, _)| **p == *path) {
-                        self.opening = None;
-                        self.status_msg = Some(message);
+                    if self
+                        .book
+                        .opening
+                        .as_ref()
+                        .is_some_and(|(p, _)| **p == *path)
+                    {
+                        self.book.opening = None;
+                        self.chrome.status = Some(message);
                     }
                 }
                 Event::Page(id, Ok(image)) => {
@@ -567,13 +577,13 @@ impl CbzApp {
                 Event::Following(..) => {}
             }
         }
-        if let Some(title) = self.new_title.take() {
+        if let Some(title) = self.chrome.new_title.take() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!(
                 "{title} — Paneltrail"
             )));
         }
         if self.comic.next_comic.is_none()
-            && let Some(path) = &self.current_file
+            && let Some(path) = &self.book.path
             && let Some(next) = self.shelf.following(path)
         {
             self.comic.next_comic = Some((next.to_owned(), self.history.start_of(next)));

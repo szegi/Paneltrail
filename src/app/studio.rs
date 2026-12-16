@@ -130,7 +130,7 @@ impl CbzApp {
                         ui.label("Clip: click panels in their order, on as many pages as you like");
                         let make = egui::Button::new(format!("Make the clip ({count})"));
                         if ui.add_enabled(count > 0, make).clicked()
-                            && let Some(comic) = self.current_file.clone()
+                            && let Some(comic) = self.book.path.clone()
                         {
                             let title = self.comic.title.as_deref();
                             let name = cards::comic_name(title, &comic);
@@ -200,7 +200,7 @@ impl CbzApp {
         if let Some((page, pick, pos)) = pick {
             self.comic.card_error = None;
             self.comic.picks.card_pending = Some((page, pos));
-            self.analyzer.card(self.generation, page, pick);
+            self.analyzer.card(self.book.generation, page, pick);
         }
         if let Some((_, spot)) = self.comic.picks.card_pending {
             painter.circle_filled(spot, 6.0, ACCENT);
@@ -302,6 +302,6 @@ impl CbzApp {
             spot: pos,
         });
         self.analyzer
-            .extract(self.generation, self.pick.xray_requests, page, prompts);
+            .extract(self.book.generation, self.pick.xray_requests, page, prompts);
     }
 }

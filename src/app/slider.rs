@@ -50,15 +50,15 @@ impl CbzApp {
                 self.draw_plain_slider(ui, width)
             };
             let page_label = match self.spread_mode {
-                SpreadMode::Double if self.current_page + 1 < self.total_pages => {
+                SpreadMode::Double if self.book.page + 1 < self.book.pages => {
                     format!(
                         "{}-{} / {}",
-                        self.current_page + 1,
-                        self.current_page + 2,
-                        self.total_pages
+                        self.book.page + 1,
+                        self.book.page + 2,
+                        self.book.pages
                     )
                 }
-                _ => format!("{} / {}", self.current_page + 1, self.total_pages),
+                _ => format!("{} / {}", self.book.page + 1, self.book.pages),
             };
             ui.label(page_label);
             if let Some(text) = time_left {
@@ -75,8 +75,8 @@ impl CbzApp {
 
     fn draw_plain_slider(&mut self, ui: &mut egui::Ui, width: f32) -> bool {
         ui.spacing_mut().slider_width = width;
-        let mut shown = self.current_page + 1;
-        let slider = egui::Slider::new(&mut shown, 1..=self.total_pages).show_value(false);
+        let mut shown = self.book.page + 1;
+        let slider = egui::Slider::new(&mut shown, 1..=self.book.pages).show_value(false);
         let resp = ui.add(slider);
         if resp.drag_started() {
             self.slider.slid_from = Some(self.spot());
@@ -86,23 +86,23 @@ impl CbzApp {
         }
         if resp.drag_stopped()
             && let Some(from) = self.slider.slid_from.take()
-            && from.page != self.current_page
+            && from.page != self.book.page
         {
-            self.jumps.leave(from);
+            self.aids.jumps.leave(from);
         }
         if resp.contains_pointer()
             && let Some(steps) = self.slider_steps(ui)
         {
-            self.go_to_page(stepped(self.current_page, steps, self.total_pages));
+            self.go_to_page(stepped(self.book.page, steps, self.book.pages));
         }
         if resp.changed() {
             // The page is there already.
         } else if let Some(pos) = resp.hover_pos()
-            && let Some(path) = &self.current_file
+            && let Some(path) = &self.book.path
         {
             // A click here would jump to this page.
             let ends = resp.rect.x_range().shrink(resp.rect.height() / 2.5);
-            let last = (self.total_pages - 1) as f32;
+            let last = (self.book.pages - 1) as f32;
             let page = egui::remap_clamp(pos.x, ends, 0.0..=last).round() as usize;
             self.shelf.point_at(path, self.normalize_page(page));
         }
@@ -126,7 +126,7 @@ impl CbzApp {
             .inner;
 
         let line = rect.x_range().shrink(8.0);
-        let last = (self.total_pages - 1) as f32;
+        let last = (self.book.pages - 1) as f32;
         let rtl = self.rtl_mode;
         let x_of = |page: f32| {
             let part = if last > 0.0 { page / last } else { 0.0 };
@@ -151,10 +151,10 @@ impl CbzApp {
             let jumped = self.just_jumped(&resp);
             let from = match wheeled {
                 Some((page, _)) => page.round() as usize,
-                None if jumped => self.current_page,
+                None if jumped => self.book.page,
                 None => page_at(pos).round() as usize,
             };
-            let page = stepped(from, steps, self.total_pages);
+            let page = stepped(from, steps, self.book.pages);
             self.slider.wheeled = Some((page as f32, wheeled.map_or(pos, |(_, from)| from)));
             ui.data_mut(|data| data.remove::<egui::Pos2>(resp.id.with("jumped_at")));
         }
@@ -188,13 +188,13 @@ impl CbzApp {
                 }
             } else if !self.slider.scrub_cancelled && !self.just_jumped(&resp) {
                 // The cards end above the frame around the strip.
-                let docked = self.show_hud
+                let docked = self.chrome.hud
                     && self.settings.always_show_slider
                     && !self.settings.comfort.auto_hide;
                 let top = rect.top() - if docked { 2.0 } else { 7.0 };
                 let aim = accordion::Aim { at, x, top };
                 self.accordion.point(aim, self.rtl_mode);
-                if let Some(path) = &self.current_file {
+                if let Some(path) = &self.book.path {
                     self.shelf.point_at(path, page);
                 }
             }
@@ -211,11 +211,11 @@ impl CbzApp {
         line: egui::Rangef,
         x_of: &dyn Fn(f32) -> f32,
     ) {
-        let last = (self.total_pages - 1) as f32;
+        let last = (self.book.pages - 1) as f32;
         let painter = ui.painter();
         let y = rect.center().y;
         let start = x_of(0.0);
-        let here = x_of(self.current_page as f32);
+        let here = x_of(self.book.page as f32);
         let weak = ui.visuals().widgets.inactive.bg_fill;
         painter.line_segment(
             [egui::pos2(line.min, y), egui::pos2(line.max, y)],
@@ -275,10 +275,7 @@ impl CbzApp {
 
     /// The pages to mark on the slider. What is still hidden as a spoiler gets no mark.
     pub(super) fn slider_marks(&self) -> crate::overview::Landmarks {
-        let mut marks = self
-            .overview
-            .landmarks(self.total_pages)
-            .unwrap_or_default();
+        let mut marks = self.overview.landmarks(self.book.pages).unwrap_or_default();
         if self.covering() {
             marks
                 .spreads
