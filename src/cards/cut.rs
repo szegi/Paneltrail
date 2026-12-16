@@ -216,6 +216,32 @@ fn cut_balloon_within(
     let light = |p: [u8; 4]| p[..3].iter().map(|&v| u32::from(v)).sum::<u32>();
     let ink = light([color[0], color[1], color[2], 0]) / 3;
     let widest = (page.width().min(page.height()) / 150).max(3);
+    grow_outline(&mut mask, (w, h), widest, |i| light(pixel(i)) < ink);
+
+    let (cut, [x0, y0, x1, y1]) = soft_cut(&image, &mask, (w, h));
+    let (page_w, page_h) = (page.width() as f32, page.height() as f32);
+    let (left, top) = (room_x as f32, room_y as f32);
+    let area = NormRect::new(
+        (left + x0 as f32) / page_w,
+        (top + y0 as f32) / page_h,
+        (left + x1 as f32) / page_w,
+        (top + y1 as f32) / page_h,
+    );
+    // What ends at the edge of the page is not cut off.
+    let cut_off = (room_x > 0 && x0 == 0)
+        || (room_y > 0 && y0 == 0)
+        || (room_x + (w as u32) < page.width() && x1 == w)
+        || (room_y + (h as u32) < page.height() && y1 == h);
+    Some((cut, area, !cut_off))
+}
+
+/// Widens the balloon's outline a ring at a time, keeping each ring that is mostly dark.
+fn grow_outline(
+    mask: &mut Vec<bool>,
+    (w, h): (usize, usize),
+    widest: u32,
+    is_dark: impl Fn(usize) -> bool,
+) {
     let mut grown = mask.clone();
     for step in 0..widest {
         let before = grown.clone();
@@ -238,14 +264,17 @@ fn cut_balloon_within(
             {
                 grown[i] = true;
                 ring += 1;
-                dark += usize::from(light(pixel(i)) < ink);
+                dark += usize::from(is_dark(i));
             }
         }
         if dark * 2 > ring {
             mask.clone_from(&grown);
         }
     }
+}
 
+/// The balloon cut out with a soft edge, and the box around it within the crop.
+fn soft_cut(image: &RgbaImage, mask: &[bool], (w, h): (usize, usize)) -> (RgbaImage, [usize; 4]) {
     let mut cut = image.clone();
     let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
     for i in 0..w * h {
@@ -267,18 +296,5 @@ fn cut_balloon_within(
     }
     let size = ((x1 - x0) as u32, (y1 - y0) as u32);
     let cut = imageops::crop_imm(&cut, x0 as u32, y0 as u32, size.0, size.1).to_image();
-    let (page_w, page_h) = (page.width() as f32, page.height() as f32);
-    let (left, top) = (room_x as f32, room_y as f32);
-    let area = NormRect::new(
-        (left + x0 as f32) / page_w,
-        (top + y0 as f32) / page_h,
-        (left + x1 as f32) / page_w,
-        (top + y1 as f32) / page_h,
-    );
-    // What ends at the edge of the page is not cut off.
-    let cut_off = (room_x > 0 && x0 == 0)
-        || (room_y > 0 && y0 == 0)
-        || (room_x + (w as u32) < page.width() && x1 == w)
-        || (room_y + (h as u32) < page.height() && y1 == h);
-    Some((cut, area, !cut_off))
+    (cut, [x0, y0, x1, y1])
 }
