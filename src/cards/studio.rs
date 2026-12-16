@@ -214,94 +214,8 @@ impl Studio {
         }
         egui::Panel::top("card_toolbar").show(ui, |ui| {
             ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                for format in Format::ALL {
-                    let choice = ui.selectable_value(&mut settings.format, format, format.label());
-                    if choice.on_hover_text(format.description()).clicked() {
-                        self.layout = None;
-                        for figure in &mut self.figures {
-                            figure.layout.offset = [0.0; 2];
-                        }
-                    }
-                }
-                ui.separator();
-                if self.source.as_ref().is_some_and(|s| s.balloon.is_some()) {
-                    let before = self.balloon;
-                    ui.selectable_value(&mut self.balloon, true, "Balloon");
-                    ui.selectable_value(&mut self.balloon, false, "Whole panel");
-                    if before != self.balloon {
-                        self.layout = None;
-                    }
-                    ui.separator();
-                }
-                ui.add(
-                    egui::Slider::new(&mut self.layout_mut().zoom, ZOOM)
-                        .logarithmic(true)
-                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                        .custom_parser(|s| {
-                            Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0)
-                        })
-                        .text("Size"),
-                );
-                if ui
-                    .button("Fit")
-                    .on_hover_text("All of the picture, on its blurred copy")
-                    .clicked()
-                {
-                    *self.layout_mut() = Layout::START;
-                }
-                if ui
-                    .button("Fill")
-                    .on_hover_text("Crop the picture to the shape of the card")
-                    .clicked()
-                {
-                    let format = settings.format;
-                    let zoom = match self.active_figure() {
-                        Some(figure) => Some(filling(&figure.image, format)),
-                        None => self.picture().map(|picture| filling(picture, format)),
-                    };
-                    if let Some(zoom) = zoom {
-                        *self.layout_mut() = Layout {
-                            zoom,
-                            ..Layout::START
-                        };
-                    }
-                }
-                self.figure_buttons(ui, cutouts);
-            });
-            ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut settings.citation, "Citation:")
-                    .on_hover_text("Write the comic and the page on the card");
-                ui.add_enabled(
-                    settings.citation,
-                    egui::TextEdit::singleline(&mut self.citation).desired_width(320.0),
-                );
-                ui.separator();
-                if ui.button("Save...").clicked() {
-                    self.save(&ctx, settings);
-                }
-                if ui
-                    .button("Copy")
-                    .on_hover_text("Copy to the clipboard as an image")
-                    .clicked()
-                    && let Some(card) = self.render(&ctx, settings, 1.0)
-                {
-                    ctx.copy_image(to_color_image(&card));
-                    self.message = Some("Card copied to the clipboard.".into());
-                }
-                if ui
-                    .button("Open in image editor")
-                    .on_hover_text("Saves a PNG and opens it with your default image app")
-                    .clicked()
-                    && let Some(card) = self.render(&ctx, settings, 1.0)
-                {
-                    let opened = save_temp(&card, "card").and_then(|path| open_path(&path));
-                    self.message = Some(match opened {
-                        Ok(()) => "Opened in your image editor.".into(),
-                        Err(message) => message,
-                    });
-                }
-            });
+            ui.horizontal_wrapped(|ui| self.draw_look_row(ui, settings, cutouts));
+            ui.horizontal_wrapped(|ui| self.draw_output_row(ui, &ctx, settings));
             let message = self.message.as_deref();
             let hint = if self.figures.is_empty() {
                 "Drag the picture to move it, scroll to resize it."
@@ -313,6 +227,112 @@ impl Studio {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
             .show(ui, |ui| self.draw_preview(ui, settings));
+    }
+
+    /// The format, what is shown, and its size.
+    fn draw_look_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        settings: &mut CardSettings,
+        cutouts: &mut Board,
+    ) {
+        for format in Format::ALL {
+            let choice = ui.selectable_value(&mut settings.format, format, format.label());
+            if choice.on_hover_text(format.description()).clicked() {
+                self.layout = None;
+                for figure in &mut self.figures {
+                    figure.layout.offset = [0.0; 2];
+                }
+            }
+        }
+        ui.separator();
+        if self.source.as_ref().is_some_and(|s| s.balloon.is_some()) {
+            let before = self.balloon;
+            ui.selectable_value(&mut self.balloon, true, "Balloon");
+            ui.selectable_value(&mut self.balloon, false, "Whole panel");
+            if before != self.balloon {
+                self.layout = None;
+            }
+            ui.separator();
+        }
+        self.draw_size(ui, settings.format);
+        self.figure_buttons(ui, cutouts);
+    }
+
+    /// The size slider, with buttons to fit the picture or fill the card.
+    fn draw_size(&mut self, ui: &mut egui::Ui, format: Format) {
+        ui.add(
+            egui::Slider::new(&mut self.layout_mut().zoom, ZOOM)
+                .logarithmic(true)
+                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                .custom_parser(|s| {
+                    Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0)
+                })
+                .text("Size"),
+        );
+        if ui
+            .button("Fit")
+            .on_hover_text("All of the picture, on its blurred copy")
+            .clicked()
+        {
+            *self.layout_mut() = Layout::START;
+        }
+        if ui
+            .button("Fill")
+            .on_hover_text("Crop the picture to the shape of the card")
+            .clicked()
+        {
+            let zoom = match self.active_figure() {
+                Some(figure) => Some(filling(&figure.image, format)),
+                None => self.picture().map(|picture| filling(picture, format)),
+            };
+            if let Some(zoom) = zoom {
+                *self.layout_mut() = Layout {
+                    zoom,
+                    ..Layout::START
+                };
+            }
+        }
+    }
+
+    /// The citation, and saving or copying the card.
+    fn draw_output_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        settings: &mut CardSettings,
+    ) {
+        ui.checkbox(&mut settings.citation, "Citation:")
+            .on_hover_text("Write the comic and the page on the card");
+        ui.add_enabled(
+            settings.citation,
+            egui::TextEdit::singleline(&mut self.citation).desired_width(320.0),
+        );
+        ui.separator();
+        if ui.button("Save...").clicked() {
+            self.save(ctx, settings);
+        }
+        if ui
+            .button("Copy")
+            .on_hover_text("Copy to the clipboard as an image")
+            .clicked()
+            && let Some(card) = self.render(ctx, settings, 1.0)
+        {
+            ctx.copy_image(to_color_image(&card));
+            self.message = Some("Card copied to the clipboard.".into());
+        }
+        if ui
+            .button("Open in image editor")
+            .on_hover_text("Saves a PNG and opens it with your default image app")
+            .clicked()
+            && let Some(card) = self.render(ctx, settings, 1.0)
+        {
+            let opened = save_temp(&card, "card").and_then(|path| open_path(&path));
+            self.message = Some(match opened {
+                Ok(()) => "Opened in your image editor.".into(),
+                Err(message) => message,
+            });
+        }
     }
 
     fn figure_buttons(&mut self, ui: &mut egui::Ui, cutouts: &mut Board) {
