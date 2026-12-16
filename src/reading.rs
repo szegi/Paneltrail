@@ -450,7 +450,7 @@ impl Tracker {
 
     fn reload(&mut self) {
         let Some(file) = &self.file else { return };
-        let Ok(text) = std::fs::read_to_string(file) else {
+        let Some(text) = crate::state::read_text(file) else {
             return;
         };
         match serde_json::from_str(&text) {
@@ -465,9 +465,7 @@ impl Tracker {
                 }
             }
             // Keep what cannot be read instead of writing over it.
-            Err(_) => {
-                let _ = std::fs::rename(file, file.with_extension("damaged.json"));
-            }
+            Err(e) => crate::state::keep_damaged(file, &e.to_string()),
         }
     }
 
@@ -866,7 +864,13 @@ mod tests {
         assert_eq!(log.days[&day(1)].seconds.round(), 20.0);
         std::fs::write(&file, "{ broken").unwrap();
         assert!(Tracker::at(Some(file.clone())).log.days.is_empty());
-        assert!(file.with_extension("damaged.json").exists());
+        let kept = std::fs::read_dir(&folder).unwrap().flatten().any(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("log.damaged-")
+        });
+        assert!(kept, "the broken log is kept beside it");
         let _ = std::fs::remove_dir_all(folder);
     }
 }

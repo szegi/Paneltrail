@@ -151,10 +151,8 @@ fn read_book() -> Book {
     if cfg!(test) {
         return Book::default();
     }
-    std::fs::read_to_string(file())
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    // An unreadable file is put aside and the user told, instead of written over.
+    crate::state::read_json(&file())
 }
 
 fn index() -> MutexGuard<'static, Option<Index>> {
