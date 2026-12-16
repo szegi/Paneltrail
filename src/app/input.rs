@@ -218,7 +218,7 @@ impl CbzApp {
             self.slider.scrub_cancelled = true;
         } else if self.pins.close_popup() {
             // Only the question for a note goes away.
-        } else if self.thumb_menu.close() {
+        } else if self.aids.thumb_menu.close() {
             // Only the menu goes away.
         } else if self.comic.picks.pops.close() {
             // Only the balloon goes back.

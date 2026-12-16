@@ -2,7 +2,6 @@
 
 use crate::accordion::Accordion;
 use crate::analysis::Analyzer;
-use crate::comfort;
 use crate::geometry::NormRect;
 use crate::identity;
 use crate::library::Library;
@@ -11,8 +10,8 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Book, Downloads, Effects, GuidedView, Overlays, Picking, Retouching, SettingsWindow,
-    SideWindows, Studios, ZoomPan,
+    Book, Downloads, Effects, GuidedView, Overlays, Picking, ReadingAids, Retouching,
+    SettingsWindow, SideWindows, Studios, ZoomPan,
 };
 use session::ComicSession;
 use std::collections::HashMap;
@@ -110,10 +109,8 @@ pub struct CbzApp {
     effects: Effects,
     /// Zoom and pan of the page, and the glide towards them.
     camera: ZoomPan,
-    jumps: comfort::Jumps,
-    rest: comfort::Rest,
-    bar_height: f32,
-    thumb_menu: comfort::ThumbMenu,
+    /// Help while reading: jumps back, reminders to rest, and the menu under the thumb.
+    aids: ReadingAids,
     /// Quarter turns of pages, until the program is closed.
     turned: HashMap<PathBuf, HashMap<usize, u8>>,
     fullscreen_fallback: bool,
@@ -164,6 +161,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            aids: ReadingAids::default(),
             book: Book::default(),
             overlays: Overlays::default(),
             downloads: Downloads::default(),
@@ -192,10 +190,6 @@ impl CbzApp {
             open_overview: false,
             accordion: Accordion::default(),
             show_about: false,
-            jumps: comfort::Jumps::default(),
-            rest: comfort::Rest::default(),
-            bar_height: 30.0,
-            thumb_menu: comfort::ThumbMenu::default(),
             turned: HashMap::new(),
             fullscreen_fallback: false,
             status_msg: None,
@@ -313,7 +307,7 @@ impl eframe::App for CbzApp {
         self.watch_reading(&ctx);
         self.draw_end_note(&ctx);
         self.arrange_pages(&ctx);
-        if self.rest.is_asleep() {
+        if self.aids.rest.is_asleep() {
             ctx.set_cursor_icon(egui::CursorIcon::None);
         }
     }

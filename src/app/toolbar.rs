@@ -48,7 +48,7 @@ impl CbzApp {
 
     pub(super) fn toggle_hud(&mut self) {
         self.show_hud = !self.show_hud;
-        self.rest.show_bar();
+        self.aids.rest.show_bar();
     }
 
     /// Hides the toolbar and the pointer while nothing moves. Says whether the toolbar lies
@@ -56,13 +56,13 @@ impl CbzApp {
     pub(super) fn watch_rest(&mut self, ctx: &egui::Context, window: egui::Rect) -> bool {
         let reading = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         if !self.settings.comfort.auto_hide || !reading {
-            self.rest = comfort::Rest::default();
+            self.aids.rest = comfort::Rest::default();
             return false;
         }
         let hold = self.dialog_open()
             || self.settings_ui.open
             || self.slider.dragging
-            || self.thumb_menu.is_open()
+            || self.aids.thumb_menu.is_open()
             || self.pins.typing()
             || egui::Popup::is_any_open(ctx);
         let pointer = ctx.input(|i| comfort::Pointer {
@@ -74,9 +74,10 @@ impl CbzApp {
         });
         let now = Self::now(ctx);
         let seconds = ctx.input(|i| i.stable_dt).min(0.05);
-        let again = self
-            .rest
-            .watch(now, seconds, &pointer, window.top(), self.bar_height);
+        let again =
+            self.aids
+                .rest
+                .watch(now, seconds, &pointer, window.top(), self.aids.bar_height);
         if let Some(seconds) = again {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(seconds));
         }
@@ -85,11 +86,11 @@ impl CbzApp {
 
     /// The toolbar over the page, as much of it as has slid in.
     pub(super) fn draw_floating_toolbar(&mut self, ctx: &egui::Context, window: egui::Rect) {
-        let shown = self.rest.shown();
+        let shown = self.aids.rest.shown();
         if shown <= 0.0 {
             return;
         }
-        let corner = window.min - egui::vec2(0.0, self.bar_height * (1.0 - shown));
+        let corner = window.min - egui::vec2(0.0, self.aids.bar_height * (1.0 - shown));
         let bar = egui::Area::new(egui::Id::unique("floating_toolbar"))
             .fixed_pos(corner)
             .constrain(false)
@@ -100,11 +101,11 @@ impl CbzApp {
                     self.draw_toolbar(ui, ctx);
                 });
             });
-        self.bar_height = bar.response.rect.height();
+        self.aids.bar_height = bar.response.rect.height();
     }
 
     pub(super) fn draw_thumb_menu(&mut self, ctx: &egui::Context, window: egui::Rect) {
-        let mut menu = std::mem::take(&mut self.thumb_menu);
+        let mut menu = std::mem::take(&mut self.aids.thumb_menu);
         let pick = menu.show(ctx, window, |pick| match pick {
             comfort::Pick::Guided => self.guide.on,
             comfort::Pick::Translate => self.overlays.translation,
@@ -112,7 +113,7 @@ impl CbzApp {
             comfort::Pick::Pin | comfort::Pick::Library => false,
             comfort::Pick::Toolbar => self.show_hud,
         });
-        self.thumb_menu = menu;
+        self.aids.thumb_menu = menu;
         let Some(pick) = pick else { return };
         match pick {
             comfort::Pick::Guided => self.toggle_guided(),

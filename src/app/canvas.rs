@@ -99,7 +99,7 @@ impl CbzApp {
         self.draw_reading_status(ui, rect);
         // Draw hover-only left/right navigation arrows on top of the canvas.
         if !click_zones {
-            let still = !response.dragged() && !self.dialog_open() && !self.rest.is_asleep();
+            let still = !response.dragged() && !self.dialog_open() && !self.aids.rest.is_asleep();
             self.draw_nav_arrows(ui, rect, still);
         }
     }
@@ -238,7 +238,7 @@ impl CbzApp {
             && response.long_touched()
             && let Some(at) = response.interact_pointer_pos()
         {
-            self.thumb_menu.open(at, Self::now(ui.ctx()));
+            self.aids.thumb_menu.open(at, Self::now(ui.ctx()));
         }
         let back_clicked = if thumb {
             response.clicked_by(egui::PointerButton::Secondary)
@@ -246,7 +246,7 @@ impl CbzApp {
             response.secondary_clicked()
         };
         let can_pan = match self.settings.pan_mode {
-            _ if self.thumb_menu.is_open() => false,
+            _ if self.aids.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if matches!(
                 self.pick.tool,
@@ -260,7 +260,8 @@ impl CbzApp {
             PanMode::CtrlDrag => ctrl_held,
             PanMode::Drag => true,
         };
-        if response.drag_started() && !can_pan && !self.thumb_menu.is_open() && self.can_wipe() {
+        if response.drag_started() && !can_pan && !self.aids.thumb_menu.is_open() && self.can_wipe()
+        {
             // From where it was pressed, not from where that became a drag.
             self.comic.picks.wiping = ui.input(|i| i.pointer.press_origin());
         }
@@ -275,7 +276,7 @@ impl CbzApp {
         }
         if self.settings.comfort.middle_zoom
             && response.clicked_by(egui::PointerButton::Middle)
-            && !self.thumb_menu.is_open()
+            && !self.aids.thumb_menu.is_open()
             && let Some(at) = response.interact_pointer_pos()
         {
             if self.camera.zoom > 1.01 {

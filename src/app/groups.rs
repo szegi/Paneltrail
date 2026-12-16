@@ -184,3 +184,22 @@ pub(super) struct Book {
     /// The page last written to disk, and when the reader moved on from it.
     pub(super) saved_place: (usize, Option<f64>),
 }
+
+/// Help while reading: jumps back, reminders to rest, and the menu under the thumb.
+pub(super) struct ReadingAids {
+    pub(super) jumps: comfort::Jumps,
+    pub(super) rest: comfort::Rest,
+    pub(super) thumb_menu: comfort::ThumbMenu,
+    pub(super) bar_height: f32,
+}
+
+impl Default for ReadingAids {
+    fn default() -> Self {
+        Self {
+            jumps: Default::default(),
+            rest: Default::default(),
+            thumb_menu: Default::default(),
+            bar_height: 30.0,
+        }
+    }
+}

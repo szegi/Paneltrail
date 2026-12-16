@@ -47,10 +47,10 @@ impl CbzApp {
         self.pin_jump.asked = None;
         self.pin_jump.shown = None;
         self.pin_jump.left_for = None;
-        self.jumps = comfort::Jumps::default();
+        self.aids.jumps = comfort::Jumps::default();
         self.slider.slid_from = None;
         self.slider.wheeled = None;
-        self.thumb_menu.close();
+        self.aids.thumb_menu.close();
         self.overview.clear();
         self.book.path = None;
         self.book.pages = 0;
@@ -146,7 +146,7 @@ impl CbzApp {
     /// Goes to a page the reader picked, and remembers the way back.
     pub(super) fn jump_to_page(&mut self, page: usize) {
         if self.book.pages > 0 && self.normalize_page(page) != self.book.page {
-            self.jumps.leave(self.spot());
+            self.aids.jumps.leave(self.spot());
         }
         self.go_to_page(page);
     }
@@ -168,9 +168,9 @@ impl CbzApp {
     pub(super) fn jump_back(&mut self, onwards: bool) {
         let here = self.spot();
         let spot = if onwards {
-            self.jumps.onwards(here)
+            self.aids.jumps.onwards(here)
         } else {
-            self.jumps.back(here)
+            self.aids.jumps.back(here)
         };
         let Some(spot) = spot else { return };
         self.go_to_page(spot.page);

@@ -88,7 +88,7 @@ impl CbzApp {
             && let Some(from) = self.slider.slid_from.take()
             && from.page != self.book.page
         {
-            self.jumps.leave(from);
+            self.aids.jumps.leave(from);
         }
         if resp.contains_pointer()
             && let Some(steps) = self.slider_steps(ui)
