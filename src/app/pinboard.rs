@@ -18,10 +18,10 @@ impl CbzApp {
 
     pub(super) fn open_pinboard(&mut self) {
         if self.settings.windows.pins.own {
-            if self.pins_window.is_open() {
+            if self.windows.pins.is_open() {
                 self.close_pins_window();
             } else {
-                self.pins_window.open();
+                self.windows.pins.open();
                 self.pins.set_outside(true);
             }
             return;
@@ -237,17 +237,17 @@ impl CbzApp {
     }
 
     fn close_pins_window(&mut self) {
-        self.pins_window.close();
+        self.windows.pins.close();
         self.pins.set_outside(false);
     }
 
     pub(super) fn draw_pins_window(&mut self, ctx: &egui::Context) {
-        if !self.pins_window.is_open() {
+        if !self.windows.pins.is_open() {
             return;
         }
         // Taken out while they are drawn, which needs the rest of the program.
         let nothing = crate::side::Window::new("", "", [0.0; 2]);
-        let mut window = std::mem::replace(&mut self.pins_window, nothing);
+        let mut window = std::mem::replace(&mut self.windows.pins, nothing);
         let mut board = std::mem::take(&mut self.pins);
         let mut place = self.settings.windows.pins;
         let can_add = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
@@ -260,7 +260,7 @@ impl CbzApp {
             (choice, close && !typing && !board.typing_outside())
         });
         self.pins = board;
-        self.pins_window = window;
+        self.windows.pins = window;
         self.settings.windows.pins = place;
         match shown {
             None | Some((None, true)) => self.close_pins_window(),

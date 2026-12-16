@@ -323,7 +323,7 @@ impl CbzApp {
         }
         if ui
             .selectable_label(
-                self.overview.is_open() || self.overview_window.is_open(),
+                self.overview.is_open() || self.windows.overview.is_open(),
                 "Overview",
             )
             .on_hover_text(format!(

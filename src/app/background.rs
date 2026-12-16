@@ -487,7 +487,7 @@ impl CbzApp {
                 } else {
                     self.step_size()
                 },
-                sharp: if self.overview.is_open() || self.overview_window.is_open() {
+                sharp: if self.overview.is_open() || self.windows.overview.is_open() {
                     self.comic.sharp_pages.clone()
                 } else {
                     Vec::new()

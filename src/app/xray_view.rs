@@ -161,7 +161,7 @@ impl CbzApp {
             }
             XrayChoice::Switch => {
                 self.settings.windows.xray.own = !self.settings.windows.xray.own;
-                self.xray_window.close();
+                self.windows.xray.close();
             }
         }
     }
@@ -169,13 +169,13 @@ impl CbzApp {
     pub(super) fn draw_xray_window(&mut self, ctx: &egui::Context) {
         let own = self.settings.windows.xray.own;
         let Some(popup) = self.comic.picks.xray_popup.as_ref().filter(|_| own) else {
-            self.xray_window.close();
+            self.windows.xray.close();
             return;
         };
-        self.xray_window.open();
+        self.windows.xray.open();
         let place = &mut self.settings.windows.xray;
         // Opens without taking the keys away from the page.
-        let answer = self.xray_window.show(ctx, place, false, |ui| {
+        let answer = self.windows.xray.show(ctx, place, false, |ui| {
             let margin = egui::Frame::new().inner_margin(12.0);
             let scroll = egui::ScrollArea::vertical().auto_shrink(false);
             let answer = margin.show(ui, |ui| {
@@ -189,7 +189,7 @@ impl CbzApp {
         match answer {
             None | Some((_, true)) => {
                 self.comic.picks.xray_popup = None;
-                self.xray_window.close();
+                self.windows.xray.close();
             }
             Some((Some(choice), _)) => self.act_on_xray(choice),
             Some((None, _)) => {}

@@ -15,7 +15,7 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::SettingsWindow;
+use groups::{SettingsWindow, SideWindows};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -135,9 +135,8 @@ pub struct CbzApp {
     /// The comic being opened and the page to start at.
     opening: Option<(PathBuf, usize)>,
     pins: pins::Pinboard,
-    overview_window: crate::side::Window,
-    pins_window: crate::side::Window,
-    xray_window: crate::side::Window,
+    /// Views that can move to windows of their own.
+    windows: SideWindows,
     /// Jumping to a pin and back.
     pin_jump: PinJump,
     /// The window title to set.
@@ -203,6 +202,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            windows: SideWindows::default(),
             settings_ui: SettingsWindow::default(),
             view: ViewMove::default(),
             pin_jump: PinJump::default(),
@@ -245,13 +245,6 @@ impl CbzApp {
             page_area: egui::Vec2::ZERO,
             opening: None,
             pins: pins::Pinboard::default(),
-            overview_window: crate::side::Window::new(
-                "overview",
-                "Paneltrail: all pages",
-                [1100.0, 800.0],
-            ),
-            pins_window: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
-            xray_window: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
             new_title: None,
             comic: ComicSession::default(),
             analyzer,
