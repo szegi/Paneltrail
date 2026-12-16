@@ -175,7 +175,6 @@ impl CbzApp {
                 }
             }
             Click::Spread => self.toggle_spread_mode(),
-            Click::Rtl => self.rtl_mode = !self.rtl_mode,
             Click::Overview => {
                 if self.overview.is_open() {
                     self.leave_overview(self.current_page);
@@ -309,7 +308,7 @@ impl CbzApp {
             ))
             .clicked()
         {
-            clicks.push(Click::Rtl);
+            clicks.push(Click::Key(Action::ToggleRtl));
         }
 
         if ui
@@ -457,7 +456,6 @@ enum Click {
     Stats,
     /// Unlike the key, also in the guided view.
     Spread,
-    Rtl,
     Overview,
     Retranslate,
     Cutouts,
