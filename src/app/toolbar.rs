@@ -7,6 +7,45 @@ use crate::comfort;
 use crate::hotkeys::{self, Action, CTRL};
 
 impl CbzApp {
+    /// The toolbar, docked or floating, the docked slider, or a button to bring them back.
+    pub(super) fn draw_hud(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        viewport_rect: egui::Rect,
+        floating: bool,
+        dock_slider: bool,
+    ) {
+        if self.show_hud {
+            if floating {
+                self.draw_floating_toolbar(ctx, viewport_rect);
+            } else {
+                egui::Panel::top("top_bar").show(ui, |ui| self.draw_toolbar(ui, ctx));
+            }
+
+            if dock_slider {
+                egui::Panel::bottom("bottom_bar").show(ui, |ui| {
+                    self.dragging_slider = self.draw_page_slider(ui);
+                });
+            }
+        } else if ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| pos.y < 60.0)) {
+            egui::Area::new(egui::Id::unique("show_hud_overlay"))
+                .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-10.0, 10.0))
+                .show(ctx, |ui| {
+                    if ui
+                        .button("Show HUD")
+                        .on_hover_text(format!(
+                            "Show toolbar ({})",
+                            hotkeys::primary_label(Action::ToggleHud)
+                        ))
+                        .clicked()
+                    {
+                        self.show_hud = true;
+                    }
+                });
+        }
+    }
+
     pub(super) fn toggle_hud(&mut self) {
         self.show_hud = !self.show_hud;
         self.rest.show_bar();

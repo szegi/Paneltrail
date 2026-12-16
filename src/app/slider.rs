@@ -1,10 +1,35 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The page slider and the scrubber along the bottom.
 
-use super::{ACCENT, CbzApp, SpreadMode};
+use super::{ACCENT, CbzApp, SLIDER_OVERLAY_ZONE, SpreadMode};
 use crate::accordion;
 
 impl CbzApp {
+    /// The slider that pops up while the pointer is near the bottom edge of the window.
+    pub(super) fn draw_floating_slider(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
+        let hover_bottom = !self.dialog_open()
+            && ctx.input(|i| {
+                i.pointer
+                    .hover_pos()
+                    .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
+            });
+
+        if hover_bottom || self.dragging_slider {
+            egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
+                .order(egui::Order::Foreground)
+                .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
+                .constrain(false)
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.set_width((viewport_rect.width() - 40.0).max(200.0));
+                        self.dragging_slider = self.draw_page_slider(ui);
+                    });
+                });
+        } else {
+            self.dragging_slider = false;
+        }
+    }
+
     pub(super) fn draw_page_slider(&mut self, ui: &mut egui::Ui) -> bool {
         ui.horizontal(|ui| {
             let time_left = self
