@@ -73,7 +73,8 @@ static WRITTEN: Mutex<Option<Secrets>> = Mutex::new(None);
 /// settings are moved to the keys file.
 pub fn fill(settings: &mut AppSettings) {
     let Some(path) = path() else { return };
-    let stored = std::fs::read_to_string(&path).ok().and_then(|text| {
+    // A keys file that exists but cannot be read is put aside, not taken for no file.
+    let stored = crate::state::read_text(&path).and_then(|text| {
         let read = serde_json::from_str::<Secrets>(&text);
         if let Err(e) = &read {
             // Kept, so that the keys in it are not lost when the file is written again.
