@@ -23,6 +23,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use tool::PickTool;
+use view_state::ScrollView;
 
 mod background;
 mod balloon_text;
@@ -48,6 +49,7 @@ mod studio;
 mod tool;
 mod toolbar;
 mod translation;
+mod view_state;
 mod windows;
 mod xray_view;
 
@@ -92,21 +94,8 @@ pub struct CbzApp {
     total_pages: usize,
     current_page: usize,
     spread_mode: SpreadMode,
-    /// In the scroll view: how far below the top of the current page the window starts, in
-    /// points as drawn.
-    scroll_offset: f32,
-    /// Pages the scroll view drew last.
-    scroll_shown: Vec<usize>,
-    /// Height of the reading area at the last frame, for scrolling by keys.
-    scroll_view_height: f32,
-    /// The scroll view was turned on because the comic is a long strip, and goes off again for
-    /// one that is not.
-    scroll_from_comic: bool,
-    /// The shape of this comic's pages has been looked at for being a long strip.
-    scroll_checked: bool,
-    /// Pages scrolled up into before they were loaded, with the height taken for them, so the
-    /// view can be set right when they come.
-    scroll_guesses: HashMap<usize, f32>,
+    /// Where the scroll view is, and what it knows of the pages.
+    scroll: ScrollView,
     rtl_mode: bool,
     /// Right to left was turned on because the comic says it is read so, and goes off again for
     /// one that does not.
@@ -232,6 +221,7 @@ impl CbzApp {
         let analyzer = Analyzer::spawn(ctx);
         let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
+            scroll: ScrollView::default(),
             shelf,
             retoucher: None,
             retouch_job: Default::default(),
@@ -242,12 +232,6 @@ impl CbzApp {
             current_page: 0,
             resume_target: None,
             spread_mode: SpreadMode::Single,
-            scroll_offset: 0.0,
-            scroll_shown: Vec::new(),
-            scroll_view_height: 600.0,
-            scroll_from_comic: false,
-            scroll_checked: false,
-            scroll_guesses: HashMap::new(),
             rtl_mode: false,
             rtl_from_comic: false,
             show_hud: true,

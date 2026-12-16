@@ -1,0 +1,35 @@
+//! Small groups of the reader's state that belong together.
+
+use std::collections::HashMap;
+
+/// Where the scroll view is, and what it knows of the pages.
+pub(super) struct ScrollView {
+    /// In the scroll view: how far below the top of the current page the window starts, in
+    /// points as drawn.
+    pub(super) offset: f32,
+    /// Pages the scroll view drew last.
+    pub(super) shown: Vec<usize>,
+    /// Height of the reading area at the last frame, for scrolling by keys.
+    pub(super) view_height: f32,
+    /// The scroll view was turned on because the comic is a long strip, and goes off again for
+    /// one that is not.
+    pub(super) from_comic: bool,
+    /// The shape of this comic's pages has been looked at for being a long strip.
+    pub(super) checked: bool,
+    /// Pages scrolled up into before they were loaded, with the height taken for them, so the
+    /// view can be set right when they come.
+    pub(super) guesses: HashMap<usize, f32>,
+}
+
+impl Default for ScrollView {
+    fn default() -> Self {
+        Self {
+            offset: Default::default(),
+            shown: Default::default(),
+            view_height: 600.0,
+            from_comic: Default::default(),
+            checked: Default::default(),
+            guesses: Default::default(),
+        }
+    }
+}
