@@ -2,21 +2,25 @@
 //! sheet that can be filtered, or folder by folder.
 
 use crate::analysis::Downloadable;
-use crate::archive::{ComicArchive, is_supported_archive};
+use crate::archive::is_supported_archive;
 use crate::history::History;
 use crate::identity::{self, comic_id_of};
 use crate::likeness::{self, Series};
 use crate::series::{self, Asking, Named, Names, Question};
 use crate::state::AppState;
 use crate::translate::{Reader, TranslationSettings};
-use egui::{Align2, Color32, FontId, Key, Rect, Stroke, StrokeKind, TextureHandle, Vec2};
-use egui::{pos2, vec2};
+use covers::{Covers, Job, lock};
+use egui::{
+    Align2, Color32, FontId, Key, Rect, Stroke, StrokeKind, TextureHandle, Vec2, pos2, vec2,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver};
 use std::time::SystemTime;
+
+mod covers;
 
 /// Height of a stored cover in pixels.
 const COVER_PIXELS: u32 = 420;
@@ -27,7 +31,6 @@ const GAP: f32 = 14.0;
 const CAPTION: f32 = 34.0;
 /// Covers shown smaller than this have no name below them.
 const CAPTION_FROM: f32 = 130.0;
-const THREADS: usize = 3;
 /// Covers kept in graphics memory beyond those on screen.
 const MOST_TEXTURES: usize = 400;
 const UPLOADS_PER_FRAME: usize = 6;
@@ -372,144 +375,6 @@ fn scan(roots: &[PathBuf]) -> Result<Found, String> {
     }
     comics.sort_by(|a, b| natord::compare_ignore_case(&a.title, &b.title));
     Ok(Found { comics, problems })
-}
-
-// ---- Covers ------------------------------------------------------------------------------
-
-#[derive(Clone)]
-struct Job {
-    id: String,
-    path: PathBuf,
-    /// Its picture is needed now, not only its file for later.
-    show: bool,
-}
-
-#[derive(Default)]
-struct Queue {
-    visible: Vec<Job>,
-    /// The covers of all others, made while there is nothing better to do.
-    rest: VecDeque<Job>,
-    /// Being made, or finished but not yet picked up.
-    busy: HashSet<String>,
-    paused: bool,
-    closed: bool,
-}
-
-impl Queue {
-    fn next(&mut self) -> Option<Job> {
-        if self.paused {
-            return None;
-        }
-        let job = loop {
-            let job = if self.visible.is_empty() {
-                self.rest.pop_front()?
-            } else {
-                self.visible.remove(0)
-            };
-            if !self.busy.contains(&job.id) {
-                break job;
-            }
-        };
-        self.busy.insert(job.id.clone());
-        Some(job)
-    }
-}
-
-type Shared = Arc<(Mutex<Queue>, Condvar)>;
-type Made = (String, Result<Option<egui::ColorImage>, String>);
-
-/// Makes covers in the background; dropping it stops the work.
-struct Covers {
-    shared: Shared,
-    ready: Receiver<Made>,
-}
-
-fn lock(shared: &Shared) -> MutexGuard<'_, Queue> {
-    shared.0.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-impl Covers {
-    fn spawn(ctx: &egui::Context) -> Self {
-        let shared = Shared::default();
-        let (done, ready) = mpsc::channel();
-        for _ in 0..THREADS {
-            let (shared, done, ctx) = (shared.clone(), done.clone(), ctx.clone());
-            std::thread::spawn(move || work(&shared, &done, &ctx));
-        }
-        Self { shared, ready }
-    }
-
-    fn change(&self, change: impl FnOnce(&mut Queue)) {
-        change(&mut lock(&self.shared));
-        self.shared.1.notify_all();
-    }
-}
-
-impl Drop for Covers {
-    fn drop(&mut self) {
-        self.change(|queue| queue.closed = true);
-    }
-}
-
-fn work(shared: &Shared, done: &Sender<Made>, ctx: &egui::Context) {
-    loop {
-        let mut queue = lock(shared);
-        let job = loop {
-            if queue.closed {
-                return;
-            }
-            match queue.next() {
-                Some(job) => break job,
-                None => {
-                    let waiting = shared.1.wait(queue);
-                    queue = waiting.unwrap_or_else(PoisonError::into_inner);
-                }
-            }
-        };
-        drop(queue);
-        let file = cover_folder().join(format!("{}.jpg", job.id));
-        let cover = crate::loader::guarded(|| cover(&job.path, &file, job.show));
-        if done.send((job.id, cover)).is_err() {
-            return;
-        }
-        ctx.request_repaint();
-    }
-}
-
-fn cover_folder() -> PathBuf {
-    AppState::path().with_file_name("covers")
-}
-
-/// The small picture of a comic's first page, from `file` or else from the comic itself.
-fn cover(comic: &Path, file: &Path, show: bool) -> Result<Option<egui::ColorImage>, String> {
-    if file.is_file() {
-        if !show {
-            return Ok(None);
-        }
-        if let Ok(cover) = image::open(file) {
-            let cover = cover.into_rgba8();
-            return Ok(Some(crate::cutouts::to_color_image(&cover)));
-        }
-    }
-    let page = image::load_from_memory(&ComicArchive::cover_file(comic)?)
-        .map_err(|e| format!("The first page cannot be shown: {e}"))?;
-    let cover = page.thumbnail(COVER_PIXELS * 2, COVER_PIXELS).into_rgb8();
-    // Without the file it is made again next time.
-    let _ = store(&cover, file);
-    let cover = show.then(|| image::DynamicImage::from(cover).into_rgba8());
-    Ok(cover.map(|cover| crate::cutouts::to_color_image(&cover)))
-}
-
-fn store(cover: &image::RgbImage, file: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let draft = file.with_extension("tmp");
-    let mut out = std::fs::File::create(&draft)?;
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88).encode_image(cover)?;
-    drop(out);
-    std::fs::rename(&draft, file)?;
-    Ok(())
 }
 
 // ---- The sheet ---------------------------------------------------------------------------
@@ -2112,6 +1977,7 @@ fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Op
 
 #[cfg(test)]
 mod tests {
+    use super::covers::Queue;
     use super::*;
 
     #[test]
