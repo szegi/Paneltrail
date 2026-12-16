@@ -8,6 +8,7 @@
 mod bidi;
 mod browse_tab;
 mod covers;
+pub mod error;
 pub mod fetch;
 mod filters;
 pub mod follow;
@@ -20,6 +21,7 @@ mod sources_tab;
 pub mod types;
 mod worker;
 
+use error::OnlineError;
 use repo::Repo;
 use serde::{Deserialize, Serialize};
 use source::Source;
@@ -132,7 +134,7 @@ pub struct Online {
     streaming: Option<String>,
     tab: Tab,
     repo_input: String,
-    repos: Vec<(String, Result<Repo, String>)>,
+    repos: Vec<(String, Result<Repo, OnlineError>)>,
     repos_loading: bool,
     source_filter: String,
     installed: Vec<Installed>,

@@ -1,5 +1,6 @@
 //! The worker thread that runs sources, and the checker that looks for new chapters.
 
+use super::error::OnlineError;
 use super::repo::{self, Listed, Repo};
 use super::source::Source;
 use super::types::{self, Chapter, Listing, Manga, MangaPageResult};
@@ -54,8 +55,8 @@ pub(super) enum Job {
 }
 
 pub(super) enum Done {
-    Repos(Vec<(String, Result<Repo, String>)>),
-    Installed(Result<String, String>),
+    Repos(Vec<(String, Result<Repo, OnlineError>)>),
+    Installed(Result<String, OnlineError>),
     Listings(String, Result<(Vec<Listing>, Vec<filters::Filter>), String>),
     Found {
         turn: u64,
