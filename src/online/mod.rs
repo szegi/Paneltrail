@@ -13,13 +13,14 @@ pub mod follow;
 mod host;
 pub mod repo;
 pub mod source;
+mod sources_tab;
 pub mod types;
 mod worker;
 
 use repo::Repo;
 use serde::{Deserialize, Serialize};
 use source::Source;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -599,174 +600,6 @@ impl Online {
             });
         self.open = open;
         outcome
-    }
-
-    fn draw_repos(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(
-            "Paneltrail comes with no repositories. Add the address of an Aidoku source list \
-             you trust (its index.min.json, or the folder it is in). Many sources lead to sites \
-             that publish comics without permission, so choose with care.",
-        );
-        ui.add_space(4.0);
-        let mut changed = false;
-        ui.horizontal(|ui| {
-            let field = ui.add(
-                egui::TextEdit::singleline(&mut self.repo_input)
-                    .hint_text("https://…/index.min.json")
-                    .desired_width(420.0),
-            );
-            let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (ui.button("Add").clicked() || entered) && !self.repo_input.trim().is_empty() {
-                let url = self.repo_input.trim().to_string();
-                if !self.config.repos.contains(&url) {
-                    self.config.repos.push(url);
-                    changed = true;
-                }
-                self.repo_input.clear();
-            }
-        });
-        ui.add_space(4.0);
-        let mut remove = None;
-        for (index, url) in self.config.repos.iter().enumerate() {
-            ui.horizontal(|ui| {
-                if ui.small_button("Remove").clicked() {
-                    remove = Some(index);
-                }
-                let state = self.repos.iter().find(|(u, _)| u == url).map(|(_, r)| r);
-                match state {
-                    Some(Ok(repo)) => {
-                        ui.label(format!("{} ({} sources)", repo.name, repo.sources.len()))
-                            .on_hover_text(url);
-                    }
-                    Some(Err(e)) => {
-                        ui.label(url.as_str());
-                        ui.colored_label(ui.visuals().error_fg_color, e);
-                    }
-                    None => {
-                        ui.label(url.as_str());
-                    }
-                }
-            });
-        }
-        if let Some(index) = remove {
-            self.config.repos.remove(index);
-            changed = true;
-        }
-        if changed {
-            self.config.save();
-            self.refresh_repos(ctx);
-        }
-    }
-
-    fn refresh_repos(&mut self, ctx: &egui::Context) {
-        self.repos_loading = true;
-        let urls = self.config.repos.clone();
-        self.send(ctx, Job::Repos(urls));
-    }
-
-    fn draw_sources(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        if self.config.repos.is_empty() && self.installed.is_empty() {
-            ui.label("Add a repository first.");
-            return;
-        }
-        if self.repos.is_empty() && !self.repos_loading && !self.config.repos.is_empty() {
-            self.refresh_repos(ctx);
-        }
-        ui.horizontal(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.source_filter)
-                    .hint_text("Find a source or language")
-                    .desired_width(240.0),
-            );
-            if ui
-                .checkbox(&mut self.config.show_adult, "Show 18+ sources")
-                .changed()
-            {
-                self.config.save();
-            }
-            if ui.button("Reload lists").clicked() {
-                self.refresh_repos(ctx);
-            }
-            if self.repos_loading {
-                ui.spinner();
-            }
-        });
-        ui.separator();
-        let filter = crate::library::fold(&self.source_filter);
-        let mut install = None;
-        let mut uninstall = None;
-        egui::ScrollArea::vertical()
-            .id_salt("online_sources")
-            .show(ui, |ui| {
-                let installed_ids: HashMap<&str, i64> = self
-                    .installed
-                    .iter()
-                    .map(|s| (s.info.id.as_str(), s.info.version))
-                    .collect();
-                for (_, repo) in &self.repos {
-                    let Ok(repo) = repo else { continue };
-                    ui.strong(&repo.name);
-                    for listed in &repo.sources {
-                        if listed.rating() >= 2 && !self.config.show_adult {
-                            continue;
-                        }
-                        let languages = listed.languages();
-                        let text = format!("{} {}", listed.name, languages.join(" "));
-                        if !filter.is_empty() && !crate::library::fold(&text).contains(&filter) {
-                            continue;
-                        }
-                        ui.horizontal(|ui| {
-                            let have = installed_ids.get(listed.id.as_str()).copied();
-                            match have {
-                                Some(version) if version >= listed.version => {
-                                    if ui.small_button("Remove").clicked() {
-                                        uninstall = Some(listed.id.clone());
-                                    }
-                                }
-                                Some(_) => {
-                                    if ui.small_button("Update").clicked() {
-                                        install = Some((repo.clone(), listed.clone()));
-                                    }
-                                }
-                                None => {
-                                    if ui.small_button("Install").clicked() {
-                                        install = Some((repo.clone(), listed.clone()));
-                                    }
-                                }
-                            }
-                            ui.label(&listed.name);
-                            let mut details = format!("v{}", listed.version);
-                            if !languages.is_empty() {
-                                let shown: Vec<_> = languages.iter().take(4).cloned().collect();
-                                details.push_str(&format!(" · {}", shown.join(", ")));
-                                if languages.len() > 4 {
-                                    details.push_str(&format!(" +{}", languages.len() - 4));
-                                }
-                            }
-                            if listed.rating() >= 2 {
-                                details.push_str(" · 18+");
-                            }
-                            ui.label(egui::RichText::new(details).weak());
-                        });
-                    }
-                    ui.add_space(6.0);
-                }
-            });
-        if let Some((repo, listed)) = install {
-            self.busy = Some(format!("Installing {}…", listed.name));
-            self.send(ctx, Job::Install(repo, listed));
-        }
-        if let Some(id) = uninstall
-            && repo::valid_id(&id)
-        {
-            let _ = std::fs::remove_dir_all(repo::sources_dir().join(&id));
-            self.installed = installed_sources();
-            if self.current.as_ref() == Some(&id) {
-                self.current = None;
-                self.results.clear();
-                self.picked = None;
-            }
-        }
     }
 
     fn draw_browse(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
