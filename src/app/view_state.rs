@@ -1,6 +1,7 @@
 //! Small groups of the reader's state that belong together.
 
 use crate::comfort;
+use crate::geometry::NormRect;
 use crate::pins;
 use std::collections::HashMap;
 
@@ -58,4 +59,21 @@ pub(super) struct PinJump {
     pub(super) shown: Option<(Vec<pins::Part>, Option<f64>)>,
     /// The page the reader left for a pin.
     pub(super) left_for: Option<usize>,
+}
+
+/// The guided view moving from one part of the page to the next.
+pub(super) struct ViewMove {
+    pub(super) from: NormRect,
+    pub(super) to: NormRect,
+    pub(super) start: f64,
+}
+
+impl Default for ViewMove {
+    fn default() -> Self {
+        Self {
+            from: NormRect::FULL,
+            to: NormRect::FULL,
+            start: Default::default(),
+        }
+    }
 }

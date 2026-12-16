@@ -94,7 +94,7 @@ impl CbzApp {
         let Some(spot) = ghost::spot(view, page_rect, next, canvas, self.rtl_mode) else {
             return;
         };
-        let since = now - self.view_anim_start - f64::from(guided::TRANSITION_SECONDS);
+        let since = now - self.view.start - f64::from(guided::TRANSITION_SECONDS);
         let shown = (since / ghost::FADE_SECONDS).clamp(0.0, 1.0) as f32;
         if shown < 1.0 {
             painter.ctx().request_repaint();
@@ -129,7 +129,7 @@ impl CbzApp {
             return;
         }
         let next = guided::core(&stops[panel + 1]).on_screen(page_rect);
-        let since = now - self.view_anim_start - f64::from(guided::TRANSITION_SECONDS);
+        let since = now - self.view.start - f64::from(guided::TRANSITION_SECONDS);
         let shown = (since / ghost::FADE_SECONDS).clamp(0.0, 1.0) as f32;
         if shown < 1.0 {
             painter.ctx().request_repaint();

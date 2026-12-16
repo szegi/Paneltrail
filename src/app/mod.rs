@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use tool::PickTool;
-use view_state::{PinJump, ScrollView, SliderHold};
+use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
 mod balloon_text;
@@ -159,9 +159,8 @@ pub struct CbzApp {
     /// Guided view zoomed out to the whole page, keeping its place among the panels.
     whole_page: bool,
     pending_stop: Option<StopTarget>,
-    view_from: NormRect,
-    view_to: NormRect,
-    view_anim_start: f64,
+    /// The guided view moving from one part of the page to the next.
+    view: ViewMove,
     wheel: crate::wheel::Wheel,
     spread_before_guided: Option<SpreadMode>,
     show_panel_map: bool,
@@ -211,6 +210,7 @@ impl CbzApp {
         let analyzer = Analyzer::spawn(ctx);
         let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
+            view: ViewMove::default(),
             pin_jump: PinJump::default(),
             slider: SliderHold::default(),
             scroll: ScrollView::default(),
@@ -270,9 +270,6 @@ impl CbzApp {
             overview_since: None,
             whole_page: false,
             pending_stop: None,
-            view_from: NormRect::FULL,
-            view_to: NormRect::FULL,
-            view_anim_start: 0.0,
             wheel: crate::wheel::Wheel::default(),
             spread_before_guided: None,
             show_panel_map: false,

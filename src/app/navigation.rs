@@ -59,8 +59,8 @@ impl CbzApp {
         self.guided_place = guided::Place::Panel(0);
         self.whole_page = false;
         self.pending_stop = Some(StopTarget::First);
-        self.view_from = NormRect::FULL;
-        self.view_to = NormRect::FULL;
+        self.view.from = NormRect::FULL;
+        self.view.to = NormRect::FULL;
         self.analyzer.open(self.generation, path.clone());
         self.opening = Some((path, start_page));
         if let Some(comic) = known {
@@ -138,8 +138,8 @@ impl CbzApp {
             self.guided_place = guided::Place::Panel(0);
             self.whole_page = false;
             self.pending_stop = Some(StopTarget::First);
-            self.view_from = NormRect::FULL;
-            self.view_to = NormRect::FULL;
+            self.view.from = NormRect::FULL;
+            self.view.to = NormRect::FULL;
         }
     }
 
@@ -210,8 +210,8 @@ impl CbzApp {
             self.guided_place = guided::Place::Panel(0);
             self.whole_page = false;
             self.pending_stop = Some(StopTarget::First);
-            self.view_from = NormRect::FULL;
-            self.view_to = NormRect::FULL;
+            self.view.from = NormRect::FULL;
+            self.view.to = NormRect::FULL;
         }
     }
 
