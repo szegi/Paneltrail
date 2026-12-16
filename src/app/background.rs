@@ -8,6 +8,7 @@ use super::tool::PickTool;
 use super::{CbzApp, SpreadMode, StopTarget};
 use crate::analysis::{AnalysisEvent, Downloadable};
 use crate::cards;
+use crate::geometry::NormRect;
 use crate::loader::{Event, PageId};
 use crate::panels::DetectorKind;
 use crate::scale;
@@ -156,16 +157,7 @@ impl CbzApp {
                     fingerprint,
                     result,
                 } if generation == self.generation => {
-                    let key = (page, fingerprint);
-                    self.comic.analysis.translating.remove(&key);
-                    match result {
-                        Ok(()) => {
-                            self.comic.analysis.translated.insert(key);
-                        }
-                        Err(message) => {
-                            self.comic.analysis.translations.insert(key, Err(message));
-                        }
-                    }
+                    self.page_translated((page, fingerprint), result);
                 }
                 AnalysisEvent::TranslationLoaded {
                     generation,
@@ -174,19 +166,7 @@ impl CbzApp {
                     translation,
                     balloons,
                 } if generation == self.generation => {
-                    let key = (page, fingerprint);
-                    // Asked to translate it again in the meantime: wait for the new one.
-                    if self.comic.analysis.translated.contains(&key) {
-                        let blank = balloons
-                            .into_iter()
-                            .map(|balloon| balloon.map(|b| BlankBalloon::new(ctx, b)))
-                            .collect();
-                        self.comic.analysis.balloons.insert(key.clone(), blank);
-                        self.comic
-                            .analysis
-                            .translations
-                            .insert(key, Ok(translation));
-                    }
+                    self.translation_loaded(ctx, (page, fingerprint), translation, balloons);
                 }
                 AnalysisEvent::Depth {
                     generation,
@@ -194,14 +174,7 @@ impl CbzApp {
                     kind,
                     result,
                 } if generation == self.generation => {
-                    self.comic.analysis.depth_pending = None;
-                    let now = Self::now(ctx);
-                    let depth = result.map(|map| {
-                        let name = format!("depth_{generation}_{page}");
-                        let options = egui::TextureOptions::LINEAR;
-                        (ctx.load_texture(name, map.image(), options), now)
-                    });
-                    self.comic.analysis.depths.insert((page, kind), depth);
+                    self.depth_found(ctx, generation, (page, kind), result);
                 }
                 AnalysisEvent::Paper {
                     generation,
@@ -222,54 +195,17 @@ impl CbzApp {
                     page,
                     cut,
                 } if generation == self.generation => {
-                    let textures = cut.into_iter().map(|cut| {
-                        let (image, area) = cut?;
-                        let size = [image.width() as usize, image.height() as usize];
-                        let image = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
-                        let options = egui::TextureOptions::LINEAR;
-                        Some((ctx.load_texture("cut_balloon", image, options), area))
-                    });
-                    self.comic
-                        .analysis
-                        .cut_balloons
-                        .insert(page, textures.collect());
+                    self.balloons_cut(ctx, page, cut);
                 }
                 AnalysisEvent::Card {
                     generation,
                     page,
                     result,
                 } if generation == self.generation => {
-                    self.comic.picks.card_pending = None;
-                    match result {
-                        Ok(source) => {
-                            let path = self.current_file.clone().unwrap_or_default();
-                            let title = self.comic.title.as_deref();
-                            let citation = cards::citation(title, &path, page);
-                            self.card_studio.start(ctx, source, citation);
-                        }
-                        Err(message) => self.comic.card_error = Some(message),
-                    }
+                    self.card_cut(ctx, page, result);
                 }
                 AnalysisEvent::Extracted { request, result } => {
-                    if self
-                        .comic
-                        .picks
-                        .extract_pending
-                        .as_ref()
-                        .is_some_and(|p| p.0 == request)
-                        && let Some((_, page, prompts, replace, _)) =
-                            self.comic.picks.extract_pending.take()
-                    {
-                        match result {
-                            Ok(cutout) => {
-                                let path = self.current_file.clone().unwrap_or_default();
-                                let title = self.comic.title.as_deref();
-                                let citation = cards::citation(title, &path, page);
-                                self.cutouts.put(page, prompts, cutout, replace, citation);
-                            }
-                            Err(message) => self.extract_error = Some(message),
-                        }
-                    }
+                    self.cutout_arrived(request, result);
                 }
                 AnalysisEvent::Xray { request, result } => {
                     if let Some(popup) = &mut self.comic.picks.xray_popup
@@ -287,31 +223,141 @@ impl CbzApp {
                         .insert(item, DownloadState::Running { received, total });
                 }
                 AnalysisEvent::Downloaded { item, result } => {
-                    match result {
-                        Ok(()) => {
-                            self.downloads.remove(&item);
-                        }
-                        Err(message) => {
-                            self.downloads.insert(item, DownloadState::Failed(message));
-                        }
-                    }
-                    match item {
-                        Downloadable::Detector(kind) => self.redetect(kind),
-                        Downloadable::OfflineReader
-                        | Downloadable::MangaReader
-                        | Downloadable::Translator(_) => self.forget_failed_translations(),
-                        Downloadable::Segmenter => self.extract_error = None,
-                        Downloadable::DepthModel => self.comic.analysis.depths.clear(),
-                        Downloadable::SeriesNames => self.library.compare_again(),
-                        // Noticed by `follow_cleanup`.
-                        Downloadable::Upscaler | Downloadable::Colorizer => {}
-                        Downloadable::BalloonFinder => {
-                            self.comic.analysis.balloon_boxes_requested.clear()
-                        }
-                    }
+                    self.download_finished(item, result);
                 }
                 _ => {}
             }
+        }
+    }
+
+    fn page_translated(&mut self, key: (usize, String), result: Result<(), String>) {
+        self.comic.analysis.translating.remove(&key);
+        match result {
+            Ok(()) => {
+                self.comic.analysis.translated.insert(key);
+            }
+            Err(message) => {
+                self.comic.analysis.translations.insert(key, Err(message));
+            }
+        }
+    }
+
+    fn translation_loaded(
+        &mut self,
+        ctx: &egui::Context,
+        key: (usize, String),
+        translation: translate::PageTranslation,
+        balloons: Vec<Option<crate::lettering::Balloon>>,
+    ) {
+        // Asked to translate it again in the meantime: wait for the new one.
+        if self.comic.analysis.translated.contains(&key) {
+            let blank = balloons
+                .into_iter()
+                .map(|balloon| balloon.map(|b| BlankBalloon::new(ctx, b)))
+                .collect();
+            self.comic.analysis.balloons.insert(key.clone(), blank);
+            self.comic
+                .analysis
+                .translations
+                .insert(key, Ok(translation));
+        }
+    }
+
+    fn depth_found(
+        &mut self,
+        ctx: &egui::Context,
+        generation: u64,
+        (page, kind): (usize, DetectorKind),
+        result: Result<crate::depth::DepthMap, String>,
+    ) {
+        self.comic.analysis.depth_pending = None;
+        let now = Self::now(ctx);
+        let depth = result.map(|map| {
+            let name = format!("depth_{generation}_{page}");
+            let options = egui::TextureOptions::LINEAR;
+            (ctx.load_texture(name, map.image(), options), now)
+        });
+        self.comic.analysis.depths.insert((page, kind), depth);
+    }
+
+    fn balloons_cut(
+        &mut self,
+        ctx: &egui::Context,
+        page: usize,
+        cut: Vec<Option<(image::RgbaImage, NormRect)>>,
+    ) {
+        let textures = cut.into_iter().map(|cut| {
+            let (image, area) = cut?;
+            let size = [image.width() as usize, image.height() as usize];
+            let image = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+            let options = egui::TextureOptions::LINEAR;
+            Some((ctx.load_texture("cut_balloon", image, options), area))
+        });
+        self.comic
+            .analysis
+            .cut_balloons
+            .insert(page, textures.collect());
+    }
+
+    fn card_cut(
+        &mut self,
+        ctx: &egui::Context,
+        page: usize,
+        result: Result<cards::Source, String>,
+    ) {
+        self.comic.picks.card_pending = None;
+        match result {
+            Ok(source) => {
+                let path = self.current_file.clone().unwrap_or_default();
+                let title = self.comic.title.as_deref();
+                let citation = cards::citation(title, &path, page);
+                self.card_studio.start(ctx, source, citation);
+            }
+            Err(message) => self.comic.card_error = Some(message),
+        }
+    }
+
+    fn cutout_arrived(&mut self, request: u64, result: Result<crate::extract::Cutout, String>) {
+        if self
+            .comic
+            .picks
+            .extract_pending
+            .as_ref()
+            .is_some_and(|p| p.0 == request)
+            && let Some((_, page, prompts, replace, _)) = self.comic.picks.extract_pending.take()
+        {
+            match result {
+                Ok(cutout) => {
+                    let path = self.current_file.clone().unwrap_or_default();
+                    let title = self.comic.title.as_deref();
+                    let citation = cards::citation(title, &path, page);
+                    self.cutouts.put(page, prompts, cutout, replace, citation);
+                }
+                Err(message) => self.extract_error = Some(message),
+            }
+        }
+    }
+
+    fn download_finished(&mut self, item: Downloadable, result: Result<(), String>) {
+        match result {
+            Ok(()) => {
+                self.downloads.remove(&item);
+            }
+            Err(message) => {
+                self.downloads.insert(item, DownloadState::Failed(message));
+            }
+        }
+        match item {
+            Downloadable::Detector(kind) => self.redetect(kind),
+            Downloadable::OfflineReader
+            | Downloadable::MangaReader
+            | Downloadable::Translator(_) => self.forget_failed_translations(),
+            Downloadable::Segmenter => self.extract_error = None,
+            Downloadable::DepthModel => self.comic.analysis.depths.clear(),
+            Downloadable::SeriesNames => self.library.compare_again(),
+            // Noticed by `follow_cleanup`.
+            Downloadable::Upscaler | Downloadable::Colorizer => {}
+            Downloadable::BalloonFinder => self.comic.analysis.balloon_boxes_requested.clear(),
         }
     }
 

@@ -35,6 +35,7 @@ mod drawing;
 mod guided_view;
 mod input;
 mod navigation;
+mod page_layout;
 mod panel_map;
 mod pinboard;
 mod saving;
