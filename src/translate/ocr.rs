@@ -341,10 +341,10 @@ fn read_line(
     line: &RgbaImage,
 ) -> Result<(String, f32), String> {
     let (model, config) = script.packs();
-    if !state.characters.contains_key(&script) {
+    if let std::collections::hash_map::Entry::Vacant(e) = state.characters.entry(script) {
         let yaml = std::fs::read_to_string(config.path())
             .map_err(|e| format!("Cannot read {}: {e}", config.local_name))?;
-        state.characters.insert(script, characters(&yaml));
+        e.insert(characters(&yaml));
     }
     let width = (line.width() as f32 * LINE_HEIGHT as f32 / line.height() as f32).ceil() as u32;
     let width = width.clamp(16, LINE_MAX_WIDTH);

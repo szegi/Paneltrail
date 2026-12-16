@@ -337,7 +337,7 @@ fn cut_balloon_within(
     let (inside, _) = sizes.iter().enumerate().max_by_key(|(_, s)| **s)?;
     let mut mask: Vec<bool> = labels.iter().map(|&l| l == inside).collect();
 
-    let on_rim = |i: usize| i % w == 0 || i % w == w - 1 || i / w == 0 || i / w == h - 1;
+    let on_rim = |i: usize| i.is_multiple_of(w) || i % w == w - 1 || i / w == 0 || i / w == h - 1;
     let leaks = (0..w * h).filter(|&i| on_rim(i) && mask[i]).count();
     if leaks * 8 > 2 * (w + h) {
         return None; // The paper runs on into the gutter or the next balloon.

@@ -76,7 +76,7 @@ pub fn cut_out(page: &RgbaImage, mask: &[bool]) -> Result<Cutout, String> {
                             || !mask[(ny as u32 * w + nx as u32) as usize]
                     });
                 if edge {
-                    p.0[3] = p.0[3] / 2;
+                    p.0[3] /= 2;
                 }
                 image.put_pixel(x - x0, y - y0, p);
             }

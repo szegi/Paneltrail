@@ -359,7 +359,7 @@ fn wiki_language_link(key: &str, language: &str) -> Result<Option<String>, Strin
             .get("https://en.wikipedia.org/w/api.php")
             .query("action", "query")
             .query("prop", "langlinks")
-            .query("titles", &key.replace('_', " "))
+            .query("titles", key.replace('_', " "))
             .query("lllang", language)
             .query("redirects", "1")
             .query("format", "json")
@@ -658,7 +658,7 @@ mod tests {
             println!(
                 "{query}: {} | {}",
                 sources[0].title,
-                &text.chars().take(160).collect::<String>()
+                text.chars().take(160).collect::<String>()
             );
         }
     }
