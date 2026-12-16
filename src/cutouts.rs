@@ -807,8 +807,10 @@ mod tests {
 
     #[test]
     fn composition_places_items() {
-        let mut board = Board::default();
-        board.canvas = [100, 80];
+        let mut board = Board {
+            canvas: [100, 80],
+            ..Board::default()
+        };
         let image = RgbaImage::from_pixel(10, 10, image::Rgba([255, 0, 0, 255]));
         board.put(
             0,

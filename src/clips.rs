@@ -488,10 +488,13 @@ struct Preview {
     time: f32,
 }
 
+/// A panel picture and the page it comes from.
+type NumberedPanel = (usize, RgbaImage);
+
 #[derive(Default)]
 pub struct Studio {
     pub open: bool,
-    loading: Option<Receiver<Result<Vec<(usize, RgbaImage)>, String>>>,
+    loading: Option<Receiver<Result<Vec<NumberedPanel>, String>>>,
     panels: Vec<Panel>,
     rtl: bool,
     name: String,

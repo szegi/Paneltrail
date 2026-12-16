@@ -431,22 +431,6 @@ fn sentences(text: &str) -> Vec<&str> {
     parts
 }
 
-#[cfg(test)]
-mod tests {
-    use super::sentences;
-
-    #[test]
-    fn splits_sentences() {
-        assert_eq!(
-            sentences("Nie wierzę! Ten park jest... ogromny?! Tak."),
-            vec!["Nie wierzę!", "Ten park jest...", "ogromny?!", "Tak."]
-        );
-        assert_eq!(sentences("Dr. Who"), vec!["Dr.", "Who"]);
-        assert_eq!(sentences("3.5 km"), vec!["3.5 km"]);
-        assert_eq!(sentences("なに！？本当？"), vec!["なに！？", "本当？"]);
-    }
-}
-
 /// Languages M2M100 knows.
 const M2M100_LANGUAGES: &[&str] = &[
     "af", "am", "ar", "ast", "az", "ba", "be", "bg", "bn", "br", "bs", "ca", "ceb", "cs", "cy",
@@ -522,4 +506,20 @@ pub fn nllb_code(iso: &str) -> Option<&'static str> {
         "zh" => "zho_Hans",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sentences;
+
+    #[test]
+    fn splits_sentences() {
+        assert_eq!(
+            sentences("Nie wierzę! Ten park jest... ogromny?! Tak."),
+            vec!["Nie wierzę!", "Ten park jest...", "ogromny?!", "Tak."]
+        );
+        assert_eq!(sentences("Dr. Who"), vec!["Dr.", "Who"]);
+        assert_eq!(sentences("3.5 km"), vec!["3.5 km"]);
+        assert_eq!(sentences("なに！？本当？"), vec!["なに！？", "本当？"]);
+    }
 }

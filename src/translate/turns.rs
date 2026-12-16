@@ -59,6 +59,7 @@ impl Turn {
     /// Whether a page on screen needs the models more than this one. Release them, then [`wait`].
     ///
     /// [`wait`]: Self::wait
+    #[cfg(feature = "onnx")]
     pub fn must_wait(&self) -> bool {
         self.0.is_some_and(|key| state().must_wait(key))
     }

@@ -176,7 +176,7 @@ pub fn blank_balloon(page: &RgbaImage, text: &NormRect) -> Option<Balloon> {
         let mut widest = 0..0;
         let mut start = 0;
         for x in 0..=w {
-            if x == w || !row[x] {
+            if row.get(x).is_none_or(|filled| !filled) {
                 if x - start > widest.len() {
                     widest = start..x;
                 }
@@ -250,8 +250,8 @@ pub fn main_color(pixels: impl Iterator<Item = [u8; 4]>) -> Option<[u8; 3]> {
     for p in pixels {
         let bin = bins.entry([p[0] >> 5, p[1] >> 5, p[2] >> 5]).or_default();
         bin.0 += 1;
-        for c in 0..3 {
-            bin.1[c] += u32::from(p[c]);
+        for (sum, channel) in bin.1.iter_mut().zip(p) {
+            *sum += u32::from(channel);
         }
     }
     let (n, sum) = bins.into_values().max_by_key(|(n, _)| *n)?;
