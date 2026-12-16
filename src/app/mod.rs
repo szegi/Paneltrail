@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use tool::PickTool;
-use view_state::{ScrollView, SliderHold};
+use view_state::{PinJump, ScrollView, SliderHold};
 
 mod background;
 mod balloon_text;
@@ -143,12 +143,8 @@ pub struct CbzApp {
     overview_window: crate::side::Window,
     pins_window: crate::side::Window,
     xray_window: crate::side::Window,
-    /// The page to pin as soon as it is known what is on screen.
-    pin_asked: Option<usize>,
-    /// The pin just jumped to, framed on the page for a moment, and since when it shows.
-    pin_shown: Option<(Vec<pins::Part>, Option<f64>)>,
-    /// The page the reader left for a pin.
-    left_for_pin: Option<usize>,
+    /// Jumping to a pin and back.
+    pin_jump: PinJump,
     /// The window title to set.
     new_title: Option<String>,
     resume_target: Option<(PathBuf, usize)>,
@@ -215,6 +211,7 @@ impl CbzApp {
         let analyzer = Analyzer::spawn(ctx);
         let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
+            pin_jump: PinJump::default(),
             slider: SliderHold::default(),
             scroll: ScrollView::default(),
             shelf,
@@ -265,9 +262,6 @@ impl CbzApp {
             ),
             pins_window: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
             xray_window: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
-            pin_asked: None,
-            pin_shown: None,
-            left_for_pin: None,
             new_title: None,
             comic: ComicSession::default(),
             analyzer,

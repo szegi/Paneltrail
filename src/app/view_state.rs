@@ -1,6 +1,7 @@
 //! Small groups of the reader's state that belong together.
 
 use crate::comfort;
+use crate::pins;
 use std::collections::HashMap;
 
 /// Where the scroll view is, and what it knows of the pages.
@@ -46,4 +47,15 @@ pub(super) struct SliderHold {
     /// The page chosen with the wheel over the slider, and where the pointer was.
     pub(super) wheeled: Option<(f32, egui::Pos2)>,
     pub(super) wheeled_part: f32,
+}
+
+/// Jumping to a pin and back.
+#[derive(Default)]
+pub(super) struct PinJump {
+    /// The page to pin as soon as it is known what is on screen.
+    pub(super) asked: Option<usize>,
+    /// The pin just jumped to, framed on the page for a moment, and since when it shows.
+    pub(super) shown: Option<(Vec<pins::Part>, Option<f64>)>,
+    /// The page the reader left for a pin.
+    pub(super) left_for: Option<usize>,
 }

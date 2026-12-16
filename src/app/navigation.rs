@@ -44,9 +44,9 @@ impl CbzApp {
         };
         self.accordion = Accordion::default();
         self.pins.turn_to(&path);
-        self.pin_asked = None;
-        self.pin_shown = None;
-        self.left_for_pin = None;
+        self.pin_jump.asked = None;
+        self.pin_jump.shown = None;
+        self.pin_jump.left_for = None;
         self.jumps = comfort::Jumps::default();
         self.slider.slid_from = None;
         self.slider.wheeled = None;

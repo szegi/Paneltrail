@@ -12,7 +12,7 @@ impl CbzApp {
 
     pub(super) fn ask_for_pin(&mut self) {
         if self.total_pages > 0 && !self.overview.is_open() {
-            self.pin_asked = Some(self.current_page);
+            self.pin_jump.asked = Some(self.current_page);
         }
     }
 
@@ -43,9 +43,11 @@ impl CbzApp {
         drawn: &[(usize, egui::Rect)],
         now: f64,
     ) {
-        let Some(asked) = self.pin_asked else { return };
+        let Some(asked) = self.pin_jump.asked else {
+            return;
+        };
         if asked != self.current_page {
-            self.pin_asked = None;
+            self.pin_jump.asked = None;
             return;
         }
         if drawn.is_empty() || (self.guided && self.pending_stop.is_some()) {
@@ -54,7 +56,7 @@ impl CbzApp {
         let Some(parts) = self.parts_on_screen(canvas, drawn, now) else {
             return;
         };
-        self.pin_asked = None;
+        self.pin_jump.asked = None;
         // Width by height, with the heights made equal.
         let shape: f32 = parts
             .iter()
@@ -73,7 +75,7 @@ impl CbzApp {
         let Some(&(page, _)) = turned.first() else {
             return;
         };
-        if self.pin_asked.take() != Some(self.current_page) {
+        if self.pin_jump.asked.take() != Some(self.current_page) {
             return;
         }
         let read = !self.covering() || self.comic.progress.clear(page, 1) > 0;
@@ -167,12 +169,12 @@ impl CbzApp {
     fn jump_to_pin(&mut self, pin: &pins::Pin) {
         let page = pin.page().min(self.total_pages.saturating_sub(1));
         if self.normalize_page(page) != self.current_page {
-            self.left_for_pin = Some(self.current_page);
+            self.pin_jump.left_for = Some(self.current_page);
         }
         self.turn_to_page(page);
         self.reset_view();
         if !self.guided {
-            self.pin_shown = Some((pin.parts.clone(), None));
+            self.pin_jump.shown = Some((pin.parts.clone(), None));
         } else if let Some(part) = pin.parts.iter().find(|part| part.page == page) {
             self.pending_stop = Some(StopTarget::At(part.area));
         }
@@ -187,11 +189,11 @@ impl CbzApp {
     ) {
         const SHOWN_SECONDS: f64 = 1.6;
         const FADE_SECONDS: f64 = 0.5;
-        let shown = self.pin_shown.as_ref();
+        let shown = self.pin_jump.shown.as_ref();
         let areas: Vec<NormRect> = shown.map_or_else(Vec::new, |(parts, _)| {
             parts.iter().map(|part| self.part_on_page(part)).collect()
         });
-        let Some((parts, since)) = &mut self.pin_shown else {
+        let Some((parts, since)) = &mut self.pin_jump.shown else {
             return;
         };
         if drawn.is_empty() {
@@ -213,7 +215,7 @@ impl CbzApp {
             }
         }
         if left <= 0.0 || !there {
-            self.pin_shown = None;
+            self.pin_jump.shown = None;
         } else {
             painter.ctx().request_repaint();
         }
@@ -224,7 +226,12 @@ impl CbzApp {
         let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
         let top = if self.show_hud { 34.0 } else { 0.0 };
         board.show_popup(ctx, top, &filter);
-        let choice = board.show(ctx, !self.overview.is_open(), self.left_for_pin, &filter);
+        let choice = board.show(
+            ctx,
+            !self.overview.is_open(),
+            self.pin_jump.left_for,
+            &filter,
+        );
         self.pins = board;
         self.act_on_pins(choice);
     }
@@ -247,7 +254,7 @@ impl CbzApp {
         let shown = window.show(ctx, &mut place, true, |ui| {
             let typing = board.typing_outside();
             let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
-            let choice = board.show_outside(ui, can_add, self.left_for_pin, &filter);
+            let choice = board.show_outside(ui, can_add, self.pin_jump.left_for, &filter);
             let pressed = |key| ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::J);
             (choice, close && !typing && !board.typing_outside())
@@ -278,7 +285,7 @@ impl CbzApp {
             Some(pins::Choice::Jump(pin)) => self.jump_to_pin(&pin),
             Some(pins::Choice::Add) => self.ask_for_pin(),
             Some(pins::Choice::Back) => {
-                if let Some(page) = self.left_for_pin.take() {
+                if let Some(page) = self.pin_jump.left_for.take() {
                     self.turn_to_page(page);
                 }
             }
