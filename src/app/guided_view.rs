@@ -29,11 +29,8 @@ impl CbzApp {
             self.guide.spread_before = Some(self.spread_mode);
             self.spread_mode = SpreadMode::Single;
         }
-        self.guide.place = guided::Place::Panel(0);
-        self.guide.whole_page = false;
-        self.guide.pending_stop = Some(StopTarget::First);
-        self.view.from = NormRect::FULL;
-        self.view.to = NormRect::FULL;
+        self.guide.restart_at_first_stop();
+        self.view.whole_page();
         self.reset_view();
     }
 

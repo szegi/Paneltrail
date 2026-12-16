@@ -59,6 +59,15 @@ pub(super) struct GuidedView {
     pub(super) spread_before: Option<SpreadMode>,
 }
 
+impl GuidedView {
+    /// Back to the first stop of the page, with the page zoomed in on the panels again.
+    pub(super) fn restart_at_first_stop(&mut self) {
+        self.place = guided::Place::Panel(0);
+        self.whole_page = false;
+        self.pending_stop = Some(StopTarget::First);
+    }
+}
+
 impl Default for GuidedView {
     fn default() -> Self {
         Self {
@@ -124,6 +133,14 @@ pub(super) struct Picking {
     pub(super) area_start: Option<egui::Pos2>,
     pub(super) xray_requests: u64,
     pub(super) extract_error: Option<String>,
+}
+
+impl Picking {
+    /// Another comic is opened: the tool stays on, but what it was doing on the last one goes.
+    pub(super) fn forget_comic(&mut self) {
+        self.area_start = None;
+        self.extract_error = None;
+    }
 }
 
 impl Default for Picking {
@@ -224,5 +241,23 @@ impl Default for Chrome {
             fullscreen_fallback: Default::default(),
             new_title: Default::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tool_stays_on_for_the_next_comic_but_its_error_goes() {
+        let mut pick = Picking {
+            tool: PickTool::Extract,
+            area_start: Some(egui::pos2(1.0, 2.0)),
+            extract_error: Some("No outline found".into()),
+            ..Picking::default()
+        };
+        pick.forget_comic();
+        assert_eq!(pick.tool, PickTool::Extract);
+        assert!(pick.area_start.is_none() && pick.extract_error.is_none());
     }
 }
