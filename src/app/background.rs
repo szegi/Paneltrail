@@ -24,7 +24,7 @@ impl CbzApp {
             return;
         }
         let visible = self.visible_pages();
-        if self.guided
+        if self.guide.on
             || self.show_panel_map
             || self.covering()
             || self.settings.depth_effect
@@ -399,7 +399,7 @@ impl CbzApp {
         self.overview.clear();
         self.comic.forget_places();
         self.reset_view();
-        self.pending_stop = Some(StopTarget::First);
+        self.guide.pending_stop = Some(StopTarget::First);
     }
 
     /// Has the pages on screen and the next ones improved in the background.
@@ -457,7 +457,7 @@ impl CbzApp {
     fn room_for(&self, page: usize, zoom: f32, pixels_per_point: f32) -> scale::Fit {
         // Parts of the page are enlarged there, each differently. Slices of a long strip are
         // seldom large, and are shown at the strip's width whatever their height.
-        if self.guided || self.settings.bubble_pop || self.spread_mode == SpreadMode::Scroll {
+        if self.guide.on || self.settings.bubble_pop || self.spread_mode == SpreadMode::Scroll {
             return None;
         }
         let mut area = self.page_area;
@@ -482,7 +482,7 @@ impl CbzApp {
                 total: self.total_pages,
                 page: self.current_page,
                 // In the scroll view several pages are on screen at once, and a few below.
-                step: if self.spread_mode == SpreadMode::Scroll && !self.guided {
+                step: if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
                     self.scroll.shown.len().max(1)
                 } else {
                     self.step_size()

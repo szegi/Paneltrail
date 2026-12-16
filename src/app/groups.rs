@@ -1,5 +1,7 @@
 //! Small groups of the reader's state that belong together.
 
+use super::{SpreadMode, StopTarget};
+use crate::guided;
 use crate::options::Tab;
 
 /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
@@ -30,6 +32,31 @@ impl Default for SideWindows {
             ),
             pins: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
             xray: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
+        }
+    }
+}
+
+/// The guided view: on or not, where it is among the panels, and where it stops.
+pub(super) struct GuidedView {
+    pub(super) on: bool,
+    pub(super) place: guided::Place,
+    /// Since when an overview of the timed pacing has been fully on screen.
+    pub(super) overview_since: Option<f64>,
+    /// Guided view zoomed out to the whole page, keeping its place among the panels.
+    pub(super) whole_page: bool,
+    pub(super) pending_stop: Option<StopTarget>,
+    pub(super) spread_before: Option<SpreadMode>,
+}
+
+impl Default for GuidedView {
+    fn default() -> Self {
+        Self {
+            on: Default::default(),
+            place: guided::Place::Panel(0),
+            overview_since: Default::default(),
+            whole_page: Default::default(),
+            pending_stop: Default::default(),
+            spread_before: Default::default(),
         }
     }
 }

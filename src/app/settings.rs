@@ -17,7 +17,7 @@ use crate::translate::{ModelSource, Reader};
 impl CbzApp {
     /// Where the guided view has to be on for a change to show.
     fn draw_pacing_settings(&mut self, ui: &mut egui::Ui) {
-        if self.total_pages > 0 && !self.guided {
+        if self.total_pages > 0 && !self.guide.on {
             let start = format!(
                 "Start the guided view to see the changes ({})",
                 hotkeys::primary_label(Action::ToggleGuided)
@@ -43,7 +43,7 @@ impl CbzApp {
         );
         if before != (self.settings.guided_pacing, self.settings.regroup_panels) {
             // The stops are different ones now.
-            self.pending_stop = Some(StopTarget::First);
+            self.guide.pending_stop = Some(StopTarget::First);
         }
     }
 
@@ -81,7 +81,7 @@ impl CbzApp {
             });
         }
         if before != self.settings.detector {
-            self.pending_stop = Some(StopTarget::First);
+            self.guide.pending_stop = Some(StopTarget::First);
         }
     }
 

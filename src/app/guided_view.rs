@@ -13,7 +13,7 @@ impl CbzApp {
     // ---- Guided view -------------------------------------------------------------------
 
     pub(super) fn toggle_guided(&mut self) {
-        if self.guided {
+        if self.guide.on {
             self.exit_guided();
         } else {
             self.enter_guided();
@@ -21,25 +21,25 @@ impl CbzApp {
     }
 
     pub(super) fn enter_guided(&mut self) {
-        if self.guided {
+        if self.guide.on {
             return;
         }
-        self.guided = true;
+        self.guide.on = true;
         if matches!(self.spread_mode, SpreadMode::Double | SpreadMode::Scroll) {
-            self.spread_before_guided = Some(self.spread_mode);
+            self.guide.spread_before = Some(self.spread_mode);
             self.spread_mode = SpreadMode::Single;
         }
-        self.guided_place = guided::Place::Panel(0);
-        self.whole_page = false;
-        self.pending_stop = Some(StopTarget::First);
+        self.guide.place = guided::Place::Panel(0);
+        self.guide.whole_page = false;
+        self.guide.pending_stop = Some(StopTarget::First);
         self.view.from = NormRect::FULL;
         self.view.to = NormRect::FULL;
         self.reset_view();
     }
 
     pub(super) fn exit_guided(&mut self) {
-        self.guided = false;
-        if let Some(mode) = self.spread_before_guided.take() {
+        self.guide.on = false;
+        if let Some(mode) = self.guide.spread_before.take() {
             self.spread_mode = mode;
             self.current_page = self.normalize_page(self.current_page);
         }
@@ -94,19 +94,19 @@ impl CbzApp {
         let Some(stops) = self.stops_for(self.current_page) else {
             return;
         };
-        self.guided_place = match place {
+        self.guide.place = match place {
             guided::Place::Panel(i) => guided::Place::Panel(i.min(stops.len() - 1)),
             overview => overview,
         };
-        self.whole_page = false;
-        self.pending_stop = None;
-        self.overview_since = None;
-        self.move_view_to(self.guided_place.view(&stops), now);
+        self.guide.whole_page = false;
+        self.guide.pending_stop = None;
+        self.guide.overview_since = None;
+        self.move_view_to(self.guide.place.view(&stops), now);
     }
 
     /// Lands on the first or last stop of a page once its panels arrive.
     pub(super) fn resolve_pending_stop(&mut self, now: f64) {
-        let Some(target) = self.pending_stop else {
+        let Some(target) = self.guide.pending_stop else {
             return;
         };
         let Some(stops) = self.stops_for(self.current_page) else {
@@ -137,8 +137,8 @@ impl CbzApp {
     pub(super) fn guided_next(&mut self, now: f64) {
         let next = self
             .stops_for(self.current_page)
-            .filter(|_| self.pending_stop.is_none())
-            .and_then(|stops| self.guided_place.next(self.settings.guided_pacing, &stops));
+            .filter(|_| self.guide.pending_stop.is_none())
+            .and_then(|stops| self.guide.place.next(self.settings.guided_pacing, &stops));
         if let Some(place) = next {
             self.set_place(place, now);
         } else if self.current_page + 1 < self.total_pages {
@@ -149,31 +149,33 @@ impl CbzApp {
     pub(super) fn guided_prev(&mut self, now: f64) {
         let previous = self
             .stops_for(self.current_page)
-            .filter(|_| self.pending_stop.is_none())
+            .filter(|_| self.guide.pending_stop.is_none())
             .and_then(|stops| {
-                self.guided_place
+                self.guide
+                    .place
                     .previous(self.settings.guided_pacing, &stops)
             });
         if let Some(place) = previous {
             self.set_place(place, now);
         } else if self.current_page > 0 {
             self.go_to_page(self.current_page - 1);
-            self.pending_stop = Some(StopTarget::Last);
+            self.guide.pending_stop = Some(StopTarget::Last);
         }
     }
 
     /// Moves on from an overview of the timed pacing once it has been seen for long enough.
     /// Looking closer, or doing something else with the page, keeps it there.
     pub(super) fn pace_overview(&mut self, ctx: &egui::Context, now: f64) {
-        let Some(seconds) = self.guided_place.seconds_shown(self.settings.guided_pacing) else {
+        let Some(seconds) = self.guide.place.seconds_shown(self.settings.guided_pacing) else {
             return;
         };
         let last_page = self.current_page + 1 >= self.total_pages;
-        if self.pending_stop.is_some() || (last_page && self.guided_place == guided::Place::Closing)
+        if self.guide.pending_stop.is_some()
+            || (last_page && self.guide.place == guided::Place::Closing)
         {
             return;
         }
-        let busy = self.whole_page
+        let busy = self.guide.whole_page
             || self.is_animating(now)
             || self.zoom != 1.0
             || self.pan != egui::Vec2::ZERO
@@ -181,12 +183,12 @@ impl CbzApp {
             || self.picking()
             || (self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own);
         if busy {
-            self.overview_since = None;
+            self.guide.overview_since = None;
             return;
         }
-        let left = *self.overview_since.get_or_insert(now) + seconds - now;
+        let left = *self.guide.overview_since.get_or_insert(now) + seconds - now;
         if left <= 0.0 {
-            self.overview_since = None;
+            self.guide.overview_since = None;
             self.guided_next(now);
             ctx.request_repaint();
         } else {
@@ -206,9 +208,9 @@ impl CbzApp {
     /// Shows all of the current page. The guided view stays on: turning on from here
     /// continues with the panel after (or before) the last one read.
     pub(super) fn show_whole_page(&mut self, now: f64) {
-        if self.guided {
-            self.pending_stop = None;
-            self.whole_page = true;
+        if self.guide.on {
+            self.guide.pending_stop = None;
+            self.guide.whole_page = true;
             self.move_view_to(NormRect::FULL, now);
         } else {
             self.reset_view();
@@ -257,7 +259,7 @@ impl CbzApp {
             if self.is_animating(now) {
                 ui.ctx().request_repaint();
             } else {
-                let lit = match (self.guided_place, self.stops_for(self.current_page)) {
+                let lit = match (self.guide.place, self.stops_for(self.current_page)) {
                     (guided::Place::Panel(i), Some(stops)) if stops.get(i) == Some(&view) => {
                         guided::lit(&stops, i)
                     }

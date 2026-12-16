@@ -50,7 +50,7 @@ impl CbzApp {
             self.pin_jump.asked = None;
             return;
         }
-        if drawn.is_empty() || (self.guided && self.pending_stop.is_some()) {
+        if drawn.is_empty() || (self.guide.on && self.guide.pending_stop.is_some()) {
             return;
         }
         let Some(parts) = self.parts_on_screen(canvas, drawn, now) else {
@@ -138,9 +138,9 @@ impl CbzApp {
             let (x0, y0) = to_page(visible.min, page_rect);
             let (x1, y1) = to_page(visible.max, page_rect);
             let visible = NormRect::new(x0, y0, x1, y1).clamped();
-            let area = if self.guided {
-                let panel = match (self.guided_place, self.stops_for(page)) {
-                    (guided::Place::Panel(i), Some(stops)) if !self.whole_page => {
+            let area = if self.guide.on {
+                let panel = match (self.guide.place, self.stops_for(page)) {
+                    (guided::Place::Panel(i), Some(stops)) if !self.guide.whole_page => {
                         guided::lit(&stops, i)
                     }
                     _ => NormRect::FULL,
@@ -173,10 +173,10 @@ impl CbzApp {
         }
         self.turn_to_page(page);
         self.reset_view();
-        if !self.guided {
+        if !self.guide.on {
             self.pin_jump.shown = Some((pin.parts.clone(), None));
         } else if let Some(part) = pin.parts.iter().find(|part| part.page == page) {
-            self.pending_stop = Some(StopTarget::At(part.area));
+            self.guide.pending_stop = Some(StopTarget::At(part.area));
         }
     }
 

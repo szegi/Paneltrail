@@ -7,7 +7,6 @@ use crate::comfort;
 use crate::fog;
 use crate::geometry::NormRect;
 use crate::ghost;
-use crate::guided;
 use crate::identity;
 use crate::library::Library;
 use crate::parallax;
@@ -15,7 +14,7 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{SettingsWindow, SideWindows};
+use groups::{GuidedView, SettingsWindow, SideWindows};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -146,17 +145,11 @@ pub struct CbzApp {
     /// The comic that is open, and what was found on its pages.
     comic: ComicSession,
     analyzer: Analyzer,
-    guided: bool,
-    guided_place: guided::Place,
-    /// Since when an overview of the timed pacing has been fully on screen.
-    overview_since: Option<f64>,
-    /// Guided view zoomed out to the whole page, keeping its place among the panels.
-    whole_page: bool,
-    pending_stop: Option<StopTarget>,
+    /// The guided view: on or not, where it is among the panels, and where it stops.
+    guide: GuidedView,
     /// The guided view moving from one part of the page to the next.
     view: ViewMove,
     wheel: crate::wheel::Wheel,
-    spread_before_guided: Option<SpreadMode>,
     show_panel_map: bool,
     show_translation: bool,
     /// Page number in the "Translate page again" field.
@@ -202,6 +195,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            guide: GuidedView::default(),
             windows: SideWindows::default(),
             settings_ui: SettingsWindow::default(),
             view: ViewMove::default(),
@@ -248,13 +242,7 @@ impl CbzApp {
             new_title: None,
             comic: ComicSession::default(),
             analyzer,
-            guided: false,
-            guided_place: guided::Place::Panel(0),
-            overview_since: None,
-            whole_page: false,
-            pending_stop: None,
             wheel: crate::wheel::Wheel::default(),
-            spread_before_guided: None,
             show_panel_map: false,
             show_translation: false,
             retranslate_page: 1,

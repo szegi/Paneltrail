@@ -34,7 +34,7 @@ impl CbzApp {
                 pages,
                 total: self.total_pages,
                 readable,
-                by_panel: self.guided || self.show_panel_map,
+                by_panel: self.guide.on || self.show_panel_map,
                 translated,
             });
         let now = Self::now(ctx);

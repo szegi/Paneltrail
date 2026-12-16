@@ -53,12 +53,12 @@ impl CbzApp {
         }
         self.cover_on = self.covering();
         self.comic.progress.visit(page, self.step_size());
-        if !self.guided {
+        if !self.guide.on {
             // With the wiping, the first panel is a surprise as well.
             let free = !(self.covering() && self.settings.cover_scratch);
             self.comic.progress.note(page, usize::from(free));
-        } else if self.pending_stop.is_none() {
-            match self.guided_place {
+        } else if self.guide.pending_stop.is_none() {
+            match self.guide.place {
                 guided::Place::Opening => {}
                 guided::Place::Panel(i) => self.comic.progress.note(page, i + 1),
                 guided::Place::Closing => self.comic.progress.note(page, usize::MAX),
@@ -76,10 +76,10 @@ impl CbzApp {
         view: egui::Rect,
         now: f64,
     ) {
-        if !self.settings.ghost_panel || self.covering() || self.whole_page {
+        if !self.settings.ghost_panel || self.covering() || self.guide.whole_page {
             return;
         }
-        let guided::Place::Panel(panel) = self.guided_place else {
+        let guided::Place::Panel(panel) = self.guide.place else {
             return;
         };
         let (Some(stops), Some(texture)) = (
@@ -117,11 +117,11 @@ impl CbzApp {
         view: egui::Rect,
         now: f64,
     ) {
-        if !self.settings.comfort.next_arrow || self.whole_page {
+        if !self.settings.comfort.next_arrow || self.guide.whole_page {
             return;
         }
         let (guided::Place::Panel(panel), Some(stops)) =
-            (self.guided_place, self.stops_for(self.current_page))
+            (self.guide.place, self.stops_for(self.current_page))
         else {
             return;
         };
@@ -140,7 +140,7 @@ impl CbzApp {
     /// Whether the spoiler cover is at work. In the scroll view nothing comes into sight
     /// before you scroll to it, so there is nothing to hide there.
     pub(super) fn covering(&self) -> bool {
-        self.settings.cover_unread && !(self.spread_mode == SpreadMode::Scroll && !self.guided)
+        self.settings.cover_unread && !(self.spread_mode == SpreadMode::Scroll && !self.guide.on)
     }
 
     /// Covers the panels of a page that were not read yet.
@@ -226,7 +226,7 @@ impl CbzApp {
     pub(super) fn can_wipe(&self) -> bool {
         self.covering()
             && self.settings.cover_scratch
-            && !self.guided
+            && !self.guide.on
             && !self.picking()
             && !self.overview.is_open()
             && self.total_pages > 0
@@ -395,7 +395,7 @@ impl CbzApp {
     pub(super) fn flashlight(&self, ctx: &egui::Context, over: egui::Rect) -> Option<egui::Pos2> {
         if !self.covering()
             || !self.settings.cover_flashlight
-            || self.guided
+            || self.guide.on
             || self.picking()
             || self.overview.is_open()
             || self.dialog_open()

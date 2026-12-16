@@ -163,7 +163,7 @@ impl CbzApp {
             Action::FirstPage => self.jump_to_page(0),
             Action::LastPage if self.total_pages > 0 => self.jump_to_page(self.total_pages - 1),
             Action::LastPage => {}
-            Action::ToggleSpread if self.guided => {}
+            Action::ToggleSpread if self.guide.on => {}
             Action::ToggleSpread => self.toggle_spread_mode(),
             Action::ToggleGuided => self.toggle_guided(),
             Action::TogglePanelMap => self.show_panel_map = !self.show_panel_map,
@@ -232,7 +232,7 @@ impl CbzApp {
             self.set_fullscreen(ctx, false);
         } else if let Some(id) = ctx.memory(|m| m.focused()) {
             ctx.memory_mut(|m| m.surrender_focus(id));
-        } else if self.guided {
+        } else if self.guide.on {
             self.exit_guided();
         } else {
             self.reset_view();
@@ -290,7 +290,7 @@ impl CbzApp {
         let now = Self::now(ui.ctx());
         let smooth = ui.input(|i| i.smooth_scroll_delta().y);
         let lines = ui.input(|i| crate::wheel::lines(&i.events));
-        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
             // The wheel only ever scrolls the strip; it never turns a page.
             if smooth != 0.0 {
                 self.scroll_by(-smooth, self.scroll_width(rect));
@@ -315,7 +315,7 @@ impl CbzApp {
             return;
         }
         // Panels of a new page are still being found: wait instead of skipping the page.
-        if self.guided && self.pending_stop.is_some() {
+        if self.guide.on && self.guide.pending_stop.is_some() {
             return;
         }
         match self.wheel.turn(lines, now) {

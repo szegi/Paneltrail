@@ -55,7 +55,7 @@ impl CbzApp {
         }
 
         let pop_clicked = self.pop_clicked(ui, &response);
-        if self.guided {
+        if self.guide.on {
             self.draw_guided_page(ui, &canvas, &response, &pointer, pop_clicked, &mut drawn);
         } else {
             self.watch_progress();
@@ -73,7 +73,7 @@ impl CbzApp {
         }
         // In the guided view and with the cover, a click anywhere goes on.
         let click_zones = self.settings.page_nav_mode == PageNavMode::ClickZones
-            && !self.guided
+            && !self.guide.on
             && !self.covering();
         if click_zones && !self.picking() && !pop_clicked {
             self.handle_click_zones(ui, rect, &response, pointer.ctrl_held);
@@ -408,7 +408,7 @@ impl CbzApp {
             ..
         } = *canvas;
         let mut all = drawn.plain.iter().chain(&drawn.turned);
-        let content = if self.guided {
+        let content = if self.guide.on {
             // A panel still sliding in has no edges to scroll to yet.
             all.next()
                 .filter(|_| !self.is_animating(now))

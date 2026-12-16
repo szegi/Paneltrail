@@ -111,7 +111,7 @@ impl CbzApp {
             });
         if detector != self.settings.detector {
             self.settings.detector = detector;
-            self.pending_stop = Some(StopTarget::First);
+            self.guide.pending_stop = Some(StopTarget::First);
         }
         if let Some(pack) = detector.pack()
             && !pack.is_installed()
@@ -127,7 +127,7 @@ impl CbzApp {
         );
         ui.separator();
 
-        let pages = if self.guided {
+        let pages = if self.guide.on {
             vec![self.current_page]
         } else {
             self.visible_pages()
@@ -199,9 +199,9 @@ impl CbzApp {
             let (x, y) = to_page(p);
             guided::stop_at(&stops, x, y)
         });
-        let active = match self.guided_place {
+        let active = match self.guide.place {
             guided::Place::Panel(i)
-                if self.guided && !self.whole_page && page == self.current_page =>
+                if self.guide.on && !self.guide.whole_page && page == self.current_page =>
             {
                 Some(i)
             }

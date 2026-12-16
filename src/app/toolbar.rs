@@ -106,7 +106,7 @@ impl CbzApp {
     pub(super) fn draw_thumb_menu(&mut self, ctx: &egui::Context, window: egui::Rect) {
         let mut menu = std::mem::take(&mut self.thumb_menu);
         let pick = menu.show(ctx, window, |pick| match pick {
-            comfort::Pick::Guided => self.guided,
+            comfort::Pick::Guided => self.guide.on,
             comfort::Pick::Translate => self.show_translation,
             comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
@@ -312,7 +312,7 @@ impl CbzApp {
         }
 
         if ui
-            .selectable_label(self.guided, "Guided")
+            .selectable_label(self.guide.on, "Guided")
             .on_hover_text(format!(
                 "Panel-by-panel guided view ({})",
                 hotkeys::primary_label(Action::ToggleGuided)

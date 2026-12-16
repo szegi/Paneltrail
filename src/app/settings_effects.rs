@@ -18,7 +18,7 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleCover)
             ),
         );
-        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
             ui.label("Off in the Scroll view: there you see nothing before you scroll to it.");
         }
         ui.label(

@@ -30,7 +30,7 @@ impl CbzApp {
                 .iter()
                 .any(|page| !self.comic.analysis.depths.contains_key(&(*page, kind)));
         let depth_news = measuring || (depth && !depth_model) || depth_failed.is_some();
-        let cover = self.covering() && !self.guided;
+        let cover = self.covering() && !self.guide.on;
         let pop = self.settings.bubble_pop;
         let balloon_model_missing =
             (self.tool == PickTool::Card || pop) && !Downloadable::BalloonFinder.is_installed();
@@ -43,7 +43,7 @@ impl CbzApp {
                 .filter(|_| pop)?;
             failed.as_ref().err().cloned()
         });
-        if !self.guided
+        if !self.guide.on
             && !self.show_translation
             && !self.comic.translate_whole
             && !cover
@@ -66,7 +66,7 @@ impl CbzApp {
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((rect.width() - 40.0).clamp(160.0, 560.0));
-                    if self.guided {
+                    if self.guide.on {
                         self.draw_guided_status(ui);
                     }
                     if cover {
@@ -116,8 +116,8 @@ impl CbzApp {
                 ));
             }
             Some(stops) => {
-                ui.label(match self.guided_place {
-                    guided::Place::Panel(i) if !self.whole_page => {
+                ui.label(match self.guide.place {
+                    guided::Place::Panel(i) if !self.guide.whole_page => {
                         format!("Panel {} / {}", (i + 1).min(stops.len()), stops.len())
                     }
                     _ => "Whole page".to_owned(),
@@ -145,7 +145,7 @@ impl CbzApp {
         let pages = self.visible_pages();
         // The scroll view can show many slices at once: one line for them all,
         // and a row only for a slice that failed.
-        let compact = self.spread_mode == SpreadMode::Scroll && !self.guided && pages.len() > 1;
+        let compact = self.spread_mode == SpreadMode::Scroll && !self.guide.on && pages.len() > 1;
         let rows = if compact {
             self.draw_translation_summary(ui, &pages)
         } else {
