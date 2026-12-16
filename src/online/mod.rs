@@ -166,7 +166,7 @@ pub struct Online {
     global_query: String,
     global_turn: u64,
     /// What each source found, in the order of the sources; none while it looks.
-    global: Vec<(String, Option<Result<MangaPageResult, String>>)>,
+    global: Vec<(String, Option<Result<MangaPageResult, OnlineError>>)>,
     global_answers: Option<Receiver<Done>>,
     global_running: bool,
 }
@@ -466,7 +466,7 @@ impl Online {
                             self.listings = listings;
                             self.filters = filters::Filters::new(filters);
                         }
-                        Err(e) => self.note = Some(e),
+                        Err(e) => self.note = Some(e.to_string()),
                     }
                 }
             }
@@ -492,7 +492,7 @@ impl Online {
         }
     }
 
-    fn found(&mut self, turn: u64, page: i32, result: Result<MangaPageResult, String>) {
+    fn found(&mut self, turn: u64, page: i32, result: Result<MangaPageResult, OnlineError>) {
         if turn != self.turn {
             return;
         }
@@ -505,12 +505,12 @@ impl Online {
             }
             Err(e) => {
                 self.has_next = false;
-                self.note = Some(e);
+                self.note = Some(e.to_string());
             }
         }
     }
 
-    fn details_arrived(&mut self, key: &str, result: Result<Manga, String>) {
+    fn details_arrived(&mut self, key: &str, result: Result<Manga, OnlineError>) {
         if self.picked.as_ref().is_some_and(|m| m.key == key) {
             self.details_loading = false;
             match result {
@@ -520,7 +520,7 @@ impl Online {
                     }
                     self.picked = Some(manga);
                 }
-                Err(e) => self.note = Some(e),
+                Err(e) => self.note = Some(e.to_string()),
             }
         }
     }

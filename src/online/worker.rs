@@ -57,19 +57,22 @@ pub(super) enum Job {
 pub(super) enum Done {
     Repos(Vec<(String, Result<Repo, OnlineError>)>),
     Installed(Result<String, OnlineError>),
-    Listings(String, Result<(Vec<Listing>, Vec<filters::Filter>), String>),
+    Listings(
+        String,
+        Result<(Vec<Listing>, Vec<filters::Filter>), OnlineError>,
+    ),
     Found {
         turn: u64,
         page: i32,
-        result: Result<MangaPageResult, String>,
+        result: Result<MangaPageResult, OnlineError>,
     },
-    Details(String, Box<Result<Manga, String>>),
+    Details(String, Box<Result<Manga, OnlineError>>),
     Progress(String),
     /// What one source found in the search of all sources.
     FoundIn {
         turn: u64,
         id: String,
-        result: Result<MangaPageResult, String>,
+        result: Result<MangaPageResult, OnlineError>,
     },
     /// The search of all sources is over.
     SearchedAll(u64),
@@ -87,7 +90,7 @@ pub(super) enum Done {
 }
 
 /// What a check for new chapters found for one series: source, series and its chapters.
-pub(super) type Checked = (String, String, Result<Vec<Chapter>, String>);
+pub(super) type Checked = (String, String, Result<Vec<Chapter>, OnlineError>);
 
 /// How long the check for new chapters waits between two series.
 const CHECK_PAUSE: std::time::Duration = std::time::Duration::from_secs(3);
@@ -265,8 +268,8 @@ fn with_source<T>(
     loaded: &mut HashMap<String, (Settings, Source)>,
     source: &Installed,
     settings: &Settings,
-    work: impl FnOnce(&mut Source) -> Result<T, String>,
-) -> Result<T, String> {
+    work: impl FnOnce(&mut Source) -> Result<T, OnlineError>,
+) -> Result<T, OnlineError> {
     let id = &source.info.id;
     if loaded.get(id).is_none_or(|(known, _)| known != settings) {
         loaded.remove(id);

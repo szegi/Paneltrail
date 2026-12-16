@@ -209,6 +209,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn errors_say_what_kind_they_are() {
+        let ftp = fetch("ftp://x.org/r");
+        assert!(matches!(ftp, Err(OnlineError::Unreadable(_))));
+        assert_eq!(
+            ftp.unwrap_err().to_string(),
+            "A repository address starts with https://"
+        );
+        let list = parse("https://x.org/r", "https://x.org/r/list.json", b"not json");
+        assert!(matches!(list, Err(OnlineError::Unreadable(_))));
+        let root = std::env::temp_dir();
+        let package = unpack(b"not a zip", &root, "en.nothing");
+        assert!(matches!(package, Err(OnlineError::Unreadable(_))));
+    }
+
+    #[test]
     fn reads_both_kinds_of_lists() {
         let named = br#"{"name":"Mine","sources":[{"id":"en.a","name":"A","version":2,
             "downloadURL":"sources/en.a-v2.aix","languages":["en"],"contentRating":1}]}"#;

@@ -58,7 +58,7 @@ impl Online {
                                 ui.label(format!("{}{more} found", found.entries.len()));
                             }
                             Some(Err(e)) => {
-                                ui.label(egui::RichText::new(e).weak());
+                                ui.label(egui::RichText::new(e.to_string()).weak());
                             }
                         }
                     });

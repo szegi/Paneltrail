@@ -1,5 +1,6 @@
 //! Saves a chapter as a CBZ with a ComicInfo.xml, so that it is read like any other comic.
 
+use super::error::OnlineError;
 use super::source::{ImageRequest, Source};
 use super::types::{Chapter, Manga, PageContent, Viewer};
 use std::io::{Read, Write};
@@ -30,7 +31,7 @@ pub fn save_chapter(
     chapter: &Chapter,
     folder: &Path,
     progress: &dyn Fn(usize, usize),
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, OnlineError> {
     let pages = source.pages(manga, chapter)?;
     let mut wanted = Vec::new();
     for page in &pages {
@@ -47,18 +48,20 @@ pub fn save_chapter(
         }
     }
     if wanted.is_empty() {
-        return Err("The chapter has no pictures that can be saved".into());
+        return Err(OnlineError::Unreadable(
+            "The chapter has no pictures that can be saved".into(),
+        ));
     }
     let total = wanted.len();
     progress(0, total);
-    let pictures = fetch_all(&wanted, progress)?;
+    let pictures = fetch_all(&wanted, progress).map_err(OnlineError::Network)?;
 
     let target = target_of(manga, chapter, folder);
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Cannot make {}: {e}", parent.display()))?;
+            .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", parent.display())))?;
     }
-    write_cbz(&target, manga, chapter, &pictures)?;
+    write_cbz(&target, manga, chapter, &pictures).map_err(OnlineError::File)?;
     Ok(target)
 }
 
@@ -115,7 +118,7 @@ pub fn stream_chapter(
     stop: &std::sync::atomic::AtomicBool,
     ready: &dyn Fn(PathBuf),
     progress: &(dyn Fn(usize, usize) + Sync),
-) -> Result<Option<PathBuf>, String> {
+) -> Result<Option<PathBuf>, OnlineError> {
     use crate::streamed;
     use std::sync::atomic::Ordering;
     let target = target_of(manga, chapter, folder);
@@ -130,10 +133,13 @@ pub fn stream_chapter(
         .filter(|c| matches!(c, PageContent::Url(..) | PageContent::Zip(..)))
         .collect();
     if pages.is_empty() {
-        return Err("The chapter has no pictures that can be shown".into());
+        return Err(OnlineError::Unreadable(
+            "The chapter has no pictures that can be shown".into(),
+        ));
     }
     let total = pages.len();
-    let (stream, manifest_path) = prepare_stream(source_id, manga, chapter, total)?;
+    let (stream, manifest_path) =
+        prepare_stream(source_id, manga, chapter, total).map_err(OnlineError::File)?;
     let present = |index: usize| streamed::page_path(&stream, index).is_file();
     let mut assigned: Vec<bool> = (0..total).map(present).collect();
     progress(assigned.iter().filter(|a| **a).count(), total);
@@ -178,12 +184,12 @@ pub fn stream_chapter(
     if stop.load(Ordering::Relaxed) {
         return Ok(None);
     }
-    let pictures = streamed_pictures(&stream, total)?;
+    let pictures = streamed_pictures(&stream, total).map_err(OnlineError::Network)?;
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Cannot make {}: {e}", parent.display()))?;
+            .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", parent.display())))?;
     }
-    write_cbz(&target, manga, chapter, &pictures)?;
+    write_cbz(&target, manga, chapter, &pictures).map_err(OnlineError::File)?;
     Ok(Some(target))
 }
 
