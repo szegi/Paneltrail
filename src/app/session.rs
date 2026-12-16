@@ -91,14 +91,19 @@ pub(super) struct PagePicks {
     /// The pointer is wiping; where it was in the last frame.
     pub(super) wiping: Option<egui::Pos2>,
     pub(super) xray_popup: Option<XrayPopup>,
-    /// The extraction in flight: request id, page, clicks, and the object it refines.
-    pub(super) extract_pending: Option<(
-        u64,
-        usize,
-        Vec<crate::extract::Prompt>,
-        Option<u64>,
-        egui::Pos2,
-    )>,
+    pub(super) extract_pending: Option<Extracting>,
+}
+
+/// An extraction in flight.
+pub(super) struct Extracting {
+    pub(super) request: u64,
+    pub(super) page: usize,
+    /// The clicks so far.
+    pub(super) prompts: Vec<crate::extract::Prompt>,
+    /// The object it refines.
+    pub(super) replace: Option<u64>,
+    /// Where the last click was, marked until the cutout arrives.
+    pub(super) spot: egui::Pos2,
 }
 
 impl ComicSession {
@@ -118,7 +123,13 @@ mod tests {
     fn a_cutout_on_its_way_is_forgotten_with_the_places() {
         let mut comic = ComicSession::default();
         let spot = egui::pos2(10.0, 20.0);
-        comic.picks.extract_pending = Some((7, 3, Vec::new(), None, spot));
+        comic.picks.extract_pending = Some(Extracting {
+            request: 7,
+            page: 3,
+            prompts: Vec::new(),
+            replace: None,
+            spot,
+        });
         comic
             .analysis
             .panels_requested

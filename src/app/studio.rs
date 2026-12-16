@@ -2,6 +2,7 @@
 //! Cutting out characters, making cards and clips: the clicks and drags on the page for them.
 
 use super::drawing::to_page;
+use super::session::Extracting;
 use super::tool::PickTool;
 use super::{ACCENT, CbzApp};
 use crate::cards;
@@ -291,8 +292,13 @@ impl CbzApp {
         };
         self.xray_requests += 1;
         self.extract_error = None;
-        self.comic.picks.extract_pending =
-            Some((self.xray_requests, page, prompts.clone(), replace, pos));
+        self.comic.picks.extract_pending = Some(Extracting {
+            request: self.xray_requests,
+            page,
+            prompts: prompts.clone(),
+            replace,
+            spot: pos,
+        });
         self.analyzer
             .extract(self.generation, self.xray_requests, page, prompts);
     }
