@@ -227,7 +227,7 @@ impl CbzApp {
         self.covering()
             && self.settings.cover_scratch
             && !self.guide.on
-            && !self.picking()
+            && !self.pick.is_on()
             && !self.overview.is_open()
             && self.book.pages > 0
             && self.visible_pages().into_iter().any(|page| {
@@ -397,7 +397,7 @@ impl CbzApp {
         if !self.covering()
             || !self.settings.cover_flashlight
             || self.guide.on
-            || self.picking()
+            || self.pick.is_on()
             || self.overview.is_open()
             || self.dialog_open()
         {

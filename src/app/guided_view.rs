@@ -67,18 +67,8 @@ impl CbzApp {
         Some(guided::regrouped(&stops, size.x / size.y.max(1.0)))
     }
 
-    pub(super) fn animated_view(&self, now: f64) -> NormRect {
-        let t = ((now - self.view.start) as f32 / guided::TRANSITION_SECONDS).clamp(0.0, 1.0);
-        self.view.from.lerp(&self.view.to, guided::ease(t))
-    }
-
-    pub(super) fn is_animating(&self, now: f64) -> bool {
-        (now - self.view.start) < f64::from(guided::TRANSITION_SECONDS)
-            && self.view.from != self.view.to
-    }
-
     fn move_view_to(&mut self, target: NormRect, now: f64) {
-        self.view.from = self.animated_view(now);
+        self.view.from = self.view.at(now);
         self.view.to = target;
         self.view.start = now;
         self.reset_view();
@@ -174,11 +164,11 @@ impl CbzApp {
             return;
         }
         let busy = self.guide.whole_page
-            || self.is_animating(now)
+            || self.view.is_moving(now)
             || self.camera.zoom != 1.0
             || self.camera.pan != egui::Vec2::ZERO
             || self.dialog_open()
-            || self.picking()
+            || self.pick.is_on()
             || (self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own);
         if busy {
             self.guide.overview_since = None;
@@ -236,7 +226,7 @@ impl CbzApp {
         self.resolve_pending_stop(now);
         self.watch_progress();
         if let Some(tex) = self.comic.textures.get(&self.book.page) {
-            let view = self.animated_view(now);
+            let view = self.view.at(now);
             let quarters = self.quarters(self.book.page);
             let size = comfort::turned_size(tex.size_vec2(), quarters);
             let fitted = guided::page_rect_for_view(view, size, rect);
@@ -254,7 +244,7 @@ impl CbzApp {
                 self.shift_layers(painter, self.book.page, page_rect, now);
             }
             self.cover_unread(painter, self.book.page, page_rect, None);
-            if self.is_animating(now) {
+            if self.view.is_moving(now) {
                 ui.ctx().request_repaint();
             } else {
                 let lit = match (self.guide.place, self.stops_for(self.book.page)) {
@@ -269,7 +259,7 @@ impl CbzApp {
                 self.draw_next_arrow(painter, rect, page_rect, place, now);
             }
             drawn.push(self.book.page, page_rect, quarters);
-            if self.picking() || pop_clicked {
+            if self.pick.is_on() || pop_clicked {
                 // Clicks ask about (or cut out) the picture instead of turning panels.
             } else if response.clicked() {
                 self.guided_next(now);

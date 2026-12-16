@@ -106,6 +106,33 @@ pub(super) struct Extracting {
     pub(super) spot: egui::Pos2,
 }
 
+impl PageAnalysis {
+    /// Forgets what the detector `kind` found, so that it looks again.
+    pub(super) fn forget_detector(&mut self, kind: DetectorKind) {
+        self.panels.retain(|(_, k), _| *k != kind);
+        self.panels_requested.retain(|(_, k)| *k != kind);
+        self.depths.retain(|(_, k), _| *k != kind);
+    }
+
+    /// A page was translated and stored, or could not be.
+    pub(super) fn page_translated(&mut self, key: (usize, String), result: Result<(), String>) {
+        self.translating.remove(&key);
+        match result {
+            Ok(()) => {
+                self.translated.insert(key);
+            }
+            Err(message) => {
+                self.translations.insert(key, Err(message));
+            }
+        }
+    }
+
+    /// Lets pages that failed (e.g. for a missing key or model) be translated again.
+    pub(super) fn forget_failed_translations(&mut self) {
+        self.translations.retain(|_, result| result.is_ok());
+    }
+}
+
 impl ComicSession {
     /// The panels moved (the page cleanup changed): what was found on the pages, and what
     /// depends on it, has to be found again.
@@ -139,5 +166,22 @@ mod tests {
         assert!(comic.picks.extract_pending.is_none());
         assert!(comic.analysis.panels_requested.is_empty());
         assert_eq!(comic.title.as_deref(), Some("Kept"));
+    }
+
+    #[test]
+    fn another_detector_looks_again_and_the_rest_is_kept() {
+        let mut analysis = PageAnalysis::default();
+        analysis
+            .panels
+            .insert((1, DetectorKind::Heuristic), Ok(Vec::new()));
+        analysis
+            .panels_requested
+            .insert((1, DetectorKind::Heuristic));
+        analysis
+            .panels_requested
+            .insert((2, DetectorKind::InkwellYolov8));
+        analysis.forget_detector(DetectorKind::Heuristic);
+        assert!(analysis.panels.is_empty());
+        assert_eq!(analysis.panels_requested.len(), 1);
     }
 }

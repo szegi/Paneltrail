@@ -32,7 +32,7 @@ impl CbzApp {
     }
 
     pub(super) fn toggle_xray(&mut self) {
-        if !self.switch_tool(PickTool::Xray) {
+        if !self.pick.switch(PickTool::Xray) {
             self.drop_xray_answer();
         }
     }

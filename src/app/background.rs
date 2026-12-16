@@ -128,15 +128,6 @@ impl CbzApp {
         });
     }
 
-    pub(super) fn redetect(&mut self, kind: DetectorKind) {
-        self.comic.analysis.panels.retain(|(_, k), _| *k != kind);
-        self.comic
-            .analysis
-            .panels_requested
-            .retain(|(_, k)| *k != kind);
-        self.comic.analysis.depths.retain(|(_, k), _| *k != kind);
-    }
-
     pub(super) fn handle_analysis_events(&mut self, ctx: &egui::Context) {
         for (source, result) in self.downloads.lists.rx.try_iter() {
             let list = match result {
@@ -173,7 +164,9 @@ impl CbzApp {
                     fingerprint,
                     result,
                 } if generation == self.book.generation => {
-                    self.page_translated((page.get(), fingerprint), result);
+                    self.comic
+                        .analysis
+                        .page_translated((page.get(), fingerprint), result);
                 }
                 AnalysisEvent::TranslationLoaded {
                     generation,
@@ -243,18 +236,6 @@ impl CbzApp {
                     self.download_finished(item, result);
                 }
                 _ => {}
-            }
-        }
-    }
-
-    fn page_translated(&mut self, key: (usize, String), result: Result<(), String>) {
-        self.comic.analysis.translating.remove(&key);
-        match result {
-            Ok(()) => {
-                self.comic.analysis.translated.insert(key);
-            }
-            Err(message) => {
-                self.comic.analysis.translations.insert(key, Err(message));
             }
         }
     }
@@ -374,10 +355,10 @@ impl CbzApp {
             }
         }
         match item {
-            Downloadable::Detector(kind) => self.redetect(kind),
+            Downloadable::Detector(kind) => self.comic.analysis.forget_detector(kind),
             Downloadable::OfflineReader
             | Downloadable::MangaReader
-            | Downloadable::Translator(_) => self.forget_failed_translations(),
+            | Downloadable::Translator(_) => self.comic.analysis.forget_failed_translations(),
             Downloadable::Segmenter => self.pick.extract_error = None,
             Downloadable::DepthModel => self.comic.analysis.depths.clear(),
             Downloadable::SeriesNames => self.library.compare_again(),

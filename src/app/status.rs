@@ -12,7 +12,7 @@ use crate::hotkeys::{self, Action};
 
 impl CbzApp {
     pub(super) fn draw_reading_status(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
-        let depth = self.settings.depth_effect && !self.picking();
+        let depth = self.settings.depth_effect && !self.pick.is_on();
         let kind = self.settings.detector;
         let depth_model = Downloadable::DepthModel.is_installed();
         let mut pages = self.visible_pages().into_iter();

@@ -389,13 +389,6 @@ impl CbzApp {
         area.width().min(SCROLL_WIDTH) * self.camera.zoom
     }
 
-    /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
-    /// the edges of the page allow.
-    pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
-        let off = (at - rect.center() - self.camera.glide.pan()) / self.camera.glide.zoom();
-        self.camera.pan = -off * self.camera.zoom;
-    }
-
     pub(super) fn apply_zoom(&mut self, zoom_delta: f32) {
         let scaled = zoom_delta.powf(self.settings.zoom_sensitivity);
         if scaled < 1.0 && self.camera.zoom <= MIN_ZOOM {

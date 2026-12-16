@@ -32,7 +32,7 @@ impl CbzApp {
 
     /// Whether a click on the page was about a balloon to enlarge.
     pub(super) fn pop_clicked(&mut self, ui: &egui::Ui, response: &egui::Response) -> bool {
-        if !self.settings.bubble_pop || self.picking() || !response.clicked() {
+        if !self.settings.bubble_pop || self.pick.is_on() || !response.clicked() {
             return false;
         }
         let touch = ui.input(|i| {
@@ -57,11 +57,11 @@ impl CbzApp {
         drawn: &[(usize, egui::Rect)],
         now: f64,
     ) {
-        if !self.settings.bubble_pop || self.picking() || self.dialog_open() {
+        if !self.settings.bubble_pop || self.pick.is_on() || self.dialog_open() {
             self.comic.picks.pops.clear();
             return;
         }
-        if self.guide.on && self.is_animating(now) {
+        if self.guide.on && self.view.is_moving(now) {
             self.comic.picks.pops.pause();
             return;
         }
@@ -155,7 +155,9 @@ impl CbzApp {
             in_order.extend(order.into_iter().map(|i| *here[i]));
         }
         match self.comic.picks.pops.take_step(&in_order) {
-            Some(target) if !target.seen => self.bring_to_middle(target.from.center(), canvas),
+            Some(target) if !target.seen => {
+                self.camera.bring_to_middle(target.from.center(), canvas)
+            }
             Some(_) => {}
             None if step.turned => {}
             None => {
