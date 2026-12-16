@@ -166,8 +166,8 @@ impl CbzApp {
             Action::ToggleSpread if self.guide.on => {}
             Action::ToggleSpread => self.toggle_spread_mode(),
             Action::ToggleGuided => self.toggle_guided(),
-            Action::TogglePanelMap => self.show_panel_map = !self.show_panel_map,
-            Action::ToggleTranslation => self.show_translation = !self.show_translation,
+            Action::TogglePanelMap => self.overlays.panel_map = !self.overlays.panel_map,
+            Action::ToggleTranslation => self.overlays.translation = !self.overlays.translation,
             Action::ToggleXray => self.toggle_xray(),
             Action::ToggleExtract => self.toggle_extract(),
             Action::ToggleCard => self.toggle_card(),

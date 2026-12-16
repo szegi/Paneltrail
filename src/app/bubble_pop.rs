@@ -109,7 +109,7 @@ impl CbzApp {
             let cut = self.comic.analysis.cut_balloons.get(&page);
             let cut = cut.and_then(|c| c.get(i)?.as_ref()).map(|(cut, _)| cut);
             pop::draw(painter, &balloon, cut, texture);
-            if self.show_translation {
+            if self.overlays.translation {
                 let key = (page, self.settings.translation.fingerprint());
                 self.write_translation(painter, &key, balloon.page, 6.0, Some(&balloon.area));
             }

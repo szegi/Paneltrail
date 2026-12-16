@@ -107,7 +107,7 @@ impl CbzApp {
         let mut menu = std::mem::take(&mut self.thumb_menu);
         let pick = menu.show(ctx, window, |pick| match pick {
             comfort::Pick::Guided => self.guide.on,
-            comfort::Pick::Translate => self.show_translation,
+            comfort::Pick::Translate => self.overlays.translation,
             comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
             comfort::Pick::Toolbar => self.show_hud,
@@ -116,7 +116,7 @@ impl CbzApp {
         let Some(pick) = pick else { return };
         match pick {
             comfort::Pick::Guided => self.toggle_guided(),
-            comfort::Pick::Translate => self.show_translation = !self.show_translation,
+            comfort::Pick::Translate => self.overlays.translation = !self.overlays.translation,
             comfort::Pick::Cover => self.settings.cover_unread = !self.settings.cover_unread,
             comfort::Pick::Pin => self.ask_for_pin(),
             comfort::Pick::Library => self.open_library(ctx),
@@ -182,7 +182,7 @@ impl CbzApp {
                     self.toggle_overview();
                 }
             }
-            Click::Retranslate => self.retranslate_page = self.current_page + 1,
+            Click::Retranslate => self.overlays.retranslate_page = self.current_page + 1,
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
@@ -336,7 +336,7 @@ impl CbzApp {
             clicks.push(Click::Overview);
         }
         if ui
-            .selectable_label(self.show_panel_map, "Panels")
+            .selectable_label(self.overlays.panel_map, "Panels")
             .on_hover_text(format!(
                 "Panel map: see the panels and click one to jump to it ({})",
                 hotkeys::primary_label(Action::TogglePanelMap)
@@ -350,7 +350,7 @@ impl CbzApp {
     /// Translation, the picture tools and the effects.
     fn draw_tool_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
-            .selectable_label(self.show_translation, "Translate")
+            .selectable_label(self.overlays.translation, "Translate")
             .on_hover_text(format!(
                 "Overlay a translation of every balloon ({})",
                 hotkeys::primary_label(Action::ToggleTranslation)

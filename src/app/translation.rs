@@ -308,15 +308,15 @@ impl CbzApp {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("Translate page");
-                self.retranslate_page = self.retranslate_page.clamp(1, total);
-                ui.add(egui::DragValue::new(&mut self.retranslate_page).range(1..=total));
+                self.overlays.retranslate_page = self.overlays.retranslate_page.clamp(1, total);
+                ui.add(egui::DragValue::new(&mut self.overlays.retranslate_page).range(1..=total));
                 if ui
                     .button("again")
                     .on_hover_text("All other pages keep their translation")
                     .clicked()
                 {
-                    self.show_translation = true;
-                    self.retry_translation(self.retranslate_page - 1);
+                    self.overlays.translation = true;
+                    self.retry_translation(self.overlays.retranslate_page - 1);
                     ui.close();
                 }
             });

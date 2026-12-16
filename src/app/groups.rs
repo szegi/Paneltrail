@@ -151,3 +151,21 @@ pub(super) struct Downloads {
     /// The models each service offers, as asked for with Refresh.
     pub(super) lists: ModelLists,
 }
+
+/// What is shown over the pages: the panel map and the translation, with the page to translate again.
+pub(super) struct Overlays {
+    pub(super) panel_map: bool,
+    pub(super) translation: bool,
+    /// Page number in the "Translate page again" field.
+    pub(super) retranslate_page: usize,
+}
+
+impl Default for Overlays {
+    fn default() -> Self {
+        Self {
+            panel_map: Default::default(),
+            translation: Default::default(),
+            retranslate_page: 1,
+        }
+    }
+}

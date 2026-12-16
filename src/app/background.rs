@@ -25,7 +25,7 @@ impl CbzApp {
         }
         let visible = self.visible_pages();
         if self.guide.on
-            || self.show_panel_map
+            || self.overlays.panel_map
             || self.covering()
             || self.settings.depth_effect
             || matches!(self.pick.tool, PickTool::Card | PickTool::Clip)
@@ -83,7 +83,7 @@ impl CbzApp {
         if self.settings.translation.engine.is_free_web() {
             self.comic.translate_whole = false;
         }
-        if self.show_translation || self.comic.translate_whole {
+        if self.overlays.translation || self.comic.translate_whole {
             self.request_translations(&visible);
         }
     }

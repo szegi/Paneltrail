@@ -11,8 +11,8 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Downloads, Effects, GuidedView, Picking, Retouching, SettingsWindow, SideWindows, Studios,
-    ZoomPan,
+    Downloads, Effects, GuidedView, Overlays, Picking, Retouching, SettingsWindow, SideWindows,
+    Studios, ZoomPan,
 };
 use session::ComicSession;
 use std::collections::HashMap;
@@ -141,10 +141,8 @@ pub struct CbzApp {
     /// The guided view moving from one part of the page to the next.
     view: ViewMove,
     wheel: crate::wheel::Wheel,
-    show_panel_map: bool,
-    show_translation: bool,
-    /// Page number in the "Translate page again" field.
-    retranslate_page: usize,
+    /// What is shown over the pages: the panel map and the translation, with the page to translate again.
+    overlays: Overlays,
     history: crate::history::History,
     /// The page last written to disk, and when the reader moved on from it.
     saved_place: (usize, Option<f64>),
@@ -173,6 +171,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            overlays: Overlays::default(),
             downloads: Downloads::default(),
             studios: Studios::default(),
             pick: Picking::default(),
@@ -218,9 +217,6 @@ impl CbzApp {
             comic: ComicSession::default(),
             analyzer,
             wheel: crate::wheel::Wheel::default(),
-            show_panel_map: false,
-            show_translation: false,
-            retranslate_page: 1,
             history: state.history,
             saved_place: (0, None),
             #[cfg(feature = "online")]
@@ -292,7 +288,7 @@ impl eframe::App for CbzApp {
 
         self.draw_hud(ui, &ctx, viewport_rect, floating, dock_slider);
 
-        if self.show_panel_map && self.total_pages > 0 && !self.library.is_open() {
+        if self.overlays.panel_map && self.total_pages > 0 && !self.library.is_open() {
             egui::Panel::right("panel_map")
                 .resizable(true)
                 .default_size(300.0)

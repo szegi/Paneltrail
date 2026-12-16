@@ -44,7 +44,7 @@ impl CbzApp {
             failed.as_ref().err().cloned()
         });
         if !self.guide.on
-            && !self.show_translation
+            && !self.overlays.translation
             && !self.comic.translate_whole
             && !cover
             && !depth_news
@@ -89,10 +89,10 @@ impl CbzApp {
                             ui.label("Finding out what is near and far...");
                         });
                     }
-                    if self.show_translation {
+                    if self.overlays.translation {
                         self.draw_translation_status(ui, &mut retry_page, &mut open_settings);
                     }
-                    if self.show_translation || self.comic.translate_whole {
+                    if self.overlays.translation || self.comic.translate_whole {
                         self.draw_translation_progress(ui);
                     }
                 });

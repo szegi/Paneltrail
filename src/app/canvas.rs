@@ -89,7 +89,7 @@ impl CbzApp {
         for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
             self.filter_colors(&painter, *page_rect);
         }
-        if !drawn.turned.is_empty() && (self.show_translation || self.picking()) {
+        if !drawn.turned.is_empty() && (self.overlays.translation || self.picking()) {
             draw_turned_note(&painter, rect);
         }
         self.draw_color_filter_name(&painter, rect, now);
@@ -306,7 +306,7 @@ impl CbzApp {
         let Canvas {
             painter, rect, now, ..
         } = *canvas;
-        if self.show_translation {
+        if self.overlays.translation {
             self.draw_translation_overlay(ui, painter, &drawn.plain);
         }
         let light = self.flashlight(ui.ctx(), rect);
