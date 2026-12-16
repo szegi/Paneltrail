@@ -2,6 +2,7 @@
 
 use super::tool::PickTool;
 use super::{SpreadMode, StopTarget};
+use crate::cards;
 use crate::comfort;
 use crate::fog;
 use crate::ghost;
@@ -129,4 +130,12 @@ impl Default for Picking {
             extract_error: Default::default(),
         }
     }
+}
+
+/// The windows that make something to share: cut-outs, cards and clips.
+#[derive(Default)]
+pub(super) struct Studios {
+    pub(super) cutouts: crate::cutouts::Board,
+    pub(super) cards: cards::Studio,
+    pub(super) clips: crate::clips::Studio,
 }

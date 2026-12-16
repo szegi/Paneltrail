@@ -135,7 +135,8 @@ impl CbzApp {
                             let title = self.comic.title.as_deref();
                             let name = cards::comic_name(title, &comic);
                             let picks = self.comic.picks.clip_picks.clone();
-                            self.clip_studio
+                            self.studios
+                                .clips
                                 .start(ctx, comic, name, picks, self.rtl_mode);
                         }
                         if ui
@@ -282,7 +283,7 @@ impl CbzApp {
             include,
         };
         let refine = !include || ui.input(|i| i.modifiers.shift);
-        let (prompts, replace) = match self.cutouts.last_on_page(page) {
+        let (prompts, replace) = match self.studios.cutouts.last_on_page(page) {
             Some(last) if refine => {
                 let mut prompts = last.prompts.clone();
                 prompts.push(prompt);

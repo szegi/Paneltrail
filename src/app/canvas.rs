@@ -373,7 +373,8 @@ impl CbzApp {
         if self.pick.tool == PickTool::Extract {
             self.handle_extract_clicks(ui, response, drawn, can_pan);
             for &(page, page_rect) in drawn {
-                self.cutouts
+                self.studios
+                    .cutouts
                     .draw_on_page(ui.ctx(), painter, page, page_rect);
             }
             if let Some(Extracting { spot, .. }) = self.comic.picks.extract_pending {

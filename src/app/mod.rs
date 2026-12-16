@@ -2,7 +2,6 @@
 
 use crate::accordion::Accordion;
 use crate::analysis::{Analyzer, Downloadable};
-use crate::cards;
 use crate::comfort;
 use crate::geometry::NormRect;
 use crate::identity;
@@ -11,7 +10,9 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{Effects, GuidedView, Picking, Retouching, SettingsWindow, SideWindows, ZoomPan};
+use groups::{
+    Effects, GuidedView, Picking, Retouching, SettingsWindow, SideWindows, Studios, ZoomPan,
+};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -151,9 +152,8 @@ pub struct CbzApp {
     model_list: crate::downloads::Manager,
     /// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
     pick: Picking,
-    cutouts: crate::cutouts::Board,
-    card_studio: cards::Studio,
-    clip_studio: crate::clips::Studio,
+    /// The windows that make something to share: cut-outs, cards and clips.
+    studios: Studios,
     #[cfg(feature = "online")]
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
@@ -175,6 +175,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            studios: Studios::default(),
             pick: Picking::default(),
             retouch: Retouching::default(),
             effects: Effects::default(),
@@ -225,9 +226,6 @@ impl CbzApp {
             saved_place: (0, None),
             downloads: HashMap::new(),
             model_list: crate::downloads::Manager::default(),
-            cutouts: crate::cutouts::Board::default(),
-            card_studio: cards::Studio::default(),
-            clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
@@ -273,12 +271,19 @@ impl eframe::App for CbzApp {
         self.handle_input(&ctx);
         self.request_analysis();
         self.save_place(&ctx);
-        if let Some(item) = self.cutouts.show_window(&ctx, self.card_studio.open) {
-            self.card_studio.add_cutout(&ctx, item);
+        if let Some(item) = self
+            .studios
+            .cutouts
+            .show_window(&ctx, self.studios.cards.open)
+        {
+            self.studios.cards.add_cutout(&ctx, item);
         }
-        self.card_studio
-            .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
-        self.clip_studio.show_window(&ctx, &mut self.settings.clip);
+        self.studios
+            .cards
+            .show_window(&ctx, &mut self.settings.card, &mut self.studios.cutouts);
+        self.studios
+            .clips
+            .show_window(&ctx, &mut self.settings.clip);
         #[cfg(feature = "online")]
         self.show_online(&ctx);
 

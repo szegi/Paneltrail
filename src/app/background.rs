@@ -312,7 +312,7 @@ impl CbzApp {
                 let path = self.current_file.clone().unwrap_or_default();
                 let title = self.comic.title.as_deref();
                 let citation = cards::citation(title, &path, page);
-                self.card_studio.start(ctx, source, citation);
+                self.studios.cards.start(ctx, source, citation);
             }
             Err(message) => self.comic.card_error = Some(message),
         }
@@ -337,7 +337,9 @@ impl CbzApp {
                     let path = self.current_file.clone().unwrap_or_default();
                     let title = self.comic.title.as_deref();
                     let citation = cards::citation(title, &path, page);
-                    self.cutouts.put(page, prompts, cutout, replace, citation);
+                    self.studios
+                        .cutouts
+                        .put(page, prompts, cutout, replace, citation);
                 }
                 Err(message) => self.pick.extract_error = Some(message),
             }

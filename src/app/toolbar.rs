@@ -183,7 +183,7 @@ impl CbzApp {
                 }
             }
             Click::Retranslate => self.retranslate_page = self.current_page + 1,
-            Click::Cutouts => self.cutouts.open = !self.cutouts.open,
+            Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
             Click::Hide => self.show_hud = false,
@@ -377,11 +377,11 @@ impl CbzApp {
         {
             clicks.push(Click::Key(Action::ToggleExtract));
         }
-        if !self.cutouts.items.is_empty()
+        if !self.studios.cutouts.items.is_empty()
             && ui
                 .selectable_label(
-                    self.cutouts.open,
-                    format!("Cut-outs ({})", self.cutouts.items.len()),
+                    self.studios.cutouts.open,
+                    format!("Cut-outs ({})", self.studios.cutouts.items.len()),
                 )
                 .on_hover_text("Show the cut-outs window")
                 .clicked()
