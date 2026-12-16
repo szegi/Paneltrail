@@ -1,9 +1,10 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The guided view: going from panel to panel, and the pacing of its stops.
 
+use super::CbzApp;
 use super::canvas::{Canvas, Drawn, Pointer, draw_loading};
 use super::drawing::dim_outside;
-use super::{CbzApp, SpreadMode, StopTarget};
+use super::groups::{SpreadMode, StopTarget};
 use crate::comfort;
 use crate::geometry::NormRect;
 use crate::guided;

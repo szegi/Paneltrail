@@ -1,10 +1,11 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The line of reading status, the note at the end of a comic and the color filters.
 
+use super::CbzApp;
 use super::dialogs::Dialog;
 use super::drawing::percent_slider;
+use super::slider::SLIDER_OVERLAY_ZONE;
 use super::tool::PickTool;
-use super::{CbzApp, SLIDER_OVERLAY_ZONE};
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::hotkeys::{self, Action};

@@ -1,8 +1,9 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The toolbar, at the top or floating, and hiding it while reading.
 
+use super::CbzApp;
+use super::groups::SpreadMode;
 use super::tool::PickTool;
-use super::{CbzApp, SpreadMode};
 use crate::comfort;
 use crate::hotkeys::{self, Action, CTRL};
 

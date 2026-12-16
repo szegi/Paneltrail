@@ -1,9 +1,10 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Opening comics and moving through them: turning and jumping to pages, spreads, the scroll view, zoom and full screen.
 
+use super::CbzApp;
 use super::groups::PinJump;
+use super::groups::{SpreadMode, StopTarget};
 use super::session::ComicSession;
-use super::{CbzApp, MIN_ZOOM, SCROLL_WIDTH, SpreadMode, StopTarget};
 use crate::accordion::Accordion;
 use crate::comfort;
 use crate::fog;
@@ -11,6 +12,11 @@ use crate::guided;
 use crate::identity;
 use crate::loader::{Opened, PageId};
 use std::path::PathBuf;
+
+/// The widest the strip of the scroll view is drawn, before zooming.
+const SCROLL_WIDTH: f32 = 800.0;
+
+const MIN_ZOOM: f32 = 0.25;
 
 impl CbzApp {
     pub(super) fn open_file(&mut self, path: PathBuf) {

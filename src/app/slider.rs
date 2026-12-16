@@ -1,8 +1,13 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The page slider and the scrubber along the bottom.
 
-use super::{ACCENT, CbzApp, SLIDER_OVERLAY_ZONE, SpreadMode};
+use super::CbzApp;
+use super::drawing::ACCENT;
+use super::groups::SpreadMode;
 use crate::accordion;
+
+/// Height at the bottom of the window that the floating page slider reacts to and covers.
+pub(super) const SLIDER_OVERLAY_ZONE: f32 = 60.0;
 
 impl CbzApp {
     /// The slider that pops up while the pointer is near the bottom edge of the window.

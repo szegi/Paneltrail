@@ -1,10 +1,11 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Cutting out characters, making cards and clips: the clicks and drags on the page for them.
 
+use super::CbzApp;
+use super::drawing::ACCENT;
 use super::drawing::to_page;
 use super::session::Extracting;
 use super::tool::PickTool;
-use super::{ACCENT, CbzApp};
 use crate::analysis::PageIndex;
 use crate::cards;
 use crate::geometry::NormRect;

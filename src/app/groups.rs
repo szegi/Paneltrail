@@ -2,7 +2,7 @@
 
 use super::settings_models::{DownloadState, ModelLists};
 use super::tool::PickTool;
-use super::{SpreadMode, StopTarget};
+
 use crate::analysis::Downloadable;
 use crate::analysis::Generation;
 use crate::cards;
@@ -16,6 +16,24 @@ use crate::parallax;
 use crate::pins;
 use std::collections::HashMap;
 use std::path::PathBuf;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SpreadMode {
+    Single,
+    Double,
+    /// The pages one under another in a strip to scroll through, as webtoons are read.
+    Scroll,
+}
+
+/// Which stop to land on once a page's panels are known.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum StopTarget {
+    First,
+    Last,
+    /// The panel that fills this area.
+    At(NormRect),
+    Panel(usize),
+}
 
 /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
 #[derive(Default)]

@@ -1,9 +1,10 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! X-ray: asking about what is in the picture, and showing the answer.
 
+use super::CbzApp;
+use super::drawing::ACCENT;
 use super::settings_models::model_picker;
 use super::tool::PickTool;
-use super::{ACCENT, CbzApp};
 use crate::analysis::PageIndex;
 use crate::hotkeys::CTRL;
 use crate::translate::Reader;
