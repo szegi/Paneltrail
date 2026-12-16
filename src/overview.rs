@@ -274,6 +274,38 @@ impl Scene<'_> {
     }
 }
 
+/// The strip at the bottom, one column for each page.
+struct Strip {
+    rect: Rect,
+    total: usize,
+    rtl: bool,
+}
+
+impl Strip {
+    fn width(&self) -> f32 {
+        self.rect.width() / self.total.max(1) as f32
+    }
+
+    fn left(&self, page: usize) -> f32 {
+        let column = if self.rtl {
+            self.total - 1 - page
+        } else {
+            page
+        };
+        self.rect.left() + column as f32 * self.width()
+    }
+
+    fn page_under(&self, p: Pos2) -> usize {
+        let column = ((p.x - self.rect.left()) / self.width()).max(0.0) as usize;
+        let column = column.min(self.total.saturating_sub(1));
+        if self.rtl {
+            self.total - 1 - column
+        } else {
+            column
+        }
+    }
+}
+
 /// How a page stands out: a line under unusual edges, and a frame for the page being read
 /// (accent) or picked (white).
 struct Highlight {
@@ -761,116 +793,142 @@ impl Overview {
                     format!("{total} pages")
                 });
                 if !pages.is_empty() {
-                    let kind = match marked {
-                        Some(Edges::Dark) => "black",
-                        _ => "white",
-                    };
-                    let noun = if pages.len() == 1 { "page" } else { "pages" };
-                    let (rect, _) = ui.allocate_exact_size(vec2(12.0, 4.0), egui::Sense::hover());
-                    ui.painter().rect_filled(rect, 0.0, MARK);
-                    ui.label(format!("{} {noun} with {kind} edges", pages.len()));
-                    let button = egui::Button::new(
-                        egui::RichText::new("Show next").color(Color32::from_gray(20)),
-                    )
-                    .small()
-                    .fill(Color32::from_gray(200));
-                    if ui.add(button).clicked() {
-                        let next = pages.iter().find(|p| **p > self.cursor);
-                        jump = next.or(pages.first()).copied();
-                    }
+                    jump = self.draw_marked_count(ui, marked, &pages);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let (text, hint) = if self.outside {
-                        (
-                            "Back to the main window",
-                            "Show all pages in the main window again",
-                        )
-                    } else {
-                        (
-                            "Own window",
-                            "Keep all pages in a window of their own, for example on a second monitor",
-                        )
-                    };
-                    let text = egui::RichText::new(text).color(Color32::from_gray(20));
-                    let button = egui::Button::new(text)
-                        .small()
-                        .fill(Color32::from_gray(200));
-                    switch = ui.add(button).on_hover_text(hint).clicked();
-                    // Not on top of the numbers on the left.
-                    let help = "Scroll to zoom, drag to move, click a page to read it";
-                    let font = egui::TextStyle::Body.resolve(ui.style());
-                    let painter = ui.painter();
-                    let galley = painter.layout_no_wrap(help.to_owned(), font, Color32::WHITE);
-                    if ui.available_width() > galley.size().x {
-                        ui.label(help);
-                    }
+                    switch = self.draw_window_switch(ui);
                 });
             });
         });
 
-        let strip = Rect::from_min_size(
-            pos2(inside.left(), text.bottom() + 4.0),
-            vec2(inside.width(), COLORS_HEIGHT + PANELS_HEIGHT + 4.0),
-        );
+        let strip = Strip {
+            rect: Rect::from_min_size(
+                pos2(inside.left(), text.bottom() + 4.0),
+                vec2(inside.width(), COLORS_HEIGHT + PANELS_HEIGHT + 4.0),
+            ),
+            total,
+            rtl: self.layout.is_some_and(|l| l.rtl),
+        };
         let response = ui.interact(
-            strip,
+            strip.rect,
             ui.scope_id().with("overview_strip"),
             egui::Sense::click_and_drag(),
         );
-        let painter = ui.painter_at(strip.expand(3.0));
-        let rtl = self.layout.is_some_and(|l| l.rtl);
-        let width = strip.width() / total.max(1) as f32;
-        let left = |page: usize| {
-            let column = if rtl { total - 1 - page } else { page };
-            strip.left() + column as f32 * width
-        };
-        let gap = if width >= 4.0 { 1.0 } else { 0.0 };
-        let most = self.small.values().map(|s| s.panels).max().unwrap_or(1);
-        for page in 0..total {
-            let column = |top: f32, height: f32| {
-                Rect::from_min_size(pos2(left(page), top), vec2(width - gap, height))
-            };
-            let small = self.small.get(&page);
-            let color = small.map_or(Color32::from_gray(50), |s| s.color);
-            painter.rect_filled(column(strip.top(), COLORS_HEIGHT), 0.0, color);
-            if let Some(small) = small {
-                let height = PANELS_HEIGHT * small.panels as f32 / most.max(6) as f32;
-                let bar = column(strip.bottom() - height, height);
-                painter.rect_filled(bar, 0.0, Color32::from_gray(150));
-                if marked == Some(small.edges) {
-                    painter.rect_filled(column(strip.top() + COLORS_HEIGHT, 3.0), 0.0, MARK);
-                }
-            }
-        }
-        for (page, color) in [(self.cursor, Color32::WHITE), (current, ACCENT)] {
-            let column = Rect::from_min_size(
-                pos2(left(page), strip.top()),
-                vec2(width.max(3.0), strip.height()),
-            );
-            painter.rect_stroke(column, 0.0, Stroke::new(2.0, color), StrokeKind::Outside);
-        }
+        self.paint_strip(
+            &ui.painter_at(strip.rect.expand(3.0)),
+            &strip,
+            current,
+            marked,
+        );
 
-        let page_under = |p: Pos2| {
-            let column = ((p.x - strip.left()) / width).max(0.0) as usize;
-            let column = column.min(total.saturating_sub(1));
-            if rtl { total - 1 - column } else { column }
-        };
         if active
             && (response.dragged() || response.clicked())
             && let Some(p) = response.interact_pointer_pos()
         {
-            jump = Some(page_under(p));
+            jump = Some(strip.page_under(p));
         }
         if let Some(page) = jump {
             self.look_at(page, ui.max_rect().height());
         } else if active && let Some(p) = response.hover_pos() {
-            let page = page_under(p);
+            let page = strip.page_under(p);
             response.on_hover_ui_at_pointer(|ui| {
                 self.describe(ui, page);
                 ui.weak("Top: page colors. Bottom: number of panels.");
             });
         }
         switch
+    }
+
+    /// How many pages have unusual edges, and a button to the next of them, which it returns
+    /// when clicked.
+    fn draw_marked_count(
+        &self,
+        ui: &mut egui::Ui,
+        marked: Option<Edges>,
+        pages: &[usize],
+    ) -> Option<usize> {
+        let kind = match marked {
+            Some(Edges::Dark) => "black",
+            _ => "white",
+        };
+        let noun = if pages.len() == 1 { "page" } else { "pages" };
+        let (rect, _) = ui.allocate_exact_size(vec2(12.0, 4.0), egui::Sense::hover());
+        ui.painter().rect_filled(rect, 0.0, MARK);
+        ui.label(format!("{} {noun} with {kind} edges", pages.len()));
+        let button =
+            egui::Button::new(egui::RichText::new("Show next").color(Color32::from_gray(20)))
+                .small()
+                .fill(Color32::from_gray(200));
+        if ui.add(button).clicked() {
+            let next = pages.iter().find(|p| **p > self.cursor);
+            return next.or(pages.first()).copied();
+        }
+        None
+    }
+
+    /// The button that moves the sheet to a window of its own or back, and the help beside it.
+    fn draw_window_switch(&self, ui: &mut egui::Ui) -> bool {
+        let (text, hint) = if self.outside {
+            (
+                "Back to the main window",
+                "Show all pages in the main window again",
+            )
+        } else {
+            (
+                "Own window",
+                "Keep all pages in a window of their own, for example on a second monitor",
+            )
+        };
+        let text = egui::RichText::new(text).color(Color32::from_gray(20));
+        let button = egui::Button::new(text)
+            .small()
+            .fill(Color32::from_gray(200));
+        let switch = ui.add(button).on_hover_text(hint).clicked();
+        // Not on top of the numbers on the left.
+        let help = "Scroll to zoom, drag to move, click a page to read it";
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let painter = ui.painter();
+        let galley = painter.layout_no_wrap(help.to_owned(), font, Color32::WHITE);
+        if ui.available_width() > galley.size().x {
+            ui.label(help);
+        }
+        switch
+    }
+
+    fn paint_strip(
+        &self,
+        painter: &egui::Painter,
+        strip: &Strip,
+        current: usize,
+        marked: Option<Edges>,
+    ) {
+        let rect = strip.rect;
+        let width = strip.width();
+        let gap = if width >= 4.0 { 1.0 } else { 0.0 };
+        let most = self.small.values().map(|s| s.panels).max().unwrap_or(1);
+        for page in 0..strip.total {
+            let column = |top: f32, height: f32| {
+                Rect::from_min_size(pos2(strip.left(page), top), vec2(width - gap, height))
+            };
+            let small = self.small.get(&page);
+            let color = small.map_or(Color32::from_gray(50), |s| s.color);
+            painter.rect_filled(column(rect.top(), COLORS_HEIGHT), 0.0, color);
+            if let Some(small) = small {
+                let height = PANELS_HEIGHT * small.panels as f32 / most.max(6) as f32;
+                let bar = column(rect.bottom() - height, height);
+                painter.rect_filled(bar, 0.0, Color32::from_gray(150));
+                if marked == Some(small.edges) {
+                    painter.rect_filled(column(rect.top() + COLORS_HEIGHT, 3.0), 0.0, MARK);
+                }
+            }
+        }
+        for (page, color) in [(self.cursor, Color32::WHITE), (current, ACCENT)] {
+            let column = Rect::from_min_size(
+                pos2(strip.left(page), rect.top()),
+                vec2(width.max(3.0), rect.height()),
+            );
+            painter.rect_stroke(column, 0.0, Stroke::new(2.0, color), StrokeKind::Outside);
+        }
     }
 
     /// Moves to a page, and closer if the pages are tiny.
