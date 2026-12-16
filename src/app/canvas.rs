@@ -1,12 +1,10 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The reading area: drawing the pages and what goes over them.
 
-use super::drawing::{dim_outside, to_page};
+use super::drawing::to_page;
 use super::tool::PickTool;
 use super::{ACCENT, CbzApp, MIDDLE_ZOOM, SpreadMode};
-use crate::comfort;
 use crate::geometry::NormRect;
-use crate::guided;
 use crate::hotkeys::{self, Action, CTRL};
 use crate::state::{PageNavMode, PanMode, ResumeMode};
 
@@ -287,73 +285,6 @@ impl CbzApp {
         }
     }
 
-    /// The guided view: the current panel, the rest of the page dimmed, and clicks that go
-    /// from panel to panel.
-    fn draw_guided_page(
-        &mut self,
-        ui: &egui::Ui,
-        canvas: &Canvas,
-        response: &egui::Response,
-        pointer: &Pointer,
-        pop_clicked: bool,
-        drawn: &mut Drawn,
-    ) {
-        let Canvas {
-            painter,
-            rect,
-            now,
-            zoom,
-            pan,
-        } = *canvas;
-        self.resolve_pending_stop(now);
-        self.watch_progress();
-        if let Some(tex) = self.comic.textures.get(&self.current_page) {
-            let view = self.animated_view(now);
-            let quarters = self.quarters(self.current_page);
-            let size = comfort::turned_size(tex.size_vec2(), quarters);
-            let fitted = guided::page_rect_for_view(view, size, rect);
-            let page_rect = egui::Rect::from_center_size(
-                rect.center() + (fitted.center() - rect.center()) * zoom + pan,
-                fitted.size() * zoom,
-            );
-            comfort::draw_page(painter, tex, page_rect, quarters);
-            let plain = quarters == 0;
-            if self.show_translation && plain {
-                // Before the dimming, so balloons of other panels fade with them.
-                self.draw_translation_overlay(ui, painter, &[(self.current_page, page_rect)]);
-            }
-            if plain {
-                self.shift_layers(painter, self.current_page, page_rect, now);
-            }
-            self.cover_unread(painter, self.current_page, page_rect, None);
-            if self.is_animating(now) {
-                ui.ctx().request_repaint();
-            } else {
-                let lit = match (self.guided_place, self.stops_for(self.current_page)) {
-                    (guided::Place::Panel(i), Some(stops)) if stops.get(i) == Some(&view) => {
-                        guided::lit(&stops, i)
-                    }
-                    _ => view,
-                };
-                let place = lit.on_screen(page_rect);
-                dim_outside(painter, rect, place);
-                self.draw_ghost(painter, rect, page_rect, place, now);
-                self.draw_next_arrow(painter, rect, page_rect, place, now);
-            }
-            drawn.push(self.current_page, page_rect, quarters);
-            if self.picking() || pop_clicked {
-                // Clicks ask about (or cut out) the picture instead of turning panels.
-            } else if response.clicked() {
-                self.guided_next(now);
-            } else if pointer.back_clicked {
-                self.guided_prev(now);
-            }
-            self.pace_overview(ui.ctx(), now);
-        } else {
-            draw_loading(painter, rect);
-        }
-    }
-
     /// Outside the guided view: translations, depth and the spoiler cover over the pages, and
     /// clicks that open panels under the cover or go on.
     fn cover_pages(
@@ -548,15 +479,15 @@ impl CbzApp {
 pub(super) struct Canvas<'a> {
     pub(super) painter: &'a egui::Painter,
     pub(super) rect: egui::Rect,
-    now: f64,
+    pub(super) now: f64,
     pub(super) zoom: f32,
     pub(super) pan: egui::Vec2,
 }
 
 /// What the pointer did on the page in this frame.
-struct Pointer {
+pub(super) struct Pointer {
     ctrl_held: bool,
-    back_clicked: bool,
+    pub(super) back_clicked: bool,
     can_pan: bool,
 }
 
