@@ -77,7 +77,7 @@ pub(super) enum Done {
     /// The search of all sources is over.
     SearchedAll(u64),
     Saved {
-        result: Result<PathBuf, String>,
+        result: Result<PathBuf, OnlineError>,
         open: bool,
         left: usize,
     },
@@ -86,7 +86,7 @@ pub(super) enum Done {
     StreamProgress(String),
     /// The streamed chapter is saved, or could not be.
     /// `None` when the reader stopped it.
-    Streamed(Result<Option<PathBuf>, String>),
+    Streamed(Result<Option<PathBuf>, OnlineError>),
 }
 
 /// What a check for new chapters found for one series: source, series and its chapters.
@@ -198,7 +198,7 @@ fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
                     },
                 )
             });
-            send(Done::Streamed(result.map_err(|e| format!("{label}: {e}"))));
+            send(Done::Streamed(result.map_err(|e| e.context(&label))));
         }
         Job::Save {
             source,
@@ -220,7 +220,7 @@ fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
                 });
                 let failed = result.is_err();
                 send(Done::Saved {
-                    result: result.map_err(|e| format!("{label}: {e}")),
+                    result: result.map_err(|e| e.context(&label)),
                     open: open && index == 0,
                     left: count - index - 1,
                 });

@@ -1,6 +1,7 @@
 //! Series the reader follows: which chapters they have seen, and how many have come out since.
 //! Kept in `config/paneltrail_following.json`.
 
+use super::error::OnlineError;
 use super::types::{Chapter, Manga, SourceId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -180,7 +181,7 @@ impl Following {
     }
 
     /// What a check found for one series.
-    pub fn checked(&mut self, source: &str, key: &str, result: Result<Vec<Chapter>, String>) {
+    pub fn checked(&mut self, source: &str, key: &str, result: Result<Vec<Chapter>, OnlineError>) {
         let Some(index) = self.find(source, key) else {
             return;
         };
@@ -191,7 +192,8 @@ impl Following {
                 followed.error = None;
                 followed.new = count_new(&followed.known, followed.latest, &chapters);
             }
-            Err(e) => followed.error = Some(e),
+            // Kept as text: it is saved with the list.
+            Err(e) => followed.error = Some(e.to_string()),
         }
         self.save();
     }
