@@ -16,7 +16,7 @@ impl CbzApp {
             && !self.library.is_open()
             && pages.iter().all(|p| self.comic.textures.contains_key(p));
         let fingerprint = self.settings.translation.fingerprint();
-        let translated = self.show_translation
+        let translated = self.overlays.translation
             && pages.iter().any(|p| {
                 let result = self
                     .comic
@@ -34,7 +34,7 @@ impl CbzApp {
                 pages,
                 total: self.total_pages,
                 readable,
-                by_panel: self.guide.on || self.show_panel_map,
+                by_panel: self.guide.on || self.overlays.panel_map,
                 translated,
             });
         let now = Self::now(ctx);

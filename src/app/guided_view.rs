@@ -248,7 +248,7 @@ impl CbzApp {
             );
             comfort::draw_page(painter, tex, page_rect, quarters);
             let plain = quarters == 0;
-            if self.show_translation && plain {
+            if self.overlays.translation && plain {
                 // Before the dimming, so balloons of other panels fade with them.
                 self.draw_translation_overlay(ui, painter, &[(self.current_page, page_rect)]);
             }

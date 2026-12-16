@@ -255,7 +255,7 @@ impl CbzApp {
     }
 
     fn draw_retouch_error(&self, ui: &mut egui::Ui) {
-        if let Some(message) = &self.retouch_error {
+        if let Some(message) = &self.retouch.error {
             ui.colored_label(egui::Color32::LIGHT_RED, message);
         }
     }
@@ -281,7 +281,7 @@ impl CbzApp {
         }
         ui.separator();
         if ui
-            .selectable_label(self.tool == PickTool::Clip, "Make a clip...")
+            .selectable_label(self.pick.tool == PickTool::Clip, "Make a clip...")
             .on_hover_text(format!(
                 "Click a few panels to make an animated GIF or a video of them ({})",
                 hotkeys::primary_label(Action::ToggleClip)

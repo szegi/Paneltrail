@@ -32,8 +32,8 @@ impl CbzApp {
         let depth_news = measuring || (depth && !depth_model) || depth_failed.is_some();
         let cover = self.covering() && !self.guide.on;
         let pop = self.settings.bubble_pop;
-        let balloon_model_missing =
-            (self.tool == PickTool::Card || pop) && !Downloadable::BalloonFinder.is_installed();
+        let balloon_model_missing = (self.pick.tool == PickTool::Card || pop)
+            && !Downloadable::BalloonFinder.is_installed();
         let pop_failed = self.visible_pages().into_iter().find_map(|page| {
             let failed = self
                 .comic
@@ -44,7 +44,7 @@ impl CbzApp {
             failed.as_ref().err().cloned()
         });
         if !self.guide.on
-            && !self.show_translation
+            && !self.overlays.translation
             && !self.comic.translate_whole
             && !cover
             && !depth_news
@@ -89,10 +89,10 @@ impl CbzApp {
                             ui.label("Finding out what is near and far...");
                         });
                     }
-                    if self.show_translation {
+                    if self.overlays.translation {
                         self.draw_translation_status(ui, &mut retry_page, &mut open_settings);
                     }
-                    if self.show_translation || self.comic.translate_whole {
+                    if self.overlays.translation || self.comic.translate_whole {
                         self.draw_translation_progress(ui);
                     }
                 });

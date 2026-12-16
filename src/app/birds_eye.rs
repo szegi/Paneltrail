@@ -116,7 +116,7 @@ impl CbzApp {
         let Some(path) = self.current_file.clone() else {
             return;
         };
-        self.tool = PickTool::None;
+        self.pick.tool = PickTool::None;
         self.drop_xray_answer();
         self.overview.enter(
             ctx,

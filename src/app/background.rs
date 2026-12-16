@@ -25,10 +25,10 @@ impl CbzApp {
         }
         let visible = self.visible_pages();
         if self.guide.on
-            || self.show_panel_map
+            || self.overlays.panel_map
             || self.covering()
             || self.settings.depth_effect
-            || matches!(self.tool, PickTool::Card | PickTool::Clip)
+            || matches!(self.pick.tool, PickTool::Card | PickTool::Clip)
         {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
@@ -62,7 +62,7 @@ impl CbzApp {
             }
         }
         let pop = self.settings.bubble_pop;
-        if (self.tool == PickTool::Card || pop) && Downloadable::BalloonFinder.is_installed() {
+        if (self.pick.tool == PickTool::Card || pop) && Downloadable::BalloonFinder.is_installed() {
             let mut wanted = visible.clone();
             // The next page too, so that its balloons pop as soon as it is turned to.
             wanted.extend(
@@ -83,7 +83,7 @@ impl CbzApp {
         if self.settings.translation.engine.is_free_web() {
             self.comic.translate_whole = false;
         }
-        if self.show_translation || self.comic.translate_whole {
+        if self.overlays.translation || self.comic.translate_whole {
             self.request_translations(&visible);
         }
     }
@@ -109,9 +109,12 @@ impl CbzApp {
     }
 
     pub(super) fn fetch_models(&mut self, source: ModelSource, ctx: &egui::Context) {
-        self.models.lists.insert(source, ModelList::Loading);
+        self.downloads
+            .lists
+            .lists
+            .insert(source, ModelList::Loading);
         let settings = self.settings.translation.clone();
-        let tx = self.models.tx.clone();
+        let tx = self.downloads.lists.tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send((source, translate::list_models(source, &settings)));
@@ -129,12 +132,12 @@ impl CbzApp {
     }
 
     pub(super) fn handle_analysis_events(&mut self, ctx: &egui::Context) {
-        for (source, result) in self.models.rx.try_iter() {
+        for (source, result) in self.downloads.lists.rx.try_iter() {
             let list = match result {
                 Ok(names) => ModelList::Ready(names),
                 Err(message) => ModelList::Failed(message),
             };
-            self.models.lists.insert(source, list);
+            self.downloads.lists.lists.insert(source, list);
         }
         self.cut_along_paper(ctx);
         for event in self.analyzer.poll_events() {
@@ -221,6 +224,7 @@ impl CbzApp {
                     total,
                 } => {
                     self.downloads
+                        .states
                         .insert(item, DownloadState::Running { received, total });
                 }
                 AnalysisEvent::Downloaded { item, result } => {
@@ -312,7 +316,7 @@ impl CbzApp {
                 let path = self.current_file.clone().unwrap_or_default();
                 let title = self.comic.title.as_deref();
                 let citation = cards::citation(title, &path, page);
-                self.card_studio.start(ctx, source, citation);
+                self.studios.cards.start(ctx, source, citation);
             }
             Err(message) => self.comic.card_error = Some(message),
         }
@@ -337,9 +341,11 @@ impl CbzApp {
                     let path = self.current_file.clone().unwrap_or_default();
                     let title = self.comic.title.as_deref();
                     let citation = cards::citation(title, &path, page);
-                    self.cutouts.put(page, prompts, cutout, replace, citation);
+                    self.studios
+                        .cutouts
+                        .put(page, prompts, cutout, replace, citation);
                 }
-                Err(message) => self.extract_error = Some(message),
+                Err(message) => self.pick.extract_error = Some(message),
             }
         }
     }
@@ -347,10 +353,12 @@ impl CbzApp {
     fn download_finished(&mut self, item: Downloadable, result: Result<(), String>) {
         match result {
             Ok(()) => {
-                self.downloads.remove(&item);
+                self.downloads.states.remove(&item);
             }
             Err(message) => {
-                self.downloads.insert(item, DownloadState::Failed(message));
+                self.downloads
+                    .states
+                    .insert(item, DownloadState::Failed(message));
             }
         }
         match item {
@@ -358,7 +366,7 @@ impl CbzApp {
             Downloadable::OfflineReader
             | Downloadable::MangaReader
             | Downloadable::Translator(_) => self.forget_failed_translations(),
-            Downloadable::Segmenter => self.extract_error = None,
+            Downloadable::Segmenter => self.pick.extract_error = None,
             Downloadable::DepthModel => self.comic.analysis.depths.clear(),
             Downloadable::SeriesNames => self.library.compare_again(),
             // Noticed by `follow_cleanup`.
@@ -372,14 +380,14 @@ impl CbzApp {
         let cleanup = &self.settings.cleanup;
         let reshaped = crate::trim::set(cleanup.crop, cleanup.straighten);
         let job = cleanup.job();
-        if !reshaped && job == self.retouch_job {
+        if !reshaped && job == self.retouch.job {
             return;
         }
-        self.retouch_job = job;
-        self.retouch_error = None;
+        self.retouch.job = job;
+        self.retouch.error = None;
         self.comic.retouched.clear();
         self.comic.improved.clear();
-        if let Some(retoucher) = &self.retoucher {
+        if let Some(retoucher) = &self.retouch.worker {
             retoucher.want(job, Vec::new());
         }
         self.comic.textures.clear();
@@ -408,8 +416,8 @@ impl CbzApp {
             return;
         };
         let comic: std::sync::Arc<std::path::Path> = comic.into();
-        while let Some((id, job, result)) = self.retoucher.as_ref().and_then(|r| r.next()) {
-            if id.comic != comic || job != self.retouch_job {
+        while let Some((id, job, result)) = self.retouch.worker.as_ref().and_then(|r| r.next()) {
+            if id.comic != comic || job != self.retouch.job {
                 continue;
             }
             // It was put away in the meantime, and is improved again when it is back.
@@ -424,7 +432,7 @@ impl CbzApp {
                     self.comic.textures.insert(id.page, texture);
                 }
                 Ok(None) => {}
-                Err(message) => self.retouch_error = Some(message),
+                Err(message) => self.retouch.error = Some(message),
             }
         }
         self.comic
@@ -433,7 +441,7 @@ impl CbzApp {
         self.comic
             .improved
             .retain(|page| self.comic.retouched.contains(page));
-        if self.retouch_job.is_empty() {
+        if self.retouch.job.is_empty() {
             return;
         }
         let step = self.step_size();
@@ -448,9 +456,10 @@ impl CbzApp {
             })
             .collect();
         let retoucher = self
-            .retoucher
+            .retouch
+            .worker
             .get_or_insert_with(|| crate::retouch::Retoucher::spawn(ctx.clone()));
-        retoucher.want(self.retouch_job, pages);
+        retoucher.want(self.retouch.job, pages);
     }
 
     /// The room in which a page is drawn, so that it can be made in just that size.

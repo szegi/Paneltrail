@@ -89,7 +89,7 @@ impl CbzApp {
 
     pub(super) fn draw_download_button(&mut self, ui: &mut egui::Ui, item: Downloadable) {
         let megabytes = item.megabytes();
-        match self.downloads.get(&item) {
+        match self.downloads.states.get(&item) {
             Some(DownloadState::Running { received, total }) => {
                 ui.add(
                     egui::ProgressBar::new(*received as f32 / (*total).max(1) as f32)
@@ -114,7 +114,7 @@ impl CbzApp {
     }
 
     fn start_download(&mut self, item: Downloadable) {
-        self.downloads.insert(
+        self.downloads.states.insert(
             item,
             DownloadState::Running {
                 received: 0,
@@ -126,11 +126,11 @@ impl CbzApp {
 
     pub(super) fn draw_model_list(&mut self, ui: &mut egui::Ui) {
         let running = |state: &DownloadState| matches!(state, DownloadState::Running { .. });
-        let busy = self.downloads.values().any(running);
-        if let Some(item) = self.model_list.show(ui, &self.settings, busy) {
+        let busy = self.downloads.states.values().any(running);
+        if let Some(item) = self.downloads.manager.show(ui, &self.settings, busy) {
             self.start_download(item);
         }
-        let active: Vec<Downloadable> = self.downloads.keys().copied().collect();
+        let active: Vec<Downloadable> = self.downloads.states.keys().copied().collect();
         for item in active {
             self.draw_download_button(ui, item);
         }
@@ -140,7 +140,7 @@ impl CbzApp {
         let mut fetch = None;
         let base_url_before = self.settings.translation.openai_base_url.clone();
         let t = &mut self.settings.translation;
-        let lists = &self.models.lists;
+        let lists = &self.downloads.lists.lists;
         egui::Grid::new("translation_grid")
             .num_columns(2)
             .spacing([12.0, 8.0])
@@ -158,7 +158,10 @@ impl CbzApp {
         }
         self.draw_offline_translator_downloads(ui);
         if self.settings.translation.openai_base_url != base_url_before {
-            self.models.lists.remove(&ModelSource::OpenAiCompatible);
+            self.downloads
+                .lists
+                .lists
+                .remove(&ModelSource::OpenAiCompatible);
         }
         if let Some(source) = fetch {
             self.fetch_models(source, ui.ctx());

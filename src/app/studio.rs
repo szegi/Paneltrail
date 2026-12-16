@@ -10,7 +10,7 @@ use crate::geometry::NormRect;
 
 impl CbzApp {
     pub(super) fn toggle_extract(&mut self) {
-        self.extract_error = None;
+        self.pick.extract_error = None;
         if self.switch_tool(PickTool::Extract) {
             self.drop_xray_answer();
         }
@@ -18,7 +18,7 @@ impl CbzApp {
 
     /// Whether clicks pick something in the picture instead of turning pages.
     pub(super) fn picking(&self) -> bool {
-        self.tool != PickTool::None
+        self.pick.tool != PickTool::None
     }
 
     pub(super) fn toggle_card(&mut self) {
@@ -47,7 +47,7 @@ impl CbzApp {
         let mut picked = None;
         if let Some(pos) = response.hover_pos()
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
-            && self.area_start.is_none()
+            && self.pick.area_start.is_none()
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
             let (x, y) = to_page(pos, page_rect);
@@ -135,7 +135,8 @@ impl CbzApp {
                             let title = self.comic.title.as_deref();
                             let name = cards::comic_name(title, &comic);
                             let picks = self.comic.picks.clip_picks.clone();
-                            self.clip_studio
+                            self.studios
+                                .clips
                                 .start(ctx, comic, name, picks, self.rtl_mode);
                         }
                         if ui
@@ -145,7 +146,7 @@ impl CbzApp {
                             self.comic.picks.clip_picks.clear();
                         }
                         if ui.button("Close").on_hover_text("Esc").clicked() {
-                            self.tool = PickTool::None;
+                            self.pick.tool = PickTool::None;
                         }
                     });
                 });
@@ -165,7 +166,7 @@ impl CbzApp {
         let mut pick = None;
         if let Some(pos) = response.hover_pos()
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
-            && self.area_start.is_none()
+            && self.pick.area_start.is_none()
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
             let (x, y) = to_page(pos, page_rect);
@@ -231,9 +232,10 @@ impl CbzApp {
         can_pan: bool,
     ) -> Option<egui::Rect> {
         if response.drag_started() && !can_pan {
-            self.area_start = response.interact_pointer_pos();
+            self.pick.area_start = response.interact_pointer_pos();
         }
-        let area = egui::Rect::from_two_pos(self.area_start?, response.interact_pointer_pos()?);
+        let area =
+            egui::Rect::from_two_pos(self.pick.area_start?, response.interact_pointer_pos()?);
         if response.dragged() {
             painter.rect_filled(
                 area,
@@ -250,7 +252,7 @@ impl CbzApp {
         if !response.drag_stopped() {
             return None;
         }
-        self.area_start = None;
+        self.pick.area_start = None;
         (area.width() >= 8.0 && area.height() >= 8.0).then_some(area)
     }
 
@@ -281,7 +283,7 @@ impl CbzApp {
             include,
         };
         let refine = !include || ui.input(|i| i.modifiers.shift);
-        let (prompts, replace) = match self.cutouts.last_on_page(page) {
+        let (prompts, replace) = match self.studios.cutouts.last_on_page(page) {
             Some(last) if refine => {
                 let mut prompts = last.prompts.clone();
                 prompts.push(prompt);
@@ -290,16 +292,16 @@ impl CbzApp {
             None if !include => return,
             _ => (vec![prompt], None),
         };
-        self.xray_requests += 1;
-        self.extract_error = None;
+        self.pick.xray_requests += 1;
+        self.pick.extract_error = None;
         self.comic.picks.extract_pending = Some(Extracting {
-            request: self.xray_requests,
+            request: self.pick.xray_requests,
             page,
             prompts: prompts.clone(),
             replace,
             spot: pos,
         });
         self.analyzer
-            .extract(self.generation, self.xray_requests, page, prompts);
+            .extract(self.generation, self.pick.xray_requests, page, prompts);
     }
 }

@@ -107,7 +107,7 @@ impl CbzApp {
         let mut menu = std::mem::take(&mut self.thumb_menu);
         let pick = menu.show(ctx, window, |pick| match pick {
             comfort::Pick::Guided => self.guide.on,
-            comfort::Pick::Translate => self.show_translation,
+            comfort::Pick::Translate => self.overlays.translation,
             comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
             comfort::Pick::Toolbar => self.show_hud,
@@ -116,7 +116,7 @@ impl CbzApp {
         let Some(pick) = pick else { return };
         match pick {
             comfort::Pick::Guided => self.toggle_guided(),
-            comfort::Pick::Translate => self.show_translation = !self.show_translation,
+            comfort::Pick::Translate => self.overlays.translation = !self.overlays.translation,
             comfort::Pick::Cover => self.settings.cover_unread = !self.settings.cover_unread,
             comfort::Pick::Pin => self.ask_for_pin(),
             comfort::Pick::Library => self.open_library(ctx),
@@ -182,8 +182,8 @@ impl CbzApp {
                     self.toggle_overview();
                 }
             }
-            Click::Retranslate => self.retranslate_page = self.current_page + 1,
-            Click::Cutouts => self.cutouts.open = !self.cutouts.open,
+            Click::Retranslate => self.overlays.retranslate_page = self.current_page + 1,
+            Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
             Click::Hide => self.show_hud = false,
@@ -336,7 +336,7 @@ impl CbzApp {
             clicks.push(Click::Overview);
         }
         if ui
-            .selectable_label(self.show_panel_map, "Panels")
+            .selectable_label(self.overlays.panel_map, "Panels")
             .on_hover_text(format!(
                 "Panel map: see the panels and click one to jump to it ({})",
                 hotkeys::primary_label(Action::TogglePanelMap)
@@ -350,7 +350,7 @@ impl CbzApp {
     /// Translation, the picture tools and the effects.
     fn draw_tool_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
-            .selectable_label(self.show_translation, "Translate")
+            .selectable_label(self.overlays.translation, "Translate")
             .on_hover_text(format!(
                 "Overlay a translation of every balloon ({})",
                 hotkeys::primary_label(Action::ToggleTranslation)
@@ -368,7 +368,7 @@ impl CbzApp {
             clicks.push(Click::Retranslate);
         }
         if ui
-            .selectable_label(self.tool == PickTool::Extract, "Extract")
+            .selectable_label(self.pick.tool == PickTool::Extract, "Extract")
             .on_hover_text(format!(
                 "Click objects to cut them out and collect them in the cut-outs window ({})",
                 hotkeys::primary_label(Action::ToggleExtract)
@@ -377,11 +377,11 @@ impl CbzApp {
         {
             clicks.push(Click::Key(Action::ToggleExtract));
         }
-        if !self.cutouts.items.is_empty()
+        if !self.studios.cutouts.items.is_empty()
             && ui
                 .selectable_label(
-                    self.cutouts.open,
-                    format!("Cut-outs ({})", self.cutouts.items.len()),
+                    self.studios.cutouts.open,
+                    format!("Cut-outs ({})", self.studios.cutouts.items.len()),
                 )
                 .on_hover_text("Show the cut-outs window")
                 .clicked()
@@ -389,7 +389,7 @@ impl CbzApp {
             clicks.push(Click::Cutouts);
         }
         if ui
-            .selectable_label(self.tool == PickTool::Card, "Card")
+            .selectable_label(self.pick.tool == PickTool::Card, "Card")
             .on_hover_text(format!(
                 "Click a balloon or panel, or drag over an area, to make a 16:9 or 9:16 picture for social media ({})",
                 hotkeys::primary_label(Action::ToggleCard)
@@ -399,7 +399,7 @@ impl CbzApp {
             clicks.push(Click::Key(Action::ToggleCard));
         }
         if ui
-            .selectable_label(self.tool == PickTool::Xray, "X-ray")
+            .selectable_label(self.pick.tool == PickTool::Xray, "X-ray")
             .on_hover_text(format!(
                 "Click anything in the picture, or drag over an area, to learn what it is ({})",
                 hotkeys::primary_label(Action::ToggleXray)

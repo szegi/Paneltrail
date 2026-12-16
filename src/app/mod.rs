@@ -1,8 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 use crate::accordion::Accordion;
-use crate::analysis::{Analyzer, Downloadable};
-use crate::cards;
+use crate::analysis::Analyzer;
 use crate::comfort;
 use crate::geometry::NormRect;
 use crate::identity;
@@ -11,12 +10,13 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{Effects, GuidedView, SettingsWindow, SideWindows, ZoomPan};
+use groups::{
+    Downloads, Effects, GuidedView, Overlays, Picking, Retouching, SettingsWindow, SideWindows,
+    Studios, ZoomPan,
+};
 use session::ComicSession;
-use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use tool::PickTool;
 use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
@@ -81,9 +81,8 @@ const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
 pub struct CbzApp {
     /// Loads pages and keeps those of other comics.
     shelf: Shelf,
-    retoucher: Option<crate::retouch::Retoucher>,
-    retouch_job: crate::retouch::Job,
-    retouch_error: Option<String>,
+    /// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
+    retouch: Retouching,
     generation: u64,
     current_file: Option<PathBuf>,
     total_pages: usize,
@@ -142,30 +141,21 @@ pub struct CbzApp {
     /// The guided view moving from one part of the page to the next.
     view: ViewMove,
     wheel: crate::wheel::Wheel,
-    show_panel_map: bool,
-    show_translation: bool,
-    /// Page number in the "Translate page again" field.
-    retranslate_page: usize,
+    /// What is shown over the pages: the panel map and the translation, with the page to translate again.
+    overlays: Overlays,
     history: crate::history::History,
     /// The page last written to disk, and when the reader moved on from it.
     saved_place: (usize, Option<f64>),
-    downloads: HashMap<Downloadable, DownloadState>,
-    model_list: crate::downloads::Manager,
-    extract_error: Option<String>,
-    cutouts: crate::cutouts::Board,
-    card_studio: cards::Studio,
-    clip_studio: crate::clips::Studio,
+    /// Models: what is being downloaded, the list of those on disk, and what each service offers.
+    downloads: Downloads,
+    /// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
+    pick: Picking,
+    /// The windows that make something to share: cut-outs, cards and clips.
+    studios: Studios,
     #[cfg(feature = "online")]
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
-    /// The tool that clicks on the page go to, instead of turning pages.
-    tool: PickTool,
-    /// Where an area selection for X-ray or a card started (screen position), while dragging.
-    area_start: Option<egui::Pos2>,
-    xray_requests: u64,
-    /// The models each service offers, as asked for with Refresh.
-    models: ModelLists,
 }
 
 impl CbzApp {
@@ -181,6 +171,11 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            overlays: Overlays::default(),
+            downloads: Downloads::default(),
+            studios: Studios::default(),
+            pick: Picking::default(),
+            retouch: Retouching::default(),
             effects: Effects::default(),
             camera: ZoomPan::default(),
             guide: GuidedView::default(),
@@ -191,9 +186,6 @@ impl CbzApp {
             slider: SliderHold::default(),
             scroll: ScrollView::default(),
             shelf,
-            retoucher: None,
-            retouch_job: Default::default(),
-            retouch_error: None,
             generation: 0,
             current_file: None,
             total_pages: 0,
@@ -225,24 +217,11 @@ impl CbzApp {
             comic: ComicSession::default(),
             analyzer,
             wheel: crate::wheel::Wheel::default(),
-            show_panel_map: false,
-            show_translation: false,
-            retranslate_page: 1,
             history: state.history,
             saved_place: (0, None),
-            downloads: HashMap::new(),
-            model_list: crate::downloads::Manager::default(),
-            extract_error: None,
-            cutouts: crate::cutouts::Board::default(),
-            card_studio: cards::Studio::default(),
-            clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
-            tool: PickTool::None,
-            area_start: None,
-            xray_requests: 0,
-            models: ModelLists::default(),
         };
 
         let read = &app.history.entries;
@@ -284,12 +263,19 @@ impl eframe::App for CbzApp {
         self.handle_input(&ctx);
         self.request_analysis();
         self.save_place(&ctx);
-        if let Some(item) = self.cutouts.show_window(&ctx, self.card_studio.open) {
-            self.card_studio.add_cutout(&ctx, item);
+        if let Some(item) = self
+            .studios
+            .cutouts
+            .show_window(&ctx, self.studios.cards.open)
+        {
+            self.studios.cards.add_cutout(&ctx, item);
         }
-        self.card_studio
-            .show_window(&ctx, &mut self.settings.card, &mut self.cutouts);
-        self.clip_studio.show_window(&ctx, &mut self.settings.clip);
+        self.studios
+            .cards
+            .show_window(&ctx, &mut self.settings.card, &mut self.studios.cutouts);
+        self.studios
+            .clips
+            .show_window(&ctx, &mut self.settings.clip);
         #[cfg(feature = "online")]
         self.show_online(&ctx);
 
@@ -302,7 +288,7 @@ impl eframe::App for CbzApp {
 
         self.draw_hud(ui, &ctx, viewport_rect, floating, dock_slider);
 
-        if self.show_panel_map && self.total_pages > 0 && !self.library.is_open() {
+        if self.overlays.panel_map && self.total_pages > 0 && !self.library.is_open() {
             egui::Panel::right("panel_map")
                 .resizable(true)
                 .default_size(300.0)

@@ -95,7 +95,7 @@ impl CbzApp {
                     .on_hover_text("Hide panel map (P)")
                     .clicked()
                 {
-                    self.show_panel_map = false;
+                    self.overlays.panel_map = false;
                 }
             });
         });
@@ -170,7 +170,7 @@ impl CbzApp {
         let painter = ui.painter_at(rect);
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         painter.image(tex.id(), rect, uv, egui::Color32::WHITE);
-        if self.show_translation {
+        if self.overlays.translation {
             self.draw_page_translation(&painter, page, rect, 2.0);
         }
         self.cover_unread(&painter, page, rect, None);

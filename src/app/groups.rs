@@ -1,12 +1,17 @@
 //! Small groups of the reader's state that belong together.
 
+use super::settings_models::{DownloadState, ModelLists};
+use super::tool::PickTool;
 use super::{SpreadMode, StopTarget};
+use crate::analysis::Downloadable;
+use crate::cards;
 use crate::comfort;
 use crate::fog;
 use crate::ghost;
 use crate::guided;
 use crate::options::Tab;
 use crate::parallax;
+use std::collections::HashMap;
 
 /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
 #[derive(Default)]
@@ -99,4 +104,68 @@ pub(super) struct Effects {
     pub(super) sway: parallax::Sway,
     /// When the filter was last changed with the key; its name shows for a moment.
     pub(super) filter_changed: Option<f64>,
+}
+
+/// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
+#[derive(Default)]
+pub(super) struct Retouching {
+    pub(super) worker: Option<crate::retouch::Retoucher>,
+    pub(super) job: crate::retouch::Job,
+    pub(super) error: Option<String>,
+}
+
+/// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
+pub(super) struct Picking {
+    /// The tool that clicks on the page go to, instead of turning pages.
+    pub(super) tool: PickTool,
+    /// Where an area selection for X-ray or a card started (screen position), while dragging.
+    pub(super) area_start: Option<egui::Pos2>,
+    pub(super) xray_requests: u64,
+    pub(super) extract_error: Option<String>,
+}
+
+impl Default for Picking {
+    fn default() -> Self {
+        Self {
+            tool: PickTool::None,
+            area_start: Default::default(),
+            xray_requests: Default::default(),
+            extract_error: Default::default(),
+        }
+    }
+}
+
+/// The windows that make something to share: cut-outs, cards and clips.
+#[derive(Default)]
+pub(super) struct Studios {
+    pub(super) cutouts: crate::cutouts::Board,
+    pub(super) cards: cards::Studio,
+    pub(super) clips: crate::clips::Studio,
+}
+
+/// Models: what is being downloaded, the list of those on disk, and what each service offers.
+#[derive(Default)]
+pub(super) struct Downloads {
+    pub(super) states: HashMap<Downloadable, DownloadState>,
+    pub(super) manager: crate::downloads::Manager,
+    /// The models each service offers, as asked for with Refresh.
+    pub(super) lists: ModelLists,
+}
+
+/// What is shown over the pages: the panel map and the translation, with the page to translate again.
+pub(super) struct Overlays {
+    pub(super) panel_map: bool,
+    pub(super) translation: bool,
+    /// Page number in the "Translate page again" field.
+    pub(super) retranslate_page: usize,
+}
+
+impl Default for Overlays {
+    fn default() -> Self {
+        Self {
+            panel_map: Default::default(),
+            translation: Default::default(),
+            retranslate_page: 1,
+        }
+    }
 }

@@ -166,8 +166,8 @@ impl CbzApp {
             Action::ToggleSpread if self.guide.on => {}
             Action::ToggleSpread => self.toggle_spread_mode(),
             Action::ToggleGuided => self.toggle_guided(),
-            Action::TogglePanelMap => self.show_panel_map = !self.show_panel_map,
-            Action::ToggleTranslation => self.show_translation = !self.show_translation,
+            Action::TogglePanelMap => self.overlays.panel_map = !self.overlays.panel_map,
+            Action::ToggleTranslation => self.overlays.translation = !self.overlays.translation,
             Action::ToggleXray => self.toggle_xray(),
             Action::ToggleExtract => self.toggle_extract(),
             Action::ToggleCard => self.toggle_card(),
@@ -226,8 +226,8 @@ impl CbzApp {
             self.comic.past_the_end = false;
         } else if self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own {
             self.comic.picks.xray_popup = None;
-        } else if self.tool != PickTool::None {
-            self.tool = PickTool::None;
+        } else if self.pick.tool != PickTool::None {
+            self.pick.tool = PickTool::None;
         } else if self.is_fullscreen(ctx) {
             self.set_fullscreen(ctx, false);
         } else if let Some(id) = ctx.memory(|m| m.focused()) {

@@ -36,7 +36,7 @@ impl CbzApp {
     }
 
     pub(super) fn start_xray(&mut self, page: usize, target: crate::xray::Target) {
-        self.xray_requests += 1;
+        self.pick.xray_requests += 1;
         let point = match target {
             crate::xray::Target::Point(x, y) => (x, y),
             crate::xray::Target::Area(area) => area.center(),
@@ -55,14 +55,14 @@ impl CbzApp {
             _ => None,
         };
         self.comic.picks.xray_popup = Some(XrayPopup {
-            request: self.xray_requests,
+            request: self.pick.xray_requests,
             page,
             target,
             result: None,
         });
         self.analyzer.xray(
             self.generation,
-            self.xray_requests,
+            self.pick.xray_requests,
             page,
             target,
             panel,
@@ -81,7 +81,7 @@ impl CbzApp {
         let Some(popup) = &self.comic.picks.xray_popup else {
             return;
         };
-        if self.settings.windows.xray.own && self.tool != PickTool::Xray {
+        if self.settings.windows.xray.own && self.pick.tool != PickTool::Xray {
             return;
         }
         let Some(&(_, page_rect)) = drawn.iter().find(|(p, _)| *p == popup.page) else {
@@ -199,7 +199,7 @@ impl CbzApp {
     pub(super) fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
         use crate::xray::Lookup;
         let mut fetch = None;
-        let lists = &self.models.lists;
+        let lists = &self.downloads.lists.lists;
         let x = &mut self.settings.xray;
         let t = &mut self.settings.translation;
         egui::Grid::new("xray_grid")

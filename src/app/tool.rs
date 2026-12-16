@@ -29,8 +29,8 @@ impl CbzApp {
     /// Turns `tool` on, which turns any other off, or turns it off if it was on. Returns
     /// whether it is on now.
     pub(super) fn switch_tool(&mut self, tool: PickTool) -> bool {
-        self.tool = self.tool.switched(tool);
-        self.tool == tool
+        self.pick.tool = self.pick.tool.switched(tool);
+        self.pick.tool == tool
     }
 }
 
