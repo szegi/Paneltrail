@@ -363,6 +363,9 @@ impl eframe::App for CbzApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let viewport_rect = ui.max_rect();
+        if let Some(note) = crate::state::take_damaged() {
+            self.status_msg = Some(note);
+        }
         self.follow_cleanup(&ctx);
         self.handle_worker_events(&ctx);
         self.retouch_pages(&ctx);

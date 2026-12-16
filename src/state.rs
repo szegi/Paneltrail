@@ -6,7 +6,7 @@ use crate::translate::TranslationSettings;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
@@ -343,11 +343,68 @@ pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
     match serde_json::from_str(&text) {
         Ok(value) => value,
         Err(e) => {
-            eprintln!("Cannot read {}: {e}", path.display());
-            let _ = fs::rename(path, path.with_extension("damaged.json"));
+            keep_damaged(path, &e.to_string());
             T::default()
         }
     }
+}
+
+/// Files that could not be read since the last [`take_damaged`], for the user to see.
+static DAMAGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static ANY_DAMAGED: AtomicBool = AtomicBool::new(false);
+
+/// Puts a file that cannot be read aside, so that writing the file again does not lose what is
+/// in it. Each one gets a name of its own, as `pins.damaged-1765871234.json`, so an earlier one is
+/// never replaced. The user is told through [`take_damaged`].
+pub fn keep_damaged(path: &Path, why: &str) {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    eprintln!("Cannot read {}: {why}", path.display());
+    let kept = damaged_name(path, |p| p.exists())
+        .filter(|aside| fs::rename(path, aside).is_ok() || fs::copy(path, aside).is_ok());
+    let note = match kept {
+        Some(aside) => {
+            let aside = aside
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            format!("{name} could not be read and was kept as {aside}; it starts over empty.")
+        }
+        None => format!("{name} could not be read, nor put aside: it may be written over."),
+    };
+    DAMAGED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(note);
+    ANY_DAMAGED.store(true, Ordering::Relaxed);
+}
+
+/// A name beside `path` that is not taken yet.
+fn damaged_name(path: &Path, taken: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    let stem = path.file_stem()?.to_string_lossy();
+    let extension = path
+        .extension()
+        .map(|e| e.to_string_lossy())
+        .unwrap_or_default();
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    (0..1000)
+        .map(|n| match n {
+            0 => format!("{stem}.damaged-{seconds}.{extension}"),
+            n => format!("{stem}.damaged-{seconds}-{n}.{extension}"),
+        })
+        .map(|name| path.with_file_name(name))
+        .find(|aside| !taken(aside))
+}
+
+/// What was put aside since the last call, one line per file.
+pub fn take_damaged() -> Option<String> {
+    if !ANY_DAMAGED.swap(false, Ordering::Relaxed) {
+        return None;
+    }
+    let notes = std::mem::take(&mut *DAMAGED.lock().unwrap_or_else(PoisonError::into_inner));
+    (!notes.is_empty()).then(|| notes.join("\n"))
 }
 
 /// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
@@ -356,8 +413,45 @@ pub fn write_file(path: &Path, text: &str) {
     static DRAFTS: AtomicU64 = AtomicU64::new(0);
     let number = DRAFTS.fetch_add(1, Ordering::Relaxed);
     let draft = path.with_extension(format!("{}-{number}.tmp", std::process::id()));
-    if fs::write(&draft, text).is_err() || fs::rename(&draft, path).is_err() {
+    if let Err(e) = fs::write(&draft, text).and_then(|()| fs::rename(&draft, path)) {
+        eprintln!("Cannot write {}: {e}", path.display());
         let _ = fs::remove_file(&draft);
+    }
+}
+
+#[cfg(test)]
+mod damaged_tests {
+    use super::*;
+
+    #[test]
+    fn an_earlier_damaged_file_is_not_replaced() {
+        let path = Path::new("/config/pins.json");
+        let first = damaged_name(path, |_| false).unwrap();
+        let name = first.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(
+            name.starts_with("pins.damaged-") && name.ends_with(".json"),
+            "{name}"
+        );
+        let second = damaged_name(path, |p| p == first).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(second.parent(), Some(Path::new("/config")));
+    }
+
+    #[test]
+    fn an_unreadable_file_is_kept_and_reported() {
+        let dir = std::env::temp_dir().join(format!("paneltrail-damaged-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.json");
+        for _ in 0..2 {
+            fs::write(&path, "{ not json").unwrap();
+            let read: std::collections::BTreeMap<String, u32> = read_json(&path);
+            assert!(read.is_empty());
+            assert!(!path.exists());
+        }
+        let kept = fs::read_dir(&dir).unwrap().count();
+        assert_eq!(kept, 2, "both damaged files are kept");
+        assert!(take_damaged().is_some_and(|note| note.contains("state.json")));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
 
