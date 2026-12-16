@@ -234,121 +234,10 @@ impl Library {
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                let field = egui::TextEdit::singleline(&mut self.filter)
-                    .hint_text("Filter by name or folder")
-                    .desired_width(240.0);
-                let field = ui.add_enabled(!settings.folders.is_empty(), field);
-                if field.changed() {
-                    self.selected = 0;
-                    self.scroll_to_selected = true;
-                }
-                // Typing filters right away.
-                if active && ui.memory(|m| m.focused().is_none()) {
-                    field.request_focus();
-                }
-                for (shown, label) in Shown::ALL {
-                    if ui.selectable_label(self.shown == shown, label).clicked() {
-                        self.shown = shown;
-                        self.selected = 0;
-                        self.scroll_to_selected = true;
-                    }
-                }
-                ui.separator();
-                for (by_folder, label, about) in [
-                    (
-                        false,
-                        "Flat",
-                        "All comics at once, whatever folder they are in",
-                    ),
-                    (
-                        true,
-                        "Folders",
-                        "Folder by folder; Esc or Backspace goes one up",
-                    ),
-                ] {
-                    let picked = ui
-                        .selectable_value(&mut settings.by_folder, by_folder, label)
-                        .on_hover_text(about);
-                    if picked.changed() {
-                        self.go_to(PathBuf::new());
-                    }
-                }
-                let stacks = ui
-                    .toggle_value(&mut settings.stacks, "Series")
-                    .on_hover_text("The comics of a series lie on one stack");
-                if stacks.changed() {
-                    self.stack = None;
-                    self.selected = 0;
-                    self.scroll_to_selected = true;
-                }
-                egui::ComboBox::from_id_salt("library_order")
-                    .selected_text(settings.order.label())
-                    .width(120.0)
-                    .show_ui(ui, |ui| {
-                        for order in Order::ALL {
-                            let picked =
-                                ui.selectable_value(&mut settings.order, order, order.label());
-                            if picked.changed() {
-                                self.selected = 0;
-                                self.scroll_to_selected = true;
-                            }
-                        }
-                    });
-                let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
-                ui.add(size).on_hover_text(format!(
-                    "Size of the covers ({} + Scroll)",
-                    crate::hotkeys::CTRL
-                ));
-                let sure = |c: &&Comic| !c.unsure || self.proven.contains(&c.id);
-                let all = self.comics.iter().filter(sure).count();
-                let copies: usize = self.comics.iter().map(|c| c.copies.len()).sum();
-                let mut count = if listed == all {
-                    format!("{all} comics")
-                } else {
-                    format!("{listed} of {all} comics")
-                };
-                if self.scanning.is_some() {
-                    count = format!("{count}, looking for more...");
-                }
-                let count = ui.label(count);
-                if copies > 0 {
-                    count.on_hover_text(format!(
-                        "{copies} more files are copies of these and not listed twice"
-                    ));
-                }
+                self.draw_bar_choices(ui, settings, active);
+                self.draw_count(ui, listed);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Close").on_hover_text("Esc").clicked() {
-                        outcome.close = true;
-                    }
-                    #[cfg(feature = "online")]
-                    let new = crate::online::follow::new_chapters();
-                    #[cfg(feature = "online")]
-                    if ui
-                        .button(if new > 0 {
-                            format!("Online... ({new} new)")
-                        } else {
-                            "Online...".to_string()
-                        })
-                        .on_hover_text(
-                            "Find manga through Aidoku sources from repositories you add, \
-                                 and save chapters here to read",
-                        )
-                        .clicked()
-                    {
-                        outcome.online = true;
-                    }
-                    let text = match &settings.folders[..] {
-                        [] => return,
-                        [folder] => {
-                            let name = folder.file_name().unwrap_or(folder.as_os_str());
-                            let name: String = name.to_string_lossy().chars().take(30).collect();
-                            format!("Folder: {name}")
-                        }
-                        folders => format!("{} folders", folders.len()),
-                    };
-                    ui.menu_button(text, |ui| draw_folders(ui, &settings.folders, outcome))
-                        .response
-                        .on_hover_text("Add folders to the library, or take some out");
+                    draw_bar_buttons(ui, settings, outcome);
                 });
             });
             if let Some(note) = &self.note {
@@ -358,6 +247,100 @@ impl Library {
                 self.draw_path(ui, settings);
             }
         });
+    }
+
+    /// The filter, what is shown, flat or by folder, series, order and the size of the covers.
+    fn draw_bar_choices(
+        &mut self,
+        ui: &mut egui::Ui,
+        settings: &mut LibrarySettings,
+        active: bool,
+    ) {
+        let field = egui::TextEdit::singleline(&mut self.filter)
+            .hint_text("Filter by name or folder")
+            .desired_width(240.0);
+        let field = ui.add_enabled(!settings.folders.is_empty(), field);
+        if field.changed() {
+            self.selected = 0;
+            self.scroll_to_selected = true;
+        }
+        // Typing filters right away.
+        if active && ui.memory(|m| m.focused().is_none()) {
+            field.request_focus();
+        }
+        for (shown, label) in Shown::ALL {
+            if ui.selectable_label(self.shown == shown, label).clicked() {
+                self.shown = shown;
+                self.selected = 0;
+                self.scroll_to_selected = true;
+            }
+        }
+        ui.separator();
+        for (by_folder, label, about) in [
+            (
+                false,
+                "Flat",
+                "All comics at once, whatever folder they are in",
+            ),
+            (
+                true,
+                "Folders",
+                "Folder by folder; Esc or Backspace goes one up",
+            ),
+        ] {
+            let picked = ui
+                .selectable_value(&mut settings.by_folder, by_folder, label)
+                .on_hover_text(about);
+            if picked.changed() {
+                self.go_to(PathBuf::new());
+            }
+        }
+        let stacks = ui
+            .toggle_value(&mut settings.stacks, "Series")
+            .on_hover_text("The comics of a series lie on one stack");
+        if stacks.changed() {
+            self.stack = None;
+            self.selected = 0;
+            self.scroll_to_selected = true;
+        }
+        egui::ComboBox::from_id_salt("library_order")
+            .selected_text(settings.order.label())
+            .width(120.0)
+            .show_ui(ui, |ui| {
+                for order in Order::ALL {
+                    let picked = ui.selectable_value(&mut settings.order, order, order.label());
+                    if picked.changed() {
+                        self.selected = 0;
+                        self.scroll_to_selected = true;
+                    }
+                }
+            });
+        let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
+        ui.add(size).on_hover_text(format!(
+            "Size of the covers ({} + Scroll)",
+            crate::hotkeys::CTRL
+        ));
+    }
+
+    /// How many comics are listed, of how many.
+    fn draw_count(&self, ui: &mut egui::Ui, listed: usize) {
+        let sure = |c: &&Comic| !c.unsure || self.proven.contains(&c.id);
+        let all = self.comics.iter().filter(sure).count();
+        let copies: usize = self.comics.iter().map(|c| c.copies.len()).sum();
+        let mut count = if listed == all {
+            format!("{all} comics")
+        } else {
+            format!("{listed} of {all} comics")
+        };
+        if self.scanning.is_some() {
+            count = format!("{count}, looking for more...");
+        }
+        let count = ui.label(count);
+        if copies > 0 {
+            count.on_hover_text(format!(
+                "{copies} more files are copies of these and not listed twice"
+            ));
+        }
     }
 
     /// The comics that are being read, to change between them with one click.
@@ -499,4 +482,40 @@ impl Library {
             }
         });
     }
+}
+
+/// Close, Online and the library folders, from the right.
+fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
+    if ui.button("Close").on_hover_text("Esc").clicked() {
+        outcome.close = true;
+    }
+    #[cfg(feature = "online")]
+    let new = crate::online::follow::new_chapters();
+    #[cfg(feature = "online")]
+    if ui
+        .button(if new > 0 {
+            format!("Online... ({new} new)")
+        } else {
+            "Online...".to_string()
+        })
+        .on_hover_text(
+            "Find manga through Aidoku sources from repositories you add, \
+                     and save chapters here to read",
+        )
+        .clicked()
+    {
+        outcome.online = true;
+    }
+    let text = match &settings.folders[..] {
+        [] => return,
+        [folder] => {
+            let name = folder.file_name().unwrap_or(folder.as_os_str());
+            let name: String = name.to_string_lossy().chars().take(30).collect();
+            format!("Folder: {name}")
+        }
+        folders => format!("{} folders", folders.len()),
+    };
+    ui.menu_button(text, |ui| draw_folders(ui, &settings.folders, outcome))
+        .response
+        .on_hover_text("Add folders to the library, or take some out");
 }
