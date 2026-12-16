@@ -36,7 +36,7 @@ impl CbzApp {
             ui.allocate_exact_size(ui.available_size(), egui::Sense::CLICK | egui::Sense::DRAG);
         let pointer = self.take_pointer(ui, rect, &response);
         self.glide(ui.ctx());
-        let (zoom, pan) = (self.glide.zoom(), self.glide.pan());
+        let (zoom, pan) = (self.camera.glide.zoom(), self.camera.glide.pan());
 
         let painter = ui.painter_at(rect);
         let now = Self::now(ui.ctx());
@@ -51,11 +51,11 @@ impl CbzApp {
         if self.settings.depth_effect {
             // Clicks that cut something out have to hit what they point at.
             let hold = self.picking() || self.dialog_open();
-            self.sway.follow(ui.ctx(), rect, hold);
+            self.effects.sway.follow(ui.ctx(), rect, hold);
         }
 
         let pop_clicked = self.pop_clicked(ui, &response);
-        if self.guided {
+        if self.guide.on {
             self.draw_guided_page(ui, &canvas, &response, &pointer, pop_clicked, &mut drawn);
         } else {
             self.watch_progress();
@@ -73,7 +73,7 @@ impl CbzApp {
         }
         // In the guided view and with the cover, a click anywhere goes on.
         let click_zones = self.settings.page_nav_mode == PageNavMode::ClickZones
-            && !self.guided
+            && !self.guide.on
             && !self.covering();
         if click_zones && !self.picking() && !pop_clicked {
             self.handle_click_zones(ui, rect, &response, pointer.ctrl_held);
@@ -259,23 +259,23 @@ impl CbzApp {
             self.comic.picks.wiping = ui.input(|i| i.pointer.press_origin());
         }
         if response.dragged() && can_pan {
-            if !self.panning {
+            if !self.camera.panning {
                 // Takes hold of a page that is still moving.
-                self.pan = self.glide.pan();
+                self.camera.pan = self.camera.glide.pan();
             }
-            self.panning = true;
-            self.pan += response.drag_delta();
-            self.glide.carry(response.drag_delta());
+            self.camera.panning = true;
+            self.camera.pan += response.drag_delta();
+            self.camera.glide.carry(response.drag_delta());
         }
         if self.settings.comfort.middle_zoom
             && response.clicked_by(egui::PointerButton::Middle)
             && !self.thumb_menu.is_open()
             && let Some(at) = response.interact_pointer_pos()
         {
-            if self.zoom > 1.01 {
+            if self.camera.zoom > 1.01 {
                 self.reset_view();
             } else {
-                self.zoom = MIDDLE_ZOOM;
+                self.camera.zoom = MIDDLE_ZOOM;
                 self.bring_to_middle(at, rect);
             }
         }
@@ -408,7 +408,7 @@ impl CbzApp {
             ..
         } = *canvas;
         let mut all = drawn.plain.iter().chain(&drawn.turned);
-        let content = if self.guided {
+        let content = if self.guide.on {
             // A panel still sliding in has no edges to scroll to yet.
             all.next()
                 .filter(|_| !self.is_animating(now))
@@ -418,12 +418,13 @@ impl CbzApp {
         };
         // Where it will have come to rest.
         let content = content.map(|now| {
-            let grown = self.zoom / zoom;
-            let center = rect.center() + (now.center() - rect.center() - pan) * grown + self.pan;
+            let grown = self.camera.zoom / zoom;
+            let center =
+                rect.center() + (now.center() - rect.center() - pan) * grown + self.camera.pan;
             egui::Rect::from_center_size(center, now.size() * grown)
         });
-        if self.panning && !response.dragged() {
-            self.panning = false;
+        if self.camera.panning && !response.dragged() {
+            self.camera.panning = false;
             if self.settings.comfort.smooth
                 && let Some(content) = content
             {
@@ -434,7 +435,7 @@ impl CbzApp {
                     content.bottom() - rect.bottom(),
                     rect.top() - content.top(),
                 ];
-                self.pan += self.glide.let_go(speed, room);
+                self.camera.pan += self.camera.glide.let_go(speed, room);
                 ui.ctx().request_repaint();
             }
         }

@@ -1,0 +1,102 @@
+//! Small groups of the reader's state that belong together.
+
+use super::{SpreadMode, StopTarget};
+use crate::comfort;
+use crate::fog;
+use crate::ghost;
+use crate::guided;
+use crate::options::Tab;
+use crate::parallax;
+
+/// The settings window: open or not, its tab, what is typed into its search field, and where it is.
+#[derive(Default)]
+pub(super) struct SettingsWindow {
+    pub(super) open: bool,
+    pub(super) tab: Tab,
+    /// What is typed into the search field.
+    pub(super) search: String,
+    /// Where the window is, while it is open.
+    pub(super) place: Option<egui::Rect>,
+}
+
+/// Views that can move to windows of their own.
+pub(super) struct SideWindows {
+    pub(super) overview: crate::side::Window,
+    pub(super) pins: crate::side::Window,
+    pub(super) xray: crate::side::Window,
+}
+
+impl Default for SideWindows {
+    fn default() -> Self {
+        Self {
+            overview: crate::side::Window::new(
+                "overview",
+                "Paneltrail: all pages",
+                [1100.0, 800.0],
+            ),
+            pins: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
+            xray: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
+        }
+    }
+}
+
+/// The guided view: on or not, where it is among the panels, and where it stops.
+pub(super) struct GuidedView {
+    pub(super) on: bool,
+    pub(super) place: guided::Place,
+    /// Since when an overview of the timed pacing has been fully on screen.
+    pub(super) overview_since: Option<f64>,
+    /// Guided view zoomed out to the whole page, keeping its place among the panels.
+    pub(super) whole_page: bool,
+    pub(super) pending_stop: Option<StopTarget>,
+    pub(super) spread_before: Option<SpreadMode>,
+}
+
+impl Default for GuidedView {
+    fn default() -> Self {
+        Self {
+            on: Default::default(),
+            place: guided::Place::Panel(0),
+            overview_since: Default::default(),
+            whole_page: Default::default(),
+            pending_stop: Default::default(),
+            spread_before: Default::default(),
+        }
+    }
+}
+
+/// Zoom and pan of the page, and the glide towards them.
+pub(super) struct ZoomPan {
+    /// What the reader asked for; `glide` is on its way there.
+    pub(super) zoom: f32,
+    pub(super) pan: egui::Vec2,
+    pub(super) glide: comfort::Glide,
+    /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
+    pub(super) glide_on: Option<(u64, usize, bool, u8)>,
+    /// The page is being dragged along.
+    pub(super) panning: bool,
+}
+
+impl Default for ZoomPan {
+    fn default() -> Self {
+        Self {
+            zoom: 1.0,
+            pan: egui::Vec2::ZERO,
+            glide: Default::default(),
+            glide_on: Default::default(),
+            panning: Default::default(),
+        }
+    }
+}
+
+/// What is drawn over or instead of the plain page: the ghost of the next page, color filters, the spoiler cover and depth.
+#[derive(Default)]
+pub(super) struct Effects {
+    pub(super) ghost: ghost::Renderer,
+    pub(super) color_filters: crate::colorfilter::Renderer,
+    pub(super) fog: fog::Renderer,
+    pub(super) parallax: parallax::Renderer,
+    pub(super) sway: parallax::Sway,
+    /// When the filter was last changed with the key; its name shows for a moment.
+    pub(super) filter_changed: Option<f64>,
+}

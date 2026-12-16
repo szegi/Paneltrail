@@ -18,16 +18,16 @@ impl CbzApp {
 
     pub(super) fn open_pinboard(&mut self) {
         if self.settings.windows.pins.own {
-            if self.pins_window.is_open() {
+            if self.windows.pins.is_open() {
                 self.close_pins_window();
             } else {
-                self.pins_window.open();
+                self.windows.pins.open();
                 self.pins.set_outside(true);
             }
             return;
         }
         if self.total_pages > 0 && !self.pins.is_open() {
-            self.show_settings = false;
+            self.settings_ui.open = false;
             self.show_about = false;
             self.habits.open = false;
             self.pins.open();
@@ -50,7 +50,7 @@ impl CbzApp {
             self.pin_jump.asked = None;
             return;
         }
-        if drawn.is_empty() || (self.guided && self.pending_stop.is_some()) {
+        if drawn.is_empty() || (self.guide.on && self.guide.pending_stop.is_some()) {
             return;
         }
         let Some(parts) = self.parts_on_screen(canvas, drawn, now) else {
@@ -128,7 +128,7 @@ impl CbzApp {
                 return Some(last.into_iter().collect());
             }
         }
-        let close_up = self.zoom != 1.0 || self.pan != egui::Vec2::ZERO;
+        let close_up = self.camera.zoom != 1.0 || self.camera.pan != egui::Vec2::ZERO;
         let mut parts = Vec::new();
         for &(page, page_rect) in drawn {
             let visible = page_rect.intersect(canvas);
@@ -138,9 +138,9 @@ impl CbzApp {
             let (x0, y0) = to_page(visible.min, page_rect);
             let (x1, y1) = to_page(visible.max, page_rect);
             let visible = NormRect::new(x0, y0, x1, y1).clamped();
-            let area = if self.guided {
-                let panel = match (self.guided_place, self.stops_for(page)) {
-                    (guided::Place::Panel(i), Some(stops)) if !self.whole_page => {
+            let area = if self.guide.on {
+                let panel = match (self.guide.place, self.stops_for(page)) {
+                    (guided::Place::Panel(i), Some(stops)) if !self.guide.whole_page => {
                         guided::lit(&stops, i)
                     }
                     _ => NormRect::FULL,
@@ -173,10 +173,10 @@ impl CbzApp {
         }
         self.turn_to_page(page);
         self.reset_view();
-        if !self.guided {
+        if !self.guide.on {
             self.pin_jump.shown = Some((pin.parts.clone(), None));
         } else if let Some(part) = pin.parts.iter().find(|part| part.page == page) {
-            self.pending_stop = Some(StopTarget::At(part.area));
+            self.guide.pending_stop = Some(StopTarget::At(part.area));
         }
     }
 
@@ -237,17 +237,17 @@ impl CbzApp {
     }
 
     fn close_pins_window(&mut self) {
-        self.pins_window.close();
+        self.windows.pins.close();
         self.pins.set_outside(false);
     }
 
     pub(super) fn draw_pins_window(&mut self, ctx: &egui::Context) {
-        if !self.pins_window.is_open() {
+        if !self.windows.pins.is_open() {
             return;
         }
         // Taken out while they are drawn, which needs the rest of the program.
         let nothing = crate::side::Window::new("", "", [0.0; 2]);
-        let mut window = std::mem::replace(&mut self.pins_window, nothing);
+        let mut window = std::mem::replace(&mut self.windows.pins, nothing);
         let mut board = std::mem::take(&mut self.pins);
         let mut place = self.settings.windows.pins;
         let can_add = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
@@ -260,7 +260,7 @@ impl CbzApp {
             (choice, close && !typing && !board.typing_outside())
         });
         self.pins = board;
-        self.pins_window = window;
+        self.windows.pins = window;
         self.settings.windows.pins = place;
         match shown {
             None | Some((None, true)) => self.close_pins_window(),

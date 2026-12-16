@@ -17,7 +17,7 @@ use crate::translate::{ModelSource, Reader};
 impl CbzApp {
     /// Where the guided view has to be on for a change to show.
     fn draw_pacing_settings(&mut self, ui: &mut egui::Ui) {
-        if self.total_pages > 0 && !self.guided {
+        if self.total_pages > 0 && !self.guide.on {
             let start = format!(
                 "Start the guided view to see the changes ({})",
                 hotkeys::primary_label(Action::ToggleGuided)
@@ -43,7 +43,7 @@ impl CbzApp {
         );
         if before != (self.settings.guided_pacing, self.settings.regroup_panels) {
             // The stops are different ones now.
-            self.pending_stop = Some(StopTarget::First);
+            self.guide.pending_stop = Some(StopTarget::First);
         }
     }
 
@@ -81,7 +81,7 @@ impl CbzApp {
             });
         }
         if before != self.settings.detector {
-            self.pending_stop = Some(StopTarget::First);
+            self.guide.pending_stop = Some(StopTarget::First);
         }
     }
 
@@ -201,7 +201,7 @@ impl CbzApp {
                     .weak(),
                 );
                 if ui.button("All shortcuts...").clicked() {
-                    self.show_settings = false;
+                    self.settings_ui.open = false;
                     self.show_about = true;
                 }
             }
@@ -226,15 +226,15 @@ impl CbzApp {
 
     /// The window stands beside the page, which shows every change at once.
     pub(super) fn draw_settings_window(&mut self, ctx: &egui::Context, window: egui::Rect) {
-        if !self.show_settings {
+        if !self.settings_ui.open {
             // Closed by a key: the page gets its room back.
-            self.settings_search.clear();
-            self.settings_place = None;
+            self.settings_ui.search.clear();
+            self.settings_ui.place = None;
             return;
         }
 
         const SIZE: egui::Vec2 = egui::vec2(540.0, 560.0);
-        let mut open = self.show_settings;
+        let mut open = self.settings_ui.open;
         let mut close_clicked = false;
         let corner = egui::pos2(window.right() - SIZE.x - 30.0, window.top() + 60.0);
         let room = window.height() - 150.0;
@@ -261,8 +261,8 @@ impl CbzApp {
                         });
                     });
                 });
-                let searching = options::is_searching(&self.settings_search);
-                let found = options::search(&self.settings_search);
+                let searching = options::is_searching(&self.settings_ui.search);
+                let found = options::search(&self.settings_ui.search);
                 egui::Panel::left("settings_tabs")
                     .resizable(false)
                     .exact_size(124.0)
@@ -273,23 +273,23 @@ impl CbzApp {
                 });
                 egui::CentralPanel::default().frame(frame).show(ui, |ui| {
                     // Every tab keeps its own place.
-                    let place = (!searching).then_some(self.settings_tab as u8);
+                    let place = (!searching).then_some(self.settings_ui.tab as u8);
                     egui::ScrollArea::vertical()
                         .id_salt(("settings_options", place))
                         .auto_shrink(false)
                         .show(ui, |ui| {
-                            let tab = self.settings_tab;
+                            let tab = self.settings_ui.tab;
                             let shown = found.iter().filter(|e| searching || e.tab == tab);
                             self.draw_options(ui, shown.copied(), searching);
                         });
                 });
             });
 
-        self.show_settings &= open && !close_clicked;
-        self.settings_place = shown.map(|shown| shown.response.rect);
-        if !self.show_settings {
-            self.settings_search.clear();
-            self.settings_place = None;
+        self.settings_ui.open &= open && !close_clicked;
+        self.settings_ui.place = shown.map(|shown| shown.response.rect);
+        if !self.settings_ui.open {
+            self.settings_ui.search.clear();
+            self.settings_ui.place = None;
         }
     }
 
@@ -298,7 +298,8 @@ impl CbzApp {
         let reading = self.total_pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let area = ui.available_rect_before_wrap();
         let Some((left, width)) = self
-            .settings_place
+            .settings_ui
+            .place
             .filter(|_| reading)
             .and_then(|place| room_beside(area, place))
         else {
@@ -323,14 +324,14 @@ impl CbzApp {
         searching: bool,
         found: &[&'static options::Entry],
     ) {
-        let field = egui::TextEdit::singleline(&mut self.settings_search)
+        let field = egui::TextEdit::singleline(&mut self.settings_ui.search)
             .hint_text("Search")
             .desired_width(f32::INFINITY);
         ui.add(field);
         ui.add_space(6.0);
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
             for tab in Tab::ALL {
-                let here = !searching && tab == self.settings_tab;
+                let here = !searching && tab == self.settings_ui.tab;
                 let count = found.iter().filter(|e| e.tab == tab).count();
                 let label = if searching && count > 0 {
                     format!("{} ({count})", tab.label())
@@ -342,8 +343,8 @@ impl CbzApp {
                     label = label.weak();
                 }
                 if ui.selectable_label(here, label).clicked() {
-                    self.settings_tab = tab;
-                    self.settings_search.clear();
+                    self.settings_ui.tab = tab;
+                    self.settings_ui.search.clear();
                 }
             }
         });

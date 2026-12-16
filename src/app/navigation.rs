@@ -56,9 +56,9 @@ impl CbzApp {
         self.total_pages = 0;
         self.current_page = 0;
         self.status_msg = Some(format!("Loading {}...", path.display()));
-        self.guided_place = guided::Place::Panel(0);
-        self.whole_page = false;
-        self.pending_stop = Some(StopTarget::First);
+        self.guide.place = guided::Place::Panel(0);
+        self.guide.whole_page = false;
+        self.guide.pending_stop = Some(StopTarget::First);
         self.view.from = NormRect::FULL;
         self.view.to = NormRect::FULL;
         self.analyzer.open(self.generation, path.clone());
@@ -99,7 +99,7 @@ impl CbzApp {
         if self.total_pages == 0 {
             return Vec::new();
         }
-        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
             let mut pages = self.scroll.shown.clone();
             if !pages.contains(&self.current_page) {
                 pages.insert(0, self.current_page);
@@ -135,9 +135,9 @@ impl CbzApp {
         if target != self.current_page {
             self.current_page = target;
             self.reset_view();
-            self.guided_place = guided::Place::Panel(0);
-            self.whole_page = false;
-            self.pending_stop = Some(StopTarget::First);
+            self.guide.place = guided::Place::Panel(0);
+            self.guide.whole_page = false;
+            self.guide.pending_stop = Some(StopTarget::First);
             self.view.from = NormRect::FULL;
             self.view.to = NormRect::FULL;
         }
@@ -153,8 +153,10 @@ impl CbzApp {
 
     /// Where the reader is.
     pub(super) fn spot(&self) -> comfort::Spot {
-        let panel = match self.guided_place {
-            guided::Place::Panel(i) if self.guided && self.pending_stop.is_none() => Some(i),
+        let panel = match self.guide.place {
+            guided::Place::Panel(i) if self.guide.on && self.guide.pending_stop.is_none() => {
+                Some(i)
+            }
             _ => None,
         };
         comfort::Spot {
@@ -172,8 +174,8 @@ impl CbzApp {
         };
         let Some(spot) = spot else { return };
         self.go_to_page(spot.page);
-        if let Some(panel) = spot.panel.filter(|_| self.guided) {
-            self.pending_stop = Some(StopTarget::Panel(panel));
+        if let Some(panel) = spot.panel.filter(|_| self.guide.on) {
+            self.guide.pending_stop = Some(StopTarget::Panel(panel));
         }
     }
 
@@ -206,10 +208,10 @@ impl CbzApp {
             .or_default();
         *quarters = (*quarters + 1) % 4;
         self.reset_view();
-        if self.guided {
-            self.guided_place = guided::Place::Panel(0);
-            self.whole_page = false;
-            self.pending_stop = Some(StopTarget::First);
+        if self.guide.on {
+            self.guide.place = guided::Place::Panel(0);
+            self.guide.whole_page = false;
+            self.guide.pending_stop = Some(StopTarget::First);
             self.view.from = NormRect::FULL;
             self.view.to = NormRect::FULL;
         }
@@ -223,13 +225,17 @@ impl CbzApp {
             .fold(0, |all, page| all * 4 + self.quarters(*page));
         let double = self.spread_mode == SpreadMode::Double;
         let on = Some((self.generation, self.current_page, double, turns));
-        if self.glide_on != on || !self.settings.comfort.smooth {
-            self.glide_on = on;
-            self.glide.jump(self.zoom, self.pan);
+        if self.camera.glide_on != on || !self.settings.comfort.smooth {
+            self.camera.glide_on = on;
+            self.camera.glide.jump(self.camera.zoom, self.camera.pan);
             return;
         }
         let seconds = ctx.input(|i| i.stable_dt).min(0.05);
-        if self.glide.step(self.zoom, self.pan, seconds) {
+        if self
+            .camera
+            .glide
+            .step(self.camera.zoom, self.camera.pan, seconds)
+        {
             ctx.request_repaint();
         }
     }
@@ -248,17 +254,17 @@ impl CbzApp {
         let pacing = self.settings.guided_pacing;
         let stops = self
             .stops_for(self.current_page)
-            .filter(|_| self.guided)
+            .filter(|_| self.guide.on)
             .unwrap_or_default();
         let on_page = !stops.is_empty();
-        let covered = !self.guided
+        let covered = !self.guide.on
             && self.covering()
             && self.comic.progress.clone().step(&self.panels_on_screen()) == fog::Step::Uncovered;
         let can_prev = self.current_page > 0
-            || (on_page && self.guided_place.previous(pacing, &stops).is_some());
+            || (on_page && self.guide.place.previous(pacing, &stops).is_some());
         let can_next = covered
             || self.current_page + self.step_size() < self.total_pages
-            || (on_page && self.guided_place.next(pacing, &stops).is_some());
+            || (on_page && self.guide.place.next(pacing, &stops).is_some());
         if self.rtl_mode {
             (can_next, can_prev)
         } else {
@@ -283,8 +289,8 @@ impl CbzApp {
     }
 
     pub(super) fn reset_view(&mut self) {
-        self.zoom = 1.0;
-        self.pan = egui::Vec2::ZERO;
+        self.camera.zoom = 1.0;
+        self.camera.pan = egui::Vec2::ZERO;
         self.scroll.offset = 0.0;
     }
 
@@ -378,24 +384,24 @@ impl CbzApp {
 
     /// Width of the strip in the scroll view.
     pub(super) fn scroll_width(&self, area: egui::Rect) -> f32 {
-        area.width().min(SCROLL_WIDTH) * self.zoom
+        area.width().min(SCROLL_WIDTH) * self.camera.zoom
     }
 
     /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
     /// the edges of the page allow.
     pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
-        let off = (at - rect.center() - self.glide.pan()) / self.glide.zoom();
-        self.pan = -off * self.zoom;
+        let off = (at - rect.center() - self.camera.glide.pan()) / self.camera.glide.zoom();
+        self.camera.pan = -off * self.camera.zoom;
     }
 
     pub(super) fn apply_zoom(&mut self, zoom_delta: f32) {
         let scaled = zoom_delta.powf(self.settings.zoom_sensitivity);
-        if scaled < 1.0 && self.zoom <= MIN_ZOOM {
+        if scaled < 1.0 && self.camera.zoom <= MIN_ZOOM {
             // Even further away there are the other pages.
             self.open_overview = true;
             return;
         }
-        self.zoom = (self.zoom * scaled).clamp(MIN_ZOOM, 5.0);
+        self.camera.zoom = (self.camera.zoom * scaled).clamp(MIN_ZOOM, 5.0);
     }
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {
@@ -463,7 +469,7 @@ impl CbzApp {
     }
 
     pub(super) fn forward(&mut self, now: f64) {
-        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
             let width =
                 self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
             let before = (self.current_page, self.scroll.offset);
@@ -472,7 +478,7 @@ impl CbzApp {
                 && self.current_page + 1 >= self.total_pages;
             return;
         }
-        if self.guided {
+        if self.guide.on {
             self.guided_next(now);
         } else if !self.covering()
             || self.comic.progress.step(&self.panels_on_screen()) == fog::Step::Turn
@@ -482,13 +488,13 @@ impl CbzApp {
     }
 
     pub(super) fn backward(&mut self, now: f64) {
-        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
             let width =
                 self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
             self.scroll_by(-self.scroll.view_height * 0.85, width);
             return;
         }
-        if self.guided {
+        if self.guide.on {
             self.guided_prev(now);
         } else {
             self.prev_page();

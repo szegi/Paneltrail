@@ -11,15 +11,15 @@ impl CbzApp {
     pub(super) fn toggle_overview(&mut self) {
         if !self.settings.windows.overview.own {
             self.open_overview = true;
-        } else if self.overview_window.is_open() {
+        } else if self.windows.overview.is_open() {
             self.close_overview_window();
         } else {
-            self.overview_window.open();
+            self.windows.overview.open();
         }
     }
 
     fn close_overview_window(&mut self) {
-        self.overview_window.close();
+        self.windows.overview.close();
         self.overview.close();
         self.comic.sharp_pages.clear();
     }
@@ -30,7 +30,7 @@ impl CbzApp {
         self.settings.windows.overview.own = own;
         if own {
             self.overview.close();
-            self.overview_window.open();
+            self.windows.overview.open();
         } else {
             self.close_overview_window();
             self.open_overview = self.total_pages > 0;
@@ -38,7 +38,7 @@ impl CbzApp {
     }
 
     pub(super) fn draw_overview_window(&mut self, ctx: &egui::Context) {
-        if !self.overview_window.is_open() {
+        if !self.windows.overview.is_open() {
             return;
         }
         if let Some(path) = &self.current_file {
@@ -47,7 +47,7 @@ impl CbzApp {
         }
         // Taken out while they are drawn, which needs the rest of the program.
         let nothing = crate::side::Window::new("", "", [0.0; 2]);
-        let mut window = std::mem::replace(&mut self.overview_window, nothing);
+        let mut window = std::mem::replace(&mut self.windows.overview, nothing);
         let mut sheet = std::mem::take(&mut self.overview);
         let mut place = self.settings.windows.overview;
         let outcome = window.show(ctx, &mut place, true, |ui| {
@@ -87,7 +87,7 @@ impl CbzApp {
             (outcome, close)
         });
         self.overview = sheet;
-        self.overview_window = window;
+        self.windows.overview = window;
         self.settings.windows.overview = place;
         let Some((outcome, close)) = outcome else {
             self.close_overview_window();
@@ -118,8 +118,13 @@ impl CbzApp {
         };
         self.tool = PickTool::None;
         self.drop_xray_answer();
-        self.overview
-            .enter(ctx, path, self.total_pages, self.current_page, self.zoom);
+        self.overview.enter(
+            ctx,
+            path,
+            self.total_pages,
+            self.current_page,
+            self.camera.zoom,
+        );
         self.reset_view();
     }
 
@@ -160,10 +165,10 @@ impl CbzApp {
             self.current_page,
             self.rtl_mode,
             &self.comic.textures,
-            !self.dialog_open() && !self.show_settings,
+            !self.dialog_open() && !self.settings_ui.open,
         );
         // The page comes back as it is meant to be, without another way there.
-        self.glide_on = None;
+        self.camera.glide_on = None;
         let painter = ui.painter_at(area);
         self.filter_colors(&painter, area);
         self.draw_color_filter_name(&painter, area, now);

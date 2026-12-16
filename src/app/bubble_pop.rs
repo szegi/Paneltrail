@@ -61,7 +61,7 @@ impl CbzApp {
             self.comic.picks.pops.clear();
             return;
         }
-        if self.guided && self.is_animating(now) {
+        if self.guide.on && self.is_animating(now) {
             self.comic.picks.pops.pause();
             return;
         }
@@ -81,7 +81,7 @@ impl CbzApp {
                 }
                 let (x, y) = area.center();
                 // In the guided view only those of the panel being read.
-                if (self.guided && !self.view.to.contains_point(x, y))
+                if (self.guide.on && !self.view.to.contains_point(x, y))
                     || self.is_covered(page, &area)
                 {
                     continue;

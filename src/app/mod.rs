@@ -4,18 +4,14 @@ use crate::accordion::Accordion;
 use crate::analysis::{Analyzer, Downloadable};
 use crate::cards;
 use crate::comfort;
-use crate::fog;
 use crate::geometry::NormRect;
-use crate::ghost;
-use crate::guided;
 use crate::identity;
 use crate::library::Library;
-use crate::options::Tab;
-use crate::parallax;
 use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
+use groups::{Effects, GuidedView, SettingsWindow, SideWindows, ZoomPan};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -30,6 +26,7 @@ mod bubble_pop;
 mod canvas;
 mod cover;
 mod drawing;
+mod groups;
 mod guided_view;
 mod input;
 mod navigation;
@@ -101,12 +98,8 @@ pub struct CbzApp {
     show_hud: bool,
     show_about: bool,
     settings: AppSettings,
-    show_settings: bool,
-    settings_tab: Tab,
-    /// What is typed into the field of the settings window.
-    settings_search: String,
-    /// Where that window is, while it is open.
-    settings_place: Option<egui::Rect>,
+    /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
+    settings_ui: SettingsWindow,
     reading: crate::reading::Tracker,
     habits: crate::habits::Window,
     overview: crate::overview::Overview,
@@ -116,15 +109,10 @@ pub struct CbzApp {
     /// What the page slider is doing: dragged, scrubbed, or moved with the wheel.
     slider: SliderHold,
     accordion: Accordion,
-    ghost: ghost::Renderer,
-    /// What the reader asked for; `glide` is on its way there.
-    zoom: f32,
-    pan: egui::Vec2,
-    glide: comfort::Glide,
-    /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
-    glide_on: Option<(u64, usize, bool, u8)>,
-    /// The page is being dragged along.
-    panning: bool,
+    /// What is drawn over or instead of the plain page: the ghost of the next page, color filters, the spoiler cover and depth.
+    effects: Effects,
+    /// Zoom and pan of the page, and the glide towards them.
+    camera: ZoomPan,
     jumps: comfort::Jumps,
     rest: comfort::Rest,
     bar_height: f32,
@@ -138,9 +126,8 @@ pub struct CbzApp {
     /// The comic being opened and the page to start at.
     opening: Option<(PathBuf, usize)>,
     pins: pins::Pinboard,
-    overview_window: crate::side::Window,
-    pins_window: crate::side::Window,
-    xray_window: crate::side::Window,
+    /// Views that can move to windows of their own.
+    windows: SideWindows,
     /// Jumping to a pin and back.
     pin_jump: PinJump,
     /// The window title to set.
@@ -150,17 +137,11 @@ pub struct CbzApp {
     /// The comic that is open, and what was found on its pages.
     comic: ComicSession,
     analyzer: Analyzer,
-    guided: bool,
-    guided_place: guided::Place,
-    /// Since when an overview of the timed pacing has been fully on screen.
-    overview_since: Option<f64>,
-    /// Guided view zoomed out to the whole page, keeping its place among the panels.
-    whole_page: bool,
-    pending_stop: Option<StopTarget>,
+    /// The guided view: on or not, where it is among the panels, and where it stops.
+    guide: GuidedView,
     /// The guided view moving from one part of the page to the next.
     view: ViewMove,
     wheel: crate::wheel::Wheel,
-    spread_before_guided: Option<SpreadMode>,
     show_panel_map: bool,
     show_translation: bool,
     /// Page number in the "Translate page again" field.
@@ -176,14 +157,8 @@ pub struct CbzApp {
     clip_studio: crate::clips::Studio,
     #[cfg(feature = "online")]
     online: crate::online::Online,
-    color_filters: crate::colorfilter::Renderer,
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
-    fog: fog::Renderer,
-    parallax: parallax::Renderer,
-    sway: parallax::Sway,
-    /// When the filter was last changed with the key; its name shows for a moment.
-    color_filter_changed: Option<f64>,
     /// The tool that clicks on the page go to, instead of turning pages.
     tool: PickTool,
     /// Where an area selection for X-ray or a card started (screen position), while dragging.
@@ -206,6 +181,11 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            effects: Effects::default(),
+            camera: ZoomPan::default(),
+            guide: GuidedView::default(),
+            windows: SideWindows::default(),
+            settings_ui: SettingsWindow::default(),
             view: ViewMove::default(),
             pin_jump: PinJump::default(),
             slider: SliderHold::default(),
@@ -224,23 +204,13 @@ impl CbzApp {
             rtl_from_comic: false,
             show_hud: true,
             settings: state.settings,
-            show_settings: false,
-            settings_tab: Tab::default(),
-            settings_search: String::new(),
-            settings_place: None,
             reading: crate::reading::Tracker::load(),
             habits: crate::habits::Window::default(),
             overview: crate::overview::Overview::default(),
             library: Library::default(),
             open_overview: false,
             accordion: Accordion::default(),
-            ghost: ghost::Renderer::default(),
             show_about: false,
-            zoom: 1.0,
-            pan: egui::Vec2::ZERO,
-            glide: comfort::Glide::default(),
-            glide_on: None,
-            panning: false,
             jumps: comfort::Jumps::default(),
             rest: comfort::Rest::default(),
             bar_height: 30.0,
@@ -251,23 +221,10 @@ impl CbzApp {
             page_area: egui::Vec2::ZERO,
             opening: None,
             pins: pins::Pinboard::default(),
-            overview_window: crate::side::Window::new(
-                "overview",
-                "Paneltrail: all pages",
-                [1100.0, 800.0],
-            ),
-            pins_window: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
-            xray_window: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
             new_title: None,
             comic: ComicSession::default(),
             analyzer,
-            guided: false,
-            guided_place: guided::Place::Panel(0),
-            overview_since: None,
-            whole_page: false,
-            pending_stop: None,
             wheel: crate::wheel::Wheel::default(),
-            spread_before_guided: None,
             show_panel_map: false,
             show_translation: false,
             retranslate_page: 1,
@@ -281,12 +238,7 @@ impl CbzApp {
             clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
-            color_filters: crate::colorfilter::Renderer::default(),
-            color_filter_changed: None,
             cover_on,
-            fog: fog::Renderer::default(),
-            parallax: parallax::Renderer::default(),
-            sway: parallax::Sway::default(),
             tool: PickTool::None,
             area_start: None,
             xray_requests: 0,
@@ -395,10 +347,10 @@ impl eframe::App for CbzApp {
 
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
         if let Some(gl) = gl {
-            self.color_filters.destroy(gl);
-            self.fog.destroy(gl);
-            self.parallax.destroy(gl);
-            self.ghost.destroy(gl);
+            self.effects.color_filters.destroy(gl);
+            self.effects.fog.destroy(gl);
+            self.effects.parallax.destroy(gl);
+            self.effects.ghost.destroy(gl);
         }
         self.pins.set_outside(false);
         self.pins.close();

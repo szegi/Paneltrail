@@ -60,7 +60,7 @@ impl CbzApp {
             return false;
         }
         let hold = self.dialog_open()
-            || self.show_settings
+            || self.settings_ui.open
             || self.slider.dragging
             || self.thumb_menu.is_open()
             || self.pins.typing()
@@ -106,7 +106,7 @@ impl CbzApp {
     pub(super) fn draw_thumb_menu(&mut self, ctx: &egui::Context, window: egui::Rect) {
         let mut menu = std::mem::take(&mut self.thumb_menu);
         let pick = menu.show(ctx, window, |pick| match pick {
-            comfort::Pick::Guided => self.guided,
+            comfort::Pick::Guided => self.guide.on,
             comfort::Pick::Translate => self.show_translation,
             comfort::Pick::Cover => self.covering(),
             comfort::Pick::Pin | comfort::Pick::Library => false,
@@ -188,8 +188,8 @@ impl CbzApp {
             Click::ResetView => self.reset_view(),
             Click::Hide => self.show_hud = false,
             Click::Settings => {
-                self.show_settings = !self.show_settings;
-                if self.show_settings {
+                self.settings_ui.open = !self.settings_ui.open;
+                if self.settings_ui.open {
                     self.show_about = false;
                     self.habits.open = false;
                     self.pins.close();
@@ -198,7 +198,7 @@ impl CbzApp {
             Click::About => {
                 self.show_about = !self.show_about;
                 if self.show_about {
-                    self.show_settings = false;
+                    self.settings_ui.open = false;
                     self.habits.open = false;
                     self.pins.close();
                 }
@@ -312,7 +312,7 @@ impl CbzApp {
         }
 
         if ui
-            .selectable_label(self.guided, "Guided")
+            .selectable_label(self.guide.on, "Guided")
             .on_hover_text(format!(
                 "Panel-by-panel guided view ({})",
                 hotkeys::primary_label(Action::ToggleGuided)
@@ -323,7 +323,7 @@ impl CbzApp {
         }
         if ui
             .selectable_label(
-                self.overview.is_open() || self.overview_window.is_open(),
+                self.overview.is_open() || self.windows.overview.is_open(),
                 "Overview",
             )
             .on_hover_text(format!(
@@ -428,7 +428,7 @@ impl CbzApp {
         {
             clicks.push(Click::Zoom(0.8));
         }
-        let zoom_pct = format!("{}%", (self.zoom * 100.0).round() as u32);
+        let zoom_pct = format!("{}%", (self.camera.zoom * 100.0).round() as u32);
         if ui
             .button(zoom_pct)
             .on_hover_text(format!(

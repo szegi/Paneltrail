@@ -18,7 +18,7 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleCover)
             ),
         );
-        if self.spread_mode == SpreadMode::Scroll && !self.guided {
+        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
             ui.label("Off in the Scroll view: there you see nothing before you scroll to it.");
         }
         ui.label(
@@ -104,7 +104,7 @@ impl CbzApp {
             self.comic.progress = fog::Progress::new(self.current_page);
             self.comic.picks.scratches.clear();
         }
-        if let Some(error) = self.fog.error() {
+        if let Some(error) = self.effects.fog.error() {
             ui.colored_label(
                 ui.visuals().error_fg_color,
                 format!("The spoiler cover does not work on this computer: {error}"),
@@ -136,10 +136,10 @@ impl CbzApp {
             self.draw_download_button(ui, item);
         }
         ui.add(percent_slider(&mut self.settings.depth_strength));
-        if self.settings.depth_effect && self.sway.has_tilt_sensor() {
+        if self.settings.depth_effect && self.effects.sway.has_tilt_sensor() {
             ui.label(egui::RichText::new("Also follows how you tilt this device.").small());
         }
-        if let Some(error) = self.parallax.error() {
+        if let Some(error) = self.effects.parallax.error() {
             ui.colored_label(
                 ui.visuals().error_fg_color,
                 format!("The depth effect does not work on this computer: {error}"),

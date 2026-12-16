@@ -13,13 +13,13 @@ impl CbzApp {
         self.scroll.view_height = rect.height();
         let width = self.scroll_width(rect);
         // A drag moves the strip up and down; it stays in the middle sideways.
-        if self.pan.y != 0.0 {
-            let by = -self.pan.y;
-            self.pan.y = 0.0;
-            self.glide.jump(self.zoom, self.pan);
+        if self.camera.pan.y != 0.0 {
+            let by = -self.camera.pan.y;
+            self.camera.pan.y = 0.0;
+            self.camera.glide.jump(self.camera.zoom, self.camera.pan);
             self.scroll_by(by, width);
         }
-        self.pan.x = 0.0;
+        self.camera.pan.x = 0.0;
         // A page above the window that came in taller or shorter than taken for
         // it: the window stays on the same picture.
         if let Some(ratio) = self.scroll.guesses.get(&self.current_page).copied()
@@ -70,7 +70,7 @@ impl CbzApp {
         let quarters = self.quarters(self.current_page);
         let size = comfort::turned_size(tex.size_vec2(), quarters);
         let fitted = fit_size(size, rect.size());
-        self.pan = clamp_pan(self.pan, fitted * self.zoom, rect.size());
+        self.camera.pan = clamp_pan(self.camera.pan, fitted * self.camera.zoom, rect.size());
         let img_rect = egui::Rect::from_center_size(rect.center() + pan, fitted * zoom);
         comfort::draw_page(painter, tex, img_rect, quarters);
         drawn.push(self.current_page, img_rect, quarters);
@@ -115,9 +115,9 @@ impl CbzApp {
                 let r_draw = egui::vec2(norm_r_w * base_h, base_h);
                 let total_w = l_draw.x + gap + r_draw.x;
 
-                let goal_h = fitted_h * self.zoom;
+                let goal_h = fitted_h * self.camera.zoom;
                 let goal = egui::vec2(combined_aspect * goal_h + gap, goal_h);
-                self.pan = clamp_pan(self.pan, goal, rect.size());
+                self.camera.pan = clamp_pan(self.camera.pan, goal, rect.size());
                 let center = rect.center() + pan;
                 let left_x = center.x - total_w * 0.5;
                 let top_y = center.y - base_h * 0.5;
