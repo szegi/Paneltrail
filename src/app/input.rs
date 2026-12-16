@@ -26,70 +26,15 @@ impl CbzApp {
 
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
-            if actions.contains(&Action::Escape) || actions.contains(&Action::TogglePinboard) {
-                self.pins.close();
-            }
-            if actions.contains(&Action::Escape) || actions.contains(&Action::ToggleReading) {
-                self.habits.open = false;
-                self.pins.close();
-            }
-            if actions.contains(&Action::Escape) {
-                self.show_about = false;
-                self.show_settings = false;
-                #[cfg(feature = "online")]
-                {
-                    self.online.open = false;
-                }
-            }
-            if actions.contains(&Action::ToggleAbout) {
-                self.show_about = !self.show_about;
-                self.show_settings = false;
-                self.habits.open = false;
-                self.pins.close();
-            }
-            if actions.contains(&Action::ToggleSettings) {
-                self.show_settings = !self.show_settings;
-                self.show_about = false;
-                self.habits.open = false;
-                self.pins.close();
-            }
+            self.keys_in_dialog(&actions);
             return;
         }
-        if self.show_settings {
-            if actions.contains(&Action::ToggleSettings) {
-                self.show_settings = false;
-                return;
-            }
-            if actions.contains(&Action::Escape) {
-                if self.settings_search.is_empty() {
-                    self.show_settings = false;
-                } else {
-                    self.settings_search.clear();
-                }
-                return;
-            }
-            if ctx.memory(|m| m.focused().is_some()) {
-                // Keys are letters of a field, or move a slider.
-                return;
-            }
+        if self.show_settings && self.keys_in_settings(ctx, &actions) {
+            return;
         }
 
         if self.library.is_open() {
-            // Letters go to its filter; it looks after the other keys itself.
-            for action in actions {
-                match action {
-                    Action::Open => self.pick_file(),
-                    Action::ToggleSettings => self.show_settings = true,
-                    Action::ToggleAbout => {
-                        self.show_settings = false;
-                        self.show_about = true;
-                    }
-                    Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
-                        self.toggle_fullscreen(ctx);
-                    }
-                    _ => {}
-                }
-            }
+            self.keys_in_library(ctx, actions);
             return;
         }
 
@@ -130,91 +75,167 @@ impl CbzApp {
             {
                 continue;
             }
-            match action {
-                Action::Open => self.pick_file(),
-                Action::NextPage => self.forward(now),
-                Action::PrevPage => self.backward(now),
-                Action::FirstPage => self.jump_to_page(0),
-                Action::LastPage if self.total_pages > 0 => self.jump_to_page(self.total_pages - 1),
-                Action::LastPage => {}
-                Action::ToggleSpread if self.guided => {}
-                Action::ToggleSpread => self.toggle_spread_mode(),
-                Action::ToggleGuided => self.toggle_guided(),
-                Action::TogglePanelMap => self.show_panel_map = !self.show_panel_map,
-                Action::ToggleTranslation => self.show_translation = !self.show_translation,
-                Action::ToggleXray => self.toggle_xray(),
-                Action::ToggleExtract => self.toggle_extract(),
-                Action::ToggleCard => self.toggle_card(),
-                Action::ToggleClip => self.toggle_clip(),
-                Action::NextColorFilter => {
-                    self.settings.color_filter = self.settings.color_filter.next();
-                    self.color_filter_changed = Some(now);
-                }
-                Action::ToggleCover => {
-                    self.settings.cover_unread = !self.settings.cover_unread;
-                }
-                Action::ToggleBubblePop => {
-                    self.settings.bubble_pop = !self.settings.bubble_pop;
-                }
-                Action::ToggleDepth => {
-                    self.settings.depth_effect = !self.settings.depth_effect;
-                }
-                Action::ToggleRtl => {
-                    self.rtl_mode = !self.rtl_mode;
-                    self.rtl_from_comic = false;
-                }
-                Action::ToggleHud => self.toggle_hud(),
-                Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
-                Action::ToggleSettings => {
-                    self.show_settings = true;
-                    self.show_about = false;
-                }
-                Action::ToggleAbout => {
-                    self.show_settings = false;
-                    self.show_about = true;
-                }
-                Action::ToggleReading => self.open_habits(),
-                Action::ToggleOverview => self.toggle_overview(),
-                Action::Pin => self.ask_for_pin(),
-                Action::TogglePinboard => self.open_pinboard(),
-                Action::ToggleLibrary => self.open_library(ctx),
-                Action::NextComic => self.open_next_comic(),
-                Action::TurnPage => self.turn_page(ctx),
-                Action::JumpBack => self.jump_back(false),
-                Action::JumpOnwards => self.jump_back(true),
-                Action::Escape => {
-                    if self.dragging_slider {
-                        self.scrub_cancelled = true;
-                    } else if self.pins.close_popup() {
-                        // Only the question for a note goes away.
-                    } else if self.thumb_menu.close() {
-                        // Only the menu goes away.
-                    } else if self.comic.picks.pops.close() {
-                        // Only the balloon goes back.
-                    } else if self.comic.past_the_end {
-                        self.comic.past_the_end = false;
-                    } else if self.comic.picks.xray_popup.is_some()
-                        && !self.settings.windows.xray.own
-                    {
-                        self.comic.picks.xray_popup = None;
-                    } else if self.tool != PickTool::None {
-                        self.tool = PickTool::None;
-                    } else if self.is_fullscreen(ctx) {
-                        self.set_fullscreen(ctx, false);
-                    } else if let Some(id) = ctx.memory(|m| m.focused()) {
-                        ctx.memory_mut(|m| m.surrender_focus(id));
-                    } else if self.guided {
-                        self.exit_guided();
-                    } else {
-                        self.reset_view();
-                    }
-                }
-            }
+            self.do_action(ctx, action, now);
         }
 
         let zoom_delta = ctx.input(|i| i.zoom_delta());
         if !in_overview && (zoom_delta - 1.0).abs() > f32::EPSILON {
             self.apply_zoom(zoom_delta);
+        }
+    }
+
+    /// Keys while About, the reading habits or the pinboard is open: Esc and their own
+    /// shortcuts close them, page keys wait.
+    fn keys_in_dialog(&mut self, actions: &[Action]) {
+        if actions.contains(&Action::Escape) || actions.contains(&Action::TogglePinboard) {
+            self.pins.close();
+        }
+        if actions.contains(&Action::Escape) || actions.contains(&Action::ToggleReading) {
+            self.habits.open = false;
+            self.pins.close();
+        }
+        if actions.contains(&Action::Escape) {
+            self.show_about = false;
+            self.show_settings = false;
+            #[cfg(feature = "online")]
+            {
+                self.online.open = false;
+            }
+        }
+        if actions.contains(&Action::ToggleAbout) {
+            self.show_about = !self.show_about;
+            self.show_settings = false;
+            self.habits.open = false;
+            self.pins.close();
+        }
+        if actions.contains(&Action::ToggleSettings) {
+            self.show_settings = !self.show_settings;
+            self.show_about = false;
+            self.habits.open = false;
+            self.pins.close();
+        }
+    }
+
+    /// Keys while Settings is open. Says whether they were all for Settings.
+    fn keys_in_settings(&mut self, ctx: &egui::Context, actions: &[Action]) -> bool {
+        if actions.contains(&Action::ToggleSettings) {
+            self.show_settings = false;
+            return true;
+        }
+        if actions.contains(&Action::Escape) {
+            if self.settings_search.is_empty() {
+                self.show_settings = false;
+            } else {
+                self.settings_search.clear();
+            }
+            return true;
+        }
+        if ctx.memory(|m| m.focused().is_some()) {
+            // Keys are letters of a field, or move a slider.
+            return true;
+        }
+        false
+    }
+
+    /// Letters go to the library's filter; it looks after the other keys itself.
+    fn keys_in_library(&mut self, ctx: &egui::Context, actions: Vec<Action>) {
+        for action in actions {
+            match action {
+                Action::Open => self.pick_file(),
+                Action::ToggleSettings => self.show_settings = true,
+                Action::ToggleAbout => {
+                    self.show_settings = false;
+                    self.show_about = true;
+                }
+                Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
+                    self.toggle_fullscreen(ctx);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn do_action(&mut self, ctx: &egui::Context, action: Action, now: f64) {
+        match action {
+            Action::Open => self.pick_file(),
+            Action::NextPage => self.forward(now),
+            Action::PrevPage => self.backward(now),
+            Action::FirstPage => self.jump_to_page(0),
+            Action::LastPage if self.total_pages > 0 => self.jump_to_page(self.total_pages - 1),
+            Action::LastPage => {}
+            Action::ToggleSpread if self.guided => {}
+            Action::ToggleSpread => self.toggle_spread_mode(),
+            Action::ToggleGuided => self.toggle_guided(),
+            Action::TogglePanelMap => self.show_panel_map = !self.show_panel_map,
+            Action::ToggleTranslation => self.show_translation = !self.show_translation,
+            Action::ToggleXray => self.toggle_xray(),
+            Action::ToggleExtract => self.toggle_extract(),
+            Action::ToggleCard => self.toggle_card(),
+            Action::ToggleClip => self.toggle_clip(),
+            Action::NextColorFilter => {
+                self.settings.color_filter = self.settings.color_filter.next();
+                self.color_filter_changed = Some(now);
+            }
+            Action::ToggleCover => {
+                self.settings.cover_unread = !self.settings.cover_unread;
+            }
+            Action::ToggleBubblePop => {
+                self.settings.bubble_pop = !self.settings.bubble_pop;
+            }
+            Action::ToggleDepth => {
+                self.settings.depth_effect = !self.settings.depth_effect;
+            }
+            Action::ToggleRtl => {
+                self.rtl_mode = !self.rtl_mode;
+                self.rtl_from_comic = false;
+            }
+            Action::ToggleHud => self.toggle_hud(),
+            Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
+            Action::ToggleSettings => {
+                self.show_settings = true;
+                self.show_about = false;
+            }
+            Action::ToggleAbout => {
+                self.show_settings = false;
+                self.show_about = true;
+            }
+            Action::ToggleReading => self.open_habits(),
+            Action::ToggleOverview => self.toggle_overview(),
+            Action::Pin => self.ask_for_pin(),
+            Action::TogglePinboard => self.open_pinboard(),
+            Action::ToggleLibrary => self.open_library(ctx),
+            Action::NextComic => self.open_next_comic(),
+            Action::TurnPage => self.turn_page(ctx),
+            Action::JumpBack => self.jump_back(false),
+            Action::JumpOnwards => self.jump_back(true),
+            Action::Escape => self.escape(ctx),
+        }
+    }
+
+    /// Esc puts away the last thing that came up, one at a time.
+    fn escape(&mut self, ctx: &egui::Context) {
+        if self.dragging_slider {
+            self.scrub_cancelled = true;
+        } else if self.pins.close_popup() {
+            // Only the question for a note goes away.
+        } else if self.thumb_menu.close() {
+            // Only the menu goes away.
+        } else if self.comic.picks.pops.close() {
+            // Only the balloon goes back.
+        } else if self.comic.past_the_end {
+            self.comic.past_the_end = false;
+        } else if self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own {
+            self.comic.picks.xray_popup = None;
+        } else if self.tool != PickTool::None {
+            self.tool = PickTool::None;
+        } else if self.is_fullscreen(ctx) {
+            self.set_fullscreen(ctx, false);
+        } else if let Some(id) = ctx.memory(|m| m.focused()) {
+            ctx.memory_mut(|m| m.surrender_focus(id));
+        } else if self.guided {
+            self.exit_guided();
+        } else {
+            self.reset_view();
         }
     }
 
