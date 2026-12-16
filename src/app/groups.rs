@@ -1,5 +1,6 @@
 //! Small groups of the reader's state that belong together.
 
+use super::tool::PickTool;
 use super::{SpreadMode, StopTarget};
 use crate::comfort;
 use crate::fog;
@@ -107,4 +108,25 @@ pub(super) struct Retouching {
     pub(super) worker: Option<crate::retouch::Retoucher>,
     pub(super) job: crate::retouch::Job,
     pub(super) error: Option<String>,
+}
+
+/// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
+pub(super) struct Picking {
+    /// The tool that clicks on the page go to, instead of turning pages.
+    pub(super) tool: PickTool,
+    /// Where an area selection for X-ray or a card started (screen position), while dragging.
+    pub(super) area_start: Option<egui::Pos2>,
+    pub(super) xray_requests: u64,
+    pub(super) extract_error: Option<String>,
+}
+
+impl Default for Picking {
+    fn default() -> Self {
+        Self {
+            tool: PickTool::None,
+            area_start: Default::default(),
+            xray_requests: Default::default(),
+            extract_error: Default::default(),
+        }
+    }
 }

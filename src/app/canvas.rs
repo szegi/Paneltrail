@@ -248,7 +248,13 @@ impl CbzApp {
         let can_pan = match self.settings.pan_mode {
             _ if self.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
-            _ if matches!(self.tool, PickTool::Xray | PickTool::Card | PickTool::Clip) => ctrl_held,
+            _ if matches!(
+                self.pick.tool,
+                PickTool::Xray | PickTool::Card | PickTool::Clip
+            ) =>
+            {
+                ctrl_held
+            }
             _ if self.comic.picks.wiping.is_some() => false,
             _ if self.can_wipe() => ctrl_held,
             PanMode::CtrlDrag => ctrl_held,
@@ -335,7 +341,7 @@ impl CbzApp {
         can_pan: bool,
     ) {
         let Canvas { painter, rect, .. } = *canvas;
-        if self.tool == PickTool::Xray {
+        if self.pick.tool == PickTool::Xray {
             if response.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
             }
@@ -358,13 +364,13 @@ impl CbzApp {
             }
         }
         self.draw_xray(ui, painter, drawn);
-        if self.tool == PickTool::Card {
+        if self.pick.tool == PickTool::Card {
             self.handle_card_clicks(ui, painter, response, drawn, can_pan);
         }
-        if self.tool == PickTool::Clip {
+        if self.pick.tool == PickTool::Clip {
             self.handle_clip_clicks(ui, painter, response, drawn, can_pan);
         }
-        if self.tool == PickTool::Extract {
+        if self.pick.tool == PickTool::Extract {
             self.handle_extract_clicks(ui, response, drawn, can_pan);
             for &(page, page_rect) in drawn {
                 self.cutouts
@@ -374,7 +380,7 @@ impl CbzApp {
                 painter.circle_filled(spot, 6.0, ACCENT);
                 ui.ctx().request_repaint();
             }
-            let hint = self.extract_error.clone().unwrap_or_else(|| {
+            let hint = self.pick.extract_error.clone().unwrap_or_else(|| {
                 "Extract: click an object · Shift+click adds to it · right-click removes a part · Esc to stop".into()
             });
             painter.text(
@@ -382,7 +388,7 @@ impl CbzApp {
                 egui::Align2::CENTER_TOP,
                 hint,
                 egui::FontId::proportional(14.0),
-                if self.extract_error.is_some() {
+                if self.pick.extract_error.is_some() {
                     egui::Color32::LIGHT_RED
                 } else {
                     ACCENT

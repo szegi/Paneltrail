@@ -28,7 +28,7 @@ impl CbzApp {
             || self.show_panel_map
             || self.covering()
             || self.settings.depth_effect
-            || matches!(self.tool, PickTool::Card | PickTool::Clip)
+            || matches!(self.pick.tool, PickTool::Card | PickTool::Clip)
         {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
@@ -62,7 +62,7 @@ impl CbzApp {
             }
         }
         let pop = self.settings.bubble_pop;
-        if (self.tool == PickTool::Card || pop) && Downloadable::BalloonFinder.is_installed() {
+        if (self.pick.tool == PickTool::Card || pop) && Downloadable::BalloonFinder.is_installed() {
             let mut wanted = visible.clone();
             // The next page too, so that its balloons pop as soon as it is turned to.
             wanted.extend(
@@ -339,7 +339,7 @@ impl CbzApp {
                     let citation = cards::citation(title, &path, page);
                     self.cutouts.put(page, prompts, cutout, replace, citation);
                 }
-                Err(message) => self.extract_error = Some(message),
+                Err(message) => self.pick.extract_error = Some(message),
             }
         }
     }
@@ -358,7 +358,7 @@ impl CbzApp {
             Downloadable::OfflineReader
             | Downloadable::MangaReader
             | Downloadable::Translator(_) => self.forget_failed_translations(),
-            Downloadable::Segmenter => self.extract_error = None,
+            Downloadable::Segmenter => self.pick.extract_error = None,
             Downloadable::DepthModel => self.comic.analysis.depths.clear(),
             Downloadable::SeriesNames => self.library.compare_again(),
             // Noticed by `follow_cleanup`.

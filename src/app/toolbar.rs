@@ -368,7 +368,7 @@ impl CbzApp {
             clicks.push(Click::Retranslate);
         }
         if ui
-            .selectable_label(self.tool == PickTool::Extract, "Extract")
+            .selectable_label(self.pick.tool == PickTool::Extract, "Extract")
             .on_hover_text(format!(
                 "Click objects to cut them out and collect them in the cut-outs window ({})",
                 hotkeys::primary_label(Action::ToggleExtract)
@@ -389,7 +389,7 @@ impl CbzApp {
             clicks.push(Click::Cutouts);
         }
         if ui
-            .selectable_label(self.tool == PickTool::Card, "Card")
+            .selectable_label(self.pick.tool == PickTool::Card, "Card")
             .on_hover_text(format!(
                 "Click a balloon or panel, or drag over an area, to make a 16:9 or 9:16 picture for social media ({})",
                 hotkeys::primary_label(Action::ToggleCard)
@@ -399,7 +399,7 @@ impl CbzApp {
             clicks.push(Click::Key(Action::ToggleCard));
         }
         if ui
-            .selectable_label(self.tool == PickTool::Xray, "X-ray")
+            .selectable_label(self.pick.tool == PickTool::Xray, "X-ray")
             .on_hover_text(format!(
                 "Click anything in the picture, or drag over an area, to learn what it is ({})",
                 hotkeys::primary_label(Action::ToggleXray)

@@ -281,7 +281,7 @@ impl CbzApp {
         }
         ui.separator();
         if ui
-            .selectable_label(self.tool == PickTool::Clip, "Make a clip...")
+            .selectable_label(self.pick.tool == PickTool::Clip, "Make a clip...")
             .on_hover_text(format!(
                 "Click a few panels to make an animated GIF or a video of them ({})",
                 hotkeys::primary_label(Action::ToggleClip)

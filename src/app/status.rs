@@ -32,8 +32,8 @@ impl CbzApp {
         let depth_news = measuring || (depth && !depth_model) || depth_failed.is_some();
         let cover = self.covering() && !self.guide.on;
         let pop = self.settings.bubble_pop;
-        let balloon_model_missing =
-            (self.tool == PickTool::Card || pop) && !Downloadable::BalloonFinder.is_installed();
+        let balloon_model_missing = (self.pick.tool == PickTool::Card || pop)
+            && !Downloadable::BalloonFinder.is_installed();
         let pop_failed = self.visible_pages().into_iter().find_map(|page| {
             let failed = self
                 .comic

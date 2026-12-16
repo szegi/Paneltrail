@@ -226,8 +226,8 @@ impl CbzApp {
             self.comic.past_the_end = false;
         } else if self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own {
             self.comic.picks.xray_popup = None;
-        } else if self.tool != PickTool::None {
-            self.tool = PickTool::None;
+        } else if self.pick.tool != PickTool::None {
+            self.pick.tool = PickTool::None;
         } else if self.is_fullscreen(ctx) {
             self.set_fullscreen(ctx, false);
         } else if let Some(id) = ctx.memory(|m| m.focused()) {

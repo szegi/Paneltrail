@@ -11,12 +11,11 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{Effects, GuidedView, Retouching, SettingsWindow, SideWindows, ZoomPan};
+use groups::{Effects, GuidedView, Picking, Retouching, SettingsWindow, SideWindows, ZoomPan};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use tool::PickTool;
 use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
@@ -150,7 +149,8 @@ pub struct CbzApp {
     saved_place: (usize, Option<f64>),
     downloads: HashMap<Downloadable, DownloadState>,
     model_list: crate::downloads::Manager,
-    extract_error: Option<String>,
+    /// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
+    pick: Picking,
     cutouts: crate::cutouts::Board,
     card_studio: cards::Studio,
     clip_studio: crate::clips::Studio,
@@ -158,11 +158,6 @@ pub struct CbzApp {
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
-    /// The tool that clicks on the page go to, instead of turning pages.
-    tool: PickTool,
-    /// Where an area selection for X-ray or a card started (screen position), while dragging.
-    area_start: Option<egui::Pos2>,
-    xray_requests: u64,
     /// The models each service offers, as asked for with Refresh.
     models: ModelLists,
 }
@@ -180,6 +175,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            pick: Picking::default(),
             retouch: Retouching::default(),
             effects: Effects::default(),
             camera: ZoomPan::default(),
@@ -229,16 +225,12 @@ impl CbzApp {
             saved_place: (0, None),
             downloads: HashMap::new(),
             model_list: crate::downloads::Manager::default(),
-            extract_error: None,
             cutouts: crate::cutouts::Board::default(),
             card_studio: cards::Studio::default(),
             clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
-            tool: PickTool::None,
-            area_start: None,
-            xray_requests: 0,
             models: ModelLists::default(),
         };
 
