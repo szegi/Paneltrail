@@ -13,25 +13,20 @@ use crate::geometry::NormRect;
 impl CbzApp {
     pub(super) fn toggle_extract(&mut self) {
         self.pick.extract_error = None;
-        if self.switch_tool(PickTool::Extract) {
+        if self.pick.switch(PickTool::Extract) {
             self.drop_xray_answer();
         }
     }
 
-    /// Whether clicks pick something in the picture instead of turning pages.
-    pub(super) fn picking(&self) -> bool {
-        self.pick.tool != PickTool::None
-    }
-
     pub(super) fn toggle_card(&mut self) {
         self.comic.card_error = None;
-        if self.switch_tool(PickTool::Card) {
+        if self.pick.switch(PickTool::Card) {
             self.drop_xray_answer();
         }
     }
 
     pub(super) fn toggle_clip(&mut self) {
-        if self.switch_tool(PickTool::Clip) {
+        if self.pick.switch(PickTool::Clip) {
             self.drop_xray_answer();
         }
     }

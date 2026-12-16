@@ -76,7 +76,9 @@ impl CbzApp {
                                 .pick_file()
                         {
                             self.settings.custom_model = Some(path);
-                            self.redetect(DetectorKind::CustomYolo);
+                            self.comic
+                                .analysis
+                                .forget_detector(DetectorKind::CustomYolo);
                         }
                     });
                 }

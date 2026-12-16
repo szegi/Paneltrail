@@ -113,6 +113,15 @@ pub(super) struct ZoomPan {
     pub(super) panning: bool,
 }
 
+impl ZoomPan {
+    /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
+    /// the edges of the page allow.
+    pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
+        let off = (at - rect.center() - self.glide.pan()) / self.glide.zoom();
+        self.pan = -off * self.zoom;
+    }
+}
+
 impl Default for ZoomPan {
     fn default() -> Self {
         Self {
@@ -156,6 +165,18 @@ pub(super) struct Picking {
 }
 
 impl Picking {
+    /// Whether clicks pick something in the picture instead of turning pages.
+    pub(super) fn is_on(&self) -> bool {
+        self.tool != PickTool::None
+    }
+
+    /// Turns `tool` on, which turns any other off, or turns it off if it was on. Returns
+    /// whether it is on now.
+    pub(super) fn switch(&mut self, tool: PickTool) -> bool {
+        self.tool = self.tool.switched(tool);
+        self.tool == tool
+    }
+
     /// Another comic is opened: the tool stays on, but what it was doing on the last one goes.
     pub(super) fn forget_comic(&mut self) {
         self.area_start = None;
@@ -380,6 +401,16 @@ pub(super) struct ViewMove {
 }
 
 impl ViewMove {
+    /// Where the move is at `now`.
+    pub(super) fn at(&self, now: f64) -> NormRect {
+        let t = ((now - self.start) as f32 / guided::TRANSITION_SECONDS).clamp(0.0, 1.0);
+        self.from.lerp(&self.to, guided::ease(t))
+    }
+
+    pub(super) fn is_moving(&self, now: f64) -> bool {
+        (now - self.start) < f64::from(guided::TRANSITION_SECONDS) && self.from != self.to
+    }
+
     /// Stands still on the whole page.
     pub(super) fn whole_page(&mut self) {
         self.from = NormRect::FULL;

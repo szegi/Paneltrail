@@ -150,7 +150,7 @@ impl CbzApp {
                     _ => NormRect::FULL,
                 };
                 let shared = panel.intersection_area(&visible);
-                if close_up && !self.is_animating(now) && shared > 0.0 {
+                if close_up && !self.view.is_moving(now) && shared > 0.0 {
                     NormRect::new(
                         panel.x0.max(visible.x0),
                         panel.y0.max(visible.y0),

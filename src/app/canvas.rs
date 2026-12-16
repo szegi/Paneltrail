@@ -57,7 +57,7 @@ impl CbzApp {
         let mut drawn = Drawn::default();
         if self.settings.depth_effect {
             // Clicks that cut something out have to hit what they point at.
-            let hold = self.picking() || self.dialog_open();
+            let hold = self.pick.is_on() || self.dialog_open();
             self.effects.sway.follow(ui.ctx(), rect, hold);
         }
 
@@ -82,7 +82,7 @@ impl CbzApp {
         let click_zones = self.settings.page_nav_mode == PageNavMode::ClickZones
             && !self.guide.on
             && !self.covering();
-        if click_zones && !self.picking() && !pop_clicked {
+        if click_zones && !self.pick.is_on() && !pop_clicked {
             self.handle_click_zones(ui, rect, &response, pointer.ctrl_held);
         }
         if drawn.plain.is_empty() {
@@ -96,7 +96,7 @@ impl CbzApp {
         for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
             self.filter_colors(&painter, *page_rect);
         }
-        if !drawn.turned.is_empty() && (self.overlays.translation || self.picking()) {
+        if !drawn.turned.is_empty() && (self.overlays.translation || self.pick.is_on()) {
             draw_turned_note(&painter, rect);
         }
         self.draw_color_filter_name(&painter, rect, now);
@@ -240,7 +240,7 @@ impl CbzApp {
 
         let ctrl_held = ui.input(|i| i.modifiers.command);
         // A finger resting on the page opens the menu around it, instead of going back.
-        let thumb = self.settings.comfort.thumb_menu && !self.picking();
+        let thumb = self.settings.comfort.thumb_menu && !self.pick.is_on();
         if thumb
             && response.long_touched()
             && let Some(at) = response.interact_pointer_pos()
@@ -290,7 +290,7 @@ impl CbzApp {
                 self.reset_view();
             } else {
                 self.camera.zoom = MIDDLE_ZOOM;
-                self.bring_to_middle(at, rect);
+                self.camera.bring_to_middle(at, rect);
             }
         }
         Pointer {
@@ -328,7 +328,7 @@ impl CbzApp {
         if self.settings.cover_scratch && self.covering() {
             self.wipe(painter, response, &drawn.plain);
         }
-        if self.covering() && !self.picking() && !pop_clicked {
+        if self.covering() && !self.pick.is_on() && !pop_clicked {
             if self.reveal_clicked(response, &drawn.plain) {
                 // The flashlight opened the panel under it.
             } else if response.clicked() {
@@ -426,7 +426,7 @@ impl CbzApp {
         let content = if self.guide.on {
             // A panel still sliding in has no edges to scroll to yet.
             all.next()
-                .filter(|_| !self.is_animating(now))
+                .filter(|_| !self.view.is_moving(now))
                 .map(|&(_, page_rect)| self.view.to.on_screen(page_rect))
         } else {
             all.map(|&(_, r)| r).reduce(|a, b| a.union(b))

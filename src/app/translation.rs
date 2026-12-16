@@ -149,14 +149,6 @@ impl CbzApp {
         }
     }
 
-    /// Lets pages that failed (e.g. for a missing key or model) be translated again.
-    pub(super) fn forget_failed_translations(&mut self) {
-        self.comic
-            .analysis
-            .translations
-            .retain(|_, result| result.is_ok());
-    }
-
     /// Pages of this comic translated with the current settings.
     fn translated_count(&self) -> usize {
         let fingerprint = self.settings.translation.fingerprint();
@@ -268,7 +260,7 @@ impl CbzApp {
             if !paused {
                 self.draw_whole_comic_button(ui);
             } else if ui.small_button("Continue").clicked() {
-                self.forget_failed_translations();
+                self.comic.analysis.forget_failed_translations();
             }
         });
     }

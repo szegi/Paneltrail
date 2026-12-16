@@ -44,7 +44,7 @@ impl CbzApp {
             self.handle_overview_keys(ctx, &actions);
         } else if self.settings.bubble_pop
             && self.book.pages > 0
-            && !self.picking()
+            && !self.pick.is_on()
             && !self.settings_ui.open
             && ctx.memory(|m| m.focused().is_none())
         {
