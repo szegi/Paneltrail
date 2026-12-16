@@ -2,6 +2,7 @@
 //! The line of reading status, the note at the end of a comic and the color filters.
 
 use super::drawing::percent_slider;
+use super::tool::PickTool;
 use super::{CbzApp, SLIDER_OVERLAY_ZONE, SpreadMode};
 use crate::analysis::Downloadable;
 use crate::guided;
@@ -32,7 +33,7 @@ impl CbzApp {
         let cover = self.covering() && !self.guided;
         let pop = self.settings.bubble_pop;
         let balloon_model_missing =
-            (self.card_mode || pop) && !Downloadable::BalloonFinder.is_installed();
+            (self.tool == PickTool::Card || pop) && !Downloadable::BalloonFinder.is_installed();
         let pop_failed = self.visible_pages().into_iter().find_map(|page| {
             let failed = self
                 .comic

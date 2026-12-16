@@ -2,6 +2,7 @@
 //! The reading area: drawing the pages and what goes over them.
 
 use super::drawing::{SPREAD_GAP, dim_outside, fit_size, to_page};
+use super::tool::PickTool;
 use super::{ACCENT, CbzApp, MIDDLE_ZOOM, SpreadMode};
 use crate::comfort;
 use crate::geometry::NormRect;
@@ -168,7 +169,7 @@ impl CbzApp {
         let can_pan = match self.settings.pan_mode {
             _ if self.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
-            _ if self.xray_mode || self.card_mode || self.clip_mode => ctrl_held,
+            _ if matches!(self.tool, PickTool::Xray | PickTool::Card | PickTool::Clip) => ctrl_held,
             _ if self.comic.picks.wiping.is_some() => false,
             _ if self.can_wipe() => ctrl_held,
             PanMode::CtrlDrag => ctrl_held,
@@ -462,7 +463,7 @@ impl CbzApp {
             painter.galley(place.min + egui::vec2(8.0, 4.0), galley, ACCENT);
         }
         self.draw_color_filter_name(&painter, rect, now);
-        if self.xray_mode {
+        if self.tool == PickTool::Xray {
             if response.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
             }
@@ -485,13 +486,13 @@ impl CbzApp {
             }
         }
         self.draw_xray(ui, &painter, &drawn);
-        if self.card_mode {
+        if self.tool == PickTool::Card {
             self.handle_card_clicks(ui, &painter, &response, &drawn, can_pan);
         }
-        if self.clip_mode {
+        if self.tool == PickTool::Clip {
             self.handle_clip_clicks(ui, &painter, &response, &drawn, can_pan);
         }
-        if self.extract_mode {
+        if self.tool == PickTool::Extract {
             self.handle_extract_clicks(ui, &response, &drawn, can_pan);
             for &(page, page_rect) in &drawn {
                 self.cutouts

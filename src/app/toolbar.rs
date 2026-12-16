@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The toolbar, at the top or floating, and hiding it while reading.
 
+use super::tool::PickTool;
 use super::{CbzApp, SpreadMode};
 use crate::comfort;
 use crate::hotkeys::{self, Action, CTRL};
@@ -256,7 +257,7 @@ self.pins.close();
                         self.retranslate_page = self.current_page + 1;
                     }
                     if ui
-                        .selectable_label(self.extract_mode, "Extract")
+                        .selectable_label(self.tool == PickTool::Extract, "Extract")
                         .on_hover_text(format!(
                             "Click objects to cut them out and collect them in the cut-outs window ({})",
                             hotkeys::primary_label(Action::ToggleExtract)
@@ -274,7 +275,7 @@ self.pins.close();
                         self.cutouts.open = !self.cutouts.open;
                     }
                     if ui
-                        .selectable_label(self.card_mode, "Card")
+                        .selectable_label(self.tool == PickTool::Card, "Card")
                         .on_hover_text(format!(
                             "Click a balloon or panel, or drag over an area, to make a 16:9 or 9:16 picture for social media ({})",
                             hotkeys::primary_label(Action::ToggleCard)
@@ -284,7 +285,7 @@ self.pins.close();
                         self.toggle_card();
                     }
                     if ui
-                        .selectable_label(self.xray_mode, "X-ray")
+                        .selectable_label(self.tool == PickTool::Xray, "X-ray")
                         .on_hover_text(format!(
                             "Click anything in the picture, or drag over an area, to learn what it is ({})",
                             hotkeys::primary_label(Action::ToggleXray)

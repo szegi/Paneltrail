@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Keys, the mouse wheel and clicks on the sides of the page.
 
+use super::tool::PickTool;
 use super::{ACCENT, CbzApp, SpreadMode};
 use crate::archive::is_supported_archive;
 use crate::hotkeys::{self, Action};
@@ -196,14 +197,8 @@ impl CbzApp {
                         && !self.settings.windows.xray.own
                     {
                         self.comic.picks.xray_popup = None;
-                    } else if self.card_mode {
-                        self.card_mode = false;
-                    } else if self.clip_mode {
-                        self.clip_mode = false;
-                    } else if self.extract_mode {
-                        self.extract_mode = false;
-                    } else if self.xray_mode {
-                        self.xray_mode = false;
+                    } else if self.tool != PickTool::None {
+                        self.tool = PickTool::None;
                     } else if self.is_fullscreen(ctx) {
                         self.set_fullscreen(ctx, false);
                     } else if let Some(id) = ctx.memory(|m| m.focused()) {

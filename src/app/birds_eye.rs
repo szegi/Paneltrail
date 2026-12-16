@@ -2,6 +2,7 @@
 //! The bird's-eye view of all pages, in the window and in a window of its own.
 
 use super::CbzApp;
+use super::tool::PickTool;
 use crate::hotkeys::Action;
 
 impl CbzApp {
@@ -115,11 +116,8 @@ impl CbzApp {
         let Some(path) = self.current_file.clone() else {
             return;
         };
-        self.xray_mode = false;
+        self.tool = PickTool::None;
         self.drop_xray_answer();
-        self.extract_mode = false;
-        self.card_mode = false;
-        self.clip_mode = false;
         self.overview
             .enter(ctx, path, self.total_pages, self.current_page, self.zoom);
         self.reset_view();
