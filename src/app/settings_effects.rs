@@ -1,9 +1,9 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Settings of the effects: spoiler cover, depth, Bubble Pop, ghost, cleanup and colorizing.
 
+use super::CbzApp;
 use super::drawing::percent_slider;
 use super::tool::PickTool;
-use super::{CbzApp, SpreadMode};
 use crate::analysis::Downloadable;
 use crate::fog;
 use crate::hotkeys::{self, Action, CTRL};
@@ -18,7 +18,7 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleCover)
             ),
         );
-        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
+        if self.in_strip() {
             ui.label("Off in the Scroll view: there you see nothing before you scroll to it.");
         }
         ui.label(

@@ -16,7 +16,7 @@ use groups::{
 use session::ComicSession;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
+use view_state::{Direction, PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
 mod balloon_text;
@@ -88,10 +88,7 @@ pub struct CbzApp {
     spread_mode: SpreadMode,
     /// Where the scroll view is, and what it knows of the pages.
     scroll: ScrollView,
-    rtl_mode: bool,
-    /// Right to left was turned on because the comic says it is read so, and goes off again for
-    /// one that does not.
-    rtl_from_comic: bool,
+    direction: Direction,
     /// Around the pages: the toolbar, the about window, the status line and the window title.
     chrome: Chrome,
     settings: AppSettings,
@@ -177,8 +174,7 @@ impl CbzApp {
             scroll: ScrollView::default(),
             shelf,
             spread_mode: SpreadMode::Single,
-            rtl_mode: false,
-            rtl_from_comic: false,
+            direction: Direction::default(),
             settings: state.settings,
             reading: crate::reading::Tracker::load(),
             habits: crate::habits::Window::default(),

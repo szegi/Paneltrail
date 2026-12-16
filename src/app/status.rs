@@ -4,7 +4,7 @@
 use super::dialogs::Dialog;
 use super::drawing::percent_slider;
 use super::tool::PickTool;
-use super::{CbzApp, SLIDER_OVERLAY_ZONE, SpreadMode};
+use super::{CbzApp, SLIDER_OVERLAY_ZONE};
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::hotkeys::{self, Action};
@@ -146,7 +146,7 @@ impl CbzApp {
         let pages = self.visible_pages();
         // The scroll view can show many slices at once: one line for them all,
         // and a row only for a slice that failed.
-        let compact = self.spread_mode == SpreadMode::Scroll && !self.guide.on && pages.len() > 1;
+        let compact = self.in_strip() && pages.len() > 1;
         let rows = if compact {
             self.draw_translation_summary(ui, &pages)
         } else {

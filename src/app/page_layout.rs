@@ -93,7 +93,7 @@ impl CbzApp {
             (Some(first_tex), Some(second_tex)) => {
                 let first_page = self.book.page;
                 let second_page = self.book.page + 1;
-                let ((l_tex, l_page), (r_tex, r_page)) = if self.rtl_mode {
+                let ((l_tex, l_page), (r_tex, r_page)) = if self.direction.rtl() {
                     ((second_tex, second_page), (first_tex, first_page))
                 } else {
                     ((first_tex, first_page), (second_tex, second_page))

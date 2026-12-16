@@ -275,7 +275,7 @@ impl CbzApp {
             clicks.push(Click::Spread);
         }
 
-        let rtl_label = if self.rtl_mode { "RTL" } else { "LTR" };
+        let rtl_label = if self.direction.rtl() { "RTL" } else { "LTR" };
         if ui
             .button(rtl_label)
             .on_hover_text(format!(

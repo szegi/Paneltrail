@@ -68,6 +68,40 @@ impl SliderHold {
     }
 }
 
+/// Which way the pages are read, and who chose it.
+#[derive(Default)]
+pub(super) struct Direction {
+    right_to_left: bool,
+    /// Right to left was turned on because the comic says it is read so, and goes off again
+    /// for one that does not.
+    from_comic: bool,
+}
+
+impl Direction {
+    pub(super) fn rtl(&self) -> bool {
+        self.right_to_left
+    }
+
+    /// The reader switched it: it stays for the comics after this one.
+    pub(super) fn toggle(&mut self) {
+        self.right_to_left = !self.right_to_left;
+        self.from_comic = false;
+    }
+
+    /// A comic was opened that says whether it is read right to left. Right to left that a
+    /// comic turned on goes off for one that does not say so; what the reader chose stays.
+    pub(super) fn follow_comic(&mut self, right_to_left: bool) {
+        if right_to_left && !self.right_to_left {
+            *self = Self {
+                right_to_left: true,
+                from_comic: true,
+            };
+        } else if !right_to_left && self.from_comic {
+            *self = Self::default();
+        }
+    }
+}
+
 /// Jumping to a pin and back.
 #[derive(Default)]
 pub(super) struct PinJump {
@@ -121,5 +155,20 @@ mod tests {
         assert_eq!(scroll.offset, 0.0);
         assert!(scroll.shown.is_empty() && scroll.guesses.is_empty());
         assert!(scroll.from_comic, "the next comic decides that");
+    }
+
+    #[test]
+    fn right_to_left_from_a_comic_goes_with_it_but_the_readers_choice_stays() {
+        let mut direction = Direction::default();
+        direction.follow_comic(true);
+        assert!(direction.rtl());
+        direction.follow_comic(false);
+        assert!(!direction.rtl(), "the comic had turned it on");
+        direction.toggle();
+        direction.follow_comic(false);
+        assert!(direction.rtl(), "the reader turned it on");
+        direction.follow_comic(true);
+        direction.follow_comic(false);
+        assert!(direction.rtl());
     }
 }

@@ -127,7 +127,7 @@ impl CbzApp {
 
         let line = rect.x_range().shrink(8.0);
         let last = (self.book.pages - 1) as f32;
-        let rtl = self.rtl_mode;
+        let rtl = self.direction.rtl();
         let x_of = |page: f32| {
             let part = if last > 0.0 { page / last } else { 0.0 };
             let part = if rtl { 1.0 - part } else { part };
@@ -193,7 +193,7 @@ impl CbzApp {
                     && !self.settings.comfort.auto_hide;
                 let top = rect.top() - if docked { 2.0 } else { 7.0 };
                 let aim = accordion::Aim { at, x, top };
-                self.accordion.point(aim, self.rtl_mode);
+                self.accordion.point(aim, self.direction.rtl());
                 if let Some(path) = &self.book.path {
                     self.shelf.point_at(path, page);
                 }

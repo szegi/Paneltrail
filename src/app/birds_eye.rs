@@ -58,7 +58,7 @@ impl CbzApp {
                 return (crate::overview::Outcome::default(), close);
             }
             sheet.follow(self.book.page);
-            let onwards = if self.rtl_mode { -1 } else { 1 };
+            let onwards = if self.direction.rtl() { -1 } else { 1 };
             for (key, pages, rows) in [
                 (egui::Key::ArrowLeft, -onwards, 0),
                 (egui::Key::ArrowRight, onwards, 0),
@@ -74,7 +74,7 @@ impl CbzApp {
                 ui,
                 self.book.pages,
                 self.book.page,
-                self.rtl_mode,
+                self.direction.rtl(),
                 &self.comic.textures,
                 true,
             );
@@ -158,7 +158,7 @@ impl CbzApp {
             ui,
             self.book.pages,
             self.book.page,
-            self.rtl_mode,
+            self.direction.rtl(),
             &self.comic.textures,
             !self.dialog_open() && !self.settings_ui.open,
         );

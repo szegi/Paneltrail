@@ -97,7 +97,7 @@ impl CbzApp {
             self.book.generation,
             PageIndex::new(page),
             self.settings.translation.clone(),
-            self.rtl_mode,
+            self.direction.rtl(),
             refresh,
         );
     }

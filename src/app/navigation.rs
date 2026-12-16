@@ -91,11 +91,17 @@ impl CbzApp {
         }
     }
 
+    /// Whether the pages are read as one strip to scroll: the scroll view, outside the guided
+    /// view, which goes from panel to panel in any layout.
+    pub(super) fn in_strip(&self) -> bool {
+        self.spread_mode == SpreadMode::Scroll && !self.guide.on
+    }
+
     pub(super) fn visible_pages(&self) -> Vec<usize> {
         if self.book.pages == 0 {
             return Vec::new();
         }
-        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
+        if self.in_strip() {
             let mut pages = self.scroll.shown.clone();
             if !pages.contains(&self.book.page) {
                 pages.insert(0, self.book.page);
@@ -187,7 +193,7 @@ impl CbzApp {
         let pages = self.visible_pages();
         if let (&[first, second], Some(at)) = (&pages[..], ctx.input(|i| i.pointer.hover_pos())) {
             let right = at.x > ctx.content_rect().center().x;
-            page = if right != self.rtl_mode {
+            page = if right != self.direction.rtl() {
                 second
             } else {
                 first
@@ -255,7 +261,7 @@ impl CbzApp {
         let can_next = covered
             || self.book.page + self.step_size() < self.book.pages
             || (on_page && self.guide.place.next(pacing, &stops).is_some());
-        if self.rtl_mode {
+        if self.direction.rtl() {
             (can_next, can_prev)
         } else {
             (can_prev, can_next)
@@ -263,7 +269,7 @@ impl CbzApp {
     }
 
     pub(super) fn navigate_left(&mut self, now: f64) {
-        if self.rtl_mode {
+        if self.direction.rtl() {
             self.forward(now);
         } else {
             self.backward(now);
@@ -271,7 +277,7 @@ impl CbzApp {
     }
 
     pub(super) fn navigate_right(&mut self, now: f64) {
-        if self.rtl_mode {
+        if self.direction.rtl() {
             self.backward(now);
         } else {
             self.forward(now);
@@ -417,13 +423,7 @@ impl CbzApp {
         crate::translate::offline::forget_comic_language();
         self.comic.title = comic.info.as_ref().and_then(|info| info.header_label());
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
-        if right_to_left && !self.rtl_mode {
-            self.rtl_mode = true;
-            self.rtl_from_comic = true;
-        } else if !right_to_left && self.rtl_from_comic {
-            self.rtl_mode = false;
-            self.rtl_from_comic = false;
-        }
+        self.direction.follow_comic(right_to_left);
         let long_strip = comic.info.as_ref().is_some_and(|info| info.long_strip);
         self.scroll.checked = long_strip;
         if long_strip && self.spread_mode != SpreadMode::Scroll {
@@ -457,7 +457,7 @@ impl CbzApp {
     }
 
     pub(super) fn forward(&mut self, now: f64) {
-        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
+        if self.in_strip() {
             let width =
                 self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
             let before = (self.book.page, self.scroll.offset);
@@ -476,7 +476,7 @@ impl CbzApp {
     }
 
     pub(super) fn backward(&mut self, now: f64) {
-        if self.spread_mode == SpreadMode::Scroll && !self.guide.on {
+        if self.in_strip() {
             let width =
                 self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));
             self.scroll_by(-self.scroll.view_height * 0.85, width);

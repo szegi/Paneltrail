@@ -57,7 +57,7 @@ impl CbzApp {
         else {
             return Some(vec![NormRect::FULL]);
         };
-        let stops = guided::stops(panels, self.rtl_mode);
+        let stops = guided::stops(panels, self.direction.rtl());
         if !self.settings.guided_pacing.has_overview() || !self.settings.regroup_panels {
             return Some(stops);
         }
