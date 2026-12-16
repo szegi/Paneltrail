@@ -105,121 +105,126 @@ pub(super) fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) 
     std::thread::Builder::new()
         .name("online sources".into())
         .spawn(move || {
-            let mut loaded: HashMap<String, (Settings, Source)> = HashMap::new();
+            let mut loaded: Loaded = HashMap::new();
             let send = |message: Done| {
                 let _ = done_sender.send(message);
                 ctx.request_repaint();
             };
             while let Ok(job) = job_receiver.recv() {
-                match job {
-                    Job::Repos(urls) => {
-                        let repos = urls
-                            .into_iter()
-                            .map(|url| {
-                                let repo = repo::fetch(&url);
-                                (url, repo)
-                            })
-                            .collect();
-                        send(Done::Repos(repos));
-                    }
-                    Job::Install(repo, listed) => {
-                        loaded.remove(&listed.id);
-                        let result = repo::install(&repo, &listed).map(|_| listed.name.clone());
-                        send(Done::Installed(result));
-                    }
-                    Job::Listings { source, settings } => {
-                        let id = source.info.id.clone();
-                        let result = with_source(&mut loaded, &source, &settings, |s| {
-                            Ok((s.listings(), s.filters()))
-                        });
-                        send(Done::Listings(id, result));
-                    }
-                    Job::Find {
-                        source,
-                        settings,
-                        find,
-                        page,
-                        turn,
-                    } => {
-                        let result =
-                            with_source(&mut loaded, &source, &settings, |s| match &find {
-                                Find::Listing(listing) => s.manga_list(listing, page),
-                                Find::Search(query, values) => s.search(query, page, values),
-                            });
-                        send(Done::Found { turn, page, result });
-                    }
-                    Job::Details {
-                        source,
-                        settings,
-                        manga,
-                    } => {
-                        let key = manga.key.clone();
-                        let result = with_source(&mut loaded, &source, &settings, |s| {
-                            s.manga_details(&manga)
-                        });
-                        send(Done::Details(key, Box::new(result)));
-                    }
-                    Job::Stream {
-                        source,
-                        settings,
-                        manga,
-                        chapter,
-                        folder,
-                        stop,
-                    } => {
-                        let label = chapter.label();
-                        let result = with_source(&mut loaded, &source, &settings, |s| {
-                            fetch::stream_chapter(
-                                s,
-                                &source.info.id,
-                                &manga,
-                                &chapter,
-                                &folder,
-                                &stop,
-                                &|path| send(Done::StreamReady(path)),
-                                &|done, all| {
-                                    send(Done::StreamProgress(format!(
-                                        "Reading {label}: {done} of {all} pages here"
-                                    )))
-                                },
-                            )
-                        });
-                        send(Done::Streamed(result.map_err(|e| format!("{label}: {e}"))));
-                    }
-                    Job::Save {
-                        source,
-                        settings,
-                        manga,
-                        chapters,
-                        folder,
-                        open,
-                    } => {
-                        let count = chapters.len();
-                        for (index, chapter) in chapters.iter().enumerate() {
-                            let label = chapter.label();
-                            let result = with_source(&mut loaded, &source, &settings, |s| {
-                                fetch::save_chapter(s, &manga, chapter, &folder, &|done, all| {
-                                    send(Done::Progress(format!(
-                                        "Saving {label}: page {done} of {all}"
-                                    )));
-                                })
-                            });
-                            let failed = result.is_err();
-                            send(Done::Saved {
-                                result: result.map_err(|e| format!("{label}: {e}")),
-                                open: open && index == 0,
-                                left: count - index - 1,
-                            });
-                            if failed {
-                                break;
-                            }
-                        }
-                    }
-                }
+                run(job, &mut loaded, &send);
             }
         })
         .expect("cannot start the thread for online sources");
     (jobs, done)
+}
+
+/// The sources started so far, with the settings they were started with.
+type Loaded = HashMap<String, (Settings, Source)>;
+
+/// Does one job of the worker and sends what came of it.
+fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
+    match job {
+        Job::Repos(urls) => {
+            let repos = urls
+                .into_iter()
+                .map(|url| {
+                    let repo = repo::fetch(&url);
+                    (url, repo)
+                })
+                .collect();
+            send(Done::Repos(repos));
+        }
+        Job::Install(repo, listed) => {
+            loaded.remove(&listed.id);
+            let result = repo::install(&repo, &listed).map(|_| listed.name.clone());
+            send(Done::Installed(result));
+        }
+        Job::Listings { source, settings } => {
+            let id = source.info.id.clone();
+            let result = with_source(loaded, &source, &settings, |s| {
+                Ok((s.listings(), s.filters()))
+            });
+            send(Done::Listings(id, result));
+        }
+        Job::Find {
+            source,
+            settings,
+            find,
+            page,
+            turn,
+        } => {
+            let result = with_source(loaded, &source, &settings, |s| match &find {
+                Find::Listing(listing) => s.manga_list(listing, page),
+                Find::Search(query, values) => s.search(query, page, values),
+            });
+            send(Done::Found { turn, page, result });
+        }
+        Job::Details {
+            source,
+            settings,
+            manga,
+        } => {
+            let key = manga.key.clone();
+            let result = with_source(loaded, &source, &settings, |s| s.manga_details(&manga));
+            send(Done::Details(key, Box::new(result)));
+        }
+        Job::Stream {
+            source,
+            settings,
+            manga,
+            chapter,
+            folder,
+            stop,
+        } => {
+            let label = chapter.label();
+            let result = with_source(loaded, &source, &settings, |s| {
+                fetch::stream_chapter(
+                    s,
+                    &source.info.id,
+                    &manga,
+                    &chapter,
+                    &folder,
+                    &stop,
+                    &|path| send(Done::StreamReady(path)),
+                    &|done, all| {
+                        send(Done::StreamProgress(format!(
+                            "Reading {label}: {done} of {all} pages here"
+                        )))
+                    },
+                )
+            });
+            send(Done::Streamed(result.map_err(|e| format!("{label}: {e}"))));
+        }
+        Job::Save {
+            source,
+            settings,
+            manga,
+            chapters,
+            folder,
+            open,
+        } => {
+            let count = chapters.len();
+            for (index, chapter) in chapters.iter().enumerate() {
+                let label = chapter.label();
+                let result = with_source(loaded, &source, &settings, |s| {
+                    fetch::save_chapter(s, &manga, chapter, &folder, &|done, all| {
+                        send(Done::Progress(format!(
+                            "Saving {label}: page {done} of {all}"
+                        )));
+                    })
+                });
+                let failed = result.is_err();
+                send(Done::Saved {
+                    result: result.map_err(|e| format!("{label}: {e}")),
+                    open: open && index == 0,
+                    left: count - index - 1,
+                });
+                if failed {
+                    break;
+                }
+            }
+        }
+    }
 }
 
 /// Looks for new chapters of followed series on a thread of its own, one series after another,

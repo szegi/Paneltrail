@@ -439,105 +439,123 @@ impl Online {
             answers.extend(done.try_iter());
         }
         for answer in answers {
-            match answer {
-                Done::Repos(repos) => {
-                    self.repos = repos;
-                    self.repos_loading = false;
-                }
-                Done::Installed(result) => {
-                    self.busy = None;
-                    self.installed = installed_sources();
-                    self.note = Some(match result {
-                        Ok(name) => format!("{name} is installed."),
-                        Err(e) => format!("Cannot install: {e}"),
-                    });
-                }
-                Done::Listings(id, result) => {
-                    if self.current.as_ref() == Some(&id) {
-                        match result {
-                            Ok((listings, filters)) => {
-                                self.listings = listings;
-                                self.filters = filters::Filters::new(filters);
-                            }
-                            Err(e) => self.note = Some(e),
-                        }
-                    }
-                }
-                Done::Found { turn, page, result } => {
-                    if turn != self.turn {
-                        continue;
-                    }
-                    self.finding = false;
+            self.take_answer(answer, outcome);
+        }
+    }
+
+    fn take_answer(&mut self, answer: Done, outcome: &mut Outcome) {
+        match answer {
+            Done::Repos(repos) => {
+                self.repos = repos;
+                self.repos_loading = false;
+            }
+            Done::Installed(result) => {
+                self.busy = None;
+                self.installed = installed_sources();
+                self.note = Some(match result {
+                    Ok(name) => format!("{name} is installed."),
+                    Err(e) => format!("Cannot install: {e}"),
+                });
+            }
+            Done::Listings(id, result) => {
+                if self.current.as_ref() == Some(&id) {
                     match result {
-                        Ok(found) => {
-                            self.page = page;
-                            self.has_next = found.has_next_page;
-                            self.results.extend(found.entries);
+                        Ok((listings, filters)) => {
+                            self.listings = listings;
+                            self.filters = filters::Filters::new(filters);
                         }
-                        Err(e) => {
-                            self.has_next = false;
-                            self.note = Some(e);
-                        }
+                        Err(e) => self.note = Some(e),
                     }
                 }
-                Done::Details(key, result) => {
-                    if self.picked.as_ref().is_some_and(|m| m.key == key) {
-                        self.details_loading = false;
-                        match *result {
-                            Ok(manga) => {
-                                if let Some(id) = &self.current {
-                                    self.following.seen(id, &manga);
-                                }
-                                self.picked = Some(manga);
-                            }
-                            Err(e) => self.note = Some(e),
-                        }
-                    }
+            }
+            Done::Found { turn, page, result } => self.found(turn, page, result),
+            Done::Details(key, result) => self.details_arrived(&key, *result),
+            Done::Progress(text) => self.busy = Some(text),
+            Done::FoundIn { turn, id, result } => {
+                if turn == self.global_turn
+                    && let Some(slot) = self.global.iter_mut().find(|(s, _)| *s == id)
+                {
+                    slot.1 = Some(result);
                 }
-                Done::Progress(text) => self.busy = Some(text),
-                Done::FoundIn { turn, id, result } => {
-                    if turn == self.global_turn
-                        && let Some(slot) = self.global.iter_mut().find(|(s, _)| *s == id)
-                    {
-                        slot.1 = Some(result);
-                    }
+            }
+            Done::SearchedAll(turn) => {
+                if turn == self.global_turn {
+                    self.global_running = false;
                 }
-                Done::SearchedAll(turn) => {
-                    if turn == self.global_turn {
-                        self.global_running = false;
+            }
+            Done::StreamReady(path) => outcome.open = Some(path),
+            Done::StreamProgress(text) => self.streaming = Some(text),
+            Done::Streamed(result) => self.streamed(result, outcome),
+            Done::Saved { result, open, left } => self.saved(result, open, left, outcome),
+        }
+    }
+
+    fn found(&mut self, turn: u64, page: i32, result: Result<MangaPageResult, String>) {
+        if turn != self.turn {
+            return;
+        }
+        self.finding = false;
+        match result {
+            Ok(found) => {
+                self.page = page;
+                self.has_next = found.has_next_page;
+                self.results.extend(found.entries);
+            }
+            Err(e) => {
+                self.has_next = false;
+                self.note = Some(e);
+            }
+        }
+    }
+
+    fn details_arrived(&mut self, key: &str, result: Result<Manga, String>) {
+        if self.picked.as_ref().is_some_and(|m| m.key == key) {
+            self.details_loading = false;
+            match result {
+                Ok(manga) => {
+                    if let Some(id) = &self.current {
+                        self.following.seen(id, &manga);
                     }
+                    self.picked = Some(manga);
                 }
-                Done::StreamReady(path) => outcome.open = Some(path),
-                Done::StreamProgress(text) => self.streaming = Some(text),
-                Done::Streamed(result) => {
-                    self.streaming = None;
-                    match result {
-                        Ok(path) => {
-                            outcome.saved_into = Some(self.config.folder());
-                            self.note = Some(format!("Saved {}", path.display()));
-                        }
-                        Err(e) if e.ends_with("Stopped") => {}
-                        Err(e) => self.note = Some(format!("Cannot read {e}")),
-                    }
+                Err(e) => self.note = Some(e),
+            }
+        }
+    }
+
+    fn streamed(&mut self, result: Result<PathBuf, String>, outcome: &mut Outcome) {
+        self.streaming = None;
+        match result {
+            Ok(path) => {
+                outcome.saved_into = Some(self.config.folder());
+                self.note = Some(format!("Saved {}", path.display()));
+            }
+            Err(e) if e.ends_with("Stopped") => {}
+            Err(e) => self.note = Some(format!("Cannot read {e}")),
+        }
+    }
+
+    fn saved(
+        &mut self,
+        result: Result<PathBuf, String>,
+        open: bool,
+        left: usize,
+        outcome: &mut Outcome,
+    ) {
+        if left == 0 {
+            self.busy = None;
+        }
+        match result {
+            Ok(path) => {
+                outcome.saved_into = Some(self.config.folder());
+                self.note = Some(format!("Saved {}", path.display()));
+                if open {
+                    outcome.open = Some(path);
                 }
-                Done::Saved { result, open, left } => {
-                    if left == 0 {
-                        self.busy = None;
-                    }
-                    match result {
-                        Ok(path) => {
-                            outcome.saved_into = Some(self.config.folder());
-                            self.note = Some(format!("Saved {}", path.display()));
-                            if open {
-                                outcome.open = Some(path);
-                            }
-                        }
-                        Err(e) => {
-                            self.busy = None;
-                            self.note = Some(format!("Cannot save {e}"));
-                        }
-                    }
-                }
+            }
+            Err(e) => {
+                self.busy = None;
+                self.note = Some(format!("Cannot save {e}"));
             }
         }
     }

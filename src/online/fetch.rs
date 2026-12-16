@@ -133,26 +133,7 @@ pub fn stream_chapter(
         return Err("The chapter has no pictures that can be shown".into());
     }
     let total = pages.len();
-    let stream = stream_folder(source_id, manga, chapter);
-    std::fs::create_dir_all(&stream)
-        .map_err(|e| format!("Cannot make {}: {e}", stream.display()))?;
-    clear_old_streams(&stream);
-    // Pages that failed before are tried again.
-    for index in 0..total {
-        let _ = std::fs::remove_file(streamed::failed_path(&stream, index));
-    }
-    let manifest_path = stream.join(format!(
-        "{}.{}",
-        file_name(&chapter.label()),
-        streamed::EXTENSION
-    ));
-    streamed::write_manifest(
-        &manifest_path,
-        &streamed::Manifest {
-            pages: total,
-            comic_info: Some(comic_info(manga, chapter, total)),
-        },
-    )?;
+    let (stream, manifest_path) = prepare_stream(source_id, manga, chapter, total)?;
     let present = |index: usize| streamed::page_path(&stream, index).is_file();
     let mut assigned: Vec<bool> = (0..total).map(present).collect();
     progress(assigned.iter().filter(|a| **a).count(), total);
@@ -166,31 +147,7 @@ pub fn stream_chapter(
         for _ in 0..AT_ONCE {
             let (receiver, zips, arrived, stream) = (&receiver, &zips, &arrived, &stream);
             scope.spawn(move || {
-                loop {
-                    let next = receiver
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .recv();
-                    let Ok((index, wanted)) = next else {
-                        break;
-                    };
-                    let result = match &wanted {
-                        Wanted::Picture(request) => fetch_picture(request),
-                        Wanted::InZip { url, path } => from_zip(zips, url, path),
-                    };
-                    let written = match result {
-                        Ok(bytes) => {
-                            streamed::write_whole(&streamed::page_path(stream, index), &bytes)
-                        }
-                        Err(e) => Err(e),
-                    };
-                    if let Err(e) = written {
-                        let _ = std::fs::write(streamed::failed_path(stream, index), e);
-                    }
-                    arrived.fetch_add(1, Ordering::Relaxed);
-                    progress(arrived.load(Ordering::Relaxed), total);
-                    std::thread::sleep(PACE);
-                }
+                fetch_wished(receiver, zips, arrived, stream, progress, total);
             });
         }
         // Where the reader is: pages after it come before the rest.
@@ -198,21 +155,7 @@ pub fn stream_chapter(
         let mut wished: std::collections::VecDeque<usize> = Default::default();
         while !stop.load(Ordering::Relaxed) {
             wished.extend(streamed::take_wishes(&stream));
-            let next = loop {
-                match wished.pop_front() {
-                    Some(index) if index < total && !assigned[index] => {
-                        reading_at = index;
-                        break Some(index);
-                    }
-                    Some(_) => continue,
-                    None => {
-                        break (reading_at..total)
-                            .chain(0..reading_at)
-                            .find(|&index| !assigned[index]);
-                    }
-                }
-            };
-            let Some(index) = next else {
+            let Some(index) = next_page(&mut wished, &mut reading_at, &assigned) else {
                 break;
             };
             assigned[index] = true;
@@ -235,23 +178,123 @@ pub fn stream_chapter(
     if stop.load(Ordering::Relaxed) {
         return Err("Stopped".into());
     }
-    let mut pictures = Vec::with_capacity(total);
-    for index in 0..total {
-        match std::fs::read(streamed::page_path(&stream, index)) {
-            Ok(bytes) => pictures.push(bytes),
-            Err(_) => {
-                let why = std::fs::read_to_string(streamed::failed_path(&stream, index))
-                    .unwrap_or_else(|_| "not fetched".into());
-                return Err(format!("Page {}: {why}", index + 1));
-            }
-        }
-    }
+    let pictures = streamed_pictures(&stream, total)?;
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Cannot make {}: {e}", parent.display()))?;
     }
     write_cbz(&target, manga, chapter, &pictures)?;
     Ok(target)
+}
+
+/// Makes the folder a chapter streams into, with its manifest, and forgets pages that failed
+/// before so they are tried again. Returns the folder and the manifest.
+fn prepare_stream(
+    source_id: &str,
+    manga: &Manga,
+    chapter: &Chapter,
+    total: usize,
+) -> Result<(PathBuf, PathBuf), String> {
+    use crate::streamed;
+    let stream = stream_folder(source_id, manga, chapter);
+    std::fs::create_dir_all(&stream)
+        .map_err(|e| format!("Cannot make {}: {e}", stream.display()))?;
+    clear_old_streams(&stream);
+    // Pages that failed before are tried again.
+    for index in 0..total {
+        let _ = std::fs::remove_file(streamed::failed_path(&stream, index));
+    }
+    let manifest_path = stream.join(format!(
+        "{}.{}",
+        file_name(&chapter.label()),
+        streamed::EXTENSION
+    ));
+    streamed::write_manifest(
+        &manifest_path,
+        &streamed::Manifest {
+            pages: total,
+            comic_info: Some(comic_info(manga, chapter, total)),
+        },
+    )?;
+    Ok((stream, manifest_path))
+}
+
+/// Fetches the pages handed over until there are no more, writing each into the stream folder,
+/// or why it failed.
+fn fetch_wished(
+    receiver: &std::sync::Mutex<std::sync::mpsc::Receiver<(usize, Wanted)>>,
+    zips: &std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
+    arrived: &std::sync::atomic::AtomicUsize,
+    stream: &Path,
+    progress: &(dyn Fn(usize, usize) + Sync),
+    total: usize,
+) {
+    use crate::streamed;
+    use std::sync::atomic::Ordering;
+    loop {
+        let next = receiver
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .recv();
+        let Ok((index, wanted)) = next else {
+            break;
+        };
+        let result = match &wanted {
+            Wanted::Picture(request) => fetch_picture(request),
+            Wanted::InZip { url, path } => from_zip(zips, url, path),
+        };
+        let written = match result {
+            Ok(bytes) => streamed::write_whole(&streamed::page_path(stream, index), &bytes),
+            Err(e) => Err(e),
+        };
+        if let Err(e) = written {
+            let _ = std::fs::write(streamed::failed_path(stream, index), e);
+        }
+        arrived.fetch_add(1, Ordering::Relaxed);
+        progress(arrived.load(Ordering::Relaxed), total);
+        std::thread::sleep(PACE);
+    }
+}
+
+/// The next page to fetch: the one the reader wished for last, else the first one not yet asked
+/// for after the place the reader is at.
+fn next_page(
+    wished: &mut std::collections::VecDeque<usize>,
+    reading_at: &mut usize,
+    assigned: &[bool],
+) -> Option<usize> {
+    let total = assigned.len();
+    loop {
+        match wished.pop_front() {
+            Some(index) if index < total && !assigned[index] => {
+                *reading_at = index;
+                return Some(index);
+            }
+            Some(_) => continue,
+            None => {
+                return (*reading_at..total)
+                    .chain(0..*reading_at)
+                    .find(|&index| !assigned[index]);
+            }
+        }
+    }
+}
+
+/// All pages of a finished stream, or which one failed and why.
+fn streamed_pictures(stream: &Path, total: usize) -> Result<Vec<Vec<u8>>, String> {
+    use crate::streamed;
+    let mut pictures = Vec::with_capacity(total);
+    for index in 0..total {
+        match std::fs::read(streamed::page_path(stream, index)) {
+            Ok(bytes) => pictures.push(bytes),
+            Err(_) => {
+                let why = std::fs::read_to_string(streamed::failed_path(stream, index))
+                    .unwrap_or_else(|_| "not fetched".into());
+                return Err(format!("Page {}: {why}", index + 1));
+            }
+        }
+    }
+    Ok(pictures)
 }
 
 fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(usize, usize)) -> Result<Vec<Vec<u8>>, String> {
@@ -570,5 +613,22 @@ mod tests {
         assert!(xml.contains("<Series>Tom &amp; Jerry</Series>"));
         assert!(xml.contains("<Number>3</Number>"));
         assert!(xml.contains("<Manga>YesAndRightToLeft</Manga>"));
+    }
+
+    #[test]
+    fn pages_come_in_reading_order() {
+        let mut wished = std::collections::VecDeque::from([1, 9, 3]);
+        let mut at = 0;
+        let assigned = [false, false, false, true, false];
+        // A wish beyond the end or for a page already asked for is passed over.
+        assert_eq!(next_page(&mut wished, &mut at, &assigned), Some(1));
+        assert_eq!((at, wished.len()), (1, 2));
+        assert_eq!(next_page(&mut wished, &mut at, &assigned), Some(1));
+        assert!(wished.is_empty());
+        let assigned = [false, true, false, true, false];
+        assert_eq!(next_page(&mut wished, &mut at, &assigned), Some(2));
+        let assigned = [false, true, true, true, true];
+        assert_eq!(next_page(&mut wished, &mut at, &assigned), Some(0));
+        assert_eq!(next_page(&mut wished, &mut at, &[true; 5]), None);
     }
 }

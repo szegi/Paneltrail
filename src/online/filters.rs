@@ -460,17 +460,7 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
         ) => {
             ui.horizontal(|ui| {
                 ui.label(filter.name());
-                let shown = index
-                    .and_then(|i| options.get(i).cloned())
-                    .unwrap_or_else(|| "Default".into());
-                egui::ComboBox::from_id_salt("sort")
-                    .selected_text(shown)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(index, None, "Default");
-                        for (i, option) in options.iter().enumerate() {
-                            ui.selectable_value(index, Some(i), option);
-                        }
-                    });
+                pick_option(ui, "sort", index, options, "Default");
                 if *can_ascend && index.is_some() {
                     ui.checkbox(ascending, "Ascending");
                 }
@@ -490,17 +480,7 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
         (Kind::Select { options, .. }, Choice::Select(index)) => {
             ui.horizontal(|ui| {
                 ui.label(filter.name());
-                let shown = index
-                    .and_then(|i| options.get(i).cloned())
-                    .unwrap_or_else(|| "Any".into());
-                egui::ComboBox::from_id_salt("select")
-                    .selected_text(shown)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(index, None, "Any");
-                        for (i, option) in options.iter().enumerate() {
-                            ui.selectable_value(index, Some(i), option);
-                        }
-                    });
+                pick_option(ui, "select", index, options, "Any");
             });
         }
         (
@@ -511,31 +491,7 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
             },
             Choice::Multi(states),
         ) => {
-            let set = states.iter().filter(|s| s.is_some()).count();
-            let heading = if set > 0 {
-                format!("{} ({set})", filter.name())
-            } else {
-                filter.name()
-            };
-            egui::CollapsingHeader::new(heading)
-                .id_salt("multi")
-                .show(ui, |ui| {
-                    if *can_exclude {
-                        ui.label(
-                            egui::RichText::new("Click once to include, twice to exclude.").weak(),
-                        );
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        for (option, state) in options.iter().zip(states.iter_mut()) {
-                            if ui
-                                .selectable_label(state.is_some(), state_text(option, *state))
-                                .clicked()
-                            {
-                                *state = next_state(*state, *can_exclude);
-                            }
-                        }
-                    });
-                });
+            draw_multi(ui, filter, *can_exclude, options, states);
         }
         (Kind::Range { min, max }, Choice::Range(from, to)) => {
             ui.horizontal(|ui| {
@@ -557,6 +513,60 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
         _ => {}
     }
     search
+}
+
+/// One of `options`, or none, which shows as `none`.
+fn pick_option(
+    ui: &mut egui::Ui,
+    id: &str,
+    index: &mut Option<usize>,
+    options: &[String],
+    none: &str,
+) {
+    let shown = index
+        .and_then(|i| options.get(i).cloned())
+        .unwrap_or_else(|| none.into());
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(index, None, none);
+            for (i, option) in options.iter().enumerate() {
+                ui.selectable_value(index, Some(i), option);
+            }
+        });
+}
+
+/// Options that can each be included, or excluded too, under a heading that counts them.
+fn draw_multi(
+    ui: &mut egui::Ui,
+    filter: &Filter,
+    can_exclude: bool,
+    options: &[String],
+    states: &mut [Option<bool>],
+) {
+    let set = states.iter().filter(|s| s.is_some()).count();
+    let heading = if set > 0 {
+        format!("{} ({set})", filter.name())
+    } else {
+        filter.name()
+    };
+    egui::CollapsingHeader::new(heading)
+        .id_salt("multi")
+        .show(ui, |ui| {
+            if can_exclude {
+                ui.label(egui::RichText::new("Click once to include, twice to exclude.").weak());
+            }
+            ui.horizontal_wrapped(|ui| {
+                for (option, state) in options.iter().zip(states.iter_mut()) {
+                    if ui
+                        .selectable_label(state.is_some(), state_text(option, *state))
+                        .clicked()
+                    {
+                        *state = next_state(*state, can_exclude);
+                    }
+                }
+            });
+        });
 }
 
 #[cfg(test)]
