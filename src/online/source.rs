@@ -1,6 +1,7 @@
 //! One installed Aidoku source: its program, run in a WebAssembly sandbox, and what it says about
 //! itself. A source is not to leave the thread that loaded it.
 
+use super::error::{OnlineError, Result};
 use super::host::{self, DefaultValue, StoreItem, UserDefaults, WasmEnv};
 use super::types::{Chapter, FilterValue, Listing, Manga, MangaPageResult, Page, PageContext};
 use serde::Deserialize;
@@ -63,10 +64,11 @@ impl SourceInfo {
     }
 }
 
-pub fn read_source_file(folder: &Path) -> Result<SourceFile, String> {
+pub fn read_source_file(folder: &Path) -> Result<SourceFile> {
     let text = std::fs::read_to_string(folder.join("source.json"))
-        .map_err(|e| format!("Cannot read source.json: {e}"))?;
-    serde_json::from_str(&text).map_err(|e| format!("Broken source.json: {e}"))
+        .map_err(|e| OnlineError::File(format!("Cannot read source.json: {e}")))?;
+    serde_json::from_str(&text)
+        .map_err(|e| OnlineError::Unreadable(format!("Broken source.json: {e}")))
 }
 
 /// The settings of a source as they start out: the defaults in its `settings.json`, then the
@@ -188,15 +190,13 @@ pub struct Source {
 }
 
 impl Source {
-    pub fn load(
-        folder: &Path,
-        settings: &BTreeMap<String, serde_json::Value>,
-    ) -> Result<Self, String> {
+    pub fn load(folder: &Path, settings: &BTreeMap<String, serde_json::Value>) -> Result<Self> {
         let file = read_source_file(folder)?;
         let bytes = std::fs::read(folder.join("main.wasm"))
-            .map_err(|e| format!("Cannot read main.wasm: {e}"))?;
+            .map_err(|e| OnlineError::File(format!("Cannot read main.wasm: {e}")))?;
         let mut store = Store::default();
-        let module = Module::new(&store, bytes).map_err(|e| format!("Not a source: {e}"))?;
+        let module = Module::new(&store, bytes)
+            .map_err(|e| OnlineError::Unreadable(format!("Not a source: {e}")))?;
         let mut defaults = UserDefaults::new();
         for (key, value) in settings {
             if let Some(value) = to_default(value) {
@@ -213,11 +213,11 @@ impl Source {
         let mut imports = host::generate_imports(&mut store, &env);
         host::fill_missing(&mut store, &module, &mut imports);
         let instance = Instance::new(&mut store, &module, &imports)
-            .map_err(|e| format!("Cannot start the source: {e}"))?;
+            .map_err(|e| OnlineError::Source(format!("Cannot start the source: {e}")))?;
         let memory = instance
             .exports
             .get_memory("memory")
-            .map_err(|e| format!("The source has no memory: {e}"))?
+            .map_err(|e| OnlineError::Source(format!("The source has no memory: {e}")))?
             .clone();
         env.as_mut(&mut store).memory = Some(memory);
         let mut source = Self {
@@ -237,42 +237,39 @@ impl Source {
         self.instance.exports.get_function(name).is_ok()
     }
 
-    fn call_raw(&mut self, name: &str, args: &[Value]) -> Result<Box<[Value]>, String> {
+    fn call_raw(&mut self, name: &str, args: &[Value]) -> Result<Box<[Value]>> {
         let function = self
             .instance
             .exports
             .get_function(name)
-            .map_err(|_| format!("The source cannot do {name}"))?
+            .map_err(|_| OnlineError::Source(format!("The source cannot do {name}")))?
             .clone();
         function.call(&mut self.store, args).map_err(|e| {
             let said = self.env.as_ref(&self.store).stdout.trim().to_string();
             let said = said.lines().last().unwrap_or_default().to_string();
-            if said.is_empty() {
+            OnlineError::Source(if said.is_empty() {
                 format!("The source failed: {e}")
             } else {
                 format!("The source failed: {said}")
-            }
+            })
         })
     }
 
     /// Calls a function that answers with a packed result, and unpacks it.
-    fn call<T: serde::de::DeserializeOwned>(
-        &mut self,
-        name: &str,
-        args: &[Value],
-    ) -> Result<T, String> {
+    fn call<T: serde::de::DeserializeOwned>(&mut self, name: &str, args: &[Value]) -> Result<T> {
         let bytes = self.call_bytes(name, args)?;
-        postcard::from_bytes(&bytes).map_err(|e| format!("Cannot read what {name} gave: {e}"))
+        postcard::from_bytes(&bytes)
+            .map_err(|e| OnlineError::Source(format!("Cannot read what {name} gave: {e}")))
     }
 
     /// Calls a function that answers with a packed result, and gives the packed bytes.
-    fn call_bytes(&mut self, name: &str, args: &[Value]) -> Result<Vec<u8>, String> {
+    fn call_bytes(&mut self, name: &str, args: &[Value]) -> Result<Vec<u8>> {
         let answer = self.call_raw(name, args)?;
         let Some(Value::I32(pointer)) = answer.first().cloned() else {
-            return Err(format!("{name} gave no answer"));
+            return Err(OnlineError::Source(format!("{name} gave no answer")));
         };
         if pointer < 0 {
-            return Err(self.error_text(pointer));
+            return Err(OnlineError::Source(self.error_text(pointer)));
         }
         let bytes = self.read_result(pointer as u32);
         if self.has("free_result") {
@@ -281,23 +278,31 @@ impl Source {
         bytes
     }
 
-    fn read_result(&self, pointer: u32) -> Result<Vec<u8>, String> {
+    fn read_result(&self, pointer: u32) -> Result<Vec<u8>> {
         let env = self.env.as_ref(&self.store);
-        let len = env.read_u32(&self.store, pointer)? as i32;
+        let len = env
+            .read_u32(&self.store, pointer)
+            .map_err(OnlineError::Source)? as i32;
         if len == -1 {
-            let message_len = env.read_u32(&self.store, pointer + 8)?;
+            let message_len = env
+                .read_u32(&self.store, pointer + 8)
+                .map_err(OnlineError::Source)?;
             let message = message_len
                 .checked_sub(12)
                 .map(|n| env.read_bytes(&self.store, pointer + 12, n))
-                .transpose()?
+                .transpose()
+                .map_err(OnlineError::Source)?
                 .unwrap_or_default();
-            return Err(String::from_utf8_lossy(&message).into_owned());
+            return Err(OnlineError::Source(
+                String::from_utf8_lossy(&message).into_owned(),
+            ));
         }
         let len = u32::try_from(len)
             .ok()
             .and_then(|l| l.checked_sub(8))
-            .ok_or("A broken answer")?;
+            .ok_or_else(|| OnlineError::Source("A broken answer".into()))?;
         env.read_bytes(&self.store, pointer + 8, len)
+            .map_err(OnlineError::Source)
     }
 
     fn error_text(&self, code: i32) -> String {
@@ -312,8 +317,8 @@ impl Source {
         self.env.as_mut(&mut self.store).store.store(item)
     }
 
-    fn put_packed<T: serde::Serialize>(&mut self, value: &T) -> Result<i32, String> {
-        let bytes = postcard::to_allocvec(value).map_err(|e| e.to_string())?;
+    fn put_packed<T: serde::Serialize>(&mut self, value: &T) -> Result<i32> {
+        let bytes = postcard::to_allocvec(value).map_err(|e| OnlineError::Source(e.to_string()))?;
         Ok(self.put(StoreItem::Encoded(bytes)))
     }
 
@@ -326,7 +331,7 @@ impl Source {
         query: &str,
         page: i32,
         filters: &[FilterValue],
-    ) -> Result<MangaPageResult, String> {
+    ) -> Result<MangaPageResult> {
         let query = self.put(StoreItem::String(query.to_string()));
         let filters = self.put_packed(&filters)?;
         let result = self.call(
@@ -380,7 +385,7 @@ impl Source {
         listings
     }
 
-    pub fn manga_list(&mut self, listing: &Listing, page: i32) -> Result<MangaPageResult, String> {
+    pub fn manga_list(&mut self, listing: &Listing, page: i32) -> Result<MangaPageResult> {
         let rid = self.put_packed(listing)?;
         let result = self.call("get_manga_list", &[Value::I32(rid), Value::I32(page)]);
         self.drop_item(rid);
@@ -388,7 +393,7 @@ impl Source {
     }
 
     /// The manga with its details and chapters filled in.
-    pub fn manga_details(&mut self, manga: &Manga) -> Result<Manga, String> {
+    pub fn manga_details(&mut self, manga: &Manga) -> Result<Manga> {
         let rid = self.put_packed(manga)?;
         let result = self.call::<Manga>(
             "get_manga_update",
@@ -417,7 +422,7 @@ impl Source {
         Ok(filled)
     }
 
-    pub fn pages(&mut self, manga: &Manga, chapter: &Chapter) -> Result<Vec<Page>, String> {
+    pub fn pages(&mut self, manga: &Manga, chapter: &Chapter) -> Result<Vec<Page>> {
         let mut bare = manga.clone();
         bare.chapters = None;
         let manga_rid = self.put_packed(&bare)?;
@@ -666,7 +671,8 @@ mod tests {
             &|path| sender.send(path).unwrap(),
             &|_, _| {},
         )
-        .unwrap();
+        .unwrap()
+        .expect("not stopped");
         assert_eq!(reader.join().unwrap(), (8, 12));
         assert_eq!(
             crate::archive::ComicArchive::open(&saved)

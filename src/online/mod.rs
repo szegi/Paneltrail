@@ -8,6 +8,7 @@
 mod bidi;
 mod browse_tab;
 mod covers;
+pub mod error;
 pub mod fetch;
 mod filters;
 pub mod follow;
@@ -20,6 +21,7 @@ mod sources_tab;
 pub mod types;
 mod worker;
 
+use error::OnlineError;
 use repo::Repo;
 use serde::{Deserialize, Serialize};
 use source::Source;
@@ -132,7 +134,7 @@ pub struct Online {
     streaming: Option<String>,
     tab: Tab,
     repo_input: String,
-    repos: Vec<(String, Result<Repo, String>)>,
+    repos: Vec<(String, Result<Repo, OnlineError>)>,
     repos_loading: bool,
     source_filter: String,
     installed: Vec<Installed>,
@@ -164,7 +166,7 @@ pub struct Online {
     global_query: String,
     global_turn: u64,
     /// What each source found, in the order of the sources; none while it looks.
-    global: Vec<(String, Option<Result<MangaPageResult, String>>)>,
+    global: Vec<(String, Option<Result<MangaPageResult, OnlineError>>)>,
     global_answers: Option<Receiver<Done>>,
     global_running: bool,
 }
@@ -464,7 +466,7 @@ impl Online {
                             self.listings = listings;
                             self.filters = filters::Filters::new(filters);
                         }
-                        Err(e) => self.note = Some(e),
+                        Err(e) => self.note = Some(e.to_string()),
                     }
                 }
             }
@@ -490,7 +492,7 @@ impl Online {
         }
     }
 
-    fn found(&mut self, turn: u64, page: i32, result: Result<MangaPageResult, String>) {
+    fn found(&mut self, turn: u64, page: i32, result: Result<MangaPageResult, OnlineError>) {
         if turn != self.turn {
             return;
         }
@@ -503,12 +505,12 @@ impl Online {
             }
             Err(e) => {
                 self.has_next = false;
-                self.note = Some(e);
+                self.note = Some(e.to_string());
             }
         }
     }
 
-    fn details_arrived(&mut self, key: &str, result: Result<Manga, String>) {
+    fn details_arrived(&mut self, key: &str, result: Result<Manga, OnlineError>) {
         if self.picked.as_ref().is_some_and(|m| m.key == key) {
             self.details_loading = false;
             match result {
@@ -518,19 +520,20 @@ impl Online {
                     }
                     self.picked = Some(manga);
                 }
-                Err(e) => self.note = Some(e),
+                Err(e) => self.note = Some(e.to_string()),
             }
         }
     }
 
-    fn streamed(&mut self, result: Result<PathBuf, String>, outcome: &mut Outcome) {
+    fn streamed(&mut self, result: Result<Option<PathBuf>, String>, outcome: &mut Outcome) {
         self.streaming = None;
         match result {
-            Ok(path) => {
+            Ok(Some(path)) => {
                 outcome.saved_into = Some(self.config.folder());
                 self.note = Some(format!("Saved {}", path.display()));
             }
-            Err(e) if e.ends_with("Stopped") => {}
+            // Stopped by the reader.
+            Ok(None) => {}
             Err(e) => self.note = Some(format!("Cannot read {e}")),
         }
     }

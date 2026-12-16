@@ -45,7 +45,7 @@ impl Online {
                     }
                     Some(Err(e)) => {
                         ui.label(url.as_str());
-                        ui.colored_label(ui.visuals().error_fg_color, e);
+                        ui.colored_label(ui.visuals().error_fg_color, e.to_string());
                     }
                     None => {
                         ui.label(url.as_str());

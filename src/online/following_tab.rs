@@ -11,7 +11,8 @@ impl Online {
             let found: Vec<Checked> = answers.try_iter().collect();
             for (source, key, result) in found {
                 self.checking = self.checking.saturating_sub(1);
-                self.following.checked(&source, &key, result);
+                self.following
+                    .checked(&source, &key, result.map_err(String::from));
             }
             if self.checking == 0 {
                 self.checker = None;

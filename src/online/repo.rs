@@ -2,6 +2,7 @@
 //! where their packages (`.aix`, a zip with a `Payload` folder) are. Paneltrail brings none along;
 //! the user adds the addresses of those they trust.
 
+use super::error::{OnlineError, Result};
 use serde::Deserialize;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -72,27 +73,32 @@ fn join(base: &str, path: &str) -> Option<String> {
     base.join(path).ok().map(|u| u.to_string())
 }
 
-fn get(url: &str) -> Result<Vec<u8>, String> {
+fn get(url: &str) -> Result<Vec<u8>> {
     let mut response = super::host::agent()
         .get(url)
         .call()
-        .map_err(|e| format!("Cannot reach {url}: {e}"))?;
+        .map_err(|e| OnlineError::Network(format!("Cannot reach {url}: {e}")))?;
     if !response.status().is_success() {
-        return Err(format!("{url} answered {}", response.status()));
+        return Err(OnlineError::Network(format!(
+            "{url} answered {}",
+            response.status()
+        )));
     }
     response
         .body_mut()
         .with_config()
         .limit(64 * 1024 * 1024)
         .read_to_vec()
-        .map_err(|e| format!("Cannot read {url}: {e}"))
+        .map_err(|e| OnlineError::Network(format!("Cannot read {url}: {e}")))
 }
 
 /// Reads a repository. Its address may be that of the list itself or of the folder it is in.
-pub fn fetch(url: &str) -> Result<Repo, String> {
+pub fn fetch(url: &str) -> Result<Repo> {
     let url = url.trim();
     if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err("A repository address starts with https://".into());
+        return Err(OnlineError::Unreadable(
+            "A repository address starts with https://".into(),
+        ));
     }
     let is_file = url
         .rsplit('/')
@@ -108,12 +114,13 @@ pub fn fetch(url: &str) -> Result<Repo, String> {
     parse(url, &list_url, &bytes)
 }
 
-fn parse(url: &str, list_url: &str, bytes: &[u8]) -> Result<Repo, String> {
+fn parse(url: &str, list_url: &str, bytes: &[u8]) -> Result<Repo> {
     let (name, sources) = if let Ok(list) = serde_json::from_slice::<NamedList>(bytes) {
         (list.name, list.sources)
     } else {
-        let sources: Vec<Listed> = serde_json::from_slice(bytes)
-            .map_err(|e| format!("{list_url} is not a list of Aidoku sources: {e}"))?;
+        let sources: Vec<Listed> = serde_json::from_slice(bytes).map_err(|e| {
+            OnlineError::Unreadable(format!("{list_url} is not a list of Aidoku sources: {e}"))
+        })?;
         (url.to_string(), sources)
     };
     let sources = sources.into_iter().filter(|s| valid_id(&s.id)).collect();
@@ -139,26 +146,30 @@ pub fn sources_dir() -> PathBuf {
 }
 
 /// Downloads a source and puts it in its folder, in place of an older version.
-pub fn install(repo: &Repo, source: &Listed) -> Result<PathBuf, String> {
+pub fn install(repo: &Repo, source: &Listed) -> Result<PathBuf> {
     let url = repo
         .package_url(source)
-        .ok_or_else(|| format!("{} has no package", source.name))?;
+        .ok_or_else(|| OnlineError::Unreadable(format!("{} has no package", source.name)))?;
     let bytes = get(&url)?;
     unpack(&bytes, &sources_dir(), &source.id)
 }
 
-fn unpack(bytes: &[u8], root: &Path, id: &str) -> Result<PathBuf, String> {
+fn unpack(bytes: &[u8], root: &Path, id: &str) -> Result<PathBuf> {
     if !valid_id(id) {
-        return Err(format!("{id} is not a usable source id"));
+        return Err(OnlineError::Unreadable(format!(
+            "{id} is not a usable source id"
+        )));
     }
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
-        .map_err(|e| format!("Not a source package: {e}"))?;
+        .map_err(|e| OnlineError::Unreadable(format!("Not a source package: {e}")))?;
     let staging = root.join(format!(".{id}.new"));
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&staging).map_err(OnlineError::file)?;
     let mut has_program = false;
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|e| OnlineError::Unreadable(e.to_string()))?;
         let Some(path) = entry.enclosed_name() else {
             continue;
         };
@@ -170,30 +181,47 @@ fn unpack(bytes: &[u8], root: &Path, id: &str) -> Result<PathBuf, String> {
         }
         let target = staging.join(inner);
         if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(parent).map_err(OnlineError::file)?;
         }
         let mut data = Vec::new();
         entry
             .by_ref()
             .take(64 * 1024 * 1024)
             .read_to_end(&mut data)
-            .map_err(|e| e.to_string())?;
-        std::fs::write(&target, data).map_err(|e| e.to_string())?;
+            .map_err(OnlineError::file)?;
+        std::fs::write(&target, data).map_err(OnlineError::file)?;
         has_program |= inner == Path::new("main.wasm");
     }
     if !has_program {
         let _ = std::fs::remove_dir_all(&staging);
-        return Err("The package holds no source program".into());
+        return Err(OnlineError::Unreadable(
+            "The package holds no source program".into(),
+        ));
     }
     let folder = root.join(id);
     let _ = std::fs::remove_dir_all(&folder);
-    std::fs::rename(&staging, &folder).map_err(|e| e.to_string())?;
+    std::fs::rename(&staging, &folder).map_err(OnlineError::file)?;
     Ok(folder)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn errors_say_what_kind_they_are() {
+        let ftp = fetch("ftp://x.org/r");
+        assert!(matches!(ftp, Err(OnlineError::Unreadable(_))));
+        assert_eq!(
+            ftp.unwrap_err().to_string(),
+            "A repository address starts with https://"
+        );
+        let list = parse("https://x.org/r", "https://x.org/r/list.json", b"not json");
+        assert!(matches!(list, Err(OnlineError::Unreadable(_))));
+        let root = std::env::temp_dir();
+        let package = unpack(b"not a zip", &root, "en.nothing");
+        assert!(matches!(package, Err(OnlineError::Unreadable(_))));
+    }
 
     #[test]
     fn reads_both_kinds_of_lists() {
