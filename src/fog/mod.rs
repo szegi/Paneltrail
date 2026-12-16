@@ -1,0 +1,492 @@
+//! Spoiler cover: the page stays whole on screen, but the panels that were not read yet are
+//! blurred or darkened until the reader steps forward.
+
+use crate::geometry::NormRect;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+mod paper;
+mod render;
+mod scratches;
+pub use paper::{PaperMap, Region, Regions};
+pub use render::{Look, Renderer, pulse};
+pub use scratches::{FINGER, Scratches};
+
+/// How long a panel takes to clear up, in seconds.
+pub const FADE_SECONDS: f32 = 0.35;
+/// The shader has room for this many panels on a page; must match `FRAGMENT`.
+pub const MOST_PANELS: usize = 64;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Cover {
+    #[default]
+    Blur,
+    Dark,
+}
+
+impl Cover {
+    pub const ALL: [Self; 2] = [Self::Blur, Self::Dark];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Blur => "Blur",
+            Self::Dark => "Darken",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Blur => "Colors and rough shapes stay, details and lettering do not.",
+            Self::Dark => "Panels lie in shadow; at full strength nothing shows.",
+        }
+    }
+}
+
+/// How long a panel takes to dissolve instead of fading, in seconds.
+pub const DISSOLVE_SECONDS: f32 = 0.18;
+/// How far the flashlight shines around the pointer, as a radius on screen.
+pub const FLASHLIGHT: f32 = 90.0;
+/// One beat of the glow around the next panel, in seconds.
+pub const PULSE_SECONDS: f64 = 1.6;
+/// How wide the glow around the next panel is, on screen.
+const GLOW: f32 = 7.0;
+
+/// A printed look for the cover, over the blur or the shadow.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Style {
+    #[default]
+    Plain,
+    Halftone,
+    Screentone,
+    Frosted,
+    Ink,
+}
+
+impl Style {
+    pub const ALL: [Self; 5] = [
+        Self::Plain,
+        Self::Halftone,
+        Self::Screentone,
+        Self::Frosted,
+        Self::Ink,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Plain => "Plain",
+            Self::Halftone => "Ben-Day dots",
+            Self::Screentone => "Screentone",
+            Self::Frosted => "Frosted glass",
+            Self::Ink => "Heavy ink",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Plain => "Only the blur or the shadow.",
+            Self::Halftone => {
+                "Coloured printing dots on old newsprint, as in the comics of the sixties."
+            }
+            Self::Screentone => {
+                "Black dots of manga screentone; the darker the art, the bigger the dots."
+            }
+            Self::Frosted => "Matte glass over the panel, with the grain of paper.",
+            Self::Ink => "Covered with heavy black ink and hatching.",
+        }
+    }
+
+    /// How `FRAGMENT` knows it.
+    fn number(self) -> i32 {
+        match self {
+            Self::Plain => 0,
+            Self::Halftone => 1,
+            Self::Screentone => 2,
+            Self::Frosted => 3,
+            Self::Ink => 4,
+        }
+    }
+}
+
+/// The panel a point of the page belongs to, chosen as in `FRAGMENT`.
+pub fn panel_at(panels: &[NormRect], x: f32, y: f32) -> Option<usize> {
+    let away = |r: &NormRect| (r.x0 - x).max(x - r.x1).max(0.0) + (r.y0 - y).max(y - r.y1).max(0.0);
+    let order = |a: &NormRect, b: &NormRect| {
+        away(a)
+            .total_cmp(&away(b))
+            .then(a.area().total_cmp(&b.area()))
+    };
+    (0..panels.len()).min_by(|a, b| order(&panels[*a], &panels[*b]))
+}
+
+/// What a step forward did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Uncovered one more panel.
+    Uncovered,
+    /// The panels of a page are still being found; skipping it would be wrong.
+    Wait,
+    /// Nothing is covered any more: time to turn the page.
+    Turn,
+}
+
+/// How far the open comic has been read.
+#[derive(Clone, Debug, Default)]
+pub struct Progress {
+    /// Pages before this one have been passed and stay clear.
+    reached: usize,
+    /// Panels read on pages from there on.
+    read: HashMap<usize, usize>,
+}
+
+impl Progress {
+    pub fn new(reached: usize) -> Self {
+        Self {
+            reached,
+            read: HashMap::new(),
+        }
+    }
+
+    pub fn reached(&self) -> usize {
+        self.reached
+    }
+
+    /// Notes that a page was opened. `step` is how many pages are turned at once: the pages
+    /// skipped by a longer jump were not read.
+    pub fn visit(&mut self, page: usize, step: usize) {
+        if page <= self.reached + step {
+            self.reached = self.reached.max(page);
+        }
+    }
+
+    /// Whether the reader has been on a page.
+    pub fn opened(&self, page: usize) -> bool {
+        page <= self.reached || self.read.contains_key(&page)
+    }
+
+    /// Notes that the first `panels` panels of a page have been read.
+    pub fn note(&mut self, page: usize, panels: usize) {
+        let read = self.read.entry(page).or_default();
+        *read = panels.max(*read);
+    }
+
+    /// How many of a page's `panels` are clear.
+    pub fn clear(&self, page: usize, panels: usize) -> usize {
+        if page < self.reached {
+            return panels;
+        }
+        self.read.get(&page).copied().unwrap_or(0).min(panels)
+    }
+
+    /// Uncovers the next panel on the visible pages, given in reading order with their number
+    /// of panels (`None` while that is not known).
+    pub fn step(&mut self, pages: &[(usize, Option<usize>)]) -> Step {
+        for &(page, panels) in pages {
+            if page < self.reached {
+                continue;
+            }
+            let Some(panels) = panels else {
+                return Step::Wait;
+            };
+            let clear = self.clear(page, panels);
+            if clear < panels {
+                self.note(page, clear + 1);
+                return Step::Uncovered;
+            }
+        }
+        Step::Turn
+    }
+
+    /// The panel a step forward would uncover, as a page and a panel, if it is known.
+    pub fn next(&self, pages: &[(usize, Option<usize>)]) -> Option<(usize, usize)> {
+        for &(page, panels) in pages {
+            if page < self.reached {
+                continue;
+            }
+            let panels = panels?;
+            let clear = self.clear(page, panels);
+            if clear < panels {
+                return Some((page, clear));
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_through_the_panels_and_then_turns_the_page() {
+        let mut progress = Progress::new(3);
+        progress.note(3, 1);
+        assert_eq!(progress.clear(3, 3), 1);
+        assert_eq!(progress.step(&[(3, Some(3))]), Step::Uncovered);
+        assert_eq!(progress.step(&[(3, Some(3))]), Step::Uncovered);
+        assert_eq!(progress.clear(3, 3), 3);
+        assert_eq!(progress.step(&[(3, Some(3))]), Step::Turn);
+    }
+
+    #[test]
+    fn a_spread_goes_on_to_its_second_page() {
+        let mut progress = Progress::new(0);
+        progress.note(0, 1);
+        let pages = [(0, Some(2)), (1, Some(1))];
+        assert_eq!(progress.step(&pages), Step::Uncovered);
+        assert_eq!(progress.clear(1, 1), 0);
+        assert_eq!(progress.step(&pages), Step::Uncovered);
+        assert_eq!(progress.clear(1, 1), 1);
+        assert_eq!(progress.step(&pages), Step::Turn);
+    }
+
+    #[test]
+    fn points_belong_to_the_nearest_and_smallest_panel() {
+        let panels = [
+            NormRect::new(0.0, 0.0, 0.5, 0.5),
+            NormRect::new(0.1, 0.1, 0.2, 0.2),
+            NormRect::new(0.6, 0.0, 1.0, 0.5),
+        ];
+        assert_eq!(panel_at(&panels, 0.4, 0.4), Some(0));
+        assert_eq!(panel_at(&panels, 0.15, 0.15), Some(1));
+        assert_eq!(panel_at(&panels, 0.58, 0.3), Some(2));
+        assert_eq!(panel_at(&[], 0.5, 0.5), None);
+    }
+
+    #[test]
+    fn wiping_most_of_a_panel_opens_it() {
+        let panels = [
+            NormRect::new(0.0, 0.0, 1.0, 0.5),
+            NormRect::new(0.0, 0.5, 1.0, 1.0),
+        ];
+        let mut scratches = Scratches::new(0.65);
+        scratches.rub((0.0, 0.6), (1.0, 0.6), 0.05);
+        scratches.open_wiped(&panels);
+        assert!(!scratches.is_open(0) && !scratches.is_open(1));
+        let part = scratches.wiped(&panels, 1);
+        assert!(part > 0.05 && part < 0.3, "{part}");
+        for y in [0.7, 0.8, 0.9, 1.0] {
+            scratches.rub((0.0, y), (1.0, y), 0.08);
+        }
+        scratches.open_wiped(&panels);
+        assert!(!scratches.is_open(0) && scratches.is_open(1));
+        // Wiping beside the page does no harm.
+        scratches.rub((-2.0, -2.0), (-1.0, 3.0), 0.08);
+    }
+
+    #[test]
+    fn waits_for_unknown_panels_but_not_on_passed_pages() {
+        let mut progress = Progress::new(2);
+        assert_eq!(progress.step(&[(2, None)]), Step::Wait);
+        assert_eq!(progress.step(&[(1, None)]), Step::Turn);
+    }
+
+    #[test]
+    fn going_back_shows_passed_pages_clear() {
+        let mut progress = Progress::new(0);
+        for page in [1, 2, 3, 4, 1] {
+            progress.visit(page, 1);
+        }
+        assert_eq!(progress.reached(), 4);
+        assert_eq!(progress.clear(1, 5), 5);
+        assert_eq!(progress.clear(4, 5), 0);
+    }
+
+    #[test]
+    fn a_jump_does_not_count_the_skipped_pages_as_read() {
+        let mut progress = Progress::new(2);
+        progress.visit(9, 1);
+        progress.note(9, 1);
+        assert_eq!(progress.clear(5, 4), 0);
+        assert!(progress.opened(9) && !progress.opened(5));
+        progress.visit(4, 2);
+        assert_eq!(progress.clear(3, 4), 4);
+    }
+
+    #[test]
+    fn next_is_the_panel_a_step_would_uncover() {
+        let mut progress = Progress::new(0);
+        progress.note(0, 2);
+        assert_eq!(progress.next(&[(0, Some(2)), (1, Some(3))]), Some((1, 0)));
+        assert_eq!(progress.next(&[(0, Some(3))]), Some((0, 2)));
+        assert_eq!(progress.next(&[(0, Some(2)), (1, None)]), None);
+        assert_eq!(progress.next(&[(0, Some(2))]), None);
+    }
+
+    #[test]
+    fn the_pulse_stays_soft_and_comes_back() {
+        assert!((pulse(0.0) - 0.35).abs() < 1e-4);
+        assert!((pulse(PULSE_SECONDS / 2.0) - 1.0).abs() < 1e-4);
+        assert!((pulse(PULSE_SECONDS * 3.25) - pulse(PULSE_SECONDS * 0.25)).abs() < 1e-3);
+    }
+
+    /// White paper with dark panels: one upright, one with a slanted side.
+    fn page_with_slanted_panel() -> image::RgbaImage {
+        image::RgbaImage::from_fn(400, 600, |x, y| {
+            let (x, y) = (x as f32, y as f32);
+            let upright = (20.0..380.0).contains(&x) && (20.0..280.0).contains(&y);
+            // The top edge falls from 300 on the left to 360 on the right.
+            let slanted = (20.0..380.0).contains(&x) && y >= 300.0 + x * 0.15 && y < 580.0;
+            if upright || slanted {
+                image::Rgba([60, 90, 120, 255])
+            } else {
+                image::Rgba([250, 250, 245, 255])
+            }
+        })
+    }
+
+    #[test]
+    fn paper_follows_a_slanted_panel() {
+        let map = PaperMap::find(&page_with_slanted_panel()).expect("gutters");
+        let boxes = [
+            NormRect::new(0.05, 0.033, 0.95, 0.467),
+            NormRect::new(0.05, 0.5, 0.95, 0.967),
+        ];
+        let regions = map.regions(&boxes, None);
+        // Gutters and margins.
+        assert_eq!(regions.at(0.01, 0.5), Region::Paper);
+        assert_eq!(regions.at(0.5, 0.48), Region::Paper);
+        // Inside the box of the slanted panel, above its slanted edge on the right.
+        assert_eq!(regions.at(0.9, 0.53), Region::Paper);
+        // The panels themselves.
+        assert_eq!(regions.at(0.1, 0.53), Region::Panel(1));
+        assert_eq!(regions.at(0.5, 0.2), Region::Panel(0));
+        assert_eq!(regions.at(0.9, 0.8), Region::Panel(1));
+    }
+
+    #[test]
+    fn a_thin_frame_keeps_white_inside_a_panel_covered() {
+        // A white panel with a frame one pixel wide, smaller than a cell.
+        let page = image::RgbaImage::from_fn(1600, 2400, |x, y| {
+            let frame = (100..1500).contains(&x)
+                && (100..2300).contains(&y)
+                && (x == 100 || x == 1499 || y == 100 || y == 2299);
+            let figure = (700..900).contains(&x) && (1100..1300).contains(&y);
+            if frame || figure {
+                image::Rgba([0, 0, 0, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        let map = PaperMap::find(&page).expect("margins");
+        let regions = map.regions(&[NormRect::new(0.06, 0.04, 0.94, 0.96)], None);
+        assert_eq!(regions.at(0.02, 0.02), Region::Paper);
+        assert_eq!(regions.at(0.3, 0.3), Region::Panel(0));
+    }
+
+    #[test]
+    fn no_paper_on_full_bleed_art_or_a_white_drawing() {
+        let bleed = image::RgbaImage::from_fn(300, 450, |x, y| {
+            image::Rgba([(x % 256) as u8, (y % 256) as u8, 128, 255])
+        });
+        assert_eq!(PaperMap::find(&bleed), None);
+        let sketch = image::RgbaImage::from_fn(300, 450, |x, y| {
+            let line = (140..160).contains(&x) && (100..350).contains(&y);
+            let gray = if line { 0 } else { 255 };
+            image::Rgba([gray, gray, gray, 255])
+        });
+        assert_eq!(PaperMap::find(&sketch), None);
+    }
+
+    #[test]
+    fn slanted_panels_whose_boxes_overlap_keep_their_own_shape() {
+        // Two panels split by a slanted gutter; each box reaches into the other panel.
+        let page = image::RgbaImage::from_fn(400, 600, |x, y| {
+            let (x, y) = (x as f32, y as f32);
+            let inner = (20.0..380.0).contains(&x) && (20.0..580.0).contains(&y);
+            let gutter = (y - (250.0 + x * 0.25)).abs() < 8.0;
+            if inner && !gutter {
+                image::Rgba([90, 60, 40, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        let map = PaperMap::find(&page).expect("gutters");
+        let boxes = [
+            NormRect::new(0.05, 0.033, 0.95, 0.58),
+            NormRect::new(0.05, 0.40, 0.95, 0.967),
+        ];
+        let regions = map.regions(&boxes, None);
+        // Below the gutter on the left, where both boxes are: the lower panel.
+        assert_eq!(regions.at(0.1, 0.5), Region::Panel(1));
+        // Above it on the right, also in both boxes: the upper panel.
+        assert_eq!(regions.at(0.9, 0.5), Region::Panel(0));
+    }
+
+    #[test]
+    fn panels_drawn_together_are_left_to_their_boxes() {
+        // Two panels touching along a line, with no paper between them.
+        let page = image::RgbaImage::from_fn(300, 450, |x, y| {
+            let inner = (15..285).contains(&x) && (15..435).contains(&y);
+            if inner && y != 225 {
+                image::Rgba([90, 60, 40, 255])
+            } else if inner {
+                image::Rgba([0, 0, 0, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        let map = PaperMap::find(&page).expect("margins");
+        let boxes = [
+            NormRect::new(0.05, 0.033, 0.95, 0.5),
+            NormRect::new(0.05, 0.5, 0.95, 0.967),
+        ];
+        let regions = map.regions(&boxes, None);
+        assert_eq!(regions.at(0.5, 0.3), Region::Unknown);
+        assert_eq!(regions.at(0.01, 0.3), Region::Paper);
+    }
+
+    #[test]
+    fn the_bleed_guard_keeps_what_sticks_out_with_its_panel() {
+        // A panel with a figure that reaches far up out of its frame into the margin, and a
+        // borderless balloon on the paper beside it.
+        let page = image::RgbaImage::from_fn(400, 600, |x, y| {
+            let panel = (20..380).contains(&x) && (200..580).contains(&y);
+            let figure = (100..300).contains(&x) && (20..200).contains(&y);
+            if panel || figure {
+                image::Rgba([90, 60, 40, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        let map = PaperMap::find(&page).expect("margins");
+        let panels = [NormRect::new(0.05, 0.333, 0.95, 0.967)];
+        let head = (0.5, 0.15);
+        assert_eq!(
+            map.regions(&panels, None).at(head.0, head.1),
+            Region::Unknown
+        );
+        let balloon = NormRect::new(0.8, 0.05, 0.97, 0.2);
+        let guarded = map.regions(&panels, Some(&[balloon]));
+        assert_eq!(guarded.at(head.0, head.1), Region::Panel(0));
+        assert_eq!(guarded.at(0.9, 0.1), Region::Panel(0));
+        assert_eq!(guarded.at(0.05, 0.2), Region::Paper);
+    }
+
+    #[test]
+    fn scan_edges_stay_clear_and_captions_are_covered_as_a_block() {
+        // A panel, a dark strip along the right edge of the scan, a speck of dust in the
+        // margin, and a caption without a frame inside the panel's box, on paper.
+        let page = image::RgbaImage::from_fn(400, 600, |x, y| {
+            let panel = (20..380).contains(&x) && (200..580).contains(&y);
+            let strip = x >= 394;
+            let dust = (8..11).contains(&x) && (100..103).contains(&y);
+            let letter = (40..120).contains(&x) && (60..72).contains(&y) && x % 10 < 5;
+            if panel || strip || dust || letter {
+                image::Rgba([30, 30, 30, 255])
+            } else {
+                image::Rgba([255, 255, 255, 255])
+            }
+        });
+        let map = PaperMap::find(&page).expect("margins");
+        let panels = [
+            NormRect::new(0.05, 0.08, 0.35, 0.13),
+            NormRect::new(0.05, 0.333, 0.95, 0.967),
+        ];
+        let regions = map.regions(&panels, None);
+        assert_eq!(regions.at(0.995, 0.5), Region::Paper);
+        assert_eq!(regions.at(0.024, 0.17), Region::Paper);
+        // Between two letters.
+        assert_eq!(regions.at(0.1375, 0.11), Region::Panel(0));
+        assert_eq!(regions.at(0.5, 0.6), Region::Panel(1));
+    }
+}

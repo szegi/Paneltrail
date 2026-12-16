@@ -1,0 +1,276 @@
+// Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
+//! Opening each kind of archive: ZIP, 7z, RAR and streamed chapters, told apart by their first bytes.
+
+use super::info::parse_comic_info;
+use super::read::read_page;
+use super::{
+    ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, ZipPage,
+    ZipPages, is_comic_info, is_ignored_path, is_supported_image, may_map,
+};
+use sevenz_rust2::{ArchiveReader as SevenZReader, Password};
+use std::fs::File;
+use std::io::{BufReader, Read};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use zip::ZipArchive;
+
+impl ComicArchive {
+    pub(super) fn open_streamed(path: &Path) -> Result<Self, String> {
+        let manifest = crate::streamed::read_manifest(path)?;
+        if manifest.pages == 0 {
+            return Err("No supported images found in this archive.".into());
+        }
+        let folder = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+        Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::Streamed {
+                folder,
+                pages: manifest.pages,
+            },
+            comic_info: manifest
+                .comic_info
+                .as_deref()
+                .and_then(|xml| parse_comic_info(xml.as_bytes())),
+            recent: Mutex::default(),
+        })
+    }
+
+    pub(super) fn open_zip(path: &Path) -> Result<Self, String> {
+        let file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
+        let length = file.metadata().map_or(0, |m| m.len());
+        let mapped = file.try_clone().ok().filter(|_| may_map(path));
+        let mut archive =
+            ZipArchive::new(file).map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?;
+
+        let mut entries: Vec<(ZipPage, String)> = Vec::new();
+        let mut comic_info_idx: Option<usize> = None;
+
+        for i in 0..archive.len() {
+            let entry = archive
+                .by_index(i)
+                .map_err(|e| format!("Failed to inspect archive entry {i}: {e}"))?;
+
+            let name = entry.name().map_or_else(
+                |_| String::from_utf8_lossy(entry.name_raw()).into_owned(),
+                |n| n.into_owned(),
+            );
+
+            if entry.is_dir() || is_ignored_path(&name) {
+                continue;
+            }
+            if comic_info_idx.is_none() && is_comic_info(&name) {
+                comic_info_idx = Some(i);
+            } else if is_supported_image(&name) {
+                let stored = (entry.compression() == zip::CompressionMethod::Stored
+                    && !entry.encrypted()
+                    && entry.size() > 0
+                    && entry.size() == entry.compressed_size())
+                .then(|| entry.data_start())
+                .flatten()
+                .map(|start| (start, entry.size()))
+                .filter(|(start, size)| start.checked_add(*size).is_some_and(|e| e <= length));
+                entries.push((ZipPage { index: i, stored }, name));
+            }
+        }
+
+        if entries.is_empty() {
+            return Err("No supported images found in this archive.".into());
+        }
+
+        entries.sort_by(|a, b| natord::compare(&a.1, &b.1));
+        let pages = entries.into_iter().map(|(page, _)| page).collect();
+
+        let comic_info = comic_info_idx.and_then(|idx| {
+            let mut entry = archive.by_index(idx).ok()?;
+            parse_comic_info(&read_page(&mut entry, 0).ok()?)
+        });
+
+        Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::Zip(ZipPages {
+                archive: Mutex::new(archive),
+                mapped,
+                pages,
+            }),
+            comic_info,
+            recent: Mutex::default(),
+        })
+    }
+
+    pub(super) fn open_7z(path: &Path) -> Result<Self, String> {
+        let file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
+        let mut reader = SevenZReader::new(BufReader::new(file), Password::empty())
+            .map_err(|e| format!("Failed to read 7Z/CB7 archive: {e}"))?;
+
+        let mut total_image_bytes: u64 = 0;
+        let mut image_count: usize = 0;
+
+        for entry in &reader.archive().files {
+            if entry.is_directory() || !entry.has_stream() {
+                continue;
+            }
+            let name = entry.name();
+            if !is_ignored_path(name) && is_supported_image(name) {
+                image_count += 1;
+                total_image_bytes = total_image_bytes.saturating_add(entry.size());
+            }
+        }
+
+        if image_count == 0 {
+            return Err("No supported images found in this archive.".into());
+        }
+
+        // Fast path: decompress solid/normal 7z in one sequential pass into compressed image bytes.
+        if total_image_bytes <= MAX_7Z_RAM_CACHE {
+            let mut raw_pages: Vec<(String, Vec<u8>)> = Vec::with_capacity(image_count);
+            let mut comic_info: Option<ComicInfo> = None;
+
+            reader
+                .for_each_entries(|entry, data| {
+                    if entry.is_directory() || !entry.has_stream() {
+                        return Ok(true);
+                    }
+                    let name = entry.name();
+                    if is_ignored_path(name) {
+                        return Ok(true);
+                    }
+
+                    if comic_info.is_none() && is_comic_info(name) {
+                        comic_info = parse_comic_info(&read_page(data, 0)?);
+                    } else if is_supported_image(name) {
+                        raw_pages.push((name.to_string(), read_page(data, entry.size())?));
+                    }
+                    Ok(true)
+                })
+                .map_err(|e| format!("Failed to decompress 7Z/CB7 archive: {e}"))?;
+
+            raw_pages.sort_by(|a, b| natord::compare(&a.0, &b.0));
+            let pages = raw_pages.into_iter().map(|(_, b)| Arc::new(b)).collect();
+
+            return Ok(Self {
+                path: path.to_path_buf(),
+                backend: ArchiveBackend::SevenZCached { pages },
+                comic_info,
+                recent: Mutex::default(),
+            });
+        }
+
+        // Fallback for very large archives (> 256 MB): stream entries on demand.
+        let mut names = Vec::with_capacity(image_count);
+        let mut comic_info_name: Option<String> = None;
+
+        for entry in &reader.archive().files {
+            if entry.is_directory() || !entry.has_stream() {
+                continue;
+            }
+            let name = entry.name();
+            if is_ignored_path(name) {
+                continue;
+            }
+            if comic_info_name.is_none() && is_comic_info(name) {
+                comic_info_name = Some(name.to_string());
+            } else if is_supported_image(name) {
+                names.push(name.to_string());
+            }
+        }
+
+        names.sort_by(|a, b| natord::compare(a, b));
+
+        let comic_info = comic_info_name.and_then(|name| {
+            let bytes = reader.read_file(&name).ok()?;
+            parse_comic_info(&bytes)
+        });
+
+        Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::SevenZStream {
+                reader: Box::new(Mutex::new(reader)),
+                names,
+            },
+            comic_info,
+            recent: Mutex::default(),
+        })
+    }
+
+    pub(super) fn open_rar(path: &Path) -> Result<Self, String> {
+        let mut archive = unrar::Archive::new(path)
+            .open_for_processing()
+            .map_err(|e| format!("Failed to read RAR/CBR archive: {e}"))?;
+
+        let mut names = Vec::new();
+        let mut comic_info: Option<ComicInfo> = None;
+
+        while let Some(header) = archive
+            .read_header()
+            .map_err(|e| format!("Failed to inspect RAR entry: {e}"))?
+        {
+            let entry = header.entry();
+            let name = entry.filename.to_string_lossy().into_owned();
+            let is_file = entry.is_file() && !is_ignored_path(&name);
+
+            if is_file && comic_info.is_none() && is_comic_info(&name) {
+                let (bytes, next) = header
+                    .read()
+                    .map_err(|e| format!("Failed to read ComicInfo.xml: {e}"))?;
+                comic_info = parse_comic_info(&bytes);
+                archive = next;
+            } else {
+                if is_file && is_supported_image(&name) {
+                    names.push(name);
+                }
+                archive = header
+                    .skip()
+                    .map_err(|e| format!("Failed to skip RAR entry: {e}"))?;
+            }
+        }
+
+        if names.is_empty() {
+            return Err("No supported images found in this archive.".into());
+        }
+
+        names.sort_by(|a, b| natord::compare(a, b));
+
+        Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::Rar {
+                path: path.to_path_buf(),
+                names,
+            },
+            comic_info,
+            recent: Mutex::default(),
+        })
+    }
+}
+
+pub(super) fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {
+    let mut file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
+    if file.metadata().is_ok_and(|m| m.is_file() && m.len() == 0) {
+        return Err(EMPTY_FILE.into());
+    }
+    let mut magic = [0u8; 8];
+    let n = file.read(&mut magic).unwrap_or(0);
+
+    if n >= 4 && &magic[..4] == b"PK\x03\x04" {
+        return Ok(ArchiveFormat::Zip);
+    }
+    if n >= 6 && &magic[..6] == b"7z\xBC\xAF\x27\x1C" {
+        return Ok(ArchiveFormat::SevenZ);
+    }
+    if n >= 7 && &magic[..7] == b"Rar!\x1A\x07\x00"
+        || n >= 8 && &magic[..8] == b"Rar!\x1A\x07\x01\x00"
+    {
+        return Ok(ArchiveFormat::Rar);
+    }
+
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("cbz" | "zip") => Ok(ArchiveFormat::Zip),
+        Some("cb7" | "7z") => Ok(ArchiveFormat::SevenZ),
+        Some("cbr" | "rar") => Ok(ArchiveFormat::Rar),
+        _ => Err("Unsupported archive format.".into()),
+    }
+}
