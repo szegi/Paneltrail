@@ -10,7 +10,7 @@ impl CbzApp {
     /// The scroll view: the pages one under another, from the current one down.
     pub(super) fn draw_scroll_pages(&mut self, canvas: &Canvas, drawn: &mut Drawn) {
         let Canvas { painter, rect, .. } = *canvas;
-        self.scroll_view_height = rect.height();
+        self.scroll.view_height = rect.height();
         let width = self.scroll_width(rect);
         // A drag moves the strip up and down; it stays in the middle sideways.
         if self.pan.y != 0.0 {
@@ -22,17 +22,18 @@ impl CbzApp {
         self.pan.x = 0.0;
         // A page above the window that came in taller or shorter than taken for
         // it: the window stays on the same picture.
-        if let Some(ratio) = self.scroll_guesses.get(&self.current_page).copied()
+        if let Some(ratio) = self.scroll.guesses.get(&self.current_page).copied()
             && self.comic.textures.contains_key(&self.current_page)
         {
-            self.scroll_guesses.remove(&self.current_page);
+            self.scroll.guesses.remove(&self.current_page);
             let real = self.scroll_height(self.current_page, width);
-            self.scroll_offset = (self.scroll_offset + real - ratio * width).clamp(0.0, real);
+            self.scroll.offset = (self.scroll.offset + real - ratio * width).clamp(0.0, real);
         }
-        self.scroll_guesses
+        self.scroll
+            .guesses
             .retain(|page, _| *page <= self.current_page);
         let left = rect.center().x - width * 0.5;
-        let mut top = rect.top() - self.scroll_offset;
+        let mut top = rect.top() - self.scroll.offset;
         let mut page = self.current_page;
         let mut shown = Vec::new();
         while page < self.total_pages && top < rect.bottom() {
@@ -51,7 +52,7 @@ impl CbzApp {
         }
         // The next few are wanted too, so that scrolling does not wait for them.
         shown.extend(page..(page + 3).min(self.total_pages));
-        self.scroll_shown = shown;
+        self.scroll.shown = shown;
     }
 
     /// The current page alone, fitted to the window. Says whether it was there to draw.

@@ -25,7 +25,7 @@ impl CbzApp {
 
             if dock_slider {
                 egui::Panel::bottom("bottom_bar").show(ui, |ui| {
-                    self.dragging_slider = self.draw_page_slider(ui);
+                    self.slider.dragging = self.draw_page_slider(ui);
                 });
             }
         } else if ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| pos.y < 60.0)) {
@@ -61,7 +61,7 @@ impl CbzApp {
         }
         let hold = self.dialog_open()
             || self.show_settings
-            || self.dragging_slider
+            || self.slider.dragging
             || self.thumb_menu.is_open()
             || self.pins.typing()
             || egui::Popup::is_any_open(ctx);

@@ -32,8 +32,8 @@ impl CbzApp {
         self.guided_place = guided::Place::Panel(0);
         self.whole_page = false;
         self.pending_stop = Some(StopTarget::First);
-        self.view_from = NormRect::FULL;
-        self.view_to = NormRect::FULL;
+        self.view.from = NormRect::FULL;
+        self.view.to = NormRect::FULL;
         self.reset_view();
     }
 
@@ -70,19 +70,19 @@ impl CbzApp {
     }
 
     pub(super) fn animated_view(&self, now: f64) -> NormRect {
-        let t = ((now - self.view_anim_start) as f32 / guided::TRANSITION_SECONDS).clamp(0.0, 1.0);
-        self.view_from.lerp(&self.view_to, guided::ease(t))
+        let t = ((now - self.view.start) as f32 / guided::TRANSITION_SECONDS).clamp(0.0, 1.0);
+        self.view.from.lerp(&self.view.to, guided::ease(t))
     }
 
     pub(super) fn is_animating(&self, now: f64) -> bool {
-        (now - self.view_anim_start) < f64::from(guided::TRANSITION_SECONDS)
-            && self.view_from != self.view_to
+        (now - self.view.start) < f64::from(guided::TRANSITION_SECONDS)
+            && self.view.from != self.view.to
     }
 
     fn move_view_to(&mut self, target: NormRect, now: f64) {
-        self.view_from = self.animated_view(now);
-        self.view_to = target;
-        self.view_anim_start = now;
+        self.view.from = self.animated_view(now);
+        self.view.to = target;
+        self.view.start = now;
         self.reset_view();
     }
 

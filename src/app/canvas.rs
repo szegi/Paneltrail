@@ -412,7 +412,7 @@ impl CbzApp {
             // A panel still sliding in has no edges to scroll to yet.
             all.next()
                 .filter(|_| !self.is_animating(now))
-                .map(|&(_, page_rect)| self.view_to.on_screen(page_rect))
+                .map(|&(_, page_rect)| self.view.to.on_screen(page_rect))
         } else {
             all.map(|&(_, r)| r).reduce(|a, b| a.union(b))
         };

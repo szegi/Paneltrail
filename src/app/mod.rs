@@ -15,14 +15,13 @@ use crate::parallax;
 use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
-use crate::translate::ModelSource;
 use balloon_text::install_lettering_font;
 use session::ComicSession;
-use settings_models::{DownloadState, ModelList, ModelListReply};
+use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use tool::PickTool;
+use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
 mod balloon_text;
@@ -48,6 +47,7 @@ mod studio;
 mod tool;
 mod toolbar;
 mod translation;
+mod view_state;
 mod windows;
 mod xray_view;
 
@@ -92,21 +92,8 @@ pub struct CbzApp {
     total_pages: usize,
     current_page: usize,
     spread_mode: SpreadMode,
-    /// In the scroll view: how far below the top of the current page the window starts, in
-    /// points as drawn.
-    scroll_offset: f32,
-    /// Pages the scroll view drew last.
-    scroll_shown: Vec<usize>,
-    /// Height of the reading area at the last frame, for scrolling by keys.
-    scroll_view_height: f32,
-    /// The scroll view was turned on because the comic is a long strip, and goes off again for
-    /// one that is not.
-    scroll_from_comic: bool,
-    /// The shape of this comic's pages has been looked at for being a long strip.
-    scroll_checked: bool,
-    /// Pages scrolled up into before they were loaded, with the height taken for them, so the
-    /// view can be set right when they come.
-    scroll_guesses: HashMap<usize, f32>,
+    /// Where the scroll view is, and what it knows of the pages.
+    scroll: ScrollView,
     rtl_mode: bool,
     /// Right to left was turned on because the comic says it is read so, and goes off again for
     /// one that does not.
@@ -126,10 +113,9 @@ pub struct CbzApp {
     library: Library,
     /// Asked for where no egui context is at hand.
     open_overview: bool,
-    dragging_slider: bool,
+    /// What the page slider is doing: dragged, scrubbed, or moved with the wheel.
+    slider: SliderHold,
     accordion: Accordion,
-    /// Escape was pressed while dragging along the strip.
-    scrub_cancelled: bool,
     ghost: ghost::Renderer,
     /// What the reader asked for; `glide` is on its way there.
     zoom: f32,
@@ -140,11 +126,6 @@ pub struct CbzApp {
     /// The page is being dragged along.
     panning: bool,
     jumps: comfort::Jumps,
-    /// Where the plain slider was taken hold of.
-    slid_from: Option<comfort::Spot>,
-    /// The page chosen with the wheel over the slider, and where the pointer was.
-    wheeled: Option<(f32, egui::Pos2)>,
-    wheeled_part: f32,
     rest: comfort::Rest,
     bar_height: f32,
     thumb_menu: comfort::ThumbMenu,
@@ -160,12 +141,8 @@ pub struct CbzApp {
     overview_window: crate::side::Window,
     pins_window: crate::side::Window,
     xray_window: crate::side::Window,
-    /// The page to pin as soon as it is known what is on screen.
-    pin_asked: Option<usize>,
-    /// The pin just jumped to, framed on the page for a moment, and since when it shows.
-    pin_shown: Option<(Vec<pins::Part>, Option<f64>)>,
-    /// The page the reader left for a pin.
-    left_for_pin: Option<usize>,
+    /// Jumping to a pin and back.
+    pin_jump: PinJump,
     /// The window title to set.
     new_title: Option<String>,
     resume_target: Option<(PathBuf, usize)>,
@@ -180,9 +157,8 @@ pub struct CbzApp {
     /// Guided view zoomed out to the whole page, keeping its place among the panels.
     whole_page: bool,
     pending_stop: Option<StopTarget>,
-    view_from: NormRect,
-    view_to: NormRect,
-    view_anim_start: f64,
+    /// The guided view moving from one part of the page to the next.
+    view: ViewMove,
     wheel: crate::wheel::Wheel,
     spread_before_guided: Option<SpreadMode>,
     show_panel_map: bool,
@@ -213,9 +189,8 @@ pub struct CbzApp {
     /// Where an area selection for X-ray or a card started (screen position), while dragging.
     area_start: Option<egui::Pos2>,
     xray_requests: u64,
-    model_lists: HashMap<ModelSource, ModelList>,
-    model_list_tx: Sender<ModelListReply>,
-    model_list_rx: Receiver<ModelListReply>,
+    /// The models each service offers, as asked for with Refresh.
+    models: ModelLists,
 }
 
 impl CbzApp {
@@ -230,8 +205,11 @@ impl CbzApp {
         crate::trim::set(cleanup.crop, cleanup.straighten);
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
-        let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
+            view: ViewMove::default(),
+            pin_jump: PinJump::default(),
+            slider: SliderHold::default(),
+            scroll: ScrollView::default(),
             shelf,
             retoucher: None,
             retouch_job: Default::default(),
@@ -242,12 +220,6 @@ impl CbzApp {
             current_page: 0,
             resume_target: None,
             spread_mode: SpreadMode::Single,
-            scroll_offset: 0.0,
-            scroll_shown: Vec::new(),
-            scroll_view_height: 600.0,
-            scroll_from_comic: false,
-            scroll_checked: false,
-            scroll_guesses: HashMap::new(),
             rtl_mode: false,
             rtl_from_comic: false,
             show_hud: true,
@@ -261,9 +233,7 @@ impl CbzApp {
             overview: crate::overview::Overview::default(),
             library: Library::default(),
             open_overview: false,
-            dragging_slider: false,
             accordion: Accordion::default(),
-            scrub_cancelled: false,
             ghost: ghost::Renderer::default(),
             show_about: false,
             zoom: 1.0,
@@ -272,9 +242,6 @@ impl CbzApp {
             glide_on: None,
             panning: false,
             jumps: comfort::Jumps::default(),
-            slid_from: None,
-            wheeled: None,
-            wheeled_part: 0.0,
             rest: comfort::Rest::default(),
             bar_height: 30.0,
             thumb_menu: comfort::ThumbMenu::default(),
@@ -291,9 +258,6 @@ impl CbzApp {
             ),
             pins_window: crate::side::Window::new("pins", "Paneltrail: pinboard", [900.0, 700.0]),
             xray_window: crate::side::Window::new("xray", "Paneltrail: X-ray", [420.0, 520.0]),
-            pin_asked: None,
-            pin_shown: None,
-            left_for_pin: None,
             new_title: None,
             comic: ComicSession::default(),
             analyzer,
@@ -302,9 +266,6 @@ impl CbzApp {
             overview_since: None,
             whole_page: false,
             pending_stop: None,
-            view_from: NormRect::FULL,
-            view_to: NormRect::FULL,
-            view_anim_start: 0.0,
             wheel: crate::wheel::Wheel::default(),
             spread_before_guided: None,
             show_panel_map: false,
@@ -329,9 +290,7 @@ impl CbzApp {
             tool: PickTool::None,
             area_start: None,
             xray_requests: 0,
-            model_lists: HashMap::new(),
-            model_list_tx,
-            model_list_rx,
+            models: ModelLists::default(),
         };
 
         let read = &app.history.entries;

@@ -2,6 +2,7 @@
 //! Settings for translation and the models it needs: downloads and lists of models.
 
 use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 use super::CbzApp;
 use crate::analysis::Downloadable;
@@ -14,6 +15,24 @@ pub(super) enum ModelList {
 }
 
 pub(super) type ModelListReply = (ModelSource, Result<Vec<String>, String>);
+
+/// The models each service offers, and the channel the lists arrive by.
+pub(super) struct ModelLists {
+    pub(super) lists: HashMap<ModelSource, ModelList>,
+    pub(super) tx: Sender<ModelListReply>,
+    pub(super) rx: Receiver<ModelListReply>,
+}
+
+impl Default for ModelLists {
+    fn default() -> Self {
+        let (tx, rx) = channel();
+        Self {
+            lists: HashMap::new(),
+            tx,
+            rx,
+        }
+    }
+}
 
 pub(super) enum DownloadState {
     Running { received: u64, total: u64 },
@@ -121,7 +140,7 @@ impl CbzApp {
         let mut fetch = None;
         let base_url_before = self.settings.translation.openai_base_url.clone();
         let t = &mut self.settings.translation;
-        let lists = &self.model_lists;
+        let lists = &self.models.lists;
         egui::Grid::new("translation_grid")
             .num_columns(2)
             .spacing([12.0, 8.0])
@@ -139,7 +158,7 @@ impl CbzApp {
         }
         self.draw_offline_translator_downloads(ui);
         if self.settings.translation.openai_base_url != base_url_before {
-            self.model_lists.remove(&ModelSource::OpenAiCompatible);
+            self.models.lists.remove(&ModelSource::OpenAiCompatible);
         }
         if let Some(source) = fetch {
             self.fetch_models(source, ui.ctx());

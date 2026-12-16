@@ -109,9 +109,9 @@ impl CbzApp {
     }
 
     pub(super) fn fetch_models(&mut self, source: ModelSource, ctx: &egui::Context) {
-        self.model_lists.insert(source, ModelList::Loading);
+        self.models.lists.insert(source, ModelList::Loading);
         let settings = self.settings.translation.clone();
-        let tx = self.model_list_tx.clone();
+        let tx = self.models.tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send((source, translate::list_models(source, &settings)));
@@ -129,12 +129,12 @@ impl CbzApp {
     }
 
     pub(super) fn handle_analysis_events(&mut self, ctx: &egui::Context) {
-        for (source, result) in self.model_list_rx.try_iter() {
+        for (source, result) in self.models.rx.try_iter() {
             let list = match result {
                 Ok(names) => ModelList::Ready(names),
                 Err(message) => ModelList::Failed(message),
             };
-            self.model_lists.insert(source, list);
+            self.models.lists.insert(source, list);
         }
         self.cut_along_paper(ctx);
         for event in self.analyzer.poll_events() {
@@ -483,7 +483,7 @@ impl CbzApp {
                 page: self.current_page,
                 // In the scroll view several pages are on screen at once, and a few below.
                 step: if self.spread_mode == SpreadMode::Scroll && !self.guided {
-                    self.scroll_shown.len().max(1)
+                    self.scroll.shown.len().max(1)
                 } else {
                     self.step_size()
                 },

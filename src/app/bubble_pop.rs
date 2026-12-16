@@ -81,7 +81,7 @@ impl CbzApp {
                 }
                 let (x, y) = area.center();
                 // In the guided view only those of the panel being read.
-                if (self.guided && !self.view_to.contains_point(x, y))
+                if (self.guided && !self.view.to.contains_point(x, y))
                     || self.is_covered(page, &area)
                 {
                     continue;
