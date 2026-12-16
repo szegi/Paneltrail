@@ -4,11 +4,11 @@
 use crate::history::History;
 use crate::identity;
 use crate::series::{Asking, Named, Names};
-use crate::translate::Reader;
 use covers::{Covers, Job, lock};
 use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
 use scan::{Found, scan, title_of};
-use serde::{Deserialize, Serialize};
+use settings::names_of;
+pub use settings::{LibrarySettings, Order};
 use shelf::printable;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -17,6 +17,7 @@ use std::time::SystemTime;
 
 mod covers;
 mod scan;
+mod settings;
 mod shelf;
 mod stacks;
 mod view;
@@ -47,120 +48,6 @@ const BACKGROUND: Color32 = Color32::from_gray(58);
 const EMPTY_COVER: Color32 = Color32::from_gray(80);
 const FOLDER: Color32 = Color32::from_rgb(112, 101, 80);
 const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Order {
-    Name,
-    Newest,
-    LastRead,
-}
-
-impl Order {
-    const ALL: [Self; 3] = [Self::Name, Self::Newest, Self::LastRead];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Name => "By name",
-            Self::Newest => "Newest first",
-            Self::LastRead => "Last read first",
-        }
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct LibrarySettings {
-    /// There was only one `folder` up to version 0.3.0.
-    #[serde(alias = "folder", deserialize_with = "one_or_many")]
-    pub folders: Vec<PathBuf>,
-    pub order: Order,
-    /// Height of the covers on screen.
-    pub height: f32,
-    /// Shows one folder at a time instead of all comics at once.
-    pub by_folder: bool,
-    /// Comics of one series lie on a stack.
-    pub stacks: bool,
-    /// Names of a series that are written in different ways count as one.
-    pub join_names: bool,
-    /// So do names that a small model finds alike.
-    pub like_names: bool,
-    /// Stacks go by the series names a language model found.
-    pub model_names: bool,
-    /// The service and model that are asked for them.
-    pub namer: Reader,
-    pub namer_model: String,
-}
-
-impl Default for LibrarySettings {
-    fn default() -> Self {
-        Self {
-            folders: Vec::new(),
-            order: Order::Name,
-            height: 220.0,
-            by_folder: false,
-            stacks: true,
-            join_names: true,
-            like_names: false,
-            model_names: false,
-            namer: Reader::OpenAiCompatible,
-            namer_model: Reader::OpenAiCompatible.default_model().into(),
-        }
-    }
-}
-
-fn one_or_many<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<PathBuf>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Folders {
-        Many(Vec<PathBuf>),
-        One(Option<PathBuf>),
-    }
-    Ok(match Folders::deserialize(from)? {
-        Folders::Many(folders) => folders,
-        Folders::One(folder) => folder.into_iter().collect(),
-    })
-}
-
-impl LibrarySettings {
-    /// Adds a folder. One inside another is not kept, because it is looked through anyway;
-    /// the answer says so if that is the new one.
-    pub fn add_folder(&mut self, folder: PathBuf) -> Option<String> {
-        if let Some(known) = self.folders.iter().find(|known| folder.starts_with(known)) {
-            let (known_path, new, known) = (known.as_path(), folder.display(), known.display());
-            return Some(if folder.as_path() == known_path {
-                format!("{new} is in the library already.")
-            } else {
-                format!("{new} is in the library already, as a part of {known}.")
-            });
-        }
-        self.folders.retain(|known| !known.starts_with(&folder));
-        self.folders.push(folder);
-        None
-    }
-}
-
-/// What the folders of the library are called in it, each differently.
-fn names_of(folders: &[PathBuf]) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    for folder in folders {
-        // A drive has no name.
-        let name = |path: &Path| {
-            let name = path.file_name().unwrap_or(path.as_os_str());
-            name.to_string_lossy().replace(['/', '\\'], "")
-        };
-        let own = name(folder);
-        let above = folder.parent().map(name).unwrap_or_default();
-        let with_above = format!("{own} ({above})");
-        let numbered = (2..).map(|n| format!("{own} {n}"));
-        let mut choices = [own.clone(), with_above].into_iter().chain(numbered);
-        let free = choices.find(|choice| {
-            let taken = |name: &String| name.to_lowercase() == choice.to_lowercase();
-            !names.iter().any(taken)
-        });
-        names.extend(free);
-    }
-    names
-}
 
 /// Which comics are listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
