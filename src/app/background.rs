@@ -109,9 +109,12 @@ impl CbzApp {
     }
 
     pub(super) fn fetch_models(&mut self, source: ModelSource, ctx: &egui::Context) {
-        self.models.lists.insert(source, ModelList::Loading);
+        self.downloads
+            .lists
+            .lists
+            .insert(source, ModelList::Loading);
         let settings = self.settings.translation.clone();
-        let tx = self.models.tx.clone();
+        let tx = self.downloads.lists.tx.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send((source, translate::list_models(source, &settings)));
@@ -129,12 +132,12 @@ impl CbzApp {
     }
 
     pub(super) fn handle_analysis_events(&mut self, ctx: &egui::Context) {
-        for (source, result) in self.models.rx.try_iter() {
+        for (source, result) in self.downloads.lists.rx.try_iter() {
             let list = match result {
                 Ok(names) => ModelList::Ready(names),
                 Err(message) => ModelList::Failed(message),
             };
-            self.models.lists.insert(source, list);
+            self.downloads.lists.lists.insert(source, list);
         }
         self.cut_along_paper(ctx);
         for event in self.analyzer.poll_events() {
@@ -221,6 +224,7 @@ impl CbzApp {
                     total,
                 } => {
                     self.downloads
+                        .states
                         .insert(item, DownloadState::Running { received, total });
                 }
                 AnalysisEvent::Downloaded { item, result } => {
@@ -349,10 +353,12 @@ impl CbzApp {
     fn download_finished(&mut self, item: Downloadable, result: Result<(), String>) {
         match result {
             Ok(()) => {
-                self.downloads.remove(&item);
+                self.downloads.states.remove(&item);
             }
             Err(message) => {
-                self.downloads.insert(item, DownloadState::Failed(message));
+                self.downloads
+                    .states
+                    .insert(item, DownloadState::Failed(message));
             }
         }
         match item {

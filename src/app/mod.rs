@@ -1,7 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
 use crate::accordion::Accordion;
-use crate::analysis::{Analyzer, Downloadable};
+use crate::analysis::Analyzer;
 use crate::comfort;
 use crate::geometry::NormRect;
 use crate::identity;
@@ -11,10 +11,10 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Effects, GuidedView, Picking, Retouching, SettingsWindow, SideWindows, Studios, ZoomPan,
+    Downloads, Effects, GuidedView, Picking, Retouching, SettingsWindow, SideWindows, Studios,
+    ZoomPan,
 };
 use session::ComicSession;
-use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
@@ -148,8 +148,8 @@ pub struct CbzApp {
     history: crate::history::History,
     /// The page last written to disk, and when the reader moved on from it.
     saved_place: (usize, Option<f64>),
-    downloads: HashMap<Downloadable, DownloadState>,
-    model_list: crate::downloads::Manager,
+    /// Models: what is being downloaded, the list of those on disk, and what each service offers.
+    downloads: Downloads,
     /// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
     pick: Picking,
     /// The windows that make something to share: cut-outs, cards and clips.
@@ -158,8 +158,6 @@ pub struct CbzApp {
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
     cover_on: bool,
-    /// The models each service offers, as asked for with Refresh.
-    models: ModelLists,
 }
 
 impl CbzApp {
@@ -175,6 +173,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            downloads: Downloads::default(),
             studios: Studios::default(),
             pick: Picking::default(),
             retouch: Retouching::default(),
@@ -224,12 +223,9 @@ impl CbzApp {
             retranslate_page: 1,
             history: state.history,
             saved_place: (0, None),
-            downloads: HashMap::new(),
-            model_list: crate::downloads::Manager::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
-            models: ModelLists::default(),
         };
 
         let read = &app.history.entries;

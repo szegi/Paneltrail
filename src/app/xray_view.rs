@@ -199,7 +199,7 @@ impl CbzApp {
     pub(super) fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
         use crate::xray::Lookup;
         let mut fetch = None;
-        let lists = &self.models.lists;
+        let lists = &self.downloads.lists.lists;
         let x = &mut self.settings.xray;
         let t = &mut self.settings.translation;
         egui::Grid::new("xray_grid")

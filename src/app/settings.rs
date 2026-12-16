@@ -174,7 +174,7 @@ impl CbzApp {
         }
         let mut fetch = None;
         let keys = &mut self.settings.translation;
-        let lists = &self.models.lists;
+        let lists = &self.downloads.lists.lists;
         egui::Grid::new("series_grid")
             .num_columns(2)
             .spacing([12.0, 8.0])

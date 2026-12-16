@@ -1,7 +1,9 @@
 //! Small groups of the reader's state that belong together.
 
+use super::settings_models::{DownloadState, ModelLists};
 use super::tool::PickTool;
 use super::{SpreadMode, StopTarget};
+use crate::analysis::Downloadable;
 use crate::cards;
 use crate::comfort;
 use crate::fog;
@@ -9,6 +11,7 @@ use crate::ghost;
 use crate::guided;
 use crate::options::Tab;
 use crate::parallax;
+use std::collections::HashMap;
 
 /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
 #[derive(Default)]
@@ -138,4 +141,13 @@ pub(super) struct Studios {
     pub(super) cutouts: crate::cutouts::Board,
     pub(super) cards: cards::Studio,
     pub(super) clips: crate::clips::Studio,
+}
+
+/// Models: what is being downloaded, the list of those on disk, and what each service offers.
+#[derive(Default)]
+pub(super) struct Downloads {
+    pub(super) states: HashMap<Downloadable, DownloadState>,
+    pub(super) manager: crate::downloads::Manager,
+    /// The models each service offers, as asked for with Refresh.
+    pub(super) lists: ModelLists,
 }
