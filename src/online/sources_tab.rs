@@ -1,7 +1,8 @@
 //! The Sources tab: repositories and the sources they list.
 
+use super::repo::{self, Listed};
 use super::worker::Job;
-use super::{Online, installed_sources, repo};
+use super::{Online, installed_sources};
 use std::collections::HashMap;
 
 impl Online {
@@ -76,25 +77,7 @@ impl Online {
         if self.repos.is_empty() && !self.repos_loading && !self.config.repos.is_empty() {
             self.refresh_repos(ctx);
         }
-        ui.horizontal(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.source_filter)
-                    .hint_text("Find a source or language")
-                    .desired_width(240.0),
-            );
-            if ui
-                .checkbox(&mut self.config.show_adult, "Show 18+ sources")
-                .changed()
-            {
-                self.config.save();
-            }
-            if ui.button("Reload lists").clicked() {
-                self.refresh_repos(ctx);
-            }
-            if self.repos_loading {
-                ui.spinner();
-            }
-        });
+        ui.horizontal(|ui| self.draw_sources_bar(ui, ctx));
         ui.separator();
         let filter = crate::library::fold(&self.source_filter);
         let mut install = None;
@@ -119,39 +102,15 @@ impl Online {
                         if !filter.is_empty() && !crate::library::fold(&text).contains(&filter) {
                             continue;
                         }
-                        ui.horizontal(|ui| {
-                            let have = installed_ids.get(listed.id.as_str()).copied();
-                            match have {
-                                Some(version) if version >= listed.version => {
-                                    if ui.small_button("Remove").clicked() {
-                                        uninstall = Some(listed.id.clone());
-                                    }
-                                }
-                                Some(_) => {
-                                    if ui.small_button("Update").clicked() {
-                                        install = Some((repo.clone(), listed.clone()));
-                                    }
-                                }
-                                None => {
-                                    if ui.small_button("Install").clicked() {
-                                        install = Some((repo.clone(), listed.clone()));
-                                    }
-                                }
+                        let have = installed_ids.get(listed.id.as_str()).copied();
+                        let act = ui.horizontal(|ui| draw_listed(ui, listed, &languages, have));
+                        match act.inner {
+                            Some(SourceAct::Install) => {
+                                install = Some((repo.clone(), listed.clone()))
                             }
-                            ui.label(&listed.name);
-                            let mut details = format!("v{}", listed.version);
-                            if !languages.is_empty() {
-                                let shown: Vec<_> = languages.iter().take(4).cloned().collect();
-                                details.push_str(&format!(" · {}", shown.join(", ")));
-                                if languages.len() > 4 {
-                                    details.push_str(&format!(" +{}", languages.len() - 4));
-                                }
-                            }
-                            if listed.rating() >= 2 {
-                                details.push_str(" · 18+");
-                            }
-                            ui.label(egui::RichText::new(details).weak());
-                        });
+                            Some(SourceAct::Remove) => uninstall = Some(listed.id.clone()),
+                            None => {}
+                        }
                     }
                     ui.add_space(6.0);
                 }
@@ -163,13 +122,85 @@ impl Online {
         if let Some(id) = uninstall
             && repo::valid_id(&id)
         {
-            let _ = std::fs::remove_dir_all(repo::sources_dir().join(&id));
-            self.installed = installed_sources();
-            if self.current.as_ref() == Some(&id) {
-                self.current = None;
-                self.results.clear();
-                self.picked = None;
+            self.uninstall(&id);
+        }
+    }
+
+    /// The filter, the switch for 18+ sources and reloading the lists.
+    fn draw_sources_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.add(
+            egui::TextEdit::singleline(&mut self.source_filter)
+                .hint_text("Find a source or language")
+                .desired_width(240.0),
+        );
+        if ui
+            .checkbox(&mut self.config.show_adult, "Show 18+ sources")
+            .changed()
+        {
+            self.config.save();
+        }
+        if ui.button("Reload lists").clicked() {
+            self.refresh_repos(ctx);
+        }
+        if self.repos_loading {
+            ui.spinner();
+        }
+    }
+
+    fn uninstall(&mut self, id: &str) {
+        let _ = std::fs::remove_dir_all(repo::sources_dir().join(id));
+        self.installed = installed_sources();
+        if self.current.as_deref() == Some(id) {
+            self.current = None;
+            self.results.clear();
+            self.picked = None;
+        }
+    }
+}
+
+enum SourceAct {
+    /// Install or update.
+    Install,
+    Remove,
+}
+
+/// One source a repository lists, with a button to install, update or remove it.
+fn draw_listed(
+    ui: &mut egui::Ui,
+    listed: &Listed,
+    languages: &[String],
+    have: Option<i64>,
+) -> Option<SourceAct> {
+    let mut act = None;
+    match have {
+        Some(version) if version >= listed.version => {
+            if ui.small_button("Remove").clicked() {
+                act = Some(SourceAct::Remove);
+            }
+        }
+        Some(_) => {
+            if ui.small_button("Update").clicked() {
+                act = Some(SourceAct::Install);
+            }
+        }
+        None => {
+            if ui.small_button("Install").clicked() {
+                act = Some(SourceAct::Install);
             }
         }
     }
+    ui.label(&listed.name);
+    let mut details = format!("v{}", listed.version);
+    if !languages.is_empty() {
+        let shown: Vec<_> = languages.iter().take(4).cloned().collect();
+        details.push_str(&format!(" · {}", shown.join(", ")));
+        if languages.len() > 4 {
+            details.push_str(&format!(" +{}", languages.len() - 4));
+        }
+    }
+    if listed.rating() >= 2 {
+        details.push_str(" · 18+");
+    }
+    ui.label(egui::RichText::new(details).weak());
+    act
 }
