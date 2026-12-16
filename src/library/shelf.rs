@@ -263,37 +263,13 @@ impl Library {
                 }
             };
             if let Some(progress) = progress {
-                let line = Rect::from_min_max(rect.left_bottom() - vec2(0.0, 5.0), rect.max);
-                painter.rect_filled(line, 0.0, Color32::from_black_alpha(190));
-                let done = line.with_max_x(line.left() + line.width() * progress);
-                painter.rect_filled(done, 0.0, ACCENT);
+                draw_progress(&painter, rect, progress);
             }
             let captions = sheet.cell.y > sheet.cover.y + GAP;
             // Small covers speak for themselves, folders do not.
             let group = !matches!(item, Item::Comic { .. });
             if captions || group {
-                let mut text = caption(&painter, title, place.width());
-                if text.elided && group {
-                    // The number that tells folders apart is often at the end.
-                    let letters: Vec<char> = title.chars().collect();
-                    let most = (1..letters.len())
-                        .collect::<Vec<_>>()
-                        .partition_point(|keep| {
-                            let shorter = without_middle(&letters, *keep);
-                            !caption(&painter, &shorter, place.width()).elided
-                        });
-                    text = caption(&painter, &without_middle(&letters, most), place.width());
-                }
-                let mut top = pos2(place.center().x, place.bottom() + 4.0);
-                if !captions {
-                    top.y = place.center().y - text.size().y / 2.0;
-                    let back = Rect::from_center_size(
-                        place.center(),
-                        vec2(place.width(), text.size().y + 6.0),
-                    );
-                    painter.rect_filled(back, 0.0, Color32::from_black_alpha(200));
-                }
-                painter.galley(top, text, Color32::WHITE);
+                draw_caption(&painter, place, title, captions, group);
             }
             let response = ui.interact(
                 place,
@@ -344,15 +320,7 @@ impl Library {
                 }
             }
         }
-        if std::mem::take(&mut self.scroll_to_selected) {
-            let place = sheet.place(self.selected).translate(origin);
-            let place = place.with_max_y(place.top() + sheet.cell.y).expand(GAP);
-            ui.scroll_to_rect(place, None);
-        }
-        self.ask_for_covers();
-        if self.textures.len() > MOST_TEXTURES {
-            self.textures.retain(|_, (_, used)| *used == self.frame);
-        }
+        self.bring_selected_into_view(ui, sheet, origin);
         if let Some(folder) = go {
             self.go_to(folder);
             ui.ctx().request_repaint();
@@ -362,6 +330,51 @@ impl Library {
             ui.ctx().request_repaint();
         }
     }
+
+    /// Scrolls to the selected item when asked, and lets go of covers that were not drawn.
+    fn bring_selected_into_view(&mut self, ui: &egui::Ui, sheet: &Sheet, origin: Vec2) {
+        if std::mem::take(&mut self.scroll_to_selected) {
+            let place = sheet.place(self.selected).translate(origin);
+            let place = place.with_max_y(place.top() + sheet.cell.y).expand(GAP);
+            ui.scroll_to_rect(place, None);
+        }
+        self.ask_for_covers();
+        if self.textures.len() > MOST_TEXTURES {
+            self.textures.retain(|_, (_, used)| *used == self.frame);
+        }
+    }
+}
+
+/// How much of a comic or a folder was read, as a line along the bottom of its cover.
+fn draw_progress(painter: &egui::Painter, rect: Rect, progress: f32) {
+    let line = Rect::from_min_max(rect.left_bottom() - vec2(0.0, 5.0), rect.max);
+    painter.rect_filled(line, 0.0, Color32::from_black_alpha(190));
+    let done = line.with_max_x(line.left() + line.width() * progress);
+    painter.rect_filled(done, 0.0, ACCENT);
+}
+
+/// The name below a cover, or across it when covers are too small for names below. A folder
+/// keeps both ends of a long name.
+fn draw_caption(painter: &egui::Painter, place: Rect, title: &str, captions: bool, group: bool) {
+    let mut text = caption(painter, title, place.width());
+    if text.elided && group {
+        // The number that tells folders apart is often at the end.
+        let letters: Vec<char> = title.chars().collect();
+        let most = (1..letters.len())
+            .collect::<Vec<_>>()
+            .partition_point(|keep| {
+                let shorter = without_middle(&letters, *keep);
+                !caption(painter, &shorter, place.width()).elided
+            });
+        text = caption(painter, &without_middle(&letters, most), place.width());
+    }
+    let mut top = pos2(place.center().x, place.bottom() + 4.0);
+    if !captions {
+        top.y = place.center().y - text.size().y / 2.0;
+        let back = Rect::from_center_size(place.center(), vec2(place.width(), text.size().y + 6.0));
+        painter.rect_filled(back, 0.0, Color32::from_black_alpha(200));
+    }
+    painter.galley(top, text, Color32::WHITE);
 }
 
 /// Which of `parts` equal parts of a cover is under the pointer.
