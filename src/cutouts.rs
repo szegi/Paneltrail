@@ -751,7 +751,7 @@ fn checkerboard(painter: &egui::Painter, rect: egui::Rect) {
 /// The empty canvas in its background color, with a thin border.
 fn paint_paper(painter: &egui::Painter, frame: egui::Rect, background: Background) {
     match background {
-        Background::Transparent => checkerboard(&painter, frame),
+        Background::Transparent => checkerboard(painter, frame),
         Background::White => {
             painter.rect_filled(frame, 0.0, egui::Color32::WHITE);
         }
