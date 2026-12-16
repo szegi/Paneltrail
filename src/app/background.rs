@@ -372,14 +372,14 @@ impl CbzApp {
         let cleanup = &self.settings.cleanup;
         let reshaped = crate::trim::set(cleanup.crop, cleanup.straighten);
         let job = cleanup.job();
-        if !reshaped && job == self.retouch_job {
+        if !reshaped && job == self.retouch.job {
             return;
         }
-        self.retouch_job = job;
-        self.retouch_error = None;
+        self.retouch.job = job;
+        self.retouch.error = None;
         self.comic.retouched.clear();
         self.comic.improved.clear();
-        if let Some(retoucher) = &self.retoucher {
+        if let Some(retoucher) = &self.retouch.worker {
             retoucher.want(job, Vec::new());
         }
         self.comic.textures.clear();
@@ -408,8 +408,8 @@ impl CbzApp {
             return;
         };
         let comic: std::sync::Arc<std::path::Path> = comic.into();
-        while let Some((id, job, result)) = self.retoucher.as_ref().and_then(|r| r.next()) {
-            if id.comic != comic || job != self.retouch_job {
+        while let Some((id, job, result)) = self.retouch.worker.as_ref().and_then(|r| r.next()) {
+            if id.comic != comic || job != self.retouch.job {
                 continue;
             }
             // It was put away in the meantime, and is improved again when it is back.
@@ -424,7 +424,7 @@ impl CbzApp {
                     self.comic.textures.insert(id.page, texture);
                 }
                 Ok(None) => {}
-                Err(message) => self.retouch_error = Some(message),
+                Err(message) => self.retouch.error = Some(message),
             }
         }
         self.comic
@@ -433,7 +433,7 @@ impl CbzApp {
         self.comic
             .improved
             .retain(|page| self.comic.retouched.contains(page));
-        if self.retouch_job.is_empty() {
+        if self.retouch.job.is_empty() {
             return;
         }
         let step = self.step_size();
@@ -448,9 +448,10 @@ impl CbzApp {
             })
             .collect();
         let retoucher = self
-            .retoucher
+            .retouch
+            .worker
             .get_or_insert_with(|| crate::retouch::Retoucher::spawn(ctx.clone()));
-        retoucher.want(self.retouch_job, pages);
+        retoucher.want(self.retouch.job, pages);
     }
 
     /// The room in which a page is drawn, so that it can be made in just that size.

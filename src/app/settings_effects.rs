@@ -255,7 +255,7 @@ impl CbzApp {
     }
 
     fn draw_retouch_error(&self, ui: &mut egui::Ui) {
-        if let Some(message) = &self.retouch_error {
+        if let Some(message) = &self.retouch.error {
             ui.colored_label(egui::Color32::LIGHT_RED, message);
         }
     }

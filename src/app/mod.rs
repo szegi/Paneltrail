@@ -11,7 +11,7 @@ use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
-use groups::{Effects, GuidedView, SettingsWindow, SideWindows, ZoomPan};
+use groups::{Effects, GuidedView, Retouching, SettingsWindow, SideWindows, ZoomPan};
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -81,9 +81,8 @@ const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
 pub struct CbzApp {
     /// Loads pages and keeps those of other comics.
     shelf: Shelf,
-    retoucher: Option<crate::retouch::Retoucher>,
-    retouch_job: crate::retouch::Job,
-    retouch_error: Option<String>,
+    /// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
+    retouch: Retouching,
     generation: u64,
     current_file: Option<PathBuf>,
     total_pages: usize,
@@ -181,6 +180,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            retouch: Retouching::default(),
             effects: Effects::default(),
             camera: ZoomPan::default(),
             guide: GuidedView::default(),
@@ -191,9 +191,6 @@ impl CbzApp {
             slider: SliderHold::default(),
             scroll: ScrollView::default(),
             shelf,
-            retoucher: None,
-            retouch_job: Default::default(),
-            retouch_error: None,
             generation: 0,
             current_file: None,
             total_pages: 0,

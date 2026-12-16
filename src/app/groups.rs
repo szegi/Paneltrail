@@ -100,3 +100,11 @@ pub(super) struct Effects {
     /// When the filter was last changed with the key; its name shows for a moment.
     pub(super) filter_changed: Option<f64>,
 }
+
+/// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
+#[derive(Default)]
+pub(super) struct Retouching {
+    pub(super) worker: Option<crate::retouch::Retoucher>,
+    pub(super) job: crate::retouch::Job,
+    pub(super) error: Option<String>,
+}
