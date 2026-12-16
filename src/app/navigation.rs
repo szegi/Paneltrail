@@ -48,8 +48,8 @@ impl CbzApp {
         self.pin_shown = None;
         self.left_for_pin = None;
         self.jumps = comfort::Jumps::default();
-        self.slid_from = None;
-        self.wheeled = None;
+        self.slider.slid_from = None;
+        self.slider.wheeled = None;
         self.thumb_menu.close();
         self.overview.clear();
         self.current_file = None;

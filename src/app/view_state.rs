@@ -1,5 +1,6 @@
 //! Small groups of the reader's state that belong together.
 
+use crate::comfort;
 use std::collections::HashMap;
 
 /// Where the scroll view is, and what it knows of the pages.
@@ -32,4 +33,17 @@ impl Default for ScrollView {
             guesses: Default::default(),
         }
     }
+}
+
+/// What the page slider is doing: dragged, scrubbed, or moved with the wheel.
+#[derive(Default)]
+pub(super) struct SliderHold {
+    pub(super) dragging: bool,
+    /// Escape was pressed while dragging along the strip.
+    pub(super) scrub_cancelled: bool,
+    /// Where the plain slider was taken hold of.
+    pub(super) slid_from: Option<comfort::Spot>,
+    /// The page chosen with the wheel over the slider, and where the pointer was.
+    pub(super) wheeled: Option<(f32, egui::Pos2)>,
+    pub(super) wheeled_part: f32,
 }

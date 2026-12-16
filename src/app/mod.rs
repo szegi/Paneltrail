@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use tool::PickTool;
-use view_state::ScrollView;
+use view_state::{ScrollView, SliderHold};
 
 mod background;
 mod balloon_text;
@@ -115,10 +115,9 @@ pub struct CbzApp {
     library: Library,
     /// Asked for where no egui context is at hand.
     open_overview: bool,
-    dragging_slider: bool,
+    /// What the page slider is doing: dragged, scrubbed, or moved with the wheel.
+    slider: SliderHold,
     accordion: Accordion,
-    /// Escape was pressed while dragging along the strip.
-    scrub_cancelled: bool,
     ghost: ghost::Renderer,
     /// What the reader asked for; `glide` is on its way there.
     zoom: f32,
@@ -129,11 +128,6 @@ pub struct CbzApp {
     /// The page is being dragged along.
     panning: bool,
     jumps: comfort::Jumps,
-    /// Where the plain slider was taken hold of.
-    slid_from: Option<comfort::Spot>,
-    /// The page chosen with the wheel over the slider, and where the pointer was.
-    wheeled: Option<(f32, egui::Pos2)>,
-    wheeled_part: f32,
     rest: comfort::Rest,
     bar_height: f32,
     thumb_menu: comfort::ThumbMenu,
@@ -221,6 +215,7 @@ impl CbzApp {
         let analyzer = Analyzer::spawn(ctx);
         let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
+            slider: SliderHold::default(),
             scroll: ScrollView::default(),
             shelf,
             retoucher: None,
@@ -245,9 +240,7 @@ impl CbzApp {
             overview: crate::overview::Overview::default(),
             library: Library::default(),
             open_overview: false,
-            dragging_slider: false,
             accordion: Accordion::default(),
-            scrub_cancelled: false,
             ghost: ghost::Renderer::default(),
             show_about: false,
             zoom: 1.0,
@@ -256,9 +249,6 @@ impl CbzApp {
             glide_on: None,
             panning: false,
             jumps: comfort::Jumps::default(),
-            slid_from: None,
-            wheeled: None,
-            wheeled_part: 0.0,
             rest: comfort::Rest::default(),
             bar_height: 30.0,
             thumb_menu: comfort::ThumbMenu::default(),

@@ -14,7 +14,7 @@ impl CbzApp {
                     .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
             });
 
-        if hover_bottom || self.dragging_slider {
+        if hover_bottom || self.slider.dragging {
             egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
                 .order(egui::Order::Foreground)
                 .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
@@ -22,11 +22,11 @@ impl CbzApp {
                 .show(ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
                         ui.set_width((viewport_rect.width() - 40.0).max(200.0));
-                        self.dragging_slider = self.draw_page_slider(ui);
+                        self.slider.dragging = self.draw_page_slider(ui);
                     });
                 });
         } else {
-            self.dragging_slider = false;
+            self.slider.dragging = false;
         }
     }
 
@@ -79,13 +79,13 @@ impl CbzApp {
         let slider = egui::Slider::new(&mut shown, 1..=self.total_pages).show_value(false);
         let resp = ui.add(slider);
         if resp.drag_started() {
-            self.slid_from = Some(self.spot());
+            self.slider.slid_from = Some(self.spot());
         }
         if resp.changed() {
             self.go_to_page(shown - 1);
         }
         if resp.drag_stopped()
-            && let Some(from) = self.slid_from.take()
+            && let Some(from) = self.slider.slid_from.take()
             && from.page != self.current_page
         {
             self.jumps.leave(from);
@@ -140,10 +140,10 @@ impl CbzApp {
         };
         // A choice made with the wheel holds until the pointer moves.
         let moved = |from: egui::Pos2| pointer.is_none_or(|pos| pos.distance(from) > 3.0);
-        if self.wheeled.is_some_and(|(_, from)| moved(from)) {
-            self.wheeled = None;
+        if self.slider.wheeled.is_some_and(|(_, from)| moved(from)) {
+            self.slider.wheeled = None;
         }
-        let wheeled = self.wheeled;
+        let wheeled = self.slider.wheeled;
         if let Some(pos) = pointer
             && !self.dialog_open()
             && let Some(steps) = self.slider_steps(ui)
@@ -155,11 +155,14 @@ impl CbzApp {
                 None => page_at(pos).round() as usize,
             };
             let page = stepped(from, steps, self.total_pages);
-            self.wheeled = Some((page as f32, wheeled.map_or(pos, |(_, from)| from)));
+            self.slider.wheeled = Some((page as f32, wheeled.map_or(pos, |(_, from)| from)));
             ui.data_mut(|data| data.remove::<egui::Pos2>(resp.id.with("jumped_at")));
         }
         let pointed = pointer.map(|pos| {
-            let at = self.wheeled.map_or_else(|| page_at(pos), |(page, _)| page);
+            let at = self
+                .slider
+                .wheeled
+                .map_or_else(|| page_at(pos), |(page, _)| page);
             (at, pos.x.clamp(line.min, line.max))
         });
 
@@ -167,23 +170,23 @@ impl CbzApp {
 
         let (held, let_go) = ui.input(|i| (i.pointer.any_down(), i.pointer.any_released()));
         if !held && !let_go {
-            self.scrub_cancelled = false;
+            self.slider.scrub_cancelled = false;
         }
         if let Some((at, x)) = pointed
             && !self.dialog_open()
         {
             let page = self.normalize_page(at.round() as usize);
             if resp.clicked() || resp.drag_stopped() {
-                if !self.scrub_cancelled {
+                if !self.slider.scrub_cancelled {
                     self.accordion.release(at.round() as usize);
                     self.jump_to_page(page);
                 }
-                self.wheeled = None;
+                self.slider.wheeled = None;
                 if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
                     let id = resp.id.with("jumped_at");
                     ui.data_mut(|data| data.insert_temp(id, pos));
                 }
-            } else if !self.scrub_cancelled && !self.just_jumped(&resp) {
+            } else if !self.slider.scrub_cancelled && !self.just_jumped(&resp) {
                 // The cards end above the frame around the strip.
                 let docked = self.show_hud
                     && self.settings.always_show_slider
@@ -260,13 +263,13 @@ impl CbzApp {
             return None;
         }
         let lines = ui.input(|i| crate::wheel::lines(&i.events));
-        if lines * self.wheeled_part < 0.0 {
-            self.wheeled_part = 0.0;
+        if lines * self.slider.wheeled_part < 0.0 {
+            self.slider.wheeled_part = 0.0;
         }
-        self.wheeled_part += lines;
+        self.slider.wheeled_part += lines;
         // Notches do not always add up to exactly one.
-        let steps = (self.wheeled_part + self.wheeled_part.signum() * 0.01).trunc();
-        self.wheeled_part -= steps;
+        let steps = (self.slider.wheeled_part + self.slider.wheeled_part.signum() * 0.01).trunc();
+        self.slider.wheeled_part -= steps;
         (steps != 0.0).then_some(-steps as isize)
     }
 

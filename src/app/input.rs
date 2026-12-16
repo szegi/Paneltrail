@@ -214,8 +214,8 @@ impl CbzApp {
 
     /// Esc puts away the last thing that came up, one at a time.
     fn escape(&mut self, ctx: &egui::Context) {
-        if self.dragging_slider {
-            self.scrub_cancelled = true;
+        if self.slider.dragging {
+            self.slider.scrub_cancelled = true;
         } else if self.pins.close_popup() {
             // Only the question for a note goes away.
         } else if self.thumb_menu.close() {
@@ -248,7 +248,7 @@ impl CbzApp {
     ) {
         if self.total_pages <= 1
             || self.dialog_open()
-            || self.dragging_slider
+            || self.slider.dragging
             || ctrl_held
             || response.dragged()
             || response.drag_stopped()
