@@ -5,6 +5,67 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+/// The id of a source, such as `en.mangadex`. Written as a plain string.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SourceId(String);
+
+impl SourceId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for SourceId {
+    fn from(id: String) -> Self {
+        Self(id)
+    }
+}
+
+impl From<&str> for SourceId {
+    fn from(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+impl std::fmt::Display for SourceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::borrow::Borrow<str> for SourceId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl PartialEq<str> for SourceId {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl std::ops::Deref for SourceId {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl PartialEq<&str> for SourceId {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<String> for SourceId {
+    fn eq(&self, other: &String) -> bool {
+        &self.0 == other
+    }
+}
+
 #[derive(Default, PartialEq, Eq, Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum MangaStatus {
     #[default]
@@ -181,6 +242,20 @@ pub enum FilterValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn source_ids_are_written_as_plain_strings() {
+        let mut settings = std::collections::BTreeMap::new();
+        settings.insert(SourceId::from("en.mock"), 1);
+        let text = serde_json::to_string(&settings).unwrap();
+        assert_eq!(text, r#"{"en.mock":1}"#);
+        let back: std::collections::BTreeMap<SourceId, i32> = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, settings);
+        assert_eq!(
+            serde_json::to_string(&SourceId::from("a.b")).unwrap(),
+            r#""a.b""#
+        );
+    }
 
     #[test]
     fn chapter_labels() {

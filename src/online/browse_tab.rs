@@ -1,6 +1,6 @@
 //! The Browse tab: one source's listings, search, a manga and its chapters.
 
-use super::types::{Chapter, Manga};
+use super::types::{Chapter, Manga, SourceId};
 use super::worker::FollowAsk;
 use super::{Online, bidi, follow, source};
 
@@ -68,7 +68,7 @@ impl Online {
 
     /// The source to browse, its language and the folder chapters are saved to. Returns the
     /// source picked.
-    fn draw_source_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> Option<String> {
+    fn draw_source_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> Option<SourceId> {
         let mut chosen = None;
         let name = self
             .current_source()

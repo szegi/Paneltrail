@@ -3,7 +3,7 @@
 use super::error::OnlineError;
 use super::repo::{self, Listed, Repo};
 use super::source::Source;
-use super::types::{self, Chapter, Listing, Manga, MangaPageResult};
+use super::types::{self, Chapter, Listing, Manga, MangaPageResult, SourceId};
 use super::{Installed, Settings, fetch, filters};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -58,7 +58,7 @@ pub(super) enum Done {
     Repos(Vec<(String, Result<Repo, OnlineError>)>),
     Installed(Result<String, OnlineError>),
     Listings(
-        String,
+        SourceId,
         Result<(Vec<Listing>, Vec<filters::Filter>), OnlineError>,
     ),
     Found {
@@ -71,7 +71,7 @@ pub(super) enum Done {
     /// What one source found in the search of all sources.
     FoundIn {
         turn: u64,
-        id: String,
+        id: SourceId,
         result: Result<MangaPageResult, OnlineError>,
     },
     /// The search of all sources is over.
@@ -90,7 +90,7 @@ pub(super) enum Done {
 }
 
 /// What a check for new chapters found for one series: source, series and its chapters.
-pub(super) type Checked = (String, String, Result<Vec<Chapter>, OnlineError>);
+pub(super) type Checked = (SourceId, String, Result<Vec<Chapter>, OnlineError>);
 
 /// How long the check for new chapters waits between two series.
 const CHECK_PAUSE: std::time::Duration = std::time::Duration::from_secs(3);
@@ -124,7 +124,7 @@ pub(super) fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) 
 }
 
 /// The sources started so far, with the settings they were started with.
-type Loaded = HashMap<String, (Settings, Source)>;
+type Loaded = HashMap<SourceId, (Settings, Source)>;
 
 /// Does one job of the worker and sends what came of it.
 fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
@@ -242,7 +242,7 @@ pub(super) fn spawn_checker(
     std::thread::Builder::new()
         .name("online updates".into())
         .spawn(move || {
-            let mut loaded: HashMap<String, (Settings, Source)> = HashMap::new();
+            let mut loaded: Loaded = HashMap::new();
             for (index, (source, settings, manga)) in series.into_iter().enumerate() {
                 if index > 0 {
                     std::thread::sleep(CHECK_PAUSE);
@@ -265,7 +265,7 @@ pub(super) fn spawn_checker(
 
 /// Runs something with a source, loading it first if it is not loaded with these settings.
 fn with_source<T>(
-    loaded: &mut HashMap<String, (Settings, Source)>,
+    loaded: &mut Loaded,
     source: &Installed,
     settings: &Settings,
     work: impl FnOnce(&mut Source) -> Result<T, OnlineError>,

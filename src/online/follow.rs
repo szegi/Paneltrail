@@ -1,7 +1,7 @@
 //! Series the reader follows: which chapters they have seen, and how many have come out since.
 //! Kept in `config/paneltrail_following.json`.
 
-use super::types::{Chapter, Manga};
+use super::types::{Chapter, Manga, SourceId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ pub const CHECK_EVERY_SECONDS: i64 = 6 * 60 * 60;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Followed {
-    pub source: String,
+    pub source: SourceId,
     pub source_name: String,
     /// The series, without its chapters.
     pub manga: Manga,
@@ -140,7 +140,7 @@ impl Following {
     pub fn follow(&mut self, source: &str, source_name: &str, manga: &Manga) {
         let chapters = manga.chapters.clone().unwrap_or_default();
         let followed = Followed {
-            source: source.to_string(),
+            source: source.into(),
             source_name: source_name.to_string(),
             manga: slim(manga),
             known: chapters.iter().map(|c| c.key.clone()).collect(),
@@ -214,7 +214,7 @@ impl Following {
             .collect();
         let latest = old.latest.or_else(|| highest(&chapters));
         let followed = Followed {
-            source: source.to_string(),
+            source: source.into(),
             source_name: source_name.to_string(),
             manga: slim(manga),
             new: count_new(&known, latest, &chapters),
