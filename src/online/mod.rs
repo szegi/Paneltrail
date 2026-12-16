@@ -30,7 +30,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use types::{Chapter, Listing, Manga, MangaPageResult};
+use types::{Chapter, Listing, Manga, MangaPageResult, SourceId};
 use worker::{Checked, Done, Find, Job, spawn_worker};
 
 type Settings = BTreeMap<String, serde_json::Value>;
@@ -49,7 +49,7 @@ struct OnlineConfig {
     folder: Option<PathBuf>,
     show_adult: bool,
     /// What the user changed in the settings of each source.
-    settings: BTreeMap<String, Settings>,
+    settings: BTreeMap<SourceId, Settings>,
 }
 
 impl OnlineConfig {
@@ -138,7 +138,7 @@ pub struct Online {
     repos_loading: bool,
     source_filter: String,
     installed: Vec<Installed>,
-    current: Option<String>,
+    current: Option<SourceId>,
     listings: Vec<Listing>,
     following: follow::Following,
     checker: Option<Receiver<Checked>>,
@@ -166,7 +166,7 @@ pub struct Online {
     global_query: String,
     global_turn: u64,
     /// What each source found, in the order of the sources; none while it looks.
-    global: Vec<(String, Option<Result<MangaPageResult, OnlineError>>)>,
+    global: Vec<(SourceId, Option<Result<MangaPageResult, OnlineError>>)>,
     global_answers: Option<Receiver<Done>>,
     global_running: bool,
 }
@@ -235,7 +235,7 @@ impl Online {
     }
 
     /// Opens a source: asks for its listings and shows the first one.
-    fn choose_source(&mut self, ctx: &egui::Context, id: String) {
+    fn choose_source(&mut self, ctx: &egui::Context, id: SourceId) {
         self.current = Some(id);
         self.listings.clear();
         self.filters = filters::Filters::default();
@@ -389,7 +389,7 @@ impl Online {
     }
 
     /// Shows a title found by the search of all sources in its own source.
-    fn open_found(&mut self, ctx: &egui::Context, id: String, manga: Manga) {
+    fn open_found(&mut self, ctx: &egui::Context, id: SourceId, manga: Manga) {
         let entries = self
             .global
             .iter()
@@ -404,7 +404,7 @@ impl Online {
     fn show_in_source(
         &mut self,
         ctx: &egui::Context,
-        id: String,
+        id: SourceId,
         manga: Manga,
         entries: Option<(Vec<Manga>, bool)>,
         query: String,

@@ -3,6 +3,7 @@
 //! the user adds the addresses of those they trust.
 
 use super::error::{OnlineError, Result};
+use super::types::SourceId;
 use serde::Deserialize;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -11,7 +12,7 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Listed {
-    pub id: String,
+    pub id: SourceId,
     pub name: String,
     pub version: i64,
     #[serde(rename = "iconURL")]

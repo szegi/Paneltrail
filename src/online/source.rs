@@ -3,7 +3,9 @@
 
 use super::error::{OnlineError, Result};
 use super::host::{self, DefaultValue, StoreItem, UserDefaults, WasmEnv};
-use super::types::{Chapter, FilterValue, Listing, Manga, MangaPageResult, Page, PageContext};
+use super::types::{
+    Chapter, FilterValue, Listing, Manga, MangaPageResult, Page, PageContext, SourceId,
+};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -20,7 +22,7 @@ pub struct SourceFile {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SourceInfo {
-    pub id: String,
+    pub id: SourceId,
     pub name: String,
     pub version: i64,
     pub url: Option<String>,
