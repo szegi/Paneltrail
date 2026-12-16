@@ -159,6 +159,48 @@ impl Window {
             total.add(day);
             days_read += usize::from(day.pages > 0);
         }
+        self.draw_totals(ui, log, &total, days_read, (start, today));
+        draw_rank(ui, log.days.values().map(|d| d.issues).sum());
+        ui.add_space(6.0);
+        self.draw_measure_picker(ui);
+        ui.add_space(4.0);
+
+        if self.by_hour {
+            self.draw_hours(ui, log, start, today);
+            return;
+        }
+        let values = log
+            .days
+            .range(start..=today)
+            .map(|(_, d)| self.measure.of(d));
+        let top = top_value(values.collect());
+        if let Some(date) = self.draw_heatmap(ui, log, start, today, weeks, top, goal) {
+            self.picked = (self.picked != Some(date)).then_some(date);
+            self.reveal = true;
+        }
+        self.draw_legend(ui, top);
+        if let Some(date) = self.picked.filter(|d| (start..=today).contains(d)) {
+            self.draw_day(ui, log, date);
+        } else if days_read > 0 {
+            ui.label(
+                RichText::new("Click a day to see when and what you read.")
+                    .small()
+                    .weak(),
+            );
+        }
+
+        draw_more(ui, log, today, days_read);
+    }
+
+    /// What was read since `start`, and the bests.
+    fn draw_totals(
+        &self,
+        ui: &mut egui::Ui,
+        log: &Log,
+        total: &Day,
+        days_read: usize,
+        (start, today): (NaiveDate, NaiveDate),
+    ) {
         let (streak, longest) = log.streaks(today);
         ui.label(
             RichText::new(format!("Since {}", start.format("%-d %B %Y")))
@@ -202,8 +244,9 @@ impl Window {
                 });
             }
         });
-        draw_rank(ui, log.days.values().map(|d| d.issues).sum());
-        ui.add_space(6.0);
+    }
+
+    fn draw_measure_picker(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label("Show:");
             for measure in Measure::ALL {
@@ -221,53 +264,6 @@ impl Window {
                 self.by_hour = true;
             }
         });
-        ui.add_space(4.0);
-
-        if self.by_hour {
-            self.draw_hours(ui, log, start, today);
-            return;
-        }
-        let values = log
-            .days
-            .range(start..=today)
-            .map(|(_, d)| self.measure.of(d));
-        let top = top_value(values.collect());
-        if let Some(date) = self.draw_heatmap(ui, log, start, today, weeks, top, goal) {
-            self.picked = (self.picked != Some(date)).then_some(date);
-            self.reveal = true;
-        }
-        self.draw_legend(ui, top);
-        if let Some(date) = self.picked.filter(|d| (start..=today).contains(d)) {
-            self.draw_day(ui, log, date);
-        } else if days_read > 0 {
-            ui.label(
-                RichText::new("Click a day to see when and what you read.")
-                    .small()
-                    .weak(),
-            );
-        }
-
-        if days_read == 0 {
-            ui.label(
-                RichText::new(
-                    "Nothing counted yet. A page counts once it has been open for two seconds.",
-                )
-                .weak(),
-            );
-        } else {
-            egui::CollapsingHeader::new("Month by month")
-                .default_open(false)
-                .show(ui, |ui| draw_months(ui, log));
-            let (reached, all) = (log.milestones.len(), Milestone::ALL.len());
-            egui::CollapsingHeader::new(format!("Milestones ({reached} / {all})"))
-                .id_salt("milestones")
-                .default_open(false)
-                .show(ui, |ui| draw_milestones(ui, log, today));
-            egui::CollapsingHeader::new(format!("Completed runs ({})", log.runs.len()))
-                .id_salt("completed_runs")
-                .default_open(false)
-                .show(ui, |ui| draw_runs(ui, log));
-        }
     }
 
     /// What was read on one day, and when.
@@ -407,6 +403,31 @@ fn draw_time_left(
         ui.add_space(16.0);
         draw_goal(ui, log, &mut settings.weekly_goal);
     });
+}
+
+/// Months, milestones and runs, or a word on how pages count when nothing was read.
+fn draw_more(ui: &mut egui::Ui, log: &Log, today: NaiveDate, days_read: usize) {
+    if days_read == 0 {
+        ui.label(
+            RichText::new(
+                "Nothing counted yet. A page counts once it has been open for two seconds.",
+            )
+            .weak(),
+        );
+    } else {
+        egui::CollapsingHeader::new("Month by month")
+            .default_open(false)
+            .show(ui, |ui| draw_months(ui, log));
+        let (reached, all) = (log.milestones.len(), Milestone::ALL.len());
+        egui::CollapsingHeader::new(format!("Milestones ({reached} / {all})"))
+            .id_salt("milestones")
+            .default_open(false)
+            .show(ui, |ui| draw_milestones(ui, log, today));
+        egui::CollapsingHeader::new(format!("Completed runs ({})", log.runs.len()))
+            .id_salt("completed_runs")
+            .default_open(false)
+            .show(ui, |ui| draw_runs(ui, log));
+    }
 }
 
 #[cfg(test)]
