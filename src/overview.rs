@@ -242,6 +242,79 @@ fn landmarks(pages: &[(usize, f32, Edges)]) -> Landmarks {
     }
 }
 
+/// What a frame of the sheet is drawn with.
+struct Scene<'a> {
+    layout: Layout,
+    window: Rect,
+    /// The shape of a page whose picture is not there yet.
+    aspect: f32,
+    full: &'a HashMap<usize, TextureHandle>,
+    total: usize,
+    current: usize,
+    /// All of the sheet.
+    whole: Camera,
+}
+
+impl Scene<'_> {
+    fn shape(&self, small: &HashMap<usize, Small>, page: usize) -> f32 {
+        self.full
+            .get(&page)
+            .or_else(|| small.get(&page).map(|s| &s.texture))
+            .map_or(self.aspect, |t| t.aspect_ratio())
+    }
+
+    /// Where `page` is on the sheet.
+    fn page(&self, small: &HashMap<usize, Small>, page: usize) -> Rect {
+        self.layout.page(page, self.shape(small, page))
+    }
+
+    /// The camera on `page` as large as the reader shows it.
+    fn reading(&self, small: &HashMap<usize, Small>, page: usize) -> Camera {
+        Camera::on_page(self.page(small, page), self.window.size())
+    }
+}
+
+/// How a page stands out: a line under unusual edges, and a frame for the page being read
+/// (accent) or picked (white).
+struct Highlight {
+    marked: bool,
+    frame: Option<Color32>,
+}
+
+fn draw_page_marks(
+    painter: &egui::Painter,
+    page: usize,
+    rect: Rect,
+    place: Rect,
+    tile: f32,
+    highlight: &Highlight,
+) {
+    if highlight.marked {
+        let line = (tile * 0.025).clamp(2.0, 6.0);
+        painter.rect_filled(
+            Rect::from_min_size(
+                rect.left_bottom() + vec2(0.0, 1.0),
+                vec2(rect.width(), line),
+            ),
+            0.0,
+            MARK,
+        );
+    }
+    if let Some(color) = highlight.frame {
+        let width = (tile * 0.02).clamp(2.0, 4.0);
+        painter.rect_stroke(rect, 0.0, Stroke::new(width, color), StrokeKind::Outside);
+    }
+    if tile >= 75.0 {
+        painter.text(
+            pos2(place.center().x, place.bottom() + tile * GAP_Y * 0.55),
+            Align2::CENTER_CENTER,
+            (page + 1).to_string(),
+            FontId::proportional((tile * 0.075).round().clamp(8.0, 15.0)),
+            Color32::from_gray(220),
+        );
+    }
+}
+
 #[derive(Default)]
 pub struct Overview {
     open: bool,
@@ -408,7 +481,92 @@ impl Overview {
         let painter = ui.painter_at(window);
         let background = painter.add(egui::Shape::Noop);
         let mut outcome = Outcome::default();
+        let scene = self.fit_layout(total, current, rtl, full, window);
 
+        let mut camera = self.camera.unwrap_or_else(|| {
+            let mut start = scene.reading(&self.small, current);
+            start.height /= self.start_zoom.max(0.01);
+            start
+        });
+        let goal = match self.leaving {
+            Some(page) => scene.reading(&self.small, page),
+            None => self.steer(ui, &response, active, &scene, &mut camera),
+        };
+
+        let time = ui.input(|i| i.stable_dt).min(1.0 / 30.0);
+        camera = camera.towards(goal, 1.0 - (-FOLLOW * time).exp());
+        let arrived = camera.is_near(&goal);
+        if arrived {
+            camera = goal;
+        } else {
+            ui.ctx().request_repaint();
+        }
+        self.camera = Some(camera);
+        self.goal = Some(goal);
+
+        // As dark as around a page being read when close to one, so that nothing flashes.
+        let near = scene.reading(&self.small, self.cursor).height;
+        let distance = (camera.height / near - 1.0) / 0.6;
+        let color = READER_BACKGROUND.lerp_to_gamma(BACKGROUND, distance.clamp(0.0, 1.0));
+        painter.set(background, egui::Shape::rect_filled(window, 0.0, color));
+
+        let marked = self.marked_edges();
+        let tile = camera.scale(window);
+        let pixels = tile * ui.ctx().pixels_per_point();
+        let mut nearest = self.draw_pages(&painter, &scene, camera, marked, pixels);
+        if arrived {
+            nearest.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let sharp = nearest.iter().take(MOST_SHARP).map(|(_, p)| *p);
+            outcome.sharp = Some(sharp.collect());
+        }
+
+        if self.leaving.is_some() {
+            if arrived {
+                self.open = false;
+                self.leaving = None;
+            }
+            return (window, outcome);
+        }
+
+        // ---- Pointer ----
+        let footer = Rect::from_min_max(
+            pos2(window.left(), window.bottom() - FOOTER),
+            window.right_bottom(),
+        );
+        let hovered = response
+            .hover_pos()
+            .filter(|p| active && !footer.contains(*p))
+            .and_then(|p| scene.layout.page_at(camera.to_sheet(p, window)));
+        outcome.pointed = hovered.or(active.then(|| self.cursor()));
+        if let Some(page) = hovered {
+            let rect = camera.to_screen(scene.page(&self.small, page), window);
+            painter.rect_stroke(
+                rect,
+                0.0,
+                Stroke::new(2.0, Color32::WHITE),
+                StrokeKind::Outside,
+            );
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            if response.clicked() {
+                outcome.open = Some(page);
+            }
+        }
+        if let Some(page) = hovered.filter(|_| !response.dragged() && tile < PREVIEW_BELOW) {
+            response.on_hover_ui_at_pointer(|ui| self.describe(ui, page));
+        }
+        outcome.switch = self.draw_footer(ui, footer, total, current, marked, active);
+        (window, outcome)
+    }
+
+    /// Lays the pages out for `window`, and keeps the view on the same place when that changes.
+    fn fit_layout<'a>(
+        &mut self,
+        total: usize,
+        current: usize,
+        rtl: bool,
+        full: &'a HashMap<usize, TextureHandle>,
+        window: Rect,
+    ) -> Scene<'a> {
         // The shape of the page the view was opened at stands for all of them.
         let aspect = self.layout.map_or_else(
             || {
@@ -428,83 +586,80 @@ impl Overview {
                 goal.center = place;
             }
         }
-        let shape = |page: usize| {
-            full.get(&page)
-                .or_else(|| self.small.get(&page).map(|s| &s.texture))
-                .map_or(aspect, |t| t.aspect_ratio())
-        };
-        let whole = Camera::whole(&layout, window.size());
-        let reading = |page: usize| Camera::on_page(layout.page(page, shape(page)), window.size());
+        Scene {
+            layout,
+            window,
+            aspect,
+            full,
+            total,
+            current,
+            whole: Camera::whole(&layout, window.size()),
+        }
+    }
 
-        let mut camera = self.camera.unwrap_or_else(|| {
-            let mut start = reading(current);
-            start.height /= self.start_zoom.max(0.01);
-            start
-        });
+    /// Where the camera goes after zooming with the wheel or a pinch, and dragging.
+    fn steer(
+        &mut self,
+        ui: &egui::Ui,
+        response: &egui::Response,
+        active: bool,
+        scene: &Scene,
+        camera: &mut Camera,
+    ) -> Camera {
+        let (whole, window) = (scene.whole, scene.window);
         let mut goal = self.goal.unwrap_or(whole);
-        if let Some(page) = self.leaving {
-            goal = reading(page);
-        } else {
-            if self.whole {
-                goal = whole;
+        if self.whole {
+            goal = whole;
+        }
+        if active {
+            let pointer = response.hover_pos();
+            let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta().y, i.zoom_delta()));
+            let factor = pinch * (scroll / 220.0).exp();
+            if let Some(pointer) = pointer
+                && factor != 1.0
+            {
+                let closest = CLOSEST.min(whole.height);
+                let height = (goal.height / factor).clamp(closest, whole.height);
+                goal = goal.zoomed(height, pointer, window);
+                self.whole = height >= whole.height * 0.999;
             }
-            if active {
-                let pointer = response.hover_pos();
-                let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta().y, i.zoom_delta()));
-                let factor = pinch * (scroll / 220.0).exp();
-                if let Some(pointer) = pointer
-                    && factor != 1.0
-                {
-                    let closest = CLOSEST.min(whole.height);
-                    let height = (goal.height / factor).clamp(closest, whole.height);
-                    goal = goal.zoomed(height, pointer, window);
-                    self.whole = height >= whole.height * 0.999;
-                }
-                if response.dragged() && !self.whole {
-                    let moved = response.drag_delta() / camera.scale(window);
-                    camera.center -= moved;
-                    goal.center -= moved;
-                }
-            }
-            if self.whole {
-                goal = whole;
-            } else {
-                let size = layout.size();
-                goal.center = goal.center.clamp(Pos2::ZERO, size.to_pos2());
+            if response.dragged() && !self.whole {
+                let moved = response.drag_delta() / camera.scale(window);
+                camera.center -= moved;
+                goal.center -= moved;
             }
         }
-
-        let time = ui.input(|i| i.stable_dt).min(1.0 / 30.0);
-        camera = camera.towards(goal, 1.0 - (-FOLLOW * time).exp());
-        let arrived = camera.is_near(&goal);
-        if arrived {
-            camera = goal;
+        if self.whole {
+            goal = whole;
         } else {
-            ui.ctx().request_repaint();
+            let size = scene.layout.size();
+            goal.center = goal.center.clamp(Pos2::ZERO, size.to_pos2());
         }
-        self.camera = Some(camera);
-        self.goal = Some(goal);
+        goal
+    }
 
-        // As dark as around a page being read when close to one, so that nothing flashes.
-        let near = reading(self.cursor).height;
-        let distance = (camera.height / near - 1.0) / 0.6;
-        let color = READER_BACKGROUND.lerp_to_gamma(BACKGROUND, distance.clamp(0.0, 1.0));
-        painter.set(background, egui::Shape::rect_filled(window, 0.0, color));
-
-        // ---- Pages ----
-        let marked = self.marked_edges();
+    /// Draws the pages on screen, and returns those that wait for a sharper picture, with their
+    /// distance from the middle.
+    fn draw_pages(
+        &self,
+        painter: &egui::Painter,
+        scene: &Scene,
+        camera: Camera,
+        marked: Option<Edges>,
+        pixels: f32,
+    ) -> Vec<(f32, usize)> {
+        let window = scene.window;
         let tile = camera.scale(window);
-        let pixels = tile * ui.ctx().pixels_per_point();
         let mut nearest: Vec<(f32, usize)> = Vec::new();
-        for page in 0..total {
-            let rect = camera.to_screen(layout.page(page, shape(page)), window);
+        for page in 0..scene.total {
+            let rect = camera.to_screen(scene.page(&self.small, page), window);
             if !rect.expand(tile * GAP_Y).intersects(window) {
                 continue;
             }
             let small = self.small.get(&page);
             // The small picture is the better one for small sizes: it is always there.
             let enough = small.is_some_and(|s| s.texture.size()[1] as f32 * 1.2 >= pixels);
-            let texture = match full.get(&page) {
+            let texture = match scene.full.get(&page) {
                 // A full page takes a moment to draw for the first time, so the others wait for
                 // their small picture.
                 Some(texture) if page == self.cursor || (small.is_some() && !enough) => {
@@ -536,80 +691,20 @@ impl Overview {
             if self.leaving.is_some() {
                 continue;
             }
-            let place = camera.to_screen(layout.place(page), window);
-            let is_marked = marked.is_some() && small.map(|s| s.edges) == marked;
-            if is_marked {
-                let line = (tile * 0.025).clamp(2.0, 6.0);
-                painter.rect_filled(
-                    Rect::from_min_size(
-                        rect.left_bottom() + vec2(0.0, 1.0),
-                        vec2(rect.width(), line),
-                    ),
-                    0.0,
-                    MARK,
-                );
-            }
-            if page == current || page == self.cursor {
-                let color = if page == current {
-                    ACCENT
+            let place = camera.to_screen(scene.layout.place(page), window);
+            let highlight = Highlight {
+                marked: marked.is_some() && small.map(|s| s.edges) == marked,
+                frame: if page == scene.current {
+                    Some(ACCENT)
+                } else if page == self.cursor {
+                    Some(Color32::WHITE)
                 } else {
-                    Color32::WHITE
-                };
-                let width = (tile * 0.02).clamp(2.0, 4.0);
-                painter.rect_stroke(rect, 0.0, Stroke::new(width, color), StrokeKind::Outside);
-            }
-            if tile >= 75.0 {
-                painter.text(
-                    pos2(place.center().x, place.bottom() + tile * GAP_Y * 0.55),
-                    Align2::CENTER_CENTER,
-                    (page + 1).to_string(),
-                    FontId::proportional((tile * 0.075).round().clamp(8.0, 15.0)),
-                    Color32::from_gray(220),
-                );
-            }
+                    None
+                },
+            };
+            draw_page_marks(painter, page, rect, place, tile, &highlight);
         }
-        if arrived {
-            nearest.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let sharp = nearest.iter().take(MOST_SHARP).map(|(_, p)| *p);
-            outcome.sharp = Some(sharp.collect());
-        }
-
-        if self.leaving.is_some() {
-            if arrived {
-                self.open = false;
-                self.leaving = None;
-            }
-            return (window, outcome);
-        }
-
-        // ---- Pointer ----
-        let footer = Rect::from_min_max(
-            pos2(window.left(), window.bottom() - FOOTER),
-            window.right_bottom(),
-        );
-        let hovered = response
-            .hover_pos()
-            .filter(|p| active && !footer.contains(*p))
-            .and_then(|p| layout.page_at(camera.to_sheet(p, window)));
-        outcome.pointed = hovered.or(active.then(|| self.cursor()));
-        if let Some(page) = hovered {
-            let rect = camera.to_screen(layout.page(page, shape(page)), window);
-            painter.rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(2.0, Color32::WHITE),
-                StrokeKind::Outside,
-            );
-            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            if response.clicked() {
-                outcome.open = Some(page);
-            }
-        }
-        if let Some(page) = hovered.filter(|_| !response.dragged() && tile < PREVIEW_BELOW) {
-            response.on_hover_ui_at_pointer(|ui| self.describe(ui, page));
-        }
-        outcome.switch = self.draw_footer(ui, footer, total, current, marked, active);
-        (window, outcome)
+        nearest
     }
 
     /// Black or white edges, whichever is the exception in this comic.
