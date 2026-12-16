@@ -1,10 +1,35 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! The page slider and the scrubber along the bottom.
 
-use super::{ACCENT, CbzApp, SpreadMode};
+use super::{ACCENT, CbzApp, SLIDER_OVERLAY_ZONE, SpreadMode};
 use crate::accordion;
 
 impl CbzApp {
+    /// The slider that pops up while the pointer is near the bottom edge of the window.
+    pub(super) fn draw_floating_slider(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
+        let hover_bottom = !self.dialog_open()
+            && ctx.input(|i| {
+                i.pointer
+                    .hover_pos()
+                    .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
+            });
+
+        if hover_bottom || self.dragging_slider {
+            egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
+                .order(egui::Order::Foreground)
+                .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
+                .constrain(false)
+                .show(ctx, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        ui.set_width((viewport_rect.width() - 40.0).max(200.0));
+                        self.dragging_slider = self.draw_page_slider(ui);
+                    });
+                });
+        } else {
+            self.dragging_slider = false;
+        }
+    }
+
     pub(super) fn draw_page_slider(&mut self, ui: &mut egui::Ui) -> bool {
         ui.horizontal(|ui| {
             let time_left = self
@@ -138,6 +163,52 @@ impl CbzApp {
             (at, pos.x.clamp(line.min, line.max))
         });
 
+        self.paint_scrubber(ui, rect, line, &x_of);
+
+        let (held, let_go) = ui.input(|i| (i.pointer.any_down(), i.pointer.any_released()));
+        if !held && !let_go {
+            self.scrub_cancelled = false;
+        }
+        if let Some((at, x)) = pointed
+            && !self.dialog_open()
+        {
+            let page = self.normalize_page(at.round() as usize);
+            if resp.clicked() || resp.drag_stopped() {
+                if !self.scrub_cancelled {
+                    self.accordion.release(at.round() as usize);
+                    self.jump_to_page(page);
+                }
+                self.wheeled = None;
+                if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
+                    let id = resp.id.with("jumped_at");
+                    ui.data_mut(|data| data.insert_temp(id, pos));
+                }
+            } else if !self.scrub_cancelled && !self.just_jumped(&resp) {
+                // The cards end above the frame around the strip.
+                let docked = self.show_hud
+                    && self.settings.always_show_slider
+                    && !self.settings.comfort.auto_hide;
+                let top = rect.top() - if docked { 2.0 } else { 7.0 };
+                let aim = accordion::Aim { at, x, top };
+                self.accordion.point(aim, self.rtl_mode);
+                if let Some(path) = &self.current_file {
+                    self.shelf.point_at(path, page);
+                }
+            }
+        }
+        resp.dragged()
+    }
+
+    /// The line of the scrubber with what is marked on it: read part, bookmarks, spreads,
+    /// page edges and pins.
+    fn paint_scrubber(
+        &self,
+        ui: &egui::Ui,
+        rect: egui::Rect,
+        line: egui::Rangef,
+        x_of: &dyn Fn(f32) -> f32,
+    ) {
+        let last = (self.total_pages - 1) as f32;
         let painter = ui.painter();
         let y = rect.center().y;
         let start = x_of(0.0);
@@ -181,39 +252,6 @@ impl CbzApp {
             painter.add(egui::Shape::convex_polygon(points.to_vec(), ACCENT, edge));
         }
         painter.circle_filled(egui::pos2(here, y), 6.0, ACCENT);
-
-        let (held, let_go) = ui.input(|i| (i.pointer.any_down(), i.pointer.any_released()));
-        if !held && !let_go {
-            self.scrub_cancelled = false;
-        }
-        if let Some((at, x)) = pointed
-            && !self.dialog_open()
-        {
-            let page = self.normalize_page(at.round() as usize);
-            if resp.clicked() || resp.drag_stopped() {
-                if !self.scrub_cancelled {
-                    self.accordion.release(at.round() as usize);
-                    self.jump_to_page(page);
-                }
-                self.wheeled = None;
-                if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
-                    let id = resp.id.with("jumped_at");
-                    ui.data_mut(|data| data.insert_temp(id, pos));
-                }
-            } else if !self.scrub_cancelled && !self.just_jumped(&resp) {
-                // The cards end above the frame around the strip.
-                let docked = self.show_hud
-                    && self.settings.always_show_slider
-                    && !self.settings.comfort.auto_hide;
-                let top = rect.top() - if docked { 2.0 } else { 7.0 };
-                let aim = accordion::Aim { at, x, top };
-                self.accordion.point(aim, self.rtl_mode);
-                if let Some(path) = &self.current_file {
-                    self.shelf.point_at(path, page);
-                }
-            }
-        }
-        resp.dragged()
     }
 
     /// How many pages the wheel goes on over the slider; every notch is one.

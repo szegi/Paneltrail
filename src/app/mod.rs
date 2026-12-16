@@ -8,7 +8,6 @@ use crate::fog;
 use crate::geometry::NormRect;
 use crate::ghost;
 use crate::guided;
-use crate::hotkeys::{self, Action};
 use crate::identity;
 use crate::library::Library;
 use crate::options::Tab;
@@ -387,34 +386,7 @@ impl eframe::App for CbzApp {
         let dock_slider =
             self.show_hud && self.settings.always_show_slider && has_slider && !floating;
 
-        if self.show_hud {
-            if floating {
-                self.draw_floating_toolbar(&ctx, viewport_rect);
-            } else {
-                egui::Panel::top("top_bar").show(ui, |ui| self.draw_toolbar(ui, &ctx));
-            }
-
-            if dock_slider {
-                egui::Panel::bottom("bottom_bar").show(ui, |ui| {
-                    self.dragging_slider = self.draw_page_slider(ui);
-                });
-            }
-        } else if ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| pos.y < 60.0)) {
-            egui::Area::new(egui::Id::unique("show_hud_overlay"))
-                .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-10.0, 10.0))
-                .show(&ctx, |ui| {
-                    if ui
-                        .button("Show HUD")
-                        .on_hover_text(format!(
-                            "Show toolbar ({})",
-                            hotkeys::primary_label(Action::ToggleHud)
-                        ))
-                        .clicked()
-                    {
-                        self.show_hud = true;
-                    }
-                });
-        }
+        self.draw_hud(ui, &ctx, viewport_rect, floating, dock_slider);
 
         if self.show_panel_map && self.total_pages > 0 && !self.library.is_open() {
             egui::Panel::right("panel_map")
@@ -431,27 +403,7 @@ impl eframe::App for CbzApp {
             });
 
         if has_slider && !dock_slider {
-            let hover_bottom = !self.dialog_open()
-                && ctx.input(|i| {
-                    i.pointer
-                        .hover_pos()
-                        .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
-                });
-
-            if hover_bottom || self.dragging_slider {
-                egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
-                    .order(egui::Order::Foreground)
-                    .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
-                    .constrain(false)
-                    .show(&ctx, |ui| {
-                        egui::Frame::popup(ui.style()).show(ui, |ui| {
-                            ui.set_width((viewport_rect.width() - 40.0).max(200.0));
-                            self.dragging_slider = self.draw_page_slider(ui);
-                        });
-                    });
-            } else {
-                self.dragging_slider = false;
-            }
+            self.draw_floating_slider(&ctx, viewport_rect);
         }
 
         self.draw_accordion(&ctx, viewport_rect);
