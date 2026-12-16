@@ -1,6 +1,7 @@
 //! Rewards and the usual hours: progress bars, milestones, reading runs, the weekly goal and the bars of the hours.
 
-use super::{BARS_HEIGHT, color, count, duration};
+use super::calendar::color;
+use super::{BARS_HEIGHT, count, duration};
 use crate::reading::Log;
 use crate::rewards::{self, Goal, Milestone, Unit};
 use chrono::{Local, NaiveDate};

@@ -5,10 +5,12 @@ use crate::reading::{Day, Estimate, Log};
 use crate::rewards::{self, Goal, Milestone, News};
 use crate::state::AppSettings;
 use chrono::{Datelike, Days, Local, NaiveDate};
-use egui::{Align2, Color32, FontId, RichText, pos2, vec2};
+use egui::{Align2, RichText, vec2};
 
+mod calendar;
 mod goals;
 mod words;
+use calendar::{draw_months, top_value};
 use goals::{draw_bars, draw_goal, draw_milestones, draw_new, draw_rank, draw_runs};
 pub use words::short_text;
 use words::{about, count, duration, habit, hours, pace, pages_text, summary, verdict};
@@ -343,134 +345,6 @@ impl Window {
         };
         ui.label(RichText::new(text).small().weak());
     }
-
-    /// Returns the day that was clicked.
-    #[allow(clippy::too_many_arguments)]
-    fn draw_heatmap(
-        &self,
-        ui: &mut egui::Ui,
-        log: &Log,
-        start: NaiveDate,
-        today: NaiveDate,
-        weeks: usize,
-        top: u32,
-        goal: Goal,
-    ) -> Option<NaiveDate> {
-        let size = vec2(
-            WEEKDAYS_WIDTH + weeks as f32 * STEP,
-            MONTHS_HEIGHT + 7.0 * STEP,
-        );
-        let (response, painter) = ui.allocate_painter(size, egui::Sense::click());
-        let origin = response.rect.min;
-        let grid = origin + vec2(WEEKDAYS_WIDTH, MONTHS_HEIGHT);
-        let ink = ui.visuals().weak_text_color();
-        let font = FontId::proportional(10.5);
-        for (row, name) in [(0, "Mon"), (2, "Wed"), (4, "Fri"), (6, "Sun")] {
-            painter.text(
-                pos2(origin.x, grid.y + row as f32 * STEP + CELL / 2.0),
-                Align2::LEFT_CENTER,
-                name,
-                font.clone(),
-                ink,
-            );
-        }
-        let pointed = response.hover_pos().and_then(|p| {
-            let (x, y) = ((p.x - grid.x) / STEP, (p.y - grid.y) / STEP);
-            (x >= 0.0 && (0.0..7.0).contains(&y))
-                .then(|| start + Days::new(x as u64 * 7 + y as u64))
-                .filter(|d| *d <= today)
-        });
-
-        for week in 0..weeks {
-            let x = grid.x + week as f32 * STEP;
-            if goal.reached(log, start + Days::new(week as u64 * 7)) {
-                let column =
-                    egui::Rect::from_min_size(pos2(x, grid.y), vec2(CELL, CELL + 6.0 * STEP));
-                painter.rect_stroke(
-                    column.expand(1.5),
-                    3.0,
-                    egui::Stroke::new(1.0, color(ui.visuals(), 2)),
-                    egui::StrokeKind::Middle,
-                );
-            }
-            for row in 0..7 {
-                let date = start + Days::new((week * 7 + row) as u64);
-                if date > today {
-                    break;
-                }
-                if date.day() == 1 && x + 2.0 * STEP <= response.rect.right() {
-                    painter.text(
-                        pos2(x, origin.y),
-                        Align2::LEFT_TOP,
-                        date.format("%b").to_string(),
-                        font.clone(),
-                        ink,
-                    );
-                }
-                let cell = egui::Rect::from_min_size(
-                    pos2(x, grid.y + row as f32 * STEP),
-                    vec2(CELL, CELL),
-                );
-                let value = log.days.get(&date).map_or(0, |d| self.measure.of(d));
-                painter.rect_filled(cell, 2.0, color(ui.visuals(), level(value, top)));
-                if self.picked == Some(date) {
-                    painter.rect_stroke(
-                        cell,
-                        2.0,
-                        egui::Stroke::new(2.5, ui.visuals().warn_fg_color),
-                        egui::StrokeKind::Outside,
-                    );
-                } else if date == today || pointed == Some(date) {
-                    painter.rect_stroke(
-                        cell,
-                        2.0,
-                        egui::Stroke::new(1.5, ui.visuals().strong_text_color()),
-                        egui::StrokeKind::Outside,
-                    );
-                }
-            }
-        }
-        let date = pointed?;
-        let day = log.days.get(&date).copied().unwrap_or_default();
-        let active = day != Day::default();
-        let clicked = active && response.clicked();
-        let response = response.on_hover_ui_at_pointer(|ui| {
-            ui.strong(date.format("%A, %-d %B %Y").to_string());
-            ui.label(summary(&day));
-        });
-        if active {
-            response.on_hover_cursor(egui::CursorIcon::PointingHand);
-        }
-        clicked.then_some(date)
-    }
-
-    fn draw_legend(&self, ui: &mut egui::Ui, top: u32) {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            ui.add_space(WEEKDAYS_WIDTH - 4.0);
-            let swatch = |ui: &mut egui::Ui, step: usize| {
-                let (rect, _) = ui.allocate_exact_size(vec2(CELL, CELL), egui::Sense::hover());
-                ui.painter()
-                    .rect_filled(rect, 2.0, color(ui.visuals(), step));
-            };
-            swatch(ui, 0);
-            ui.label(RichText::new("none").small().weak());
-            for step in 1..=4 {
-                let (from, to) = range(step, top);
-                ui.add_space(6.0);
-                swatch(ui, step);
-                let text = match step {
-                    4 => format!("{from} or more"),
-                    _ if from == to => from.to_string(),
-                    _ => format!("{from} to {to}"),
-                };
-                ui.label(RichText::new(text).small().weak());
-            }
-            ui.add_space(6.0);
-            let unit = format!("{} a day", self.measure.label().to_lowercase());
-            ui.label(RichText::new(unit).small().weak());
-        });
-    }
 }
 
 fn draw_time_left(
@@ -535,77 +409,9 @@ fn draw_time_left(
     });
 }
 
-fn draw_months(ui: &mut egui::Ui, log: &Log) {
-    let mut months: Vec<(NaiveDate, Day, usize)> = Vec::new();
-    for (date, day) in log.days.iter().rev() {
-        let month = date.with_day(1).unwrap_or(*date);
-        if months.last().is_none_or(|m| m.0 != month) {
-            months.push((month, Day::default(), 0));
-        }
-        if let Some((_, sum, days)) = months.last_mut() {
-            sum.add(day);
-            *days += usize::from(day.pages > 0);
-        }
-    }
-    egui::Grid::new("reading_months")
-        .striped(true)
-        .spacing([24.0, 4.0])
-        .show(ui, |ui| {
-            for title in ["Month", "Pages", "Finished issues", "Time", "Days"] {
-                ui.strong(title);
-            }
-            ui.end_row();
-            for (month, sum, days) in months {
-                ui.label(month.format("%B %Y").to_string());
-                ui.label(sum.pages.to_string());
-                ui.label(sum.issues.to_string());
-                ui.label(duration(sum.seconds));
-                ui.label(days.to_string());
-                ui.end_row();
-            }
-        });
-}
-
-/// What the strongest color stands for: a busy day, but not the single busiest one, which would
-/// leave all others pale.
-fn top_value(mut values: Vec<u32>) -> u32 {
-    values.retain(|v| *v > 0);
-    values.sort_unstable();
-    values.get(values.len() * 9 / 10).map_or(4, |v| (*v).max(4))
-}
-
-/// 0 for nothing, then 1 to 4.
-fn level(value: u32, top: u32) -> usize {
-    (1..=4)
-        .rev()
-        .find(|&l| value >= range(l, top).0)
-        .unwrap_or(0)
-}
-
-/// The values shown in the color of a level; the last one has no real upper end.
-fn range(level: usize, top: u32) -> (u32, u32) {
-    let end = |l: usize| top * l as u32 / 4;
-    (end(level - 1) + 1, end(level))
-}
-
-fn color(visuals: &egui::Visuals, level: usize) -> Color32 {
-    let steps = if visuals.dark_mode {
-        DARK_STEPS
-    } else {
-        LIGHT_STEPS
-    };
-    match level.checked_sub(1) {
-        None if visuals.dark_mode => Color32::from_gray(48),
-        None => Color32::from_gray(228),
-        Some(i) => {
-            let [_, r, g, b] = steps[i.min(3)].to_be_bytes();
-            Color32::from_rgb(r, g, b)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::calendar::{level, range};
     use super::goals::grid_step;
     use super::*;
     use crate::reading::Diary;
