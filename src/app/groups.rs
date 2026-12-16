@@ -4,6 +4,7 @@ use super::settings_models::{DownloadState, ModelLists};
 use super::tool::PickTool;
 use super::{SpreadMode, StopTarget};
 use crate::analysis::Downloadable;
+use crate::analysis::Generation;
 use crate::cards;
 use crate::comfort;
 use crate::fog;
@@ -78,7 +79,7 @@ pub(super) struct ZoomPan {
     pub(super) pan: egui::Vec2,
     pub(super) glide: comfort::Glide,
     /// What was on screen when the page was drawn last: comic, page, two pages, and turned.
-    pub(super) glide_on: Option<(u64, usize, bool, u8)>,
+    pub(super) glide_on: Option<(Generation, usize, bool, u8)>,
     /// The page is being dragged along.
     pub(super) panning: bool,
 }
@@ -174,7 +175,7 @@ impl Default for Overlays {
 /// Which comic is open, how many pages it has, and where the reader is in it.
 #[derive(Default)]
 pub(super) struct Book {
-    pub(super) generation: u64,
+    pub(super) generation: Generation,
     pub(super) path: Option<PathBuf>,
     pub(super) pages: usize,
     pub(super) page: usize,

@@ -25,7 +25,7 @@ impl CbzApp {
         }
         identity::meet(&path);
         self.library.close();
-        self.book.generation = self.book.generation.wrapping_add(1);
+        self.book.generation = self.book.generation.next();
         // What is on screen now stays at hand for going back.
         let visible = self.visible_pages();
         let mut left = std::mem::take(&mut self.comic.textures);

@@ -2,10 +2,11 @@
 //! being translated in advance, or one the reader has already left, pauses between balloons
 //! while a page on screen is being translated.
 
+use crate::analysis::Generation;
 use std::sync::{Condvar, Mutex, MutexGuard};
 
 /// Comic (as the app's generation number) and page.
-type Key = (u64, usize);
+type Key = (Generation, usize);
 
 #[derive(Default)]
 struct State {
@@ -30,7 +31,7 @@ fn state() -> MutexGuard<'static, State> {
 }
 
 /// Tells which pages are on screen now.
-pub fn show(generation: u64, pages: &[usize]) {
+pub fn show(generation: Generation, pages: &[usize]) {
     let mut state = state();
     let same = state.visible.len() == pages.len()
         && state
@@ -50,7 +51,7 @@ pub fn show(generation: u64, pages: &[usize]) {
 pub struct Turn(Option<Key>);
 
 impl Turn {
-    pub fn new(generation: u64, page: usize) -> Self {
+    pub fn new(generation: Generation, page: usize) -> Self {
         let key = (generation, page);
         state().running.push(key);
         Self(Some(key))
@@ -96,21 +97,23 @@ mod tests {
 
     #[test]
     fn only_hidden_pages_wait_for_visible_ones() {
+        let before = Generation::default();
+        let now = before.next();
         let mut state = State {
-            visible: vec![(1, 4)],
-            running: vec![(1, 3), (1, 5)],
+            visible: vec![(now, 4)],
+            running: vec![(now, 3), (now, 5)],
         };
         // Nothing on screen is being translated.
-        assert!(!state.must_wait((1, 3)));
-        state.running.push((1, 4));
-        assert!(state.must_wait((1, 3)));
-        assert!(state.must_wait((1, 5)));
-        assert!(!state.must_wait((1, 4)));
+        assert!(!state.must_wait((now, 3)));
+        state.running.push((now, 4));
+        assert!(state.must_wait((now, 3)));
+        assert!(state.must_wait((now, 5)));
+        assert!(!state.must_wait((now, 4)));
         // Page 4 of the comic that was open before is not the one on screen.
-        assert!(state.must_wait((0, 4)));
+        assert!(state.must_wait((before, 4)));
         // The reader moves on: the page just left gives way to the new one.
-        state.visible = vec![(1, 5)];
-        assert!(state.must_wait((1, 4)));
-        assert!(!state.must_wait((1, 5)));
+        state.visible = vec![(now, 5)];
+        assert!(state.must_wait((now, 4)));
+        assert!(!state.must_wait((now, 5)));
     }
 }

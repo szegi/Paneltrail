@@ -7,7 +7,7 @@ use super::session::Extracting;
 use super::settings_models::{DownloadState, ModelList};
 use super::tool::PickTool;
 use super::{CbzApp, SpreadMode, StopTarget};
-use crate::analysis::{AnalysisEvent, Downloadable};
+use crate::analysis::{AnalysisEvent, Downloadable, Generation};
 use crate::cards;
 use crate::geometry::NormRect;
 use crate::loader::{Event, PageId};
@@ -271,7 +271,7 @@ impl CbzApp {
     fn depth_found(
         &mut self,
         ctx: &egui::Context,
-        generation: u64,
+        generation: Generation,
         (page, kind): (usize, DetectorKind),
         result: Result<crate::depth::DepthMap, String>,
     ) {
@@ -400,7 +400,7 @@ impl CbzApp {
 
     /// Everything measured on the pages is out of date: they have another shape now.
     fn forget_places(&mut self) {
-        self.book.generation = self.book.generation.wrapping_add(1);
+        self.book.generation = self.book.generation.next();
         if let Some(path) = self.book.path.clone() {
             self.analyzer.open(self.book.generation, path);
         }

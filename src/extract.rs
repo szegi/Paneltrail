@@ -102,6 +102,7 @@ pub use segmenter::Segmenter;
 #[cfg(feature = "onnx")]
 mod segmenter {
     use super::{Cutout, Prompt, cut_out};
+    use crate::analysis::Generation;
     use crate::models;
     use crate::panels::onnx::load;
     use image::RgbaImage;
@@ -119,7 +120,7 @@ mod segmenter {
     pub struct Segmenter {
         sessions: HashMap<PathBuf, Session>,
         /// The last encoded page: (generation, page index) -> embedding and the resize scale.
-        embedding: Option<((u64, usize), Vec<f32>, f32)>,
+        embedding: Option<((Generation, usize), Vec<f32>, f32)>,
     }
 
     impl Segmenter {
@@ -129,7 +130,7 @@ mod segmenter {
 
         pub fn segment(
             &mut self,
-            key: (u64, usize),
+            key: (Generation, usize),
             page: &RgbaImage,
             prompts: &[Prompt],
         ) -> Result<Cutout, String> {
@@ -267,7 +268,7 @@ mod tests {
             let started = std::time::Instant::now();
             let cut = segmenter
                 .segment(
-                    (0, 0),
+                    (crate::analysis::Generation::default(), 0),
                     &page,
                     &[Prompt {
                         x,

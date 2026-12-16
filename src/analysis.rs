@@ -18,19 +18,36 @@ use std::thread;
 
 const DECODED_PAGES_KEPT: usize = 3;
 
+/// Counts the comics opened, so that work for one that is closed again can be told apart.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Generation(u64);
+
+impl Generation {
+    /// The one for the next comic.
+    pub fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
+impl std::fmt::Display for Generation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 enum Cmd {
     Open {
-        generation: u64,
+        generation: Generation,
         path: PathBuf,
     },
     Detect {
-        generation: u64,
+        generation: Generation,
         page: usize,
         kind: DetectorKind,
         custom_model: Option<PathBuf>,
     },
     Translate {
-        generation: u64,
+        generation: Generation,
         page: usize,
         settings: Box<TranslationSettings>,
         rtl: bool,
@@ -38,7 +55,7 @@ enum Cmd {
     },
     /// Fetches a translation that is already there, with the page's blank balloons.
     LoadTranslation {
-        generation: u64,
+        generation: Generation,
         page: usize,
         fingerprint: String,
     },
@@ -46,39 +63,39 @@ enum Cmd {
         item: Downloadable,
     },
     Depth {
-        generation: u64,
+        generation: Generation,
         page: usize,
         kind: DetectorKind,
         panels: Vec<NormRect>,
     },
     Balloons {
-        generation: u64,
+        generation: Generation,
         page: usize,
     },
     /// Find the bare paper around the panels of a page.
     Paper {
-        generation: u64,
+        generation: Generation,
         page: usize,
     },
     /// Cut the balloons of a page out of it.
     CutBalloons {
-        generation: u64,
+        generation: Generation,
         page: usize,
         balloons: Vec<NormRect>,
     },
     Card {
-        generation: u64,
+        generation: Generation,
         page: usize,
         pick: crate::cards::Pick,
     },
     Extract {
-        generation: u64,
+        generation: Generation,
         request: u64,
         page: usize,
         prompts: Vec<crate::extract::Prompt>,
     },
     Xray {
-        generation: u64,
+        generation: Generation,
         request: u64,
         page: usize,
         target: crate::xray::Target,
@@ -91,7 +108,7 @@ enum Cmd {
 /// Something the user can download from Settings: a detector or the offline manga reader.
 impl Cmd {
     /// The comic the command is about, for commands that go stale when another one opens.
-    fn generation(&self) -> Option<u64> {
+    fn generation(&self) -> Option<Generation> {
         match self {
             Self::Open { .. } | Self::Download { .. } => None,
             Self::Detect { generation, .. }
@@ -164,26 +181,26 @@ impl Downloadable {
 pub enum AnalysisEvent {
     /// Where the speech balloons of a page are.
     Balloons {
-        generation: u64,
+        generation: Generation,
         page: usize,
         result: Result<Vec<NormRect>, String>,
     },
     /// The balloons of a page without what is around them, and where exactly they are; `None`
     /// for those without a closed outline.
     BalloonsCut {
-        generation: u64,
+        generation: Generation,
         page: usize,
         cut: Vec<Option<(RgbaImage, NormRect)>>,
     },
     /// The pictures for a card.
     Card {
-        generation: u64,
+        generation: Generation,
         page: usize,
         result: Result<crate::cards::Source, String>,
     },
     /// How near everything on a page is; `kind` found the panels it was measured in.
     Depth {
-        generation: u64,
+        generation: Generation,
         page: usize,
         kind: DetectorKind,
         result: Result<crate::depth::DepthMap, String>,
@@ -197,31 +214,31 @@ pub enum AnalysisEvent {
         result: Result<crate::xray::XrayResult, String>,
     },
     Panels {
-        generation: u64,
+        generation: Generation,
         page: usize,
         kind: DetectorKind,
         result: Result<Vec<NormRect>, String>,
     },
     /// The bare paper around the panels of a page; `None` when it has none to trust.
     Paper {
-        generation: u64,
+        generation: Generation,
         page: usize,
         map: Option<crate::fog::PaperMap>,
     },
     /// Pages translated on earlier occasions, with the settings they were translated with.
     TranslationsKept {
-        generation: u64,
+        generation: Generation,
         pages: Vec<(usize, String)>,
     },
     /// A page went through the translator; the result waits to be loaded.
     Translated {
-        generation: u64,
+        generation: Generation,
         page: usize,
         fingerprint: String,
         result: Result<(), String>,
     },
     TranslationLoaded {
-        generation: u64,
+        generation: Generation,
         page: usize,
         fingerprint: String,
         translation: PageTranslation,
@@ -249,7 +266,7 @@ struct Worker {
     events: Sender<AnalysisEvent>,
     archive: Option<ComicArchive>,
     comic: PathBuf,
-    generation: u64,
+    generation: Generation,
     decoded: VecDeque<(usize, Arc<RgbaImage>)>,
     detectors: PanelDetectors,
     #[cfg(feature = "onnx")]
@@ -272,7 +289,7 @@ impl Analyzer {
                 events: event_tx,
                 archive: None,
                 comic: PathBuf::new(),
-                generation: 0,
+                generation: Generation::default(),
                 decoded: VecDeque::new(),
                 detectors: PanelDetectors::new(),
                 #[cfg(feature = "onnx")]
@@ -310,13 +327,13 @@ impl Analyzer {
         Self { tx, rx }
     }
 
-    pub fn open(&self, generation: u64, path: PathBuf) {
+    pub fn open(&self, generation: Generation, path: PathBuf) {
         let _ = self.tx.send(Cmd::Open { generation, path });
     }
 
     pub fn detect(
         &self,
-        generation: u64,
+        generation: Generation,
         page: usize,
         kind: DetectorKind,
         custom_model: Option<PathBuf>,
@@ -331,7 +348,7 @@ impl Analyzer {
 
     pub fn translate(
         &self,
-        generation: u64,
+        generation: Generation,
         page: usize,
         settings: TranslationSettings,
         rtl: bool,
@@ -346,7 +363,7 @@ impl Analyzer {
         });
     }
 
-    pub fn load_translation(&self, generation: u64, page: usize, fingerprint: String) {
+    pub fn load_translation(&self, generation: Generation, page: usize, fingerprint: String) {
         let _ = self.tx.send(Cmd::LoadTranslation {
             generation,
             page,
@@ -358,15 +375,15 @@ impl Analyzer {
         let _ = self.tx.send(Cmd::Download { item });
     }
 
-    pub fn paper(&self, generation: u64, page: usize) {
+    pub fn paper(&self, generation: Generation, page: usize) {
         let _ = self.tx.send(Cmd::Paper { generation, page });
     }
 
-    pub fn balloons(&self, generation: u64, page: usize) {
+    pub fn balloons(&self, generation: Generation, page: usize) {
         let _ = self.tx.send(Cmd::Balloons { generation, page });
     }
 
-    pub fn cut_balloons(&self, generation: u64, page: usize, balloons: Vec<NormRect>) {
+    pub fn cut_balloons(&self, generation: Generation, page: usize, balloons: Vec<NormRect>) {
         let _ = self.tx.send(Cmd::CutBalloons {
             generation,
             page,
@@ -374,7 +391,7 @@ impl Analyzer {
         });
     }
 
-    pub fn card(&self, generation: u64, page: usize, pick: crate::cards::Pick) {
+    pub fn card(&self, generation: Generation, page: usize, pick: crate::cards::Pick) {
         let _ = self.tx.send(Cmd::Card {
             generation,
             page,
@@ -382,7 +399,13 @@ impl Analyzer {
         });
     }
 
-    pub fn depth(&self, generation: u64, page: usize, kind: DetectorKind, panels: Vec<NormRect>) {
+    pub fn depth(
+        &self,
+        generation: Generation,
+        page: usize,
+        kind: DetectorKind,
+        panels: Vec<NormRect>,
+    ) {
         let _ = self.tx.send(Cmd::Depth {
             generation,
             page,
@@ -394,7 +417,7 @@ impl Analyzer {
     #[allow(clippy::too_many_arguments)]
     pub fn xray(
         &self,
-        generation: u64,
+        generation: Generation,
         request: u64,
         page: usize,
         target: crate::xray::Target,
@@ -415,7 +438,7 @@ impl Analyzer {
 
     pub fn extract(
         &self,
-        generation: u64,
+        generation: Generation,
         request: u64,
         page: usize,
         prompts: Vec<crate::extract::Prompt>,
@@ -566,7 +589,7 @@ impl Worker {
         }
     }
 
-    fn open(&mut self, generation: u64, path: &Path) {
+    fn open(&mut self, generation: Generation, path: &Path) {
         self.generation = generation;
         self.decoded.clear();
         self.archive = ComicArchive::open(path).ok();
@@ -612,7 +635,7 @@ impl Worker {
 
     fn measure_depth(
         &mut self,
-        generation: u64,
+        generation: Generation,
         page: usize,
         kind: DetectorKind,
         panels: Vec<NormRect>,
@@ -646,7 +669,7 @@ impl Worker {
     #[cfg(feature = "onnx")]
     fn segment(
         &mut self,
-        generation: u64,
+        generation: Generation,
         page: usize,
         image: &RgbaImage,
         prompts: &[crate::extract::Prompt],
@@ -657,7 +680,7 @@ impl Worker {
     #[cfg(not(feature = "onnx"))]
     fn segment(
         &mut self,
-        _generation: u64,
+        _generation: Generation,
         _page: usize,
         _image: &RgbaImage,
         _prompts: &[crate::extract::Prompt],
@@ -667,7 +690,7 @@ impl Worker {
 
     fn translate(
         &mut self,
-        generation: u64,
+        generation: Generation,
         page: usize,
         settings: TranslationSettings,
         rtl: bool,
@@ -716,7 +739,7 @@ impl Worker {
         });
     }
 
-    fn load_translation(&mut self, generation: u64, page: usize, fingerprint: String) {
+    fn load_translation(&mut self, generation: Generation, page: usize, fingerprint: String) {
         let translation = self
             .cache
             .as_ref()
