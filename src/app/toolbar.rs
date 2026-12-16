@@ -60,7 +60,7 @@ impl CbzApp {
             return false;
         }
         let hold = self.dialog_open()
-            || self.show_settings
+            || self.settings_ui.open
             || self.slider.dragging
             || self.thumb_menu.is_open()
             || self.pins.typing()
@@ -188,8 +188,8 @@ impl CbzApp {
             Click::ResetView => self.reset_view(),
             Click::Hide => self.show_hud = false,
             Click::Settings => {
-                self.show_settings = !self.show_settings;
-                if self.show_settings {
+                self.settings_ui.open = !self.settings_ui.open;
+                if self.settings_ui.open {
                     self.show_about = false;
                     self.habits.open = false;
                     self.pins.close();
@@ -198,7 +198,7 @@ impl CbzApp {
             Click::About => {
                 self.show_about = !self.show_about;
                 if self.show_about {
-                    self.show_settings = false;
+                    self.settings_ui.open = false;
                     self.habits.open = false;
                     self.pins.close();
                 }

@@ -53,7 +53,7 @@ impl CbzApp {
     }
 
     pub(super) fn draw_library(&mut self, ui: &mut egui::Ui) {
-        let active = !self.dialog_open() && !self.show_settings;
+        let active = !self.dialog_open() && !self.settings_ui.open;
         // Pages from inside a comic would be spoilers.
         let leaf = !self.covering();
         let row = self.settings.comfort.reading_row;
@@ -288,7 +288,7 @@ impl CbzApp {
             .look_back(bedtime, chrono::Local::now().naive_local());
         self.pins.close();
         self.habits.open = true;
-        self.show_settings = false;
+        self.settings_ui.open = false;
         self.show_about = false;
     }
 }

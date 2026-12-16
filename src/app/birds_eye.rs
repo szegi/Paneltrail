@@ -160,7 +160,7 @@ impl CbzApp {
             self.current_page,
             self.rtl_mode,
             &self.comic.textures,
-            !self.dialog_open() && !self.show_settings,
+            !self.dialog_open() && !self.settings_ui.open,
         );
         // The page comes back as it is meant to be, without another way there.
         self.glide_on = None;

@@ -101,8 +101,8 @@ impl CbzApp {
             self.retry_translation(page);
         }
         if let Some(tab) = open_settings {
-            self.settings_tab = tab;
-            self.show_settings = true;
+            self.settings_ui.tab = tab;
+            self.settings_ui.open = true;
         }
     }
     /// Which panel of the page the guided view is on, or that it is still looking for them.

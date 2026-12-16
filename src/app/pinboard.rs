@@ -27,7 +27,7 @@ impl CbzApp {
             return;
         }
         if self.total_pages > 0 && !self.pins.is_open() {
-            self.show_settings = false;
+            self.settings_ui.open = false;
             self.show_about = false;
             self.habits.open = false;
             self.pins.open();

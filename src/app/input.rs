@@ -29,7 +29,7 @@ impl CbzApp {
             self.keys_in_dialog(&actions);
             return;
         }
-        if self.show_settings && self.keys_in_settings(ctx, &actions) {
+        if self.settings_ui.open && self.keys_in_settings(ctx, &actions) {
             return;
         }
 
@@ -43,7 +43,7 @@ impl CbzApp {
         } else if self.settings.bubble_pop
             && self.total_pages > 0
             && !self.picking()
-            && !self.show_settings
+            && !self.settings_ui.open
             && ctx.memory(|m| m.focused().is_none())
         {
             let tab = |mods| ctx.input_mut(|i| i.consume_key(mods, egui::Key::Tab));
@@ -96,7 +96,7 @@ impl CbzApp {
         }
         if actions.contains(&Action::Escape) {
             self.show_about = false;
-            self.show_settings = false;
+            self.settings_ui.open = false;
             #[cfg(feature = "online")]
             {
                 self.online.open = false;
@@ -104,12 +104,12 @@ impl CbzApp {
         }
         if actions.contains(&Action::ToggleAbout) {
             self.show_about = !self.show_about;
-            self.show_settings = false;
+            self.settings_ui.open = false;
             self.habits.open = false;
             self.pins.close();
         }
         if actions.contains(&Action::ToggleSettings) {
-            self.show_settings = !self.show_settings;
+            self.settings_ui.open = !self.settings_ui.open;
             self.show_about = false;
             self.habits.open = false;
             self.pins.close();
@@ -119,14 +119,14 @@ impl CbzApp {
     /// Keys while Settings is open. Says whether they were all for Settings.
     fn keys_in_settings(&mut self, ctx: &egui::Context, actions: &[Action]) -> bool {
         if actions.contains(&Action::ToggleSettings) {
-            self.show_settings = false;
+            self.settings_ui.open = false;
             return true;
         }
         if actions.contains(&Action::Escape) {
-            if self.settings_search.is_empty() {
-                self.show_settings = false;
+            if self.settings_ui.search.is_empty() {
+                self.settings_ui.open = false;
             } else {
-                self.settings_search.clear();
+                self.settings_ui.search.clear();
             }
             return true;
         }
@@ -142,9 +142,9 @@ impl CbzApp {
         for action in actions {
             match action {
                 Action::Open => self.pick_file(),
-                Action::ToggleSettings => self.show_settings = true,
+                Action::ToggleSettings => self.settings_ui.open = true,
                 Action::ToggleAbout => {
-                    self.show_settings = false;
+                    self.settings_ui.open = false;
                     self.show_about = true;
                 }
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
@@ -192,11 +192,11 @@ impl CbzApp {
             Action::ToggleHud => self.toggle_hud(),
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
             Action::ToggleSettings => {
-                self.show_settings = true;
+                self.settings_ui.open = true;
                 self.show_about = false;
             }
             Action::ToggleAbout => {
-                self.show_settings = false;
+                self.settings_ui.open = false;
                 self.show_about = true;
             }
             Action::ToggleReading => self.open_habits(),

@@ -10,12 +10,12 @@ use crate::ghost;
 use crate::guided;
 use crate::identity;
 use crate::library::Library;
-use crate::options::Tab;
 use crate::parallax;
 use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
+use groups::SettingsWindow;
 use session::ComicSession;
 use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
@@ -30,6 +30,7 @@ mod bubble_pop;
 mod canvas;
 mod cover;
 mod drawing;
+mod groups;
 mod guided_view;
 mod input;
 mod navigation;
@@ -101,12 +102,8 @@ pub struct CbzApp {
     show_hud: bool,
     show_about: bool,
     settings: AppSettings,
-    show_settings: bool,
-    settings_tab: Tab,
-    /// What is typed into the field of the settings window.
-    settings_search: String,
-    /// Where that window is, while it is open.
-    settings_place: Option<egui::Rect>,
+    /// The settings window: open or not, its tab, what is typed into its search field, and where it is.
+    settings_ui: SettingsWindow,
     reading: crate::reading::Tracker,
     habits: crate::habits::Window,
     overview: crate::overview::Overview,
@@ -206,6 +203,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
         let mut app = Self {
+            settings_ui: SettingsWindow::default(),
             view: ViewMove::default(),
             pin_jump: PinJump::default(),
             slider: SliderHold::default(),
@@ -224,10 +222,6 @@ impl CbzApp {
             rtl_from_comic: false,
             show_hud: true,
             settings: state.settings,
-            show_settings: false,
-            settings_tab: Tab::default(),
-            settings_search: String::new(),
-            settings_place: None,
             reading: crate::reading::Tracker::load(),
             habits: crate::habits::Window::default(),
             overview: crate::overview::Overview::default(),

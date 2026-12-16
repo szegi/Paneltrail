@@ -11,7 +11,7 @@ impl CbzApp {
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let readable = focused
             && !self.dialog_open()
-            && !self.show_settings
+            && !self.settings_ui.open
             && !self.overview.is_open()
             && !self.library.is_open()
             && pages.iter().all(|p| self.comic.textures.contains_key(p));
