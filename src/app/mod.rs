@@ -23,6 +23,7 @@ use settings_models::{DownloadState, ModelList, ModelListReply};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use tool::PickTool;
 
 mod background;
 mod balloon_text;
@@ -44,6 +45,7 @@ mod settings_models;
 mod slider;
 mod status;
 mod studio;
+mod tool;
 mod toolbar;
 mod translation;
 mod windows;
@@ -192,13 +194,9 @@ pub struct CbzApp {
     saved_place: (usize, Option<f64>),
     downloads: HashMap<Downloadable, DownloadState>,
     model_list: crate::downloads::Manager,
-    extract_mode: bool,
     extract_error: Option<String>,
     cutouts: crate::cutouts::Board,
-    card_mode: bool,
     card_studio: cards::Studio,
-    /// Clicks on panels choose them for a clip.
-    clip_mode: bool,
     clip_studio: crate::clips::Studio,
     #[cfg(feature = "online")]
     online: crate::online::Online,
@@ -210,7 +208,8 @@ pub struct CbzApp {
     sway: parallax::Sway,
     /// When the filter was last changed with the key; its name shows for a moment.
     color_filter_changed: Option<f64>,
-    xray_mode: bool,
+    /// The tool that clicks on the page go to, instead of turning pages.
+    tool: PickTool,
     /// Where an area selection for X-ray or a card started (screen position), while dragging.
     area_start: Option<egui::Pos2>,
     xray_requests: u64,
@@ -315,12 +314,9 @@ impl CbzApp {
             saved_place: (0, None),
             downloads: HashMap::new(),
             model_list: crate::downloads::Manager::default(),
-            extract_mode: false,
             extract_error: None,
             cutouts: crate::cutouts::Board::default(),
-            card_mode: false,
             card_studio: cards::Studio::default(),
-            clip_mode: false,
             clip_studio: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
@@ -330,7 +326,7 @@ impl CbzApp {
             fog: fog::Renderer::default(),
             parallax: parallax::Renderer::default(),
             sway: parallax::Sway::default(),
-            xray_mode: false,
+            tool: PickTool::None,
             area_start: None,
             xray_requests: 0,
             model_lists: HashMap::new(),

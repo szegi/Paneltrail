@@ -2,45 +2,34 @@
 //! Cutting out characters, making cards and clips: the clicks and drags on the page for them.
 
 use super::drawing::to_page;
+use super::tool::PickTool;
 use super::{ACCENT, CbzApp};
 use crate::cards;
 use crate::geometry::NormRect;
 
 impl CbzApp {
     pub(super) fn toggle_extract(&mut self) {
-        self.extract_mode = !self.extract_mode;
         self.extract_error = None;
-        if self.extract_mode {
-            self.xray_mode = false;
+        if self.switch_tool(PickTool::Extract) {
             self.drop_xray_answer();
-            self.card_mode = false;
-            self.clip_mode = false;
         }
     }
 
     /// Whether clicks pick something in the picture instead of turning pages.
     pub(super) fn picking(&self) -> bool {
-        self.xray_mode || self.extract_mode || self.card_mode || self.clip_mode
+        self.tool != PickTool::None
     }
 
     pub(super) fn toggle_card(&mut self) {
-        self.card_mode = !self.card_mode;
         self.comic.card_error = None;
-        if self.card_mode {
-            self.xray_mode = false;
+        if self.switch_tool(PickTool::Card) {
             self.drop_xray_answer();
-            self.extract_mode = false;
-            self.clip_mode = false;
         }
     }
 
     pub(super) fn toggle_clip(&mut self) {
-        self.clip_mode = !self.clip_mode;
-        if self.clip_mode {
-            self.xray_mode = false;
+        if self.switch_tool(PickTool::Clip) {
             self.drop_xray_answer();
-            self.extract_mode = false;
-            self.card_mode = false;
         }
     }
 
@@ -155,7 +144,7 @@ impl CbzApp {
                             self.comic.picks.clip_picks.clear();
                         }
                         if ui.button("Close").on_hover_text("Esc").clicked() {
-                            self.clip_mode = false;
+                            self.tool = PickTool::None;
                         }
                     });
                 });

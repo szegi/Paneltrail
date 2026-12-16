@@ -2,6 +2,7 @@
 //! X-ray: asking about what is in the picture, and showing the answer.
 
 use super::settings_models::model_picker;
+use super::tool::PickTool;
 use super::{ACCENT, CbzApp};
 use crate::hotkeys::CTRL;
 use crate::translate::Reader;
@@ -29,13 +30,7 @@ impl CbzApp {
     }
 
     pub(super) fn toggle_xray(&mut self) {
-        self.xray_mode = !self.xray_mode;
-        if self.xray_mode {
-            self.extract_mode = false;
-            self.card_mode = false;
-            self.clip_mode = false;
-        }
-        if !self.xray_mode {
+        if !self.switch_tool(PickTool::Xray) {
             self.drop_xray_answer();
         }
     }
@@ -86,7 +81,7 @@ impl CbzApp {
         let Some(popup) = &self.comic.picks.xray_popup else {
             return;
         };
-        if self.settings.windows.xray.own && !self.xray_mode {
+        if self.settings.windows.xray.own && self.tool != PickTool::Xray {
             return;
         }
         let Some(&(_, page_rect)) = drawn.iter().find(|(p, _)| *p == popup.page) else {

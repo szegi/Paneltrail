@@ -4,6 +4,7 @@
 use super::balloon_text::BlankBalloon;
 use super::drawing::SPREAD_GAP;
 use super::settings_models::{DownloadState, ModelList};
+use super::tool::PickTool;
 use super::{CbzApp, SpreadMode, StopTarget};
 use crate::analysis::{AnalysisEvent, Downloadable};
 use crate::cards;
@@ -25,8 +26,7 @@ impl CbzApp {
             || self.show_panel_map
             || self.covering()
             || self.settings.depth_effect
-            || self.card_mode
-            || self.clip_mode
+            || matches!(self.tool, PickTool::Card | PickTool::Clip)
         {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
@@ -60,7 +60,7 @@ impl CbzApp {
             }
         }
         let pop = self.settings.bubble_pop;
-        if (self.card_mode || pop) && Downloadable::BalloonFinder.is_installed() {
+        if (self.tool == PickTool::Card || pop) && Downloadable::BalloonFinder.is_installed() {
             let mut wanted = visible.clone();
             // The next page too, so that its balloons pop as soon as it is turned to.
             wanted.extend(

@@ -2,6 +2,7 @@
 //! Settings of the effects: spoiler cover, depth, Bubble Pop, ghost, cleanup and colorizing.
 
 use super::drawing::percent_slider;
+use super::tool::PickTool;
 use super::{CbzApp, SpreadMode};
 use crate::analysis::Downloadable;
 use crate::fog;
@@ -280,7 +281,7 @@ impl CbzApp {
         }
         ui.separator();
         if ui
-            .selectable_label(self.clip_mode, "Make a clip...")
+            .selectable_label(self.tool == PickTool::Clip, "Make a clip...")
             .on_hover_text(format!(
                 "Click a few panels to make an animated GIF or a video of them ({})",
                 hotkeys::primary_label(Action::ToggleClip)
