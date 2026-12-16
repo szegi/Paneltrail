@@ -67,34 +67,7 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((rect.width() - 40.0).clamp(160.0, 560.0));
                     if self.guided {
-                        ui.horizontal(|ui| match self.stops_for(self.current_page) {
-                            None => {
-                                ui.spinner();
-                                ui.label(format!(
-                                    "Detecting panels ({})...",
-                                    self.settings.detector.label()
-                                ));
-                            }
-                            Some(stops) => {
-                                ui.label(match self.guided_place {
-                                    guided::Place::Panel(i) if !self.whole_page => format!(
-                                        "Panel {} / {}",
-                                        (i + 1).min(stops.len()),
-                                        stops.len()
-                                    ),
-                                    _ => "Whole page".to_owned(),
-                                });
-                                if let Some(Err(message)) = self
-                                    .comic
-                                    .analysis
-                                    .panels
-                                    .get(&(self.current_page, self.settings.detector))
-                                {
-                                    ui.colored_label(egui::Color32::LIGHT_RED, message)
-                                        .on_hover_text("Reading the page whole instead");
-                                }
-                            }
-                        });
+                        self.draw_guided_status(ui);
                     }
                     if cover {
                         self.draw_cover_status(ui);
@@ -117,126 +90,7 @@ impl CbzApp {
                         });
                     }
                     if self.show_translation {
-                        let fingerprint = self.settings.translation.fingerprint();
-                        let pages = self.visible_pages();
-                        // The scroll view can show many slices at once: one line for them all,
-                        // and a row only for a slice that failed.
-                        let compact = self.spread_mode == SpreadMode::Scroll
-                            && !self.guided
-                            && pages.len() > 1;
-                        let mut rows = pages.clone();
-                        if compact {
-                            let mut waiting = 0;
-                            let mut balloons = 0;
-                            let mut untouched = 0;
-                            let mut failed = None;
-                            for &page in &pages {
-                                match self
-                                    .comic
-                                    .analysis
-                                    .translations
-                                    .get(&(page, fingerprint.clone()))
-                                {
-                                    None => waiting += 1,
-                                    Some(Ok(t)) => {
-                                        balloons += t.bubbles.len();
-                                        untouched += usize::from(t.untouched);
-                                    }
-                                    Some(Err(_)) => failed = failed.or(Some(page)),
-                                }
-                            }
-                            ui.horizontal(|ui| {
-                                if waiting > 0 {
-                                    ui.spinner();
-                                    ui.label(format!(
-                                        "Translating {waiting} of {} pages in view...",
-                                        pages.len()
-                                    ));
-                                } else if untouched == pages.len() {
-                                    ui.label(format!(
-                                        "Already in {}",
-                                        self.settings.translation.target_language
-                                    ));
-                                } else {
-                                    ui.label(format!(
-                                        "{balloons} balloon{} translated to {}",
-                                        if balloons == 1 { "" } else { "s" },
-                                        self.settings.translation.target_language
-                                    ));
-                                }
-                            });
-                            rows = failed.into_iter().collect();
-                        }
-                        for page in rows {
-                            ui.horizontal(|ui| {
-                                match self
-                                    .comic
-                                    .analysis
-                                    .translations
-                                    .get(&(page, fingerprint.clone()))
-                                {
-                                    None => {
-                                        ui.spinner();
-                                        ui.label(format!("Translating page {}...", page + 1));
-                                    }
-                                    Some(Ok(t)) if t.untouched => {
-                                        ui.label(format!(
-                                            "Page {}: already in {}",
-                                            page + 1,
-                                            self.settings.translation.target_language
-                                        ));
-                                    }
-                                    Some(Ok(t)) => {
-                                        ui.label(format!(
-                                            "Page {}: {} balloon{} translated to {}",
-                                            page + 1,
-                                            t.bubbles.len(),
-                                            if t.bubbles.len() == 1 { "" } else { "s" },
-                                            self.settings.translation.target_language
-                                        ));
-                                        if ui
-                                            .small_button("Retranslate")
-                                            .on_hover_text("Translate only this page again")
-                                            .clicked()
-                                        {
-                                            retry_page = Some(page);
-                                        }
-                                    }
-                                    Some(Err(message)) => {
-                                        // First, so a long message cannot push it out of reach.
-                                        if ui.small_button("Retry").clicked() {
-                                            retry_page = Some(page);
-                                        }
-                                        // The fix is nearly always a setting: one click away.
-                                        if message.contains("Settings")
-                                            && ui
-                                                .small_button("Open Settings")
-                                                .on_hover_text(
-                                                    "Open the settings this message names",
-                                                )
-                                                .clicked()
-                                        {
-                                            open_settings =
-                                                Some(if message.contains("Settings > Models") {
-                                                    crate::options::Tab::Models
-                                                } else {
-                                                    crate::options::Tab::Translation
-                                                });
-                                        }
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(format!(
-                                                    "Page {}: {message}",
-                                                    page + 1
-                                                ))
-                                                .color(egui::Color32::LIGHT_RED),
-                                            )
-                                            .wrap(),
-                                        );
-                                    }
-                                }
-                            });
-                        }
+                        self.draw_translation_status(ui, &mut retry_page, &mut open_settings);
                     }
                     if self.show_translation || self.comic.translate_whole {
                         self.draw_translation_progress(ui);
@@ -250,6 +104,173 @@ impl CbzApp {
             self.settings_tab = tab;
             self.show_settings = true;
         }
+    }
+    /// Which panel of the page the guided view is on, or that it is still looking for them.
+    fn draw_guided_status(&self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| match self.stops_for(self.current_page) {
+            None => {
+                ui.spinner();
+                ui.label(format!(
+                    "Detecting panels ({})...",
+                    self.settings.detector.label()
+                ));
+            }
+            Some(stops) => {
+                ui.label(match self.guided_place {
+                    guided::Place::Panel(i) if !self.whole_page => {
+                        format!("Panel {} / {}", (i + 1).min(stops.len()), stops.len())
+                    }
+                    _ => "Whole page".to_owned(),
+                });
+                if let Some(Err(message)) = self
+                    .comic
+                    .analysis
+                    .panels
+                    .get(&(self.current_page, self.settings.detector))
+                {
+                    ui.colored_label(egui::Color32::LIGHT_RED, message)
+                        .on_hover_text("Reading the page whole instead");
+                }
+            }
+        });
+    }
+
+    /// One line per visible page on how its translation went, with a way to retry it.
+    fn draw_translation_status(
+        &self,
+        ui: &mut egui::Ui,
+        retry_page: &mut Option<usize>,
+        open_settings: &mut Option<crate::options::Tab>,
+    ) {
+        let pages = self.visible_pages();
+        // The scroll view can show many slices at once: one line for them all,
+        // and a row only for a slice that failed.
+        let compact = self.spread_mode == SpreadMode::Scroll && !self.guided && pages.len() > 1;
+        let rows = if compact {
+            self.draw_translation_summary(ui, &pages)
+        } else {
+            pages
+        };
+        for page in rows {
+            self.draw_translation_row(ui, page, retry_page, open_settings);
+        }
+    }
+
+    /// One line for all the pages in view; returns the first page that failed.
+    fn draw_translation_summary(&self, ui: &mut egui::Ui, pages: &[usize]) -> Vec<usize> {
+        let fingerprint = self.settings.translation.fingerprint();
+        let mut waiting = 0;
+        let mut balloons = 0;
+        let mut untouched = 0;
+        let mut failed = None;
+        for &page in pages {
+            match self
+                .comic
+                .analysis
+                .translations
+                .get(&(page, fingerprint.clone()))
+            {
+                None => waiting += 1,
+                Some(Ok(t)) => {
+                    balloons += t.bubbles.len();
+                    untouched += usize::from(t.untouched);
+                }
+                Some(Err(_)) => failed = failed.or(Some(page)),
+            }
+        }
+        ui.horizontal(|ui| {
+            if waiting > 0 {
+                ui.spinner();
+                ui.label(format!(
+                    "Translating {waiting} of {} pages in view...",
+                    pages.len()
+                ));
+            } else if untouched == pages.len() {
+                ui.label(format!(
+                    "Already in {}",
+                    self.settings.translation.target_language
+                ));
+            } else {
+                ui.label(format!(
+                    "{balloons} balloon{} translated to {}",
+                    if balloons == 1 { "" } else { "s" },
+                    self.settings.translation.target_language
+                ));
+            }
+        });
+        failed.into_iter().collect()
+    }
+
+    fn draw_translation_row(
+        &self,
+        ui: &mut egui::Ui,
+        page: usize,
+        retry_page: &mut Option<usize>,
+        open_settings: &mut Option<crate::options::Tab>,
+    ) {
+        let fingerprint = self.settings.translation.fingerprint();
+        ui.horizontal(|ui| {
+            match self
+                .comic
+                .analysis
+                .translations
+                .get(&(page, fingerprint.clone()))
+            {
+                None => {
+                    ui.spinner();
+                    ui.label(format!("Translating page {}...", page + 1));
+                }
+                Some(Ok(t)) if t.untouched => {
+                    ui.label(format!(
+                        "Page {}: already in {}",
+                        page + 1,
+                        self.settings.translation.target_language
+                    ));
+                }
+                Some(Ok(t)) => {
+                    ui.label(format!(
+                        "Page {}: {} balloon{} translated to {}",
+                        page + 1,
+                        t.bubbles.len(),
+                        if t.bubbles.len() == 1 { "" } else { "s" },
+                        self.settings.translation.target_language
+                    ));
+                    if ui
+                        .small_button("Retranslate")
+                        .on_hover_text("Translate only this page again")
+                        .clicked()
+                    {
+                        *retry_page = Some(page);
+                    }
+                }
+                Some(Err(message)) => {
+                    // First, so a long message cannot push it out of reach.
+                    if ui.small_button("Retry").clicked() {
+                        *retry_page = Some(page);
+                    }
+                    // The fix is nearly always a setting: one click away.
+                    if message.contains("Settings")
+                        && ui
+                            .small_button("Open Settings")
+                            .on_hover_text("Open the settings this message names")
+                            .clicked()
+                    {
+                        *open_settings = Some(if message.contains("Settings > Models") {
+                            crate::options::Tab::Models
+                        } else {
+                            crate::options::Tab::Translation
+                        });
+                    }
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(format!("Page {}: {message}", page + 1))
+                                .color(egui::Color32::LIGHT_RED),
+                        )
+                        .wrap(),
+                    );
+                }
+            }
+        });
     }
 
     /// How many panels of the visible pages are clear.
