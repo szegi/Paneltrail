@@ -929,9 +929,9 @@ mod tests {
             pack(&path, method, &files);
             let comic = ComicArchive::open(&path).unwrap();
             assert_eq!(comic.page_count(), 12);
-            for page in 0..12 {
+            for (page, (_, bytes)) in files.iter().enumerate() {
                 let file = comic.page_file(page).unwrap();
-                assert_eq!(*file, *files[page].1);
+                assert_eq!(*file, **bytes);
                 if method == Deflated || cfg!(not(windows)) {
                     assert!(matches!(file, PageFile::Read(_)));
                 }

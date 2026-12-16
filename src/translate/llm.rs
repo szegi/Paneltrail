@@ -101,8 +101,7 @@ pub fn generate(path: &Path, prompt: &Prompt, source_chars: usize) -> Result<Str
 
     let mut sampler = LlamaSampler::greedy();
     let mut output = Vec::new();
-    let mut position = tokens.len() as i32;
-    for _ in 0..budget {
+    for position in (tokens.len() as i32..).take(budget) {
         let token = sampler.sample(&context, batch.n_tokens() - 1);
         if vocab.is_eog(token) {
             break;
@@ -112,7 +111,6 @@ pub fn generate(path: &Path, prompt: &Prompt, source_chars: usize) -> Result<Str
         batch
             .add(token, position, &[0], true)
             .map_err(|e| e.to_string())?;
-        position += 1;
         context
             .decode(&mut batch)
             .map_err(|e| format!("llama.cpp failed: {e}"))?;

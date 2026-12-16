@@ -261,7 +261,7 @@ fn tidy(folder: &Path, most: u64) {
             Some((data.modified().ok()?, data.len(), file.path()))
         })
         .collect();
-    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.sort_by_key(|file| std::cmp::Reverse(file.0));
     let mut sum = 0;
     for (_, bytes, path) in files {
         sum += bytes;
@@ -355,7 +355,7 @@ pub fn by_rows(data: &mut [u8], row: usize, fill: impl Fn(usize, &mut [u8]) + Sy
 
 #[cfg(not(feature = "onnx"))]
 #[derive(Default)]
-struct Models;
+struct Models {}
 
 #[cfg(not(feature = "onnx"))]
 impl Models {

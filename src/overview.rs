@@ -591,7 +591,7 @@ impl Overview {
             .hover_pos()
             .filter(|p| active && !footer.contains(*p))
             .and_then(|p| layout.page_at(camera.to_sheet(p, window)));
-        outcome.pointed = hovered.or(Some(self.cursor()).filter(|_| active));
+        outcome.pointed = hovered.or(active.then(|| self.cursor()));
         if let Some(page) = hovered {
             let rect = camera.to_screen(layout.page(page, shape(page)), window);
             painter.rect_stroke(
