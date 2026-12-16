@@ -15,13 +15,11 @@ use crate::parallax;
 use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
-use crate::translate::ModelSource;
 use balloon_text::install_lettering_font;
 use session::ComicSession;
-use settings_models::{DownloadState, ModelList, ModelListReply};
+use settings_models::{DownloadState, ModelLists};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use tool::PickTool;
 use view_state::{PinJump, ScrollView, SliderHold, ViewMove};
 
@@ -191,9 +189,8 @@ pub struct CbzApp {
     /// Where an area selection for X-ray or a card started (screen position), while dragging.
     area_start: Option<egui::Pos2>,
     xray_requests: u64,
-    model_lists: HashMap<ModelSource, ModelList>,
-    model_list_tx: Sender<ModelListReply>,
-    model_list_rx: Receiver<ModelListReply>,
+    /// The models each service offers, as asked for with Refresh.
+    models: ModelLists,
 }
 
 impl CbzApp {
@@ -208,7 +205,6 @@ impl CbzApp {
         crate::trim::set(cleanup.crop, cleanup.straighten);
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx);
-        let (model_list_tx, model_list_rx) = channel();
         let mut app = Self {
             view: ViewMove::default(),
             pin_jump: PinJump::default(),
@@ -294,9 +290,7 @@ impl CbzApp {
             tool: PickTool::None,
             area_start: None,
             xray_requests: 0,
-            model_lists: HashMap::new(),
-            model_list_tx,
-            model_list_rx,
+            models: ModelLists::default(),
         };
 
         let read = &app.history.entries;
