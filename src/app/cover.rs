@@ -3,7 +3,7 @@
 
 use super::drawing::to_page;
 use super::{CbzApp, SpreadMode};
-use crate::analysis::Downloadable;
+use crate::analysis::{Downloadable, PageIndex};
 use crate::comfort;
 use crate::fog;
 use crate::geometry::NormRect;
@@ -324,7 +324,8 @@ impl CbzApp {
             .retain(|page, _| near.contains(page));
         for &page in wanted {
             if self.comic.analysis.paper_requested.insert(page) {
-                self.analyzer.paper(self.book.generation, page);
+                self.analyzer
+                    .paper(self.book.generation, PageIndex::new(page));
             }
         }
     }
@@ -476,7 +477,7 @@ impl CbzApp {
             let panels = guided::stops(panels, self.rtl_mode);
             self.comic.analysis.depth_pending = Some((page, kind));
             self.analyzer
-                .depth(self.book.generation, page, kind, panels);
+                .depth(self.book.generation, PageIndex::new(page), kind, panels);
             return;
         }
     }

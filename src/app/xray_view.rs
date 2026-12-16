@@ -4,6 +4,7 @@
 use super::settings_models::model_picker;
 use super::tool::PickTool;
 use super::{ACCENT, CbzApp};
+use crate::analysis::PageIndex;
 use crate::hotkeys::CTRL;
 use crate::translate::Reader;
 
@@ -63,7 +64,7 @@ impl CbzApp {
         self.analyzer.xray(
             self.book.generation,
             self.pick.xray_requests,
-            page,
+            PageIndex::new(page),
             target,
             panel,
             self.settings.xray.clone(),

@@ -7,7 +7,7 @@ use super::session::Extracting;
 use super::settings_models::{DownloadState, ModelList};
 use super::tool::PickTool;
 use super::{CbzApp, SpreadMode, StopTarget};
-use crate::analysis::{AnalysisEvent, Downloadable, Generation};
+use crate::analysis::{AnalysisEvent, Downloadable, Generation, PageIndex};
 use crate::cards;
 use crate::geometry::NormRect;
 use crate::loader::{Event, PageId};
@@ -45,7 +45,8 @@ impl CbzApp {
                 if self.settings.cover_bleed_guard && Downloadable::BalloonFinder.is_installed() {
                     for &page in &wanted {
                         if self.comic.analysis.balloon_boxes_requested.insert(page) {
-                            self.analyzer.balloons(self.book.generation, page);
+                            self.analyzer
+                                .balloons(self.book.generation, PageIndex::new(page));
                         }
                     }
                 }
@@ -54,7 +55,7 @@ impl CbzApp {
                 if self.comic.analysis.panels_requested.insert((page, kind)) {
                     self.analyzer.detect(
                         self.book.generation,
-                        page,
+                        PageIndex::new(page),
                         kind,
                         self.settings.custom_model.clone(),
                     );
@@ -73,7 +74,8 @@ impl CbzApp {
             );
             for &page in &wanted {
                 if self.comic.analysis.balloon_boxes_requested.insert(page) {
-                    self.analyzer.balloons(self.book.generation, page);
+                    self.analyzer
+                        .balloons(self.book.generation, PageIndex::new(page));
                 }
             }
             if pop {
@@ -102,8 +104,11 @@ impl CbzApp {
                 && !balloons.is_empty()
                 && self.comic.analysis.cut_balloons_requested.insert(page)
             {
-                self.analyzer
-                    .cut_balloons(self.book.generation, page, balloons.clone());
+                self.analyzer.cut_balloons(
+                    self.book.generation,
+                    PageIndex::new(page),
+                    balloons.clone(),
+                );
             }
         }
     }
@@ -148,12 +153,18 @@ impl CbzApp {
                     kind,
                     result,
                 } if generation == self.book.generation => {
-                    self.comic.analysis.panels.insert((page, kind), result);
+                    self.comic
+                        .analysis
+                        .panels
+                        .insert((page.get(), kind), result);
                 }
                 AnalysisEvent::TranslationsKept { generation, pages }
                     if generation == self.book.generation =>
                 {
-                    self.comic.analysis.translated.extend(pages);
+                    self.comic
+                        .analysis
+                        .translated
+                        .extend(pages.into_iter().map(|(page, how)| (page.get(), how)));
                 }
                 AnalysisEvent::Translated {
                     generation,
@@ -161,7 +172,7 @@ impl CbzApp {
                     fingerprint,
                     result,
                 } if generation == self.book.generation => {
-                    self.page_translated((page, fingerprint), result);
+                    self.page_translated((page.get(), fingerprint), result);
                 }
                 AnalysisEvent::TranslationLoaded {
                     generation,
@@ -170,7 +181,7 @@ impl CbzApp {
                     translation,
                     balloons,
                 } if generation == self.book.generation => {
-                    self.translation_loaded(ctx, (page, fingerprint), translation, balloons);
+                    self.translation_loaded(ctx, (page.get(), fingerprint), translation, balloons);
                 }
                 AnalysisEvent::Depth {
                     generation,
@@ -178,35 +189,35 @@ impl CbzApp {
                     kind,
                     result,
                 } if generation == self.book.generation => {
-                    self.depth_found(ctx, generation, (page, kind), result);
+                    self.depth_found(ctx, generation, (page.get(), kind), result);
                 }
                 AnalysisEvent::Paper {
                     generation,
                     page,
                     map,
                 } if generation == self.book.generation => {
-                    self.comic.analysis.paper.insert(page, map);
+                    self.comic.analysis.paper.insert(page.get(), map);
                 }
                 AnalysisEvent::Balloons {
                     generation,
                     page,
                     result,
                 } if generation == self.book.generation => {
-                    self.comic.analysis.balloon_boxes.insert(page, result);
+                    self.comic.analysis.balloon_boxes.insert(page.get(), result);
                 }
                 AnalysisEvent::BalloonsCut {
                     generation,
                     page,
                     cut,
                 } if generation == self.book.generation => {
-                    self.balloons_cut(ctx, page, cut);
+                    self.balloons_cut(ctx, page.get(), cut);
                 }
                 AnalysisEvent::Card {
                     generation,
                     page,
                     result,
                 } if generation == self.book.generation => {
-                    self.card_cut(ctx, page, result);
+                    self.card_cut(ctx, page.get(), result);
                 }
                 AnalysisEvent::Extracted { request, result } => {
                     self.cutout_arrived(request, result);
