@@ -1,8 +1,8 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Opening comics and moving through them: turning and jumping to pages, spreads, the scroll view, zoom and full screen.
 
+use super::groups::PinJump;
 use super::session::ComicSession;
-use super::view_state::PinJump;
 use super::{CbzApp, MIN_ZOOM, SCROLL_WIDTH, SpreadMode, StopTarget};
 use crate::accordion::Accordion;
 use crate::comfort;

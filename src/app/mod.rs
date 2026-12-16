@@ -10,13 +10,13 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Book, Chrome, Downloads, Effects, GuidedView, Overlays, Picking, ReadingAids, Retouching,
-    SettingsWindow, SideWindows, Studios, ZoomPan,
+    Book, Chrome, Direction, Downloads, Effects, GuidedView, Overlays, Picking, PinJump,
+    ReadingAids, Retouching, ScrollView, SettingsWindow, SideWindows, SliderHold, Studios,
+    ViewMove, ZoomPan,
 };
 use session::ComicSession;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use view_state::{Direction, PinJump, ScrollView, SliderHold, ViewMove};
 
 mod background;
 mod balloon_text;
@@ -44,7 +44,6 @@ mod studio;
 mod tool;
 mod toolbar;
 mod translation;
-mod view_state;
 mod windows;
 mod xray_view;
 
