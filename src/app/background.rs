@@ -3,6 +3,7 @@
 
 use super::balloon_text::BlankBalloon;
 use super::drawing::SPREAD_GAP;
+use super::session::Extracting;
 use super::settings_models::{DownloadState, ModelList};
 use super::tool::PickTool;
 use super::{CbzApp, SpreadMode, StopTarget};
@@ -323,8 +324,13 @@ impl CbzApp {
             .picks
             .extract_pending
             .as_ref()
-            .is_some_and(|p| p.0 == request)
-            && let Some((_, page, prompts, replace, _)) = self.comic.picks.extract_pending.take()
+            .is_some_and(|p| p.request == request)
+            && let Some(Extracting {
+                page,
+                prompts,
+                replace,
+                ..
+            }) = self.comic.picks.extract_pending.take()
         {
             match result {
                 Ok(cutout) => {

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Covers fetched at the same time.
 const AT_ONCE: usize = 3;
@@ -111,7 +111,10 @@ fn start(ctx: egui::Context) -> (Sender<Wanted>, Receiver<Got>) {
             (wanted_receiver.clone(), got_sender.clone(), ctx.clone());
         std::thread::spawn(move || {
             loop {
-                let next = wanted_receiver.lock().unwrap().recv();
+                let next = wanted_receiver
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .recv();
                 let Ok((url, headers)) = next else {
                     break;
                 };

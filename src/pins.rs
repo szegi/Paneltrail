@@ -232,9 +232,7 @@ impl Pinboard {
         match serde_json::from_str(&text) {
             Ok(pins) => self.pins = pins,
             // Keep what cannot be read instead of writing over it.
-            Err(_) => {
-                let _ = std::fs::rename(place.list(), place.folder.join("pins.damaged.json"));
-            }
+            Err(e) => crate::state::keep_damaged(&place.list(), &e.to_string()),
         }
     }
 

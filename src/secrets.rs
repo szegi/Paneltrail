@@ -75,9 +75,9 @@ pub fn fill(settings: &mut AppSettings) {
     let Some(path) = path() else { return };
     let stored = std::fs::read_to_string(&path).ok().and_then(|text| {
         let read = serde_json::from_str::<Secrets>(&text);
-        if read.is_err() {
+        if let Err(e) = &read {
             // Kept, so that the keys in it are not lost when the file is written again.
-            let _ = std::fs::rename(&path, path.with_extension("damaged.json"));
+            crate::state::keep_damaged(&path, &e.to_string());
         }
         read.ok()
     });

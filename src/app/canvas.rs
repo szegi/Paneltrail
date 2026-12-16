@@ -2,6 +2,7 @@
 //! The reading area: drawing the pages and what goes over them.
 
 use super::drawing::to_page;
+use super::session::Extracting;
 use super::tool::PickTool;
 use super::{ACCENT, CbzApp, MIDDLE_ZOOM, SpreadMode};
 use crate::geometry::NormRect;
@@ -369,7 +370,7 @@ impl CbzApp {
                 self.cutouts
                     .draw_on_page(ui.ctx(), painter, page, page_rect);
             }
-            if let Some((_, _, _, _, spot)) = self.comic.picks.extract_pending {
+            if let Some(Extracting { spot, .. }) = self.comic.picks.extract_pending {
                 painter.circle_filled(spot, 6.0, ACCENT);
                 ui.ctx().request_repaint();
             }
