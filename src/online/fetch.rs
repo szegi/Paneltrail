@@ -104,7 +104,7 @@ fn clear_old_streams(keep: &Path) {
 /// `.cbstream` file the reader can open; pages come in the order the reader asks for them, then
 /// those after the last one asked for, then the rest. Each picture's address is asked of the
 /// source only just before it is fetched, as some expire. When all are in, the chapter is saved
-/// as a CBZ like any other.
+/// as a CBZ like any other. `None` when `stop` was set before all pages were in.
 #[allow(clippy::too_many_arguments)]
 pub fn stream_chapter(
     source: &mut Source,
@@ -115,13 +115,13 @@ pub fn stream_chapter(
     stop: &std::sync::atomic::AtomicBool,
     ready: &dyn Fn(PathBuf),
     progress: &(dyn Fn(usize, usize) + Sync),
-) -> Result<PathBuf, String> {
+) -> Result<Option<PathBuf>, String> {
     use crate::streamed;
     use std::sync::atomic::Ordering;
     let target = target_of(manga, chapter, folder);
     if target.is_file() {
         ready(target.clone());
-        return Ok(target);
+        return Ok(Some(target));
     }
     let pages: Vec<PageContent> = source
         .pages(manga, chapter)?
@@ -176,7 +176,7 @@ pub fn stream_chapter(
         drop(sender);
     });
     if stop.load(Ordering::Relaxed) {
-        return Err("Stopped".into());
+        return Ok(None);
     }
     let pictures = streamed_pictures(&stream, total)?;
     if let Some(parent) = target.parent() {
@@ -184,7 +184,7 @@ pub fn stream_chapter(
             .map_err(|e| format!("Cannot make {}: {e}", parent.display()))?;
     }
     write_cbz(&target, manga, chapter, &pictures)?;
-    Ok(target)
+    Ok(Some(target))
 }
 
 /// Makes the folder a chapter streams into, with its manifest, and forgets pages that failed

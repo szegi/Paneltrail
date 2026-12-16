@@ -81,7 +81,8 @@ pub(super) enum Done {
     StreamReady(PathBuf),
     StreamProgress(String),
     /// The streamed chapter is saved, or could not be.
-    Streamed(Result<PathBuf, String>),
+    /// `None` when the reader stopped it.
+    Streamed(Result<Option<PathBuf>, String>),
 }
 
 /// What a check for new chapters found for one series: source, series and its chapters.

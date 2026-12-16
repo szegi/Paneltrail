@@ -666,7 +666,8 @@ mod tests {
             &|path| sender.send(path).unwrap(),
             &|_, _| {},
         )
-        .unwrap();
+        .unwrap()
+        .expect("not stopped");
         assert_eq!(reader.join().unwrap(), (8, 12));
         assert_eq!(
             crate::archive::ComicArchive::open(&saved)

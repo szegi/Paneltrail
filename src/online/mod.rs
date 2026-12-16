@@ -523,14 +523,15 @@ impl Online {
         }
     }
 
-    fn streamed(&mut self, result: Result<PathBuf, String>, outcome: &mut Outcome) {
+    fn streamed(&mut self, result: Result<Option<PathBuf>, String>, outcome: &mut Outcome) {
         self.streaming = None;
         match result {
-            Ok(path) => {
+            Ok(Some(path)) => {
                 outcome.saved_into = Some(self.config.folder());
                 self.note = Some(format!("Saved {}", path.display()));
             }
-            Err(e) if e.ends_with("Stopped") => {}
+            // Stopped by the reader.
+            Ok(None) => {}
             Err(e) => self.note = Some(format!("Cannot read {e}")),
         }
     }
