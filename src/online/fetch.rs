@@ -4,6 +4,7 @@ use super::source::{ImageRequest, Source};
 use super::types::{Chapter, Manga, PageContent, Viewer};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 
 /// Pictures fetched at the same time.
 const AT_ONCE: usize = 2;
@@ -166,7 +167,10 @@ pub fn stream_chapter(
             let (receiver, zips, arrived, stream) = (&receiver, &zips, &arrived, &stream);
             scope.spawn(move || {
                 loop {
-                    let next = receiver.lock().unwrap().recv();
+                    let next = receiver
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .recv();
                     let Ok((index, wanted)) = next else {
                         break;
                     };
@@ -273,7 +277,7 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(usize, usize)) -> Result<Vec<V
                         Wanted::InZip { url, path } => from_zip(zips, url, path),
                     };
                     let failed = result.is_err();
-                    results.lock().unwrap()[index] = Some(result);
+                    results.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
                     std::thread::sleep(PACE);
                     done.fetch_add(1, Ordering::Relaxed);
                     let _ = sender.send(());
@@ -360,12 +364,18 @@ fn from_zip(
     url: &str,
     path: &str,
 ) -> Result<Vec<u8>, String> {
-    let held = zips.lock().unwrap().get(url).cloned();
+    let held = zips
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(url)
+        .cloned();
     let bytes = match held {
         Some(bytes) => bytes,
         None => {
             let bytes = fetch_picture_or_file(url)?;
-            zips.lock().unwrap().insert(url.to_string(), bytes.clone());
+            zips.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(url.to_string(), bytes.clone());
             bytes
         }
     };
