@@ -333,11 +333,25 @@ fn carry_over(folder: &Path) {
     }
 }
 
+/// Reads a text file. `None` when there is none, and also when it cannot be read: then it is
+/// put aside with [`keep_damaged`] first, as a file locked by another program or one that is
+/// not text is not the same as no file, and must not be written over.
+pub fn read_text(path: &Path) -> Option<String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => {
+            keep_damaged(path, &e.to_string());
+            None
+        }
+    }
+}
+
 /// Reads a JSON file, or gives the default when there is none. A file that cannot be read is
 /// moved aside to `*.damaged.json` first, so that the next save does not write over what it
 /// still holds.
 pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
-    let Ok(text) = fs::read_to_string(path) else {
+    let Some(text) = read_text(path) else {
         return T::default();
     };
     match serde_json::from_str(&text) {
@@ -352,6 +366,9 @@ pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
 /// Files that could not be read since the last [`take_damaged`], for the user to see.
 static DAMAGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ANY_DAMAGED: AtomicBool = AtomicBool::new(false);
+/// Files that could neither be read nor put aside: [`write_file`] leaves them as they are until
+/// the program is started again.
+static LEFT_ALONE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// Puts a file that cannot be read aside, so that writing the file again does not lose what is
 /// in it. Each one gets a name of its own, as `pins.damaged-1765871234.json`, so an earlier one is
@@ -370,7 +387,16 @@ pub fn keep_damaged(path: &Path, why: &str) {
                 .into_owned();
             format!("{name} could not be read and was kept as {aside}; it starts over empty.")
         }
-        None => format!("{name} could not be read, nor put aside: it may be written over."),
+        None => {
+            LEFT_ALONE
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(path.to_path_buf());
+            format!(
+                "{name} could not be read, nor put aside: it is left as it is, and changes to it \
+                 are not saved until Paneltrail is started again."
+            )
+        }
     };
     DAMAGED
         .lock()
@@ -409,6 +435,12 @@ pub fn take_damaged() -> Option<String> {
 
 /// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
 pub fn write_file(path: &Path, text: &str) {
+    let left_alone = LEFT_ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+    if left_alone.iter().any(|p| p == path) {
+        eprintln!("Not writing {}: it could not be read", path.display());
+        return;
+    }
+    drop(left_alone);
     // Of its own, so that two windows or threads writing at once do not mix their drafts.
     static DRAFTS: AtomicU64 = AtomicU64::new(0);
     let number = DRAFTS.fetch_add(1, Ordering::Relaxed);
@@ -451,6 +483,35 @@ mod damaged_tests {
         let kept = fs::read_dir(&dir).unwrap().count();
         assert_eq!(kept, 2, "both damaged files are kept");
         assert!(take_damaged().is_some_and(|note| note.contains("state.json")));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_is_not_text_is_kept_too() {
+        let dir = std::env::temp_dir().join(format!("paneltrail-not-text-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("keys.json");
+        fs::write(&path, [0xff, 0xfe, b'{']).unwrap();
+        assert_eq!(read_text(&path), None);
+        assert!(!path.exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "kept aside");
+        assert_eq!(read_text(&dir.join("none.json")), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_left_alone_is_not_written() {
+        let dir =
+            std::env::temp_dir().join(format!("paneltrail-left-alone-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.json");
+        fs::write(&path, "kept").unwrap();
+        LEFT_ALONE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(path.clone());
+        write_file(&path, "new");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "kept");
         fs::remove_dir_all(&dir).unwrap();
     }
 }
