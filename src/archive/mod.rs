@@ -1,6 +1,6 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
-use sevenz_rust2::ArchiveReader as SevenZReader;
+use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::BufReader;
@@ -18,6 +18,9 @@ use read::read_page;
 
 const MAX_PREALLOC_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_7Z_RAM_CACHE: u64 = 256 * 1024 * 1024;
+/// Open readers of one archive kept for the threads that read pages at the same time. As in
+/// Komaz 0.2.2.
+const READERS_KEPT: usize = 8;
 
 enum ArchiveFormat {
     Zip,
@@ -34,6 +37,8 @@ enum ArchiveBackend {
         reader: Box<Mutex<SevenZReader<BufReader<File>>>>,
         names: Vec<String>,
     },
+    /// Each page packed on its own, so any page can be unpacked alone, and several at once.
+    SevenZApart(Box<SevenZPages>),
     Rar {
         path: PathBuf,
         names: Vec<String>,
@@ -46,7 +51,10 @@ enum ArchiveBackend {
 }
 
 struct ZipPages {
-    archive: Mutex<ZipArchive<File>>,
+    path: PathBuf,
+    /// Readers not in use right now. A thread that finds none opens the file once more, so
+    /// pages that need unpacking are not read one after the other.
+    readers: Readers<ZipArchive<File>>,
     /// Set if pages may be read by mapping the file into memory.
     mapped: Option<File>,
     pages: Vec<ZipPage>,
@@ -70,14 +78,82 @@ impl ZipPages {
         {
             return Ok(PageFile::Mapped(map));
         }
-        let mut archive = self.archive.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut entry = archive
-            .by_index(entry.index)
-            .map_err(|e| format!("Failed to read page {}: {e}", page + 1))?;
-        let size = entry.size();
-        let bytes = read_page(&mut entry, size)
-            .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?;
+        let mut archive = match self.readers.take() {
+            Some(archive) => archive,
+            None => {
+                let file =
+                    File::open(&self.path).map_err(|e| format!("Failed to open file: {e}"))?;
+                ZipArchive::new(file).map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?
+            }
+        };
+        let bytes = {
+            let mut entry = archive
+                .by_index(entry.index)
+                .map_err(|e| format!("Failed to read page {}: {e}", page + 1))?;
+            let size = entry.size();
+            read_page(&mut entry, size)
+                .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?
+        };
+        self.readers.give_back(archive);
         Ok(PageFile::Read(bytes))
+    }
+}
+
+/// A 7z archive whose pages were packed one by one rather than as one solid block.
+struct SevenZPages {
+    path: PathBuf,
+    index: SevenZIndex,
+    names: Vec<String>,
+    readers: Readers<SevenZReader<BufReader<File>>>,
+}
+
+impl SevenZPages {
+    fn file(&self, page: usize) -> Result<PageFile, String> {
+        let name = self
+            .names
+            .get(page)
+            .ok_or_else(|| format!("Page index {page} out of bounds"))?;
+        let mut reader = match self.readers.take() {
+            Some(reader) => reader,
+            None => {
+                let file =
+                    File::open(&self.path).map_err(|e| format!("Failed to open file: {e}"))?;
+                apart_reader(self.index.clone(), BufReader::new(file))
+            }
+        };
+        let bytes = reader
+            .read_file(name)
+            .map_err(|e| format!("Failed to decompress '{name}': {e}"))?;
+        self.readers.give_back(reader);
+        Ok(PageFile::Read(bytes))
+    }
+}
+
+/// One thread per reader: the loader already unpacks several pages at once.
+fn apart_reader(index: SevenZIndex, file: BufReader<File>) -> SevenZReader<BufReader<File>> {
+    let mut reader = SevenZReader::from_archive(index, file, Password::empty());
+    reader.set_thread_count(1);
+    reader
+}
+
+/// Open readers of an archive that no thread uses at the moment.
+struct Readers<T>(Mutex<Vec<T>>);
+
+impl<T> Readers<T> {
+    fn new(first: T) -> Self {
+        Self(Mutex::new(vec![first]))
+    }
+
+    fn take(&self) -> Option<T> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).pop()
+    }
+
+    /// A reader that failed is not given back, as it may be in the middle of something.
+    fn give_back(&self, reader: T) {
+        let mut readers = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if readers.len() < READERS_KEPT {
+            readers.push(reader);
+        }
     }
 }
 
@@ -180,6 +256,7 @@ impl ComicArchive {
             ArchiveBackend::Zip(zip) => zip.pages.len(),
             ArchiveBackend::SevenZCached { pages } => pages.len(),
             ArchiveBackend::SevenZStream { names, .. } => names.len(),
+            ArchiveBackend::SevenZApart(apart) => apart.names.len(),
             ArchiveBackend::Rar { names, .. } => names.len(),
             ArchiveBackend::Streamed { pages, .. } => *pages,
         }
@@ -343,6 +420,74 @@ mod tests {
             // An open comic does not stand in the way of tidying up.
             std::fs::remove_file(&path).unwrap();
         }
+    }
+
+    #[test]
+    fn pages_packed_one_by_one_in_7z_are_read_alone_and_at_once() {
+        use sevenz_rust2::{ArchiveEntry, ArchiveWriter, SourceReader};
+        let folder = Folder::new("sevenz");
+        let files: Vec<_> = (1..=10).map(|i| (format!("{i}.png"), png(i))).collect();
+        let apart = folder.0.join("apart.cb7");
+        let mut writer = ArchiveWriter::create(&apart).unwrap();
+        for (name, bytes) in &files {
+            let entry = ArchiveEntry::new_file(name);
+            writer
+                .push_archive_entry(entry, Some(bytes.as_slice()))
+                .unwrap();
+        }
+        writer.finish().unwrap();
+        let solid = folder.0.join("solid.cb7");
+        let mut writer = ArchiveWriter::create(&solid).unwrap();
+        let entries = files.iter().map(|(name, _)| ArchiveEntry::new_file(name));
+        let readers = files
+            .iter()
+            .map(|(_, bytes)| SourceReader::new(bytes.as_slice()));
+        writer
+            .push_archive_entries(entries.collect(), readers.collect())
+            .unwrap();
+        writer.finish().unwrap();
+
+        for (path, one_by_one) in [(&apart, true), (&solid, false)] {
+            let comic = ComicArchive::open(path).unwrap();
+            assert_eq!(
+                matches!(comic.backend, ArchiveBackend::SevenZApart(_)),
+                one_by_one
+            );
+            assert_eq!(comic.page_count(), 10);
+            std::thread::scope(|scope| {
+                for _ in 0..3 {
+                    scope.spawn(|| {
+                        for (page, (_, bytes)) in files.iter().enumerate().rev() {
+                            assert_eq!(*comic.page_file(page).unwrap(), **bytes);
+                        }
+                    });
+                }
+            });
+            assert!(comic.page_file(10).is_err());
+        }
+    }
+
+    #[test]
+    fn several_threads_unpack_zip_pages_at_once() {
+        let folder = Folder::new("threads");
+        let files: Vec<_> = (1..=10).map(|i| (format!("{i}.png"), png(i))).collect();
+        let path = folder.0.join("comic.cbz");
+        pack(&path, Deflated, &files);
+        let comic = ComicArchive::open(&path).unwrap();
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    for (page, (_, bytes)) in files.iter().enumerate() {
+                        assert_eq!(*comic.page_file(page).unwrap(), **bytes);
+                    }
+                });
+            }
+        });
+        let ArchiveBackend::Zip(zip) = &comic.backend else {
+            panic!("not read as a zip");
+        };
+        let kept = zip.readers.0.lock().unwrap().len();
+        assert!((1..=READERS_KEPT).contains(&kept));
     }
 
     #[test]
