@@ -7,9 +7,13 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
-### New in 0.4.1
-- **Fixed**: after a click in Extract mode, opening another comic before the cutout was ready could leave an orange dot on the page and keep the window redrawing, or give the old comic's cutout the new comic's name.
-- Behind the scenes, the reader's largest source file is split into small parts, one per feature, so later changes are safer and easier to review. Nothing changes in how Paneltrail works.
+### New in 0.4.2
+- **Your files are safer**: a settings, keys, library or reading log file that cannot be read is now kept aside as a `.damaged` copy instead of being replaced by an empty one, and Paneltrail does not write over a file it could not read.
+- **Fixed**: the right-to-left button now keeps your choice, as the key does, so the next comic does not switch it back.
+- **Fixed**: opening another comic no longer carries over the scroll position within the page or the last Extract error.
+- The toolbar buttons for Settings, About, Stats and the pinboard now do exactly what their keys do, and opening one window closes the others.
+- Reading online names the real cause of a failed download, such as a broken picture or archive, instead of calling everything a network error.
+- Behind the scenes, the largest source files are split into small parts and the reader's state is grouped by feature. Nothing else changes in how Paneltrail works.
 
 ### Good to know
 - Models are downloaded only when you choose them, and checked with SHA-256. Settings lists them and can delete them. Some have their own terms, and two (including NLLB-200) are for non-commercial use only. See [Models](https://github.com/szegi/Paneltrail#models).
