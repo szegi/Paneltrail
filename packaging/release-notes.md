@@ -7,6 +7,11 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.4.3
+- **Faster page loading** from CBZ/ZIP comics whose pages are compressed: several pages are now unpacked at the same time instead of one after the other.
+- **CB7/7z comics packed page by page** (not solid) open at once and load any page directly, also very large ones. Solid 7z comics are read as before.
+- Both follow Komaz 0.2.4.
+
 ### New in 0.4.2
 - **Your files are safer**: a settings, keys, library or reading log file that cannot be read is now kept aside as a `.damaged` copy instead of being replaced by an empty one, and Paneltrail does not write over a file it could not read.
 - **Fixed**: the right-to-left button now keeps your choice, as the key does, so the next comic does not switch it back.
