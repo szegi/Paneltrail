@@ -61,7 +61,8 @@ impl CbzApp {
             self.effects.sway.follow(ui.ctx(), rect, hold);
         }
 
-        let pop_clicked = self.pop_clicked(ui, &response);
+        let read_clicked = self.read_aloud_clicked(ui, &response);
+        let pop_clicked = read_clicked || self.pop_clicked(ui, &response);
         if self.guide.on {
             self.draw_guided_page(ui, &canvas, &response, &pointer, pop_clicked, &mut drawn);
         } else {
@@ -93,6 +94,7 @@ impl CbzApp {
         }
         self.frame_pin(&painter, &drawn.plain, now);
         self.draw_bubble_pop(ui, &painter, &response, &drawn.plain, now);
+        self.read_aloud(ui.ctx(), &response, &drawn.plain, read_clicked);
         for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
             self.filter_colors(&painter, *page_rect);
         }

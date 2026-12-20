@@ -342,8 +342,14 @@ macro_rules! seq2seq_pack {
 
 // After the macros above, which the list of translators uses.
 mod translators;
+mod voices;
 
-pub use translators::{EUROLLM_GGUF, GEMMA3_1B_GGUF, HY_MT2_GGUF, M2M100, NLLB_200, OPUS_MT};
+pub use voices::{COQUI_VITS, MMS_TTS, SUPERTONIC};
+
+pub use translators::{
+    EUROLLM_GGUF, GEMMA3_1B_GGUF, HY_MT2_GGUF, LFM2_1B_GGUF, LFM2_350M_GGUF, M2M100, NLLB_200,
+    OPUS_MT, PHI4_MINI_GGUF, SMOLLM2_1B_GGUF, SMOLLM2_360M_GGUF,
+};
 
 pub fn total_megabytes(packs: &[ModelPack]) -> u64 {
     packs
@@ -395,8 +401,7 @@ pub fn sha256_of(
 pub fn unload(path: &Path) {
     #[cfg(feature = "llama")]
     crate::translate::llm::unload(path);
-    #[cfg(not(feature = "llama"))]
-    let _ = path;
+    crate::speech::unload(path);
 }
 
 /// Downloads a pack into `models/`, reporting `(received, total)` as it goes.

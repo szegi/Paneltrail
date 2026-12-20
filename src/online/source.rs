@@ -507,61 +507,7 @@ impl Source {
 mod tests {
     use super::*;
 
-    /// A made-up site on this computer, for the mock source in `testdata`.
-    fn serve_mock_site() -> u16 {
-        use std::io::{BufRead, BufReader, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { continue };
-                let mut line = String::new();
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let _ = reader.read_line(&mut line);
-                loop {
-                    let mut header = String::new();
-                    if reader.read_line(&mut header).unwrap_or(0) <= 2 {
-                        break;
-                    }
-                }
-                let path = line.split_whitespace().nth(1).unwrap_or("/").to_string();
-                let html = |body: &str| (b"text/html".as_slice(), body.as_bytes().to_vec());
-                let (kind, body) = if path.starts_with("/search") || path.starts_with("/popular") {
-                    html(
-                        r#"<a class="m" data-key="1" data-cover="/cover.png">Tom &amp; Jerry</a>
-                        <a class="m" data-key="2">Other</a><a class="next" href="?">Next</a>"#,
-                    )
-                } else if path == "/m/1" {
-                    html(
-                        r#"<p class="desc">A cat and a mouse.</p><span class="author">Ann</span>
-                        <ul><li class="c" data-key="c1" data-num="1">The Start</li></ul>"#,
-                    )
-                } else if path == "/c/c1" {
-                    html(r#"<img class="p" src="/p/1.png"><img class="p" src="/p/2.png">"#)
-                } else if path.starts_with("/p/") {
-                    let mut png = Vec::new();
-                    image::RgbaImage::from_pixel(8, 12, image::Rgba([200, 30, 30, 255]))
-                        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-                        .unwrap();
-                    (b"image/png".as_slice(), png)
-                } else {
-                    (b"text/plain".as_slice(), b"missing".to_vec())
-                };
-                let head = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    String::from_utf8_lossy(kind),
-                    body.len()
-                );
-                let _ = stream.write_all(head.as_bytes());
-                let _ = stream.write_all(&body);
-            }
-        });
-        port
-    }
-
-    fn mock_folder() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/online/testdata/mock-source")
-    }
+    use crate::online::testsite::{mock_folder, serve_mock_site};
 
     #[test]
     fn imports_not_offered_answer_with_an_error() {
@@ -638,7 +584,7 @@ mod tests {
 
         let out = std::env::temp_dir().join(format!("pt-mock-{}", std::process::id()));
         let saved =
-            crate::online::fetch::save_chapter(&mut source, &manga, &chapters[0], &out, &|_, _| {})
+            crate::online::fetch::save_chapter(&mut source, &manga, &chapters[0], &out, &|_| {})
                 .unwrap();
         assert_eq!(saved, out.join("Tom & Jerry").join("Ch. 1 - The Start.cbz"));
         let archive = crate::archive::ComicArchive::open(&saved).unwrap();
@@ -717,16 +663,11 @@ mod tests {
         let chapter = chapters.iter().find(|c| !c.locked).expect("no chapter");
         println!("chapter: {}", chapter.label());
         let folder = std::env::temp_dir().join("pt-real-source");
-        let saved = super::super::fetch::save_chapter(
-            &mut source,
-            &manga,
-            chapter,
-            &folder,
-            &|done, all| {
-                println!("{done}/{all}");
-            },
-        )
-        .unwrap();
+        let saved =
+            super::super::fetch::save_chapter(&mut source, &manga, chapter, &folder, &|p| {
+                println!("{}/{}", p.pages, p.total);
+            })
+            .unwrap();
         println!("saved {}", saved.display());
         let archive = crate::archive::ComicArchive::open(&saved).unwrap();
         assert!(archive.page_count() > 0);

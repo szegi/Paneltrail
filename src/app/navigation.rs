@@ -5,6 +5,7 @@ use super::CbzApp;
 use super::groups::PinJump;
 use super::groups::{SpreadMode, StopTarget};
 use super::session::ComicSession;
+use super::strip::{self, Place};
 use crate::accordion::Accordion;
 use crate::comfort;
 use crate::fog;
@@ -329,13 +330,7 @@ impl CbzApp {
         self.scroll.checked = true;
         // Pictures may be scaled to the window here, so their shapes are compared, not sizes.
         let ratios: Vec<f32> = sizes.iter().map(|s| s.y / s.x.max(1.0)).collect();
-        let (low, high) = ratios
-            .iter()
-            .fold((f32::MAX, 0.0f32), |(l, h), r| (l.min(*r), h.max(*r)));
-        let uneven = ratios.len() > 1 && high > low * 1.05 && high > 1.5;
-        // Manga pages are about 1.4 times as tall as wide; webtoon slices are taller.
-        let tall = low > 1.7;
-        if uneven || tall {
+        if strip::looks_like_slices(&ratios) {
             self.spread_mode = SpreadMode::Scroll;
             self.scroll.from_comic = true;
             self.scroll.offset = 0.0;
@@ -344,44 +339,22 @@ impl CbzApp {
 
     /// Scrolls the strip by `by` points, moving on to other pages at their edges.
     pub(super) fn scroll_by(&mut self, by: f32, width: f32) {
-        self.scroll.offset += by;
-        while self.scroll.offset < 0.0 && self.book.page > 0 {
-            self.book.page -= 1;
-            let height = self.scroll_height(self.book.page, width);
-            if !self.comic.textures.contains_key(&self.book.page) {
-                self.scroll
-                    .guesses
-                    .insert(self.book.page, height / width.max(1.0));
-            }
-            self.scroll.offset += height;
-        }
-        if self.scroll.offset < 0.0 {
-            self.scroll.offset = 0.0;
-        }
-        loop {
-            let height = self.scroll_height(self.book.page, width);
-            if self.scroll.offset < height || self.book.page + 1 >= self.book.pages {
-                break;
-            }
-            self.scroll.offset -= height;
-            self.book.page += 1;
-        }
-        // The end of the strip stays at the bottom of the window at most, even when the
-        // last pages together are shorter than the window.
-        let wanted = self.scroll.offset + self.scroll.view_height;
-        let mut rest = 0.0;
-        for page in self.book.page..self.book.pages {
-            rest += self.scroll_height(page, width);
-            if rest >= wanted {
-                return;
+        let from = Place {
+            page: self.book.page,
+            offset: self.scroll.offset,
+        };
+        let moved = strip::scroll(from, by, self.book.pages, self.scroll.view_height, |page| {
+            self.scroll_height(page, width)
+        });
+        // Pages scrolled up into before they came in have the height of their neighbours.
+        for page in moved.entered {
+            if !self.comic.textures.contains_key(&page) {
+                let height = self.scroll_height(page, width);
+                self.scroll.guesses.insert(page, height / width.max(1.0));
             }
         }
-        self.scroll.offset = rest - self.scroll.view_height;
-        while self.scroll.offset < 0.0 && self.book.page > 0 {
-            self.book.page -= 1;
-            self.scroll.offset += self.scroll_height(self.book.page, width);
-        }
-        self.scroll.offset = self.scroll.offset.max(0.0);
+        self.book.page = moved.place.page;
+        self.scroll.offset = moved.place.offset;
     }
 
     /// Width of the strip in the scroll view.

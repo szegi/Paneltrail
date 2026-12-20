@@ -24,6 +24,7 @@ pub enum Action {
     ToggleCover,
     ToggleDepth,
     ToggleBubblePop,
+    ToggleReadAloud,
     ToggleReading,
     ToggleOverview,
     Pin,
@@ -141,6 +142,12 @@ pub const KEYBINDS: &[Keybind] = &[
         description: "Bubble pop: enlarge the speech balloon under the pointer",
     },
     Keybind {
+        action: Action::ToggleReadAloud,
+        keys: &[egui::Key::W],
+        ctrl: false,
+        description: "Read aloud: Ctrl+click a balloon to hear its text",
+    },
+    Keybind {
         action: Action::ToggleDepth,
         keys: &[egui::Key::Z],
         ctrl: false,
@@ -256,8 +263,8 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
         if (alt && i.key_pressed(egui::Key::ArrowRight)) || side(egui::PointerButton::Extra2) {
             actions.push(Action::JumpOnwards);
         }
-        // Arrow keys flip direction in Manga RTL mode.
-        if !i.modifiers.command && !i.modifiers.alt {
+        // Arrow keys flip direction in Manga RTL mode. With Shift they riffle (app/riffle.rs).
+        if !i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift {
             if i.key_pressed(egui::Key::ArrowRight) {
                 actions.push(if rtl_mode {
                     Action::PrevPage
@@ -328,6 +335,10 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
             "Previous / Next page (flips in RTL)",
         ));
     }
+    rows.push((
+        "Hold PageDown / PageUp, or Shift+Right / Shift+Left".to_string(),
+        "Riffle through the pages; they stop for a moment at chapters, pins and spreads",
+    ));
     rows.push((
         "Scroll".to_string(),
         "Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)",

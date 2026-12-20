@@ -32,13 +32,18 @@ mod navigation;
 mod page_layout;
 mod panel_map;
 mod pinboard;
+mod read_aloud;
+mod riffle;
 mod saving;
 mod session;
 mod settings;
 mod settings_effects;
+mod settings_interface;
+mod settings_keys;
 mod settings_models;
 mod slider;
 mod status;
+mod strip;
 mod studio;
 mod tool;
 mod toolbar;
@@ -95,6 +100,8 @@ pub struct CbzApp {
     /// The guided view moving from one part of the page to the next.
     view: ViewMove,
     wheel: crate::wheel::Wheel,
+    /// Pages going by while a key or the mouse button is held.
+    riffle: crate::riffle::Riffle,
     /// What is shown over the pages: the panel map and the translation, with the page to translate again.
     overlays: Overlays,
     history: crate::history::History,
@@ -104,6 +111,8 @@ pub struct CbzApp {
     pick: Picking,
     /// The windows that make something to share: cut-outs, cards and clips.
     studios: Studios,
+    /// Ctrl+click on a balloon reads it aloud.
+    speech: read_aloud::ReadAloud,
     #[cfg(feature = "online")]
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
@@ -129,6 +138,7 @@ impl CbzApp {
             overlays: Overlays::default(),
             downloads: Downloads::default(),
             studios: Studios::default(),
+            speech: Default::default(),
             pick: Picking::default(),
             retouch: Retouching::default(),
             effects: Effects::default(),
@@ -156,6 +166,7 @@ impl CbzApp {
             comic: ComicSession::default(),
             analyzer,
             wheel: crate::wheel::Wheel::default(),
+            riffle: crate::riffle::Riffle::default(),
             history: state.history,
             #[cfg(feature = "online")]
             online: Default::default(),
@@ -191,6 +202,7 @@ impl eframe::App for CbzApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let viewport_rect = ui.max_rect();
+        self.chrome.look.update(&ctx, &mut self.settings.comfort);
         if let Some(note) = crate::state::take_damaged() {
             self.chrome.status = Some(note);
         }
@@ -214,6 +226,9 @@ impl eframe::App for CbzApp {
         self.studios
             .clips
             .show_window(&ctx, &mut self.settings.clip);
+        self.studios
+            .reel
+            .show_window(&ctx, &mut self.settings.reel);
         #[cfg(feature = "online")]
         self.show_online(&ctx);
 

@@ -1,5 +1,6 @@
 //! Standalone translators, run inside Paneltrail: OPUS-MT, NLLB-200 and M2M100 through ONNX,
-//! and EuroLLM, Gemma 3 1B and Hy-MT2 as GGUF files through a built-in llama.cpp.
+//! and EuroLLM, Gemma 3 1B, Hy-MT2, LFM2, SmolLM2 and Phi-4-mini as GGUF files through a built-in
+//! llama.cpp.
 
 use super::turns::Turn;
 use super::{Engine, TranslationSettings};
@@ -27,6 +28,11 @@ pub enum OfflinePack {
     EuroLlm,
     Gemma3,
     HyMt,
+    Lfm2Small,
+    Lfm2,
+    SmolLm2Small,
+    SmolLm2,
+    Phi4Mini,
 }
 
 impl OfflinePack {
@@ -38,6 +44,11 @@ impl OfflinePack {
             Self::EuroLlm => vec![models::EUROLLM_GGUF],
             Self::Gemma3 => vec![models::GEMMA3_1B_GGUF],
             Self::HyMt => vec![models::HY_MT2_GGUF],
+            Self::Lfm2Small => vec![models::LFM2_350M_GGUF],
+            Self::Lfm2 => vec![models::LFM2_1B_GGUF],
+            Self::SmolLm2Small => vec![models::SMOLLM2_360M_GGUF],
+            Self::SmolLm2 => vec![models::SMOLLM2_1B_GGUF],
+            Self::Phi4Mini => vec![models::PHI4_MINI_GGUF],
         }
     }
 
@@ -52,6 +63,11 @@ impl OfflinePack {
             Self::EuroLlm => "EuroLLM 1.7B".into(),
             Self::Gemma3 => "Gemma 3 1B".into(),
             Self::HyMt => "Hy-MT2 1.8B".into(),
+            Self::Lfm2Small => "LFM2 350M".into(),
+            Self::Lfm2 => "LFM2 1.2B".into(),
+            Self::SmolLm2Small => "SmolLM2 360M".into(),
+            Self::SmolLm2 => "SmolLM2 1.7B".into(),
+            Self::Phi4Mini => "Phi-4-mini 3.8B".into(),
         }
     }
 
@@ -86,6 +102,11 @@ impl Engine {
             Self::EuroLlm => OfflinePack::EuroLlm,
             Self::Gemma3Local => OfflinePack::Gemma3,
             Self::HyMt => OfflinePack::HyMt,
+            Self::Lfm2Small => OfflinePack::Lfm2Small,
+            Self::Lfm2 => OfflinePack::Lfm2,
+            Self::SmolLm2Small => OfflinePack::SmolLm2Small,
+            Self::SmolLm2 => OfflinePack::SmolLm2,
+            Self::Phi4Mini => OfflinePack::Phi4Mini,
             _ => return None,
         })
     }
@@ -114,7 +135,7 @@ impl Engine {
 
 /// Comics are lettered in capitals, which these models translate badly; gives them ordinary
 /// sentences instead. Text that is not all capitals is left alone.
-fn sentence_case(text: &str) -> String {
+pub(crate) fn sentence_case(text: &str) -> String {
     let (upper, lower) = text.chars().fold((0, 0), |(u, l), c| {
         (
             u + usize::from(c.is_uppercase()),
@@ -177,6 +198,13 @@ pub fn source_language(settings: &TranslationSettings, texts: &[String]) -> Resu
             "Cannot tell which language the comic is in; choose the source language in Settings."
                 .into()
         })
+}
+
+/// The language of one balloon to read aloud: the one chosen in Settings, or guessed from it
+/// together with the text read earlier in the comic.
+pub(crate) fn guess_language(text: &str) -> Option<&'static str> {
+    let comic = COMIC_TEXT.lock().unwrap_or_else(|e| e.into_inner());
+    detect_language(text, &comic)
 }
 
 /// The language of `page`, alone if it says enough, else together with `before`, the text
@@ -314,9 +342,14 @@ pub fn translate(
             target,
             turn,
         ),
-        Engine::EuroLlm | Engine::Gemma3Local | Engine::HyMt => {
-            llm_translate(settings.engine, texts, &source, target, turn)
-        }
+        Engine::EuroLlm
+        | Engine::Gemma3Local
+        | Engine::HyMt
+        | Engine::Lfm2Small
+        | Engine::Lfm2
+        | Engine::SmolLm2Small
+        | Engine::SmolLm2
+        | Engine::Phi4Mini => llm_translate(settings.engine, texts, &source, target, turn),
         other => Err(format!("{} is not an offline engine", other.label())),
     }
 }
@@ -393,7 +426,12 @@ fn llm_translate(
     }
     let family = match engine {
         Engine::EuroLlm => Family::EuroLlm,
-        Engine::Gemma3Local => Family::Gemma3,
+        Engine::Gemma3Local
+        | Engine::Lfm2Small
+        | Engine::Lfm2
+        | Engine::SmolLm2Small
+        | Engine::SmolLm2
+        | Engine::Phi4Mini => Family::Instruct,
         _ => Family::HyMt,
     };
     texts
@@ -418,14 +456,15 @@ fn llm_translate(
     _target: &str,
     _turn: &Turn,
 ) -> Result<Vec<String>, String> {
-    Err("EuroLLM, Gemma 3 and Hy-MT2 need Paneltrail built with the `llama` feature.".into())
+    Err("The built-in language models (EuroLLM, Gemma 3, Hy-MT2, LFM2, SmolLM2, Phi-4-mini) need Paneltrail built with the `llama` feature.".into())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(not(feature = "llama"), allow(dead_code))]
 pub enum Family {
     EuroLlm,
-    Gemma3,
+    /// Any chat model that follows a plain instruction: Gemma 3, LFM2, SmolLM2, Phi-4-mini.
+    Instruct,
     HyMt,
 }
 
@@ -454,7 +493,7 @@ pub fn prompt(family: Family, text: &str, source: &str, target: &str) -> Result<
                  {source_name}: {text}\n{target_name}: "
             ),
         },
-        Family::Gemma3 => Prompt {
+        Family::Instruct => Prompt {
             system: None,
             user: format!(
                 "Translate the following {source_name} text to {target_name}. Output only the translation.\n\n{text}"
@@ -671,6 +710,11 @@ mod tests {
             Engine::EuroLlm,
             Engine::Gemma3Local,
             Engine::HyMt,
+            Engine::Lfm2Small,
+            Engine::Lfm2,
+            Engine::SmolLm2Small,
+            Engine::SmolLm2,
+            Engine::Phi4Mini,
         ] {
             for target in ["English", "German"] {
                 let settings = TranslationSettings {

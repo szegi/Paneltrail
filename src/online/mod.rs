@@ -9,16 +9,23 @@ mod answers;
 mod bidi;
 mod browse_tab;
 mod covers;
+mod downloads_tab;
 pub mod error;
 pub mod fetch;
+#[cfg(test)]
+mod fetch_failures;
 mod filters;
 pub mod follow;
 mod following_tab;
+mod health;
 mod host;
+mod queue;
 pub mod repo;
 mod search_tab;
 pub mod source;
 mod sources_tab;
+#[cfg(test)]
+mod testsite;
 pub mod types;
 mod worker;
 
@@ -81,6 +88,12 @@ impl OnlineConfig {
     }
 }
 
+/// What the health check of an installed source has come to.
+enum Health {
+    Running,
+    Done(health::Report),
+}
+
 /// A source on this computer.
 #[derive(Clone)]
 struct Installed {
@@ -110,6 +123,7 @@ enum Tab {
     Browse,
     SearchAll,
     Following,
+    Downloads,
     Sources,
     Repositories,
 }
@@ -131,6 +145,8 @@ pub struct Online {
     saver: Option<(Sender<Job>, Receiver<Done>)>,
     /// Brings the chapter being read.
     streamer: Option<(Sender<Job>, Receiver<Done>)>,
+    /// The chapters to save, one after another, on the saver.
+    queue: queue::Queue,
     stream_stop: Arc<AtomicBool>,
     streaming: Option<String>,
     tab: Tab,
@@ -138,6 +154,7 @@ pub struct Online {
     repos: Vec<(String, Result<Repo, OnlineError>)>,
     repos_loading: bool,
     source_filter: String,
+    health: BTreeMap<SourceId, Health>,
     installed: Vec<Installed>,
     current: Option<SourceId>,
     listings: Vec<Listing>,
@@ -180,6 +197,7 @@ impl Default for Online {
             worker: None,
             saver: None,
             streamer: None,
+            queue: queue::Queue::default(),
             stream_stop: Arc::default(),
             streaming: None,
             tab: Tab::default(),
@@ -187,6 +205,7 @@ impl Default for Online {
             repos: Vec::new(),
             repos_loading: false,
             source_filter: String::new(),
+            health: BTreeMap::new(),
             installed: installed_sources(),
             current: None,
             listings: Vec::new(),
@@ -295,22 +314,53 @@ impl Online {
         );
     }
 
+    /// Puts chapters of the shown series last in the queue of downloads.
     fn save(&mut self, ctx: &egui::Context, chapters: Vec<Chapter>, open: bool) {
         let (Some(source), Some(manga)) = (self.current_source(), self.picked.clone()) else {
             return;
         };
+        let mut added = 0;
+        for (index, chapter) in chapters.iter().enumerate() {
+            let first = open && index == 0;
+            if self.queue.add(&source.info.id, &manga, chapter, first) {
+                added += 1;
+            }
+        }
+        self.note = Some(match added {
+            0 => "Those chapters are in the queue already.".to_string(),
+            1 => "1 chapter added to Downloads.".to_string(),
+            n => format!("{n} chapters added to Downloads."),
+        });
+        self.start_next_download(ctx);
+    }
+
+    /// Sends the next chapter of the queue to the saver, if it is free and the queue is not paused.
+    fn start_next_download(&mut self, ctx: &egui::Context) {
+        let Some(item) = self.queue.start_next(std::time::Instant::now()) else {
+            return;
+        };
+        let (id, source_id) = (item.id, item.source.clone());
+        let (manga, chapter) = (item.manga.clone(), item.chapter.clone());
+        let Some(source) = self
+            .installed
+            .iter()
+            .find(|s| s.info.id == source_id)
+            .cloned()
+        else {
+            let why = format!("The source {source_id:?} is not installed");
+            self.queue.finish(id, Err(why));
+            return self.start_next_download(ctx);
+        };
         let settings = self.settings_of(&source);
-        self.busy = Some(format!("Saving {} chapter(s)…", chapters.len()));
-        self.note = None;
         let folder = self.config.folder();
         let (jobs, _) = self.saver.get_or_insert_with(|| spawn_worker(ctx.clone()));
         let _ = jobs.send(Job::Save {
+            id,
             source,
             settings,
             manga,
-            chapters,
+            chapter,
             folder,
-            open,
         });
     }
 
@@ -432,7 +482,7 @@ impl Online {
 
     pub fn show_window(&mut self, ctx: &egui::Context) -> Outcome {
         let mut outcome = Outcome::default();
-        self.take_answers(&mut outcome);
+        self.take_answers(ctx, &mut outcome);
         self.look_for_updates(ctx);
         self.covers.take_answers(ctx);
         if !self.open {
@@ -451,14 +501,17 @@ impl Online {
                         (Tab::Browse, "Browse"),
                         (Tab::SearchAll, "Search all"),
                         (Tab::Following, "Following"),
+                        (Tab::Downloads, "Downloads"),
                         (Tab::Sources, "Sources"),
                         (Tab::Repositories, "Repositories"),
                     ] {
                         let new = follow::new_chapters();
-                        let name = if tab == Tab::Following && new > 0 {
-                            format!("{name} ({new} new)")
-                        } else {
-                            name.to_string()
+                        let name = match tab {
+                            Tab::Following if new > 0 => format!("{name} ({new} new)"),
+                            Tab::Downloads if self.queue.active() > 0 => {
+                                format!("{name} ({})", self.queue.active())
+                            }
+                            _ => name.to_string(),
                         };
                         if ui.selectable_label(self.tab == tab, name).clicked() {
                             self.tab = tab;
@@ -485,6 +538,7 @@ impl Online {
                     Tab::Browse => self.draw_browse(ui, ctx),
                     Tab::SearchAll => self.draw_search_all(ui, ctx),
                     Tab::Following => self.draw_following(ui, ctx),
+                    Tab::Downloads => self.draw_downloads(ui),
                     Tab::Sources => self.draw_sources(ui, ctx),
                     Tab::Repositories => self.draw_repos(ui, ctx),
                 }

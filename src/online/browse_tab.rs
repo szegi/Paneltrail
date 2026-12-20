@@ -243,7 +243,6 @@ impl Online {
     ) {
         ui.strong(format!("{count} chapters"));
         if !readable.is_empty()
-            && self.busy.is_none()
             && ui
                 .button("Save all")
                 .on_hover_text("Save every chapter as a CBZ file")
@@ -296,7 +295,12 @@ impl Online {
     }
 
     fn draw_chapter(&self, ui: &mut egui::Ui, chapter: &Chapter, act: &mut Option<Browse>) {
-        let free = !chapter.locked && self.busy.is_none();
+        let queued = self.current.as_ref().is_some_and(|source| {
+            self.picked
+                .as_ref()
+                .is_some_and(|manga| self.queue.holds(source, manga, chapter))
+        });
+        let free = !chapter.locked && !queued;
         if ui
             .add_enabled(!chapter.locked, egui::Button::new("Read").small())
             .on_hover_text(

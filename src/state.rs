@@ -100,11 +100,15 @@ pub struct AppSettings {
     pub card: crate::cards::CardSettings,
     /// Panels as a GIF or a video.
     pub clip: crate::clips::ClipSettings,
+    /// The video of the pages that goes from panel to panel.
+    pub reel: crate::reel::ReelSettings,
     /// Covers of all comics in a folder.
     pub library: crate::library::LibrarySettings,
     /// Views with a window of their own.
     pub windows: crate::side::Places,
     pub comfort: crate::comfort::Comfort,
+    /// Reading balloons aloud.
+    pub speech: crate::speech::SpeechSettings,
 }
 
 impl Default for AppSettings {
@@ -149,9 +153,11 @@ impl Default for AppSettings {
             pop_zoom: 2.2,
             card: crate::cards::CardSettings::default(),
             clip: Default::default(),
+            reel: Default::default(),
             library: crate::library::LibrarySettings::default(),
             windows: crate::side::Places::default(),
             comfort: crate::comfort::Comfort::default(),
+            speech: crate::speech::SpeechSettings::default(),
         }
     }
 }

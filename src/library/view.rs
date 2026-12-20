@@ -1,6 +1,7 @@
 //! The library window: its bar, the row of begun comics, the path of folders and the empty sheet.
 
 use super::covers::Covers;
+use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
     ACCENT, BACKGROUND, BEGUN_HEIGHT, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library,
@@ -32,15 +33,7 @@ impl Library {
         self.take_results(ui.ctx());
         let pressed = |key| active && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
         // Taken before the filter field sees them.
-        let steps = [
-            (Key::ArrowLeft, -1, 0),
-            (Key::ArrowRight, 1, 0),
-            (Key::ArrowUp, 0, -1),
-            (Key::ArrowDown, 0, 1),
-            (Key::PageUp, 0, -3),
-            (Key::PageDown, 0, 3),
-        ]
-        .map(|(key, by, rows)| if pressed(key) { (by, rows) } else { (0, 0) });
+        let steps = keys::pressed(ui, active);
         let enter = pressed(Key::Enter);
         self.go_up_on_keys(ui, active, settings, &mut outcome);
 
@@ -86,10 +79,8 @@ impl Library {
             settings.height = (settings.height * pinch).clamp(*HEIGHTS.start(), *HEIGHTS.end());
         }
         let sheet = Sheet::new(window.width(), settings.height);
-        for (by, rows) in steps.into_iter().filter(|step| *step != (0, 0)) {
-            let by: isize = by + rows * sheet.columns as isize;
-            let last = items.len() as isize - 1;
-            self.selected = (self.selected as isize + by).clamp(0, last) as usize;
+        for step in steps {
+            self.selected = keys::moved(self.selected, step, sheet.columns, items.len());
             self.scroll_to_selected = true;
         }
         let mut go = None;
