@@ -226,9 +226,7 @@ impl eframe::App for CbzApp {
         self.studios
             .clips
             .show_window(&ctx, &mut self.settings.clip);
-        self.studios
-            .reel
-            .show_window(&ctx, &mut self.settings.reel);
+        self.studios.reel.show_window(&ctx, &mut self.settings.reel);
         #[cfg(feature = "online")]
         self.show_online(&ctx);
 

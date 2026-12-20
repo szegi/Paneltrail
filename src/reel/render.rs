@@ -245,7 +245,9 @@ mod tests {
         assert!(still.get_pixel(255, 200).0[0] < 50);
         assert!(moved.get_pixel(255, 200).0[0] > 200);
         let mut fixed = page;
-        fixed.depth.as_mut().map(|m| Arc::make_mut(m).loose.fill(0));
+        if let Some(depth) = fixed.depth.as_mut() {
+            Arc::make_mut(depth).loose.fill(0);
+        }
         let held = draw(&fixed, &back, view, [40.0, 0.0]);
         assert_eq!(held.get_pixel(255, 200), still.get_pixel(255, 200));
     }

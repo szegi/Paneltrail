@@ -302,7 +302,10 @@ impl CbzApp {
             ui.close();
         }
         if ui
-            .add_enabled(self.book.path.is_some(), egui::Button::new("Make a panel reel..."))
+            .add_enabled(
+                self.book.path.is_some(),
+                egui::Button::new("Make a panel reel..."),
+            )
             .on_hover_text(
                 "A 15 to 60 second video from this page on, with the camera going from panel \
                  to panel",

@@ -1,10 +1,10 @@
 # Paneltrail
 
-A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP`, and `RAR` archives, built with Rust and [`egui`](https://github.com/emilk/egui).
+A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP` and `RAR` archives and `PDF` files, built with Rust and [`egui`](https://github.com/emilk/egui).
 
 Paneltrail is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
 
-> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0, with ideas from 0.2.2 to 0.2.4. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
+> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0, with ideas from 0.2.2 to 0.3.5. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
 
 ## Features
 
@@ -29,6 +29,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
+- **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
+- **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high). Encrypted PDFs are not supported.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
 - Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.
@@ -208,6 +210,10 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 Press `A` (or Effects → Make a clip) and click a few panels in their order, on as many pages as you like. "Make the clip" turns them into an animated GIF or an MP4 video without sound, in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
 
+### Panel reel
+
+Effects → **Make a panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
+
 ### Page cleanup and coloring
 
 These are off at first and are under Settings → Look. The comic files are never changed.
@@ -297,6 +303,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Reading Stats** | `S` |
 | **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
 | **Turn the Page by 90°** (until you close Paneltrail) | `R` |
+| **Riffle through the Pages** | Hold `PageDown` / `PageUp`, `Shift + Right` / `Shift + Left`, or the mouse button on a side of the page |
 | **Back / Forth after a Jump** | `Alt + Left` / `Alt + Right`, or the side buttons of the mouse |
 | **Menu around the Thumb** | Hold a finger on the page |
 | **Toggle Fullscreen** | `F` or `F11` |

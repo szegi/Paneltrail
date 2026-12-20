@@ -264,7 +264,8 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
             actions.push(Action::JumpOnwards);
         }
         // Arrow keys flip direction in Manga RTL mode. With Shift they riffle (app/riffle.rs).
-        if !i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift {
+        // A focused slider or field keeps them, as in Komaz 0.3.3.
+        if !i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift && !has_widget_focus {
             if i.key_pressed(egui::Key::ArrowRight) {
                 actions.push(if rtl_mode {
                     Action::PrevPage
@@ -283,7 +284,12 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
 
         for kb in KEYBINDS {
             let pressed = kb.keys.iter().any(|&k| {
-                if has_widget_focus && matches!(k, egui::Key::Space | egui::Key::Backspace) {
+                if has_widget_focus
+                    && matches!(
+                        k,
+                        egui::Key::Space | egui::Key::Backspace | egui::Key::Home | egui::Key::End
+                    )
+                {
                     return false;
                 }
                 i.key_pressed(k)

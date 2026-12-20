@@ -16,6 +16,7 @@ egui = "0.37"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # Only enable common comic image formats to keep compile times and binary size small.
 fast_image_resize = { version = "6", features = ["image"] }
+hayro = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 natord = "1.0"
 # The local date and time for the reading calendar.
