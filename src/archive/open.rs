@@ -4,10 +4,11 @@
 use super::info::parse_comic_info;
 use super::read::read_page;
 use super::{
-    ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, ZipPage,
-    ZipPages, is_comic_info, is_ignored_path, is_supported_image, may_map,
+    ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, Readers,
+    SevenZPages, ZipPage, ZipPages, apart_reader, is_comic_info, is_ignored_path,
+    is_supported_image, may_map,
 };
-use sevenz_rust2::{ArchiveReader as SevenZReader, Password};
+use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
@@ -88,7 +89,8 @@ impl ComicArchive {
         Ok(Self {
             path: path.to_path_buf(),
             backend: ArchiveBackend::Zip(ZipPages {
-                archive: Mutex::new(archive),
+                path: path.to_path_buf(),
+                readers: Readers::new(archive),
                 mapped,
                 pages,
             }),
@@ -99,8 +101,13 @@ impl ComicArchive {
 
     pub(super) fn open_7z(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
-        let mut reader = SevenZReader::new(BufReader::new(file), Password::empty())
+        let mut file = BufReader::new(file);
+        let index = SevenZIndex::read(&mut file, &Password::empty())
             .map_err(|e| format!("Failed to read 7Z/CB7 archive: {e}"))?;
+        if let Some(apart) = Self::open_7z_apart(path, &index, file.get_ref()) {
+            return apart;
+        }
+        let mut reader = SevenZReader::from_archive(index, file, Password::empty());
 
         let mut total_image_bytes: u64 = 0;
         let mut image_count: usize = 0;
@@ -190,6 +197,52 @@ impl ComicArchive {
             comic_info,
             recent: Mutex::default(),
         })
+    }
+
+    /// Opens a 7z archive whose pages can be unpacked one by one, as Komaz 0.2.2 does: then
+    /// nothing is unpacked in advance, and pages can be read by several threads at once.
+    /// `None` for a solid archive, where each page needs the ones before it.
+    fn open_7z_apart(
+        path: &Path,
+        index: &SevenZIndex,
+        file: &File,
+    ) -> Option<Result<Self, String>> {
+        let mut names = Vec::new();
+        let mut comic_info_name = None;
+        for entry in &index.files {
+            if entry.is_directory() || !entry.has_stream() || is_ignored_path(entry.name()) {
+                continue;
+            }
+            if comic_info_name.is_none() && is_comic_info(entry.name()) {
+                comic_info_name = Some(entry.name().to_owned());
+            } else if is_supported_image(entry.name()) {
+                names.push(entry.name().to_owned());
+            }
+        }
+        if index.is_solid || names.is_empty() || index.blocks.len() < names.len() {
+            return None;
+        }
+        names.sort_by(|a, b| natord::compare(a, b));
+        let file = match file.try_clone() {
+            Ok(file) => file,
+            Err(e) => return Some(Err(format!("Failed to open file: {e}"))),
+        };
+        let mut reader = apart_reader(index.clone(), BufReader::new(file));
+        let comic_info = comic_info_name.and_then(|name| {
+            let bytes = reader.read_file(&name).ok()?;
+            parse_comic_info(&bytes)
+        });
+        Some(Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::SevenZApart(Box::new(SevenZPages {
+                path: path.to_path_buf(),
+                index: index.clone(),
+                names,
+                readers: Readers::new(reader),
+            })),
+            comic_info,
+            recent: Mutex::default(),
+        }))
     }
 
     pub(super) fn open_rar(path: &Path) -> Result<Self, String> {

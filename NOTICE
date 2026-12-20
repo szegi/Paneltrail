@@ -5,6 +5,8 @@ Paneltrail is based on Komaz 0.2.0 (https://github.com/foxdie987/komaz),
 Copyright foxdie987 and the Komaz contributors,
 licensed under the Apache License, Version 2.0.
 Scaling pages to the size they are drawn at follows Komaz 0.2.2.
+Reading the pages of ZIP and 7z archives with several readers at once, and
+unpacking the pages of a non-solid 7z archive one by one, follow Komaz 0.2.4.
 
 Komaz was changed and extended for Paneltrail. Files of the original that
 were changed say so at the top; README.md, CODE_OF_CONDUCT.md and Cargo.lock
