@@ -134,7 +134,7 @@ impl Default for ZoomPan {
     }
 }
 
-/// What is drawn over or instead of the plain page: the ghost of the next page, color filters, the spoiler cover and depth.
+/// What is drawn over or instead of the plain page: the ghost of the next page, color filters, the spoiler cover, depth and foil.
 #[derive(Default)]
 pub(super) struct Effects {
     pub(super) ghost: ghost::Renderer,
@@ -142,6 +142,7 @@ pub(super) struct Effects {
     pub(super) fog: fog::Renderer,
     pub(super) parallax: parallax::Renderer,
     pub(super) sway: parallax::Sway,
+    pub(super) foil: crate::foil::Renderer,
     /// When the filter was last changed with the key; its name shows for a moment.
     pub(super) filter_changed: Option<f64>,
 }

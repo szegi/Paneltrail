@@ -136,8 +136,28 @@ impl CbzApp {
             self.draw_download_button(ui, item);
         }
         ui.add(percent_slider(&mut self.settings.depth_strength));
+        ui.checkbox(&mut self.settings.depth_foil, "Holographic foil");
+        ui.label(
+            egui::RichText::new(
+                "A soft light follows the mouse and glints over the shapes in the panels with a \
+                 rainbow sheen, like a foil variant cover. Set the depth strength to 0% for the \
+                 foil alone.",
+            )
+            .small()
+            .weak(),
+        );
+        ui.add_enabled(
+            self.settings.depth_foil,
+            percent_slider(&mut self.settings.foil_strength).text("Foil strength"),
+        );
         if self.settings.depth_effect && self.effects.sway.has_tilt_sensor() {
             ui.label(egui::RichText::new("Also follows how you tilt this device.").small());
+        }
+        if let Some(error) = self.effects.foil.error() {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                format!("The holographic foil does not work on this computer: {error}"),
+            );
         }
         if let Some(error) = self.effects.parallax.error() {
             ui.colored_label(

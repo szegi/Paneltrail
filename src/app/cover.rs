@@ -482,7 +482,7 @@ impl CbzApp {
         }
     }
 
-    /// Shifts the layers of a page that has just been drawn.
+    /// Shifts the layers of a page that has just been drawn, and lays the foil over it.
     pub(super) fn shift_layers(
         &self,
         painter: &egui::Painter,
@@ -505,5 +505,11 @@ impl CbzApp {
         self.effects
             .parallax
             .apply(painter, page_rect, depth, &self.effects.sway, strength);
+        if self.settings.depth_foil {
+            let strength = self.settings.foil_strength * guided::ease(started);
+            self.effects
+                .foil
+                .apply(painter, page_rect, depth, &self.effects.sway, strength);
+        }
     }
 }

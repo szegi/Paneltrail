@@ -219,6 +219,8 @@ Press `C` to go through them: daltonization for protanopia, deuteranopia and tri
 
 Press `Z` and characters shift a little against the background as you move the mouse, or tilt a tablet that has an accelerometer. Depth Anything V2 Small (27 MB download) works out what is near in every panel, in one to two seconds per page on the CPU.
 
+Turn on **Holographic foil** in Settings and the same depth becomes a relief: a soft light follows the mouse and glints over the shapes with a rainbow sheen, like the foil of a variant cover. The graphics card works out the surface from the depth map, so it costs next to nothing. With the depth strength at 0% the foil shows alone.
+
 ### Reading stats
 
 ![Time left, the reading calendar, milestones and the time of day](docs/media/stats.gif)
@@ -333,6 +335,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/fog.rs` — The spoiler cover: which panels were read, the blur over the others, and scratching it away.
 - `src/depth.rs` — Measures the depth of a page's panels with Depth Anything V2.
 - `src/parallax.rs` — Shifts near against far with the mouse.
+- `src/foil.rs` — Holographic foil: a light that follows the mouse over the relief of the depth map.
 - `src/tilt.rs` — Reads how a tablet is tilted.
 - `src/overview.rs` — The bird's-eye view: layout, camera and strip.
 - `src/side.rs` — Windows of their own for the bird's-eye view, the pinboard and the X-ray view.

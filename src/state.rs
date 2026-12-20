@@ -92,6 +92,9 @@ pub struct AppSettings {
     /// Shift near things in the pictures against far ones with the pointer.
     pub depth_effect: bool,
     pub depth_strength: f32,
+    /// A soft light that follows the pointer glints over the shapes, like a foil cover.
+    pub depth_foil: bool,
+    pub foil_strength: f32,
     /// Enlarge the speech balloon under the pointer.
     pub bubble_pop: bool,
     pub pop_trigger: crate::pop::Trigger,
@@ -144,6 +147,8 @@ impl Default for AppSettings {
             cover_flashlight: false,
             depth_effect: false,
             depth_strength: 0.5,
+            depth_foil: false,
+            foil_strength: 0.6,
             bubble_pop: false,
             pop_trigger: crate::pop::Trigger::Hover,
             pop_zoom: 2.2,
