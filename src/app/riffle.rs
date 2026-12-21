@@ -148,7 +148,8 @@ impl CbzApp {
             .interactable(false)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(egui::RichText::new(text).heading());
+                    // On one line: an area keeps the width it had in the first frame.
+                    ui.add(egui::Label::new(egui::RichText::new(text).heading()).extend());
                 });
             });
     }
