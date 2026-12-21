@@ -71,6 +71,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("Paneltrail")
             .with_inner_size([1280.0, 900.0])
+            .with_icon(icon())
             .with_drag_and_drop(true),
         ..Default::default()
     };
@@ -85,4 +86,21 @@ fn main() -> eframe::Result {
             )))
         }),
     )
+}
+
+/// The picture of the window and the taskbar.
+fn icon() -> egui::IconData {
+    let png = include_bytes!("../assets/icon/paneltrail-256.png");
+    match image::load_from_memory_with_format(png, image::ImageFormat::Png) {
+        Ok(picture) => {
+            let picture = picture.into_rgba8();
+            let (width, height) = picture.dimensions();
+            egui::IconData {
+                rgba: picture.into_raw(),
+                width,
+                height,
+            }
+        }
+        Err(_) => egui::IconData::default(),
+    }
 }

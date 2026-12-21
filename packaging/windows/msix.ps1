@@ -27,8 +27,9 @@ Copy-Item -Recurse $Dir $stage
 # The text of the zip on unpacking it does not fit an installed program.
 Remove-Item -ErrorAction SilentlyContinue (Join-Path $stage 'README.txt')
 
-# Stand-in pictures until there are real ones: a P on the colour of the program.
+# The icon of the program in the sizes the Store asks for.
 $assets = New-Item -ItemType Directory -Force (Join-Path $stage 'Assets')
+$icon = [System.Drawing.Image]::FromFile((Resolve-Path 'assets\icon\paneltrail-256.png').Path)
 foreach ($logo in @(
         @{ Name = 'Square44x44Logo.png'; Size = 44 },
         @{ Name = 'Square150x150Logo.png'; Size = 150 },
@@ -36,18 +37,14 @@ foreach ($logo in @(
     $size = $logo.Size
     $bitmap = New-Object System.Drawing.Bitmap $size, $size
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.SmoothingMode = 'AntiAlias'
-    $graphics.TextRenderingHint = 'AntiAliasGridFit'
-    $graphics.Clear([System.Drawing.Color]::FromArgb(255, 32, 92, 140))
-    $font = New-Object System.Drawing.Font 'Segoe UI', ([float]($size * 0.55)), ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
-    $format = New-Object System.Drawing.StringFormat
-    $format.Alignment = 'Center'
-    $format.LineAlignment = 'Center'
-    $graphics.DrawString('P', $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, 0, $size, $size), $format)
+    $graphics.InterpolationMode = 'HighQualityBicubic'
+    $graphics.PixelOffsetMode = 'HighQuality'
+    $graphics.DrawImage($icon, 0, 0, $size, $size)
     $bitmap.Save((Join-Path $assets $logo.Name), [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose()
     $bitmap.Dispose()
 }
+$icon.Dispose()
 
 $escape = { param($text) [System.Security.SecurityElement]::Escape($text) }
 $manifest = @"
