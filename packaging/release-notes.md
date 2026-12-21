@@ -7,6 +7,12 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.5.1
+- **Its own icon**: Paneltrail now has its own icon, in the program file on Windows, the window and taskbar, the Mac app, the Linux package and the Microsoft Store package.
+- **Holographic foil**: Settings → Effects → *Holographic foil* adds a soft light that follows the mouse and glints with a rainbow sheen over the shapes in the panels, like a foil variant cover. It uses the depth map of the depth effect and is off until you turn it on.
+- **Fixed**: the page label shown while riffling stays on one line.
+- The README shows riffling, the panel reel and the interface options in new recordings.
+
 ### New in 0.5.0
 - **Read aloud**: press `W`, then Ctrl+click a balloon to hear it, in its translation while one is shown. The voice of the system needs nothing; natural voices (Supertonic 3, Coqui VITS, MMS-TTS) are downloaded when you choose them.
 - **Panel reel**: Effects → Make a panel reel films the pages from the current one on, with the camera going from panel to panel, as a 15 to 60 second MP4 or WebM video in 9:16 or 16:9.
