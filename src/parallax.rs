@@ -83,6 +83,11 @@ pub struct Sway {
 }
 
 impl Sway {
+    /// Where the reader looks from now.
+    pub fn at(&self) -> egui::Vec2 {
+        self.at
+    }
+
     pub fn has_tilt_sensor(&mut self) -> bool {
         self.tilt.available()
     }

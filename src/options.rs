@@ -228,7 +228,8 @@ pub const ENTRIES: &[Entry] = &[
         Tab::Look,
         "Depth effect",
         "3d parallax layers tilt strength \
-         głębia efekt paralaksa warstwy przechylanie",
+         holographic hologram foil shine glint light sheen rainbow \
+         głębia efekt paralaksa warstwy przechylanie folia holograficzna błysk połysk światło tęcza",
     ),
     entry(
         Item::BubblePop,

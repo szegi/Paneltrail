@@ -287,6 +287,7 @@ impl eframe::App for CbzApp {
             self.effects.color_filters.destroy(gl);
             self.effects.fog.destroy(gl);
             self.effects.parallax.destroy(gl);
+            self.effects.foil.destroy(gl);
             self.effects.ghost.destroy(gl);
         }
         self.pins.set_outside(false);
