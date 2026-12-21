@@ -103,11 +103,44 @@ pub struct AppSettings {
     pub card: crate::cards::CardSettings,
     /// Panels as a GIF or a video.
     pub clip: crate::clips::ClipSettings,
+    /// The video of the pages that goes from panel to panel.
+    pub reel: crate::reel::ReelSettings,
     /// Covers of all comics in a folder.
     pub library: crate::library::LibrarySettings,
     /// Views with a window of their own.
     pub windows: crate::side::Places,
     pub comfort: crate::comfort::Comfort,
+    /// Reading balloons aloud.
+    pub speech: crate::speech::SpeechSettings,
+}
+
+impl AppSettings {
+    /// Numbers out of their range, or not numbers at all, from a file edited by hand or
+    /// damaged, go back to what the settings allow, as in Komaz 0.3.3.
+    fn sanitize(&mut self) {
+        let usual = Self::default();
+        let fit = |value: &mut f32, range: std::ops::RangeInclusive<f32>, usual: f32| {
+            *value = if value.is_finite() {
+                value.clamp(*range.start(), *range.end())
+            } else {
+                usual
+            };
+        };
+        fit(
+            &mut self.zoom_sensitivity,
+            0.25..=3.0,
+            usual.zoom_sensitivity,
+        );
+        fit(&mut self.ghost_strength, 0.0..=1.0, usual.ghost_strength);
+        fit(
+            &mut self.color_filter_strength,
+            0.0..=1.0,
+            usual.color_filter_strength,
+        );
+        fit(&mut self.cover_strength, 0.0..=1.0, usual.cover_strength);
+        fit(&mut self.depth_strength, 0.0..=1.0, usual.depth_strength);
+        fit(&mut self.pop_zoom, crate::pop::ZOOM, usual.pop_zoom);
+    }
 }
 
 impl Default for AppSettings {
@@ -154,9 +187,11 @@ impl Default for AppSettings {
             pop_zoom: 2.2,
             card: crate::cards::CardSettings::default(),
             clip: Default::default(),
+            reel: Default::default(),
             library: crate::library::LibrarySettings::default(),
             windows: crate::side::Places::default(),
             comfort: crate::comfort::Comfort::default(),
+            speech: crate::speech::SpeechSettings::default(),
         }
     }
 }
@@ -235,6 +270,7 @@ impl AppState {
     pub fn load() -> Self {
         let mut state: Self = read_json(&Self::path());
         crate::secrets::fill(&mut state.settings);
+        state.settings.sanitize();
         if state.settings.resume_mode == ResumeMode::Off {
             if state.last_file.is_some() || state.last_page != 0 {
                 state.last_file = None;
@@ -573,5 +609,29 @@ mod carry_over_tests {
         assert_eq!(read("komaz_state.json").as_deref(), Some("old"));
         assert_eq!(read("paneltrail_web.json"), None);
         fs::remove_dir_all(&folder).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod sanitize_tests {
+    use super::AppSettings;
+
+    #[test]
+    fn numbers_out_of_range_or_not_numbers_go_back_within_range() {
+        let mut settings = AppSettings {
+            zoom_sensitivity: 0.0,
+            ghost_strength: f32::NAN,
+            pop_zoom: 99.0,
+            depth_strength: -1.0,
+            ..AppSettings::default()
+        };
+        settings.sanitize();
+        assert_eq!(settings.zoom_sensitivity, 0.25);
+        assert_eq!(
+            settings.ghost_strength,
+            AppSettings::default().ghost_strength
+        );
+        assert_eq!(settings.pop_zoom, *crate::pop::ZOOM.end());
+        assert_eq!(settings.depth_strength, 0.0);
     }
 }

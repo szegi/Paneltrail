@@ -1,7 +1,7 @@
 # Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 [package]
 name = "paneltrail"
-version = "0.4.3"
+version = "0.5.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/szegi/Paneltrail"
@@ -16,6 +16,7 @@ egui = "0.37"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # Only enable common comic image formats to keep compile times and binary size small.
 fast_image_resize = { version = "6", features = ["image"] }
+hayro = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 natord = "1.0"
 # The local date and time for the reading calendar.
@@ -39,6 +40,8 @@ base64 = "0.22"
 # Without its `copy-dylibs`, which fails with the folders of newer Cargo versions on Windows with symlinks.
 ort = { version = "=2.0.0-rc.12", optional = true, default-features = false, features = ["std", "ndarray", "tracing", "download-binaries", "tls-native", "api-24"] }
 tokenizers = { version = "0.22", optional = true, default-features = false, features = ["fancy-regex"] }
+# Splits accented letters for the Supertonic voice.
+unicode-normalization = { version = "0.1", optional = true }
 whatlang = "0.18"
 # llama.cpp for the GGUF translators; building it needs CMake, a C++ compiler and libclang (LIBCLANG_PATH).
 llama-cpp-2 = { version = "0.1.161", optional = true }
@@ -57,16 +60,19 @@ unicode-bidi = { version = "0.3", optional = true }
 # Lets the models for pictures run on the graphics card.
 ort = { version = "=2.0.0-rc.12", optional = true, default-features = false, features = ["directml"] }
 # The accelerometer of tablets, for the depth effect, and dragging pictures out (eframe brings the same version along).
-windows = { version = "0.62", features = ["Devices_Sensors", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Devices_Sensors", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_Media_Speech", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 # The two kinds of windows on Linux.
 eframe = { version = "0.37", default-features = false, features = ["x11", "wayland"] }
 
+[build-dependencies]
+winresource = "0.1"
+
 [features]
 default = ["onnx", "llama", "online"]
 # Build without it (`--no-default-features`) for a heuristic-only detector and a smaller binary.
-onnx = ["dep:ort", "dep:tokenizers"]
+onnx = ["dep:ort", "dep:tokenizers", "dep:unicode-normalization"]
 llama = ["dep:llama-cpp-2"]
 # Reading online through Aidoku sources that the user adds.
 online = ["dep:thiserror", "dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi", "ureq/cookies"]

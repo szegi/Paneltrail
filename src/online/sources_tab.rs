@@ -2,7 +2,7 @@
 
 use super::repo::{self, Listed};
 use super::worker::Job;
-use super::{Online, installed_sources};
+use super::{Health, Online, health, installed_sources};
 use std::collections::HashMap;
 
 impl Online {
@@ -82,6 +82,7 @@ impl Online {
         let filter = crate::library::fold(&self.source_filter);
         let mut install = None;
         let mut uninstall = None;
+        let mut test = None;
         egui::ScrollArea::vertical()
             .id_salt("online_sources")
             .show(ui, |ui| {
@@ -104,7 +105,11 @@ impl Online {
                         }
                         let have = installed_ids.get(listed.id.as_str()).copied();
                         let act = ui.horizontal(|ui| draw_listed(ui, listed, &languages, have));
+                        if have.is_some() {
+                            draw_health(ui, self.health.get(&listed.id));
+                        }
                         match act.inner {
+                            Some(SourceAct::Test) => test = Some(listed.id.clone()),
                             Some(SourceAct::Install) => {
                                 install = Some((repo.clone(), listed.clone()))
                             }
@@ -118,6 +123,9 @@ impl Online {
         if let Some((repo, listed)) = install {
             self.busy = Some(format!("Installing {}…", listed.name));
             self.send(ctx, Job::Install(repo, listed));
+        }
+        if let Some(id) = test {
+            self.test_source(ctx, &id);
         }
         if let Some(id) = uninstall
             && repo::valid_id(&id)
@@ -147,6 +155,16 @@ impl Online {
         }
     }
 
+    /// Tries an installed source from a search to a picture.
+    fn test_source(&mut self, ctx: &egui::Context, id: &str) {
+        let Some(source) = self.installed.iter().find(|s| s.info.id == id).cloned() else {
+            return;
+        };
+        self.health.insert(id.into(), Health::Running);
+        let settings = self.settings_of(&source);
+        self.send(ctx, Job::Check { source, settings });
+    }
+
     fn uninstall(&mut self, id: &str) {
         let _ = std::fs::remove_dir_all(repo::sources_dir().join(id));
         self.installed = installed_sources();
@@ -162,6 +180,8 @@ enum SourceAct {
     /// Install or update.
     Install,
     Remove,
+    /// Try the installed source.
+    Test,
 }
 
 /// One source a repository lists, with a button to install, update or remove it.
@@ -176,6 +196,9 @@ fn draw_listed(
         Some(version) if version >= listed.version => {
             if ui.small_button("Remove").clicked() {
                 act = Some(SourceAct::Remove);
+            }
+            if ui.small_button("Test").clicked() {
+                act = Some(SourceAct::Test);
             }
         }
         Some(_) => {
@@ -203,4 +226,46 @@ fn draw_listed(
     }
     ui.label(egui::RichText::new(details).weak());
     act
+}
+
+/// What a health check found, a line for each step it took.
+fn draw_health(ui: &mut egui::Ui, state: Option<&Health>) {
+    match state {
+        None => {}
+        Some(Health::Running) => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Trying the source…");
+            });
+        }
+        Some(Health::Done(report)) => {
+            ui.indent("health", |ui| draw_report(ui, report));
+        }
+    }
+}
+
+fn draw_report(ui: &mut egui::Ui, report: &health::Report) {
+    for check in &report.checks {
+        let seconds = check.took.as_secs_f32();
+        match &check.result {
+            Ok(said) => {
+                ui.label(format!("✔ {}: {said} ({seconds:.1} s)", check.step.label()));
+            }
+            Err(e) => {
+                let text = format!("✘ {}: {e} ({seconds:.1} s)", check.step.label());
+                ui.colored_label(ui.visuals().error_fg_color, text);
+            }
+        }
+    }
+    if report.healthy() {
+        ui.label(egui::RichText::new("The source works.").strong());
+    } else if report.failure().is_some() {
+        ui.label(
+            egui::RichText::new(
+                "The site may have changed. Look for an update of the source, or find the \
+                 title in another source.",
+            )
+            .weak(),
+        );
+    }
 }

@@ -1,4 +1,5 @@
-//! The translation models to download: OPUS-MT pairs, NLLB-200, M2M100 and the GGUF translators.
+//! The translation models to download: OPUS-MT pairs, NLLB-200, M2M100 and the GGUF translators
+//! (EuroLLM, Gemma 3, Hy-MT2, LFM2, SmolLM2, Phi-4-mini).
 
 use super::ModelPack;
 
@@ -169,4 +170,44 @@ pub const HY_MT2_GGUF: ModelPack = ModelPack {
     file: "Hy-MT2-1.8B-Q4_K_M.gguf",
     local_name: "hy-mt2-1.8b-q4km.gguf",
     bytes: 1_133_080_448,
+};
+
+/// LFM2 350M, Q4_K_M (Liquid AI, LFM Open License 1.0): an ultra-light model for phones and PCs.
+pub const LFM2_350M_GGUF: ModelPack = ModelPack {
+    repo: "LiquidAI/LFM2-350M-GGUF",
+    file: "LFM2-350M-Q4_K_M.gguf",
+    local_name: "lfm2-350m-q4km.gguf",
+    bytes: 229_309_376,
+};
+
+/// LFM2 1.2B, Q4_K_M (Liquid AI, LFM Open License 1.0).
+pub const LFM2_1B_GGUF: ModelPack = ModelPack {
+    repo: "LiquidAI/LFM2-1.2B-GGUF",
+    file: "LFM2-1.2B-Q4_K_M.gguf",
+    local_name: "lfm2-1.2b-q4km.gguf",
+    bytes: 730_893_248,
+};
+
+/// SmolLM2 360M instruct, Q8_0 (Hugging Face, Apache-2.0): the only quantization the project publishes.
+pub const SMOLLM2_360M_GGUF: ModelPack = ModelPack {
+    repo: "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+    file: "smollm2-360m-instruct-q8_0.gguf",
+    local_name: "smollm2-360m-instruct-q8.gguf",
+    bytes: 386_404_992,
+};
+
+/// SmolLM2 1.7B instruct, Q4_K_M (Hugging Face, Apache-2.0).
+pub const SMOLLM2_1B_GGUF: ModelPack = ModelPack {
+    repo: "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+    file: "smollm2-1.7b-instruct-q4_k_m.gguf",
+    local_name: "smollm2-1.7b-instruct-q4km.gguf",
+    bytes: 1_055_609_536,
+};
+
+/// Phi-4-mini instruct 3.8B, Q4_K_M (Microsoft, MIT; bartowski's quantization).
+pub const PHI4_MINI_GGUF: ModelPack = ModelPack {
+    repo: "bartowski/microsoft_Phi-4-mini-instruct-GGUF",
+    file: "microsoft_Phi-4-mini-instruct-Q4_K_M.gguf",
+    local_name: "phi-4-mini-instruct-q4km.gguf",
+    bytes: 2_491_874_688,
 };

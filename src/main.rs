@@ -5,6 +5,7 @@
 mod accordion;
 mod analysis;
 mod app;
+mod appearance;
 mod archive;
 mod cards;
 mod clips;
@@ -41,13 +42,16 @@ mod parallax;
 mod pins;
 mod pop;
 mod reading;
+mod reel;
 mod retouch;
 mod rewards;
+mod riffle;
 mod scale;
 mod secrets;
 mod series;
 mod shelf;
 mod side;
+mod speech;
 mod state;
 mod streamed;
 mod thumbs;
@@ -59,6 +63,18 @@ mod xray;
 
 use std::path::PathBuf;
 
+/// The picture of the program for its window and the taskbar.
+fn icon() -> egui::IconData {
+    let picture = image::load_from_memory(include_bytes!("../assets/paneltrail-256.png"))
+        .expect("the icon is a PNG")
+        .into_rgba8();
+    egui::IconData {
+        width: picture.width(),
+        height: picture.height(),
+        rgba: picture.into_raw(),
+    }
+}
+
 fn main() -> eframe::Result {
     state::carry_over_from_komaz();
     // Support opening a CBZ via CLI or Windows "Open with" / drag-onto-exe.
@@ -68,7 +84,8 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("Paneltrail")
             .with_inner_size([1280.0, 900.0])
-            .with_drag_and_drop(true),
+            .with_drag_and_drop(true)
+            .with_icon(icon()),
         ..Default::default()
     };
 

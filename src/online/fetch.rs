@@ -24,13 +24,22 @@ enum Wanted {
     InZip { url: String, path: String },
 }
 
+/// How far saving a chapter has got.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Progress {
+    pub pages: usize,
+    pub total: usize,
+    /// Bytes of the pictures fetched so far.
+    pub bytes: u64,
+}
+
 /// Saves the chapter in `folder/<manga>/<chapter>.cbz`, telling how far it got along the way.
 pub fn save_chapter(
     source: &mut Source,
     manga: &Manga,
     chapter: &Chapter,
     folder: &Path,
-    progress: &dyn Fn(usize, usize),
+    progress: &dyn Fn(Progress),
 ) -> Result<PathBuf, OnlineError> {
     let pages = source.pages(manga, chapter)?;
     let mut wanted = Vec::new();
@@ -53,7 +62,10 @@ pub fn save_chapter(
         ));
     }
     let total = wanted.len();
-    progress(0, total);
+    progress(Progress {
+        total,
+        ..Progress::default()
+    });
     let pictures = fetch_all(&wanted, progress)?;
 
     let target = target_of(manga, chapter, folder);
@@ -304,21 +316,19 @@ fn streamed_pictures(stream: &Path, total: usize) -> Result<Vec<Vec<u8>>, Online
     Ok(pictures)
 }
 
-fn fetch_all(
-    wanted: &[Wanted],
-    progress: &dyn Fn(usize, usize),
-) -> Result<Vec<Vec<u8>>, OnlineError> {
+fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(Progress)) -> Result<Vec<Vec<u8>>, OnlineError> {
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
+    let bytes = AtomicU64::new(0);
     let results: Mutex<Vec<Fetched>> = Mutex::new((0..wanted.len()).map(|_| None).collect());
     let zips = Mutex::new(std::collections::HashMap::<String, Vec<u8>>::new());
     let (sender, receiver) = std::sync::mpsc::channel::<()>();
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE.min(wanted.len()) {
             let sender = sender.clone();
-            let (next, done, results, zips) = (&next, &done, &results, &zips);
+            let (next, done, bytes, results, zips) = (&next, &done, &bytes, &results, &zips);
             scope.spawn(move || {
                 loop {
                     let index = next.fetch_add(1, Ordering::Relaxed);
@@ -330,6 +340,9 @@ fn fetch_all(
                         Wanted::InZip { url, path } => from_zip(zips, url, path),
                     };
                     let failed = result.is_err();
+                    if let Ok(picture) = &result {
+                        bytes.fetch_add(picture.len() as u64, Ordering::Relaxed);
+                    }
                     results.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
                     std::thread::sleep(PACE);
                     done.fetch_add(1, Ordering::Relaxed);
@@ -345,7 +358,11 @@ fn fetch_all(
         drop(sender);
         // Progress is told from this thread, which may not be one of the fetching ones.
         while receiver.recv().is_ok() {
-            progress(done.load(Ordering::Relaxed), wanted.len());
+            progress(Progress {
+                pages: done.load(Ordering::Relaxed),
+                total: wanted.len(),
+                bytes: bytes.load(Ordering::Relaxed),
+            });
         }
     });
     let results = results.into_inner().unwrap();
@@ -365,7 +382,7 @@ fn fetch_all(
     Ok(pictures)
 }
 
-fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, OnlineError> {
+pub(super) fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, OnlineError> {
     let mut last_error = OnlineError::Network("Not fetched".into());
     let mut wait = std::time::Duration::ZERO;
     // Picture servers drop a request now and then, or ask to slow down.

@@ -286,6 +286,16 @@ impl CbzApp {
                 "Enlarges the speech balloon you point at or tap ({})",
                 hotkeys::primary_label(Action::ToggleBubblePop)
             ));
+        let was_on = self.settings.speech.on;
+        ui.checkbox(&mut self.settings.speech.on, "Read aloud")
+            .on_hover_text(format!(
+                "Ctrl+click a balloon to hear its text ({})",
+                hotkeys::primary_label(Action::ToggleReadAloud)
+            ));
+        if was_on && !self.settings.speech.on {
+            self.settings.speech.on = true;
+            self.toggle_read_aloud();
+        }
         ui.checkbox(&mut self.settings.cover_unread, "Spoiler cover")
             .on_hover_text(
                 "Keep the page whole, but hide panels until you step forward to them. \
@@ -309,6 +319,20 @@ impl CbzApp {
             .clicked()
         {
             self.toggle_clip();
+            ui.close();
+        }
+        if ui
+            .add_enabled(
+                self.book.path.is_some(),
+                egui::Button::new("Make a panel reel..."),
+            )
+            .on_hover_text(
+                "A 15 to 60 second video from this page on, with the camera going from panel \
+                 to panel",
+            )
+            .clicked()
+        {
+            self.start_reel(ui.ctx());
             ui.close();
         }
         ui.separator();

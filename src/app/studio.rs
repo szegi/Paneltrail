@@ -31,6 +31,30 @@ impl CbzApp {
         }
     }
 
+    /// Opens the panel reel from the current page on, with the panels found so far.
+    pub(super) fn start_reel(&mut self, ctx: &egui::Context) {
+        let Some(comic) = self.book.path.clone() else {
+            return;
+        };
+        let detector = self.settings.detector;
+        let known = (self.comic.analysis.panels.iter())
+            .filter(|((_, kind), _)| *kind == detector)
+            .filter_map(|((page, _), panels)| Some((*page, panels.as_deref().ok()?.to_vec())))
+            .collect();
+        let job = crate::reel::Job {
+            name: cards::comic_name(self.comic.title.as_deref(), &comic),
+            comic,
+            first_page: self.book.page,
+            pages: self.book.pages,
+            detector,
+            custom_model: self.settings.custom_model.clone(),
+            known,
+            rtl: self.direction.rtl(),
+            strength: self.settings.depth_strength,
+        };
+        self.studios.reel.start(ctx, job, &self.settings.reel);
+    }
+
     /// Adds the panel under the pointer to the clip on a click, or takes it out again. An area
     /// can be dragged out by hand.
     pub(super) fn handle_clip_clicks(

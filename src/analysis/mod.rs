@@ -158,6 +158,8 @@ pub enum Downloadable {
     Colorizer,
     BalloonFinder,
     Translator(crate::translate::offline::OfflinePack),
+    /// A voice for reading balloons aloud.
+    Voice(crate::speech::Pack),
 }
 
 impl Downloadable {
@@ -173,6 +175,7 @@ impl Downloadable {
             Self::DepthModel => vec![crate::models::DEPTH_ANYTHING],
             Self::BalloonFinder => vec![crate::models::COMIC_TEXT_DETECTOR],
             Self::Translator(pack) => pack.packs(),
+            Self::Voice(pack) => pack.files(),
         }
     }
 

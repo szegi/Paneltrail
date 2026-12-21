@@ -4,7 +4,7 @@ use super::error::OnlineError;
 use super::repo::{self, Listed, Repo};
 use super::source::Source;
 use super::types::{self, Chapter, Listing, Manga, MangaPageResult, SourceId};
-use super::{Installed, Settings, fetch, filters};
+use super::{Installed, Settings, fetch, filters, health};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -35,13 +35,19 @@ pub(super) enum Job {
         settings: Settings,
         manga: Manga,
     },
+    /// Tries a source from a search to a picture.
+    Check {
+        source: Installed,
+        settings: Settings,
+    },
+    /// Saves one chapter of the download queue.
     Save {
+        id: u64,
         source: Installed,
         settings: Settings,
         manga: Manga,
-        chapters: Vec<Chapter>,
+        chapter: Chapter,
         folder: PathBuf,
-        open: bool,
     },
     /// Reads a chapter while it arrives, then saves it.
     Stream {
@@ -67,7 +73,9 @@ pub(super) enum Done {
         result: Result<MangaPageResult, OnlineError>,
     },
     Details(String, Box<Result<Manga, OnlineError>>),
-    Progress(String),
+    Checked(SourceId, health::Report),
+    /// How far the chapter of the queue with this id has got.
+    Progress(u64, fetch::Progress),
     /// What one source found in the search of all sources.
     FoundIn {
         turn: u64,
@@ -76,10 +84,10 @@ pub(super) enum Done {
     },
     /// The search of all sources is over.
     SearchedAll(u64),
+    /// A chapter of the queue is saved, with its size, or could not be.
     Saved {
-        result: Result<PathBuf, OnlineError>,
-        open: bool,
-        left: usize,
+        id: u64,
+        result: Result<(PathBuf, u64), OnlineError>,
     },
     /// A chapter can be opened while the rest of it arrives.
     StreamReady(PathBuf),
@@ -173,6 +181,12 @@ fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
             let result = with_source(loaded, &source, &settings, |s| s.manga_details(&manga));
             send(Done::Details(key, Box::new(result)));
         }
+        Job::Check { source, settings } => {
+            let id = source.info.id.clone();
+            let report = with_source(loaded, &source, &settings, |s| Ok(health::run(s)))
+                .unwrap_or_else(health::failed_to_start);
+            send(Done::Checked(id, report));
+        }
         Job::Stream {
             source,
             settings,
@@ -201,33 +215,26 @@ fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
             send(Done::Streamed(result.map_err(|e| e.context(&label))));
         }
         Job::Save {
+            id,
             source,
             settings,
             manga,
-            chapters,
+            chapter,
             folder,
-            open,
         } => {
-            let count = chapters.len();
-            for (index, chapter) in chapters.iter().enumerate() {
-                let label = chapter.label();
-                let result = with_source(loaded, &source, &settings, |s| {
-                    fetch::save_chapter(s, &manga, chapter, &folder, &|done, all| {
-                        send(Done::Progress(format!(
-                            "Saving {label}: page {done} of {all}"
-                        )));
-                    })
-                });
-                let failed = result.is_err();
-                send(Done::Saved {
-                    result: result.map_err(|e| e.context(&label)),
-                    open: open && index == 0,
-                    left: count - index - 1,
-                });
-                if failed {
-                    break;
-                }
-            }
+            let label = chapter.label();
+            let result = with_source(loaded, &source, &settings, |s| {
+                fetch::save_chapter(s, &manga, &chapter, &folder, &|progress| {
+                    send(Done::Progress(id, progress))
+                })
+            });
+            let result = result
+                .map(|path| {
+                    let bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+                    (path, bytes)
+                })
+                .map_err(|e| e.context(&label));
+            send(Done::Saved { id, result });
         }
     }
 }

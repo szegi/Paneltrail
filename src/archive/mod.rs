@@ -11,6 +11,7 @@ use zip::ZipArchive;
 
 mod info;
 mod open;
+mod pdf;
 mod read;
 pub use info::ComicInfo;
 use open::detect_format;
@@ -26,6 +27,7 @@ enum ArchiveFormat {
     Zip,
     SevenZ,
     Rar,
+    Pdf,
 }
 
 enum ArchiveBackend {
@@ -43,6 +45,8 @@ enum ArchiveBackend {
         path: PathBuf,
         names: Vec<String>,
     },
+    /// Pages of a PDF, drawn when they are asked for.
+    Pdf(Box<pdf::PdfPages>),
     /// Pages that are still arriving, each a file in this folder.
     Streamed {
         folder: PathBuf,
@@ -248,6 +252,7 @@ impl ComicArchive {
             ArchiveFormat::Zip => Self::open_zip(path),
             ArchiveFormat::SevenZ => Self::open_7z(path),
             ArchiveFormat::Rar => Self::open_rar(path),
+            ArchiveFormat::Pdf => Self::open_pdf(path),
         }
     }
 
@@ -258,6 +263,7 @@ impl ComicArchive {
             ArchiveBackend::SevenZStream { names, .. } => names.len(),
             ArchiveBackend::SevenZApart(apart) => apart.names.len(),
             ArchiveBackend::Rar { names, .. } => names.len(),
+            ArchiveBackend::Pdf(pdf) => pdf.len(),
             ArchiveBackend::Streamed { pages, .. } => *pages,
         }
     }
@@ -302,7 +308,7 @@ pub fn is_supported_archive(path: &Path) -> bool {
         .is_some_and(|ext| {
             matches!(
                 ext.to_ascii_lowercase().as_str(),
-                "cbz" | "zip" | "cb7" | "7z" | "cbr" | "rar"
+                "cbz" | "zip" | "cb7" | "7z" | "cbr" | "rar" | "pdf"
             )
         })
 }

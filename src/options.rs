@@ -25,6 +25,13 @@ impl Tab {
         Self::Models,
     ];
 
+    /// The tab `by` places further along, coming round at the ends.
+    pub fn step(self, by: isize) -> Self {
+        let at = Self::ALL.iter().position(|t| *t == self).unwrap_or(0) as isize;
+        let count = Self::ALL.len() as isize;
+        Self::ALL[(at + by).rem_euclid(count) as usize]
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Reading => "Reading",
@@ -48,6 +55,7 @@ pub enum Item {
     Glide,
     EdgeStop,
     MiddleZoom,
+    Riffle,
     Slider,
     SliderWheel,
     AutoHide,
@@ -59,11 +67,14 @@ pub enum Item {
     Cover,
     Depth,
     BubblePop,
+    InterfaceSize,
+    HighContrast,
     Pacing,
     Ghost,
     NextArrow,
     Detector,
     Translation,
+    ReadAloud,
     LibraryFolder,
     Series,
     ReadingRow,
@@ -132,6 +143,13 @@ pub const ENTRIES: &[Entry] = &[
         "Pages",
         "stop scroll scrolling wheel edge border barrier resistance pause accidental turn zoomed \
          próg opór krawędź blokada pauza kółko rolka przewijanie przypadkowe",
+    ),
+    entry(
+        Item::Riffle,
+        Tab::Reading,
+        "Pages",
+        "riffle flip thumb hold page down up fast quick chapters pins spreads brake \
+         kartkowanie kartkuj kciuk przytrzymanie szybkie rozdziały piny rozkładówki hamulec",
     ),
     entry(
         Item::MiddleZoom,
@@ -221,6 +239,20 @@ pub const ENTRIES: &[Entry] = &[
          dymek dymki dymków powiększ powiększenie wielkość",
     ),
     entry(
+        Item::InterfaceSize,
+        Tab::Look,
+        "Interface",
+        "interface size scale zoom larger bigger text buttons menus accessibility ctrl plus minus \
+         interfejs rozmiar skala powiększenie większy tekst przyciski menu dostępność",
+    ),
+    entry(
+        Item::HighContrast,
+        Tab::Look,
+        "Interface",
+        "high contrast theme black white yellow outline accessibility low vision dark \
+         wysoki kontrast motyw czarny biały żółty obramowanie dostępność słaby wzrok",
+    ),
+    entry(
         Item::Pacing,
         Tab::Panels,
         "Guided view",
@@ -255,6 +287,13 @@ pub const ENTRIES: &[Entry] = &[
         "translate language reader engine model balloons api key server url offline ollama claude \
          gemini openai deepl google microsoft mymemory libretranslate japanese ocr \
          tłumaczenie tłumacz język dymki klucz serwer adres japoński",
+    ),
+    entry(
+        Item::ReadAloud,
+        Tab::Translation,
+        "Reading aloud",
+        "read aloud speech voice tts text to speech speak listen sound supertonic mms piper \
+         czytaj na głos czytanie głos mowa lektor syntezator słuchaj dźwięk",
     ),
     entry(
         Item::LibraryFolder,
@@ -359,6 +398,16 @@ mod tests {
         for (i, entry) in ENTRIES.iter().enumerate() {
             assert!(ENTRIES[i + 1..].iter().all(|e| e.item != entry.item));
         }
+    }
+
+    #[test]
+    fn tabs_follow_each_other_and_come_round() {
+        assert_eq!(Tab::Reading.step(1), Tab::Look);
+        assert_eq!(Tab::Look.step(-1), Tab::Reading);
+        assert_eq!(Tab::Models.step(1), Tab::Reading);
+        assert_eq!(Tab::Reading.step(-1), Tab::Models);
+        assert_eq!(Tab::Panels.step(0), Tab::Panels);
+        assert_eq!(Tab::Reading.step(7), Tab::Reading);
     }
 
     #[test]

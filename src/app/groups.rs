@@ -202,6 +202,7 @@ pub(super) struct Studios {
     pub(super) cutouts: crate::cutouts::Board,
     pub(super) cards: cards::Studio,
     pub(super) clips: crate::clips::Studio,
+    pub(super) reel: crate::reel::Studio,
 }
 
 /// Models: what is being downloaded, the list of those on disk, and what each service offers.
@@ -272,6 +273,8 @@ pub(super) struct Chrome {
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
+    /// The size and theme of the interface now on screen.
+    pub(super) look: crate::appearance::Appearance,
 }
 
 impl Default for Chrome {
@@ -282,6 +285,7 @@ impl Default for Chrome {
             status: Default::default(),
             fullscreen_fallback: Default::default(),
             new_title: Default::default(),
+            look: Default::default(),
         }
     }
 }

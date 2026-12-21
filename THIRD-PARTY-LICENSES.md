@@ -10,6 +10,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 
 | Package | Licence | Source |
 |---|---|---|
+| ab_glyph_rasterizer 0.1.10 | Apache-2.0 | https://github.com/alexheretic/ab-glyph |
 | accesskit 0.25.2 | MIT OR Apache-2.0 | https://github.com/AccessKit/accesskit |
 | accesskit_atspi_common 0.21.2 | MIT OR Apache-2.0 | https://github.com/AccessKit/accesskit |
 | accesskit_consumer 0.39.3 | MIT OR Apache-2.0 | https://github.com/AccessKit/accesskit |
@@ -22,6 +23,8 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | aes 0.9.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers |
 | ahash 0.8.16 | MIT OR Apache-2.0 | https://github.com/tkaitchuck/ahash |
 | aho-corasick 1.1.5 | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick |
+| alloc-no-stdlib 2.0.4 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
+| alloc-stdlib 0.2.4 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
 | allocator-api2 0.2.22 | MIT OR Apache-2.0 | https://github.com/zakarumych/allocator-api2 |
 | arbitrary 1.5.0 | MIT OR Apache-2.0 | https://github.com/rust-fuzz/arbitrary/ |
 | arboard 3.7.0 | MIT OR Apache-2.0 | https://github.com/1Password/arboard |
@@ -64,6 +67,8 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | block2 0.5.1 | MIT | https://github.com/madsmtm/objc2 |
 | block2 0.6.2 | MIT | https://github.com/madsmtm/objc2 |
 | blocking 1.7.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/blocking |
+| brotli 8.0.4 | BSD-3-Clause AND MIT | https://github.com/dropbox/rust-brotli |
+| brotli-decompressor 5.0.3 | BSD-3-Clause/MIT | https://github.com/dropbox/rust-brotli-decompressor |
 | bumpalo 3.20.4 | MIT OR Apache-2.0 | https://github.com/fitzgen/bumpalo |
 | bytecheck 0.6.12 | MIT | https://github.com/djkoloski/bytecheck |
 | bytecheck 0.8.3 | MIT | https://github.com/rkyv/bytecheck |
@@ -193,6 +198,8 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | fax 0.2.7 | MIT | https://github.com/pdf-rs/fax |
 | fdeflate 0.3.7 | MIT OR Apache-2.0 | https://github.com/image-rs/fdeflate |
 | fearless_simd 0.4.1 | Apache-2.0 OR MIT | https://github.com/linebender/fearless_simd |
+| fearless_simd 0.7.0 | Apache-2.0 OR MIT | https://github.com/linebender/fearless_simd |
+| fearless_simd 1.3.0 | Apache-2.0 OR MIT | https://github.com/linebender/fearless_simd |
 | filetime 0.2.30 | MIT/Apache-2.0 | https://github.com/alexcrichton/filetime |
 | find-msvc-tools 0.1.17 | MIT OR Apache-2.0 | https://github.com/rust-lang/cc-rs |
 | find_cuda_helper 0.2.0 | MIT OR Apache-2.0 | https://github.com/Rust-GPU/Rust-CUDA |
@@ -227,6 +234,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | gimli 0.34.1 | MIT OR Apache-2.0 | https://github.com/gimli-rs/gimli |
 | gl_generator 0.14.0 | Apache-2.0 | https://github.com/brendanzab/gl-rs/ |
 | glifo 0.3.0 | Apache-2.0 OR MIT | https://github.com/linebender/vello |
+| glifo 0.4.0 | Apache-2.0 OR MIT | https://github.com/linebender/vello |
 | glob 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-lang/glob |
 | glow 0.17.0 | MIT OR Apache-2.0 OR Zlib | https://github.com/grovesNL/glow |
 | glutin 0.32.3 | Apache-2.0 | https://github.com/rust-windowing/glutin |
@@ -241,6 +249,15 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | hashbrown 0.14.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
 | hashbrown 0.15.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
 | hashbrown 0.17.2 | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
+| hayro 0.9.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-ccitt 0.5.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-cmap 0.1.2 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-font 0.5.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-interpret 0.9.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-jbig2 0.4.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-jpeg2000 0.5.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-postscript 0.2.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
+| hayro-syntax 0.9.0 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro |
 | hex 0.4.3 | MIT OR Apache-2.0 | https://github.com/KokaKiwi/rust-hex |
 | hmac-sha256 1.1.16 | ISC | https://github.com/jedisct1/rust-hmac-sha256 |
 | html5ever 0.36.1 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
@@ -368,6 +385,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | phf_shared 0.12.1 | MIT | https://github.com/rust-phf/rust-phf |
 | phf_shared 0.13.1 | MIT | https://github.com/rust-phf/rust-phf |
 | phf_shared 0.14.0 | MIT | https://github.com/rust-phf/rust-phf |
+| pic-scale 0.7.17 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pic-scale |
 | pin-project-lite 0.2.19 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite |
 | piper 0.2.5 | MIT OR Apache-2.0 | https://github.com/smol-rs/piper |
 | pkg-config 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/pkg-config-rs |
@@ -392,6 +410,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | ptr_meta_derive 0.1.4 | MIT | https://github.com/djkoloski/ptr_meta |
 | ptr_meta_derive 0.3.2 | MIT | https://github.com/rkyv/ptr_meta |
 | pxfm 0.1.30 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
+| pxfm 0.2.2 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
 | quick-error 2.0.1 | MIT/Apache-2.0 | http://github.com/tailhook/quick-error |
 | quick-xml 0.37.5 | MIT | https://github.com/tafia/quick-xml |
 | quick-xml 0.41.0 | MIT | https://github.com/tafia/quick-xml |
@@ -406,6 +425,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | rayon-cond 0.4.0 | Apache-2.0/MIT | https://github.com/cuviper/rayon-cond |
 | rayon-core 1.13.0 | MIT OR Apache-2.0 | https://github.com/rayon-rs/rayon |
 | read-fonts 0.41.0 | MIT OR Apache-2.0 | https://github.com/googlefonts/fontations |
+| read-fonts 0.46.0 | MIT OR Apache-2.0 | https://github.com/googlefonts/fontations |
 | regalloc2 0.9.3 | Apache-2.0 WITH LLVM-exception | https://github.com/bytecodealliance/regalloc2 |
 | regex 1.13.2 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | regex-automata 0.4.19 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
@@ -444,6 +464,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | serde_derive 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | serde_json 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | serde_repr 0.1.21 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-repr |
+| serde_spanned 1.1.3 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | servo_arc 0.4.3 | MIT OR Apache-2.0 | https://github.com/servo/stylo |
 | sevenz-rust2 0.25.0 | Apache-2.0 | https://github.com/hasenbanck/sevenz-rust |
 | sha2 0.10.9 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
@@ -456,6 +477,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | simdutf8 0.1.5 | MIT OR Apache-2.0 | https://github.com/rusticstuff/simdutf8 |
 | siphasher 1.0.4 | MIT OR Apache-2.0 | https://github.com/jedisct1/rust-siphash |
 | skrifa 0.44.0 | MIT OR Apache-2.0 | https://github.com/googlefonts/fontations |
+| skrifa 0.49.0 | MIT OR Apache-2.0 | https://github.com/googlefonts/fontations |
 | slab 0.4.12 | MIT | https://github.com/tokio-rs/slab |
 | slice-group-by 0.3.1 | MIT | https://github.com/Kerollmops/slice-group-by |
 | smallvec 1.16.6 | MIT OR Apache-2.0 | https://github.com/smallvec/smallvec |
@@ -489,9 +511,11 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | tinystr 0.8.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/tinyvec |
 | tokenizers 0.22.2 | Apache-2.0 | https://github.com/huggingface/tokenizers |
+| toml 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_datetime 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_edit 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_parser 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
+| toml_writer 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | tracing 0.1.44 | MIT | https://github.com/tokio-rs/tracing |
 | tracing-attributes 0.1.31 | MIT | https://github.com/tokio-rs/tracing |
 | tracing-core 0.1.36 | MIT | https://github.com/tokio-rs/tracing |
@@ -503,6 +527,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | unicode-bidi 0.3.18 | MIT OR Apache-2.0 | https://github.com/servo/unicode-bidi |
 | unicode-general-category 1.1.0 | Apache-2.0 | https://github.com/yeslogic/unicode-general-category |
 | unicode-ident 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/dtolnay/unicode-ident |
+| unicode-normalization 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/unicode-rs/unicode-normalization |
 | unicode-normalization-alignments 0.1.12 | MIT/Apache-2.0 | https://github.com/n1t0/unicode-normalization |
 | unicode-properties 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/unicode-rs/unicode-properties |
 | unicode-segmentation 1.13.3 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
@@ -522,7 +547,9 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | uuid 1.29.3 | Apache-2.0 OR MIT | https://github.com/uuid-rs/uuid |
 | vcpkg 0.2.15 | MIT/Apache-2.0 | https://github.com/mcgoo/vcpkg-rs |
 | vello_common 0.2.0 | Apache-2.0 OR MIT | https://github.com/linebender/vello |
+| vello_common 0.3.0 | Apache-2.0 OR MIT | https://github.com/linebender/vello |
 | vello_cpu 0.2.0 | Apache-2.0 OR MIT | https://github.com/linebender/vello |
+| vello_cpu 0.3.0 | Apache-2.0 OR MIT | https://github.com/linebender/vello |
 | version_check 0.9.5 | MIT/Apache-2.0 | https://github.com/SergioBenitez/version_check |
 | walkdir 2.5.1 | Unlicense/MIT | https://github.com/BurntSushi/walkdir |
 | wasm-encoder 0.264.0 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasm-encoder |
@@ -581,6 +608,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | winit 0.30.13 | Apache-2.0 | https://github.com/rust-windowing/winit |
 | winnow 1.0.5 | MIT | https://github.com/winnow-rs/winnow |
+| winresource 0.1.34 | MIT | https://github.com/BenjaminRi/winresource |
 | wl-clipboard-rs 0.9.5 | MIT OR Apache-2.0 | https://github.com/YaLTeR/wl-clipboard-rs |
 | writeable 0.6.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | x11-dl 2.21.0 | MIT | https://github.com/AltF02/x11-rs.git |

@@ -7,6 +7,18 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.5.0
+- **Read aloud**: press `W`, then Ctrl+click a balloon to hear it, in its translation while one is shown. The voice of the system needs nothing; natural voices (Supertonic 3, Coqui VITS, MMS-TTS) are downloaded when you choose them.
+- **Panel reel**: Effects → Make a panel reel films the pages from the current one on, with the camera going from panel to panel, as a 15 to 60 second MP4 or WebM video in 9:16 or 16:9.
+- **Riffling**: hold `PageDown`/`PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by ever faster. They slow down and stay a moment at chapters, bookmarks, pins and spreads, so you find a place by eye.
+- **PDF files** open like comic archives (as in Komaz 0.3.0).
+- **Reading online**: a queue under Downloads saves chapters one after another, with pause and retry, and **Test** checks whether a source still works.
+- **Series** in the library are found more reliably, also when names are written differently.
+- **Interface size** from 75% to 200% (`Ctrl` and `+`, `-`, `0`) and a **high-contrast interface**.
+- **Keys**: `Ctrl+PageDown`/`PageUp` and `Ctrl+F` in Settings, the arrows, `PageUp`, `PageDown`, `Home`, `End` and `Enter` in the library.
+- More small translation models: LFM2, SmolLM2 and Phi-4-mini.
+- **Fixed**, as in Komaz 0.3.3: the arrows, `Home` and `End` no longer turn the page while a slider or a field has the keyboard, and numbers in a damaged settings file go back within their range.
+
 ### New in 0.4.3
 - **Faster page loading** from CBZ/ZIP comics whose pages are compressed: several pages are now unpacked at the same time instead of one after the other.
 - **CB7/7z comics packed page by page** (not solid) open at once and load any page directly, also very large ones. Solid 7z comics are read as before.

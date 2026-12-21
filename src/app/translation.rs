@@ -88,7 +88,7 @@ impl CbzApp {
         }
     }
 
-    fn start_translation(&mut self, page: usize, refresh: bool) {
+    pub(super) fn start_translation(&mut self, page: usize, refresh: bool) {
         self.comic
             .analysis
             .translating

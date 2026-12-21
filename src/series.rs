@@ -1,5 +1,7 @@
 //! Which series a comic belongs to: from its file name, or as a language model sorted the names.
 
+mod compare;
+
 use crate::library::fold;
 use crate::state::AppState;
 use crate::translate::providers;
@@ -73,13 +75,68 @@ fn in_one_script(words: &mut Vec<&str>) {
     }
 }
 
+/// Puts a space before the number in "Hit-Monkey#01", so that it is a word of its own.
+fn with_numbers_apart(title: &str) -> String {
+    let mut apart = String::with_capacity(title.len() + 1);
+    let mut chars = title.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '#' && chars.peek().is_some_and(char::is_ascii_digit) {
+            apart.push(' ');
+        }
+        apart.push(c);
+    }
+    apart
+}
+
+/// The title without a date like 1984-09 or 1984-09-15 at its beginning. A year alone stays: it
+/// may be a part of the name, as in "2000 AD".
+fn without_date(title: &str) -> &str {
+    let title = title.trim_start();
+    let Some((date, rest)) = title.split_once(|c: char| c.is_whitespace() || c == '_') else {
+        return title;
+    };
+    let within = |part: &str, most: u8| {
+        part.len() == 2 && part.parse::<u8>().is_ok_and(|n| (1..=most).contains(&n))
+    };
+    let parts: Vec<&str> = date.split(['-', '.']).collect();
+    let is_date = match parts[..] {
+        [year, month] => is_year(year) && within(month, 12),
+        [year, month, day] => is_year(year) && within(month, 12) && within(day, 31),
+        _ => false,
+    };
+    if is_date {
+        rest.trim_start_matches([' ', '-', '_'])
+    } else {
+        title
+    }
+}
+
 /// The name of the series in the title of a comic, which is what stands before the number of
 /// the issue. `None` if there is no number.
 pub fn name_of(title: &str) -> Option<String> {
-    let bare = without_notes(title);
+    let title = with_numbers_apart(without_date(title));
+    let bare = without_notes(&title);
     let bare_name = before_number(&bare);
     // What is left without brackets may be nothing, or have no number.
-    bare_name.or_else(|| before_number(title))
+    bare_name.or_else(|| before_number(&title))
+}
+
+/// The names of the series of all these comics. They are compared with each other where a title
+/// alone does not tell, or has a number that is part of the name, like "James Bond 007".
+pub fn names_of(titles: &[&str]) -> Vec<Option<String>> {
+    let compared = compare::compare(titles);
+    let names = titles.iter().zip(compared).map(|(title, compared)| {
+        let Some(name) = name_of(title) else {
+            return compared;
+        };
+        let goes_on = |longer: &String| {
+            let (longer, name) = (key_of(longer), key_of(&name));
+            let rest = longer.strip_prefix(&name);
+            rest.is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+        };
+        Some(compared.filter(goes_on).unwrap_or(name))
+    });
+    names.collect()
 }
 
 fn before_number(title: &str) -> Option<String> {
@@ -93,6 +150,13 @@ fn before_number(title: &str) -> Option<String> {
         && is_year(year)
         && is_issue(month)
         && !is_issue(rest)
+    {
+        words.drain(..2);
+    }
+    // "Tom 1 - Batman 003" begins with its volume.
+    if let [marker, number, _, ..] = words[..]
+        && MARKERS.contains(&fold(marker).trim_end_matches('.'))
+        && is_issue(number)
     {
         words.drain(..2);
     }
@@ -116,11 +180,12 @@ fn before_number(title: &str) -> Option<String> {
         words[..at].to_vec()
     } else if let Some(name) = after_leading_number(title) {
         name.split_whitespace().collect()
-    } else if let Some((at, letters)) = words
-        .iter()
-        .enumerate()
-        .find_map(|(at, word)| Some((at, before_digits(word)?)))
-    {
+    } else if let Some((at, letters)) = words.iter().enumerate().find_map(|(at, word)| {
+        let letters = before_digits(word)?;
+        // After " - " come titles of stories and translators, like Micpru78, but also V1.
+        let marker = MARKERS.contains(&fold(letters).as_str());
+        (marker || before_dash(title, word)).then_some((at, letters))
+    }) {
         let mut name = words[..at].to_vec();
         name.push(letters);
         name
@@ -139,6 +204,12 @@ fn before_number(title: &str) -> Option<String> {
     let name = name.trim_end_matches([' ', '-', ',', '.', ':', '#']).trim();
     let alone = MARKERS.contains(&fold(name).as_str());
     (!alone && name.chars().any(char::is_alphabetic)).then(|| name.to_owned())
+}
+
+/// Whether a word of the title stands before its first " - ".
+fn before_dash(title: &str, word: &str) -> bool {
+    let at = word.as_ptr() as usize - title.as_ptr() as usize;
+    title.find(" - ").is_none_or(|dash| at < dash)
 }
 
 /// The name in "02 Thorgal - Three Elders" and "02 - Thorgal", where the number comes first.
@@ -505,6 +576,45 @@ mod tests {
             ("ナルト 02", "ナルト"),
             ("02 Thorgal - Three Elders", "Thorgal"),
             ("01 - Batman", "Batman"),
+            ("Hit-Monkey#01 PL TranslacjeTKT", "Hit-Monkey"),
+            ("Hit-Monkey#02 PL TranslacjeTKT", "Hit-Monkey"),
+            ("Hit-Monkey#03 PL TranslacjeTKT", "Hit-Monkey"),
+            ("Hit-Monkey #01 PL TranslacjeTKT", "Hit-Monkey"),
+            ("Hit-Monkey #001 (2020) [TranslacjeTKT]", "Hit-Monkey"),
+            ("Hit-Monkey#001 (2020) [TranslacjeTKT]", "Hit-Monkey"),
+            ("Hit-Monkey nr 1 PL", "Hit-Monkey"),
+            ("Hit-Monkey nr#1", "Hit-Monkey"),
+            ("Batman#1", "Batman"),
+            ("Batman#01 PL Grupa 7", "Batman"),
+            ("Spider-Man 2099#12", "Spider-Man 2099"),
+            ("Flash v2#51", "Flash v2"),
+            ("Batman Beyond v4#04 PL TranslacjeTKT", "Batman Beyond v4"),
+            (
+                "1984-09 The Further Adventures of Indiana Jones 21 (of 34) PL",
+                "The Further Adventures of Indiana Jones",
+            ),
+            (
+                "1985-01 The Further Adventures of Indiana Jones 25 (of 34) PL",
+                "The Further Adventures of Indiana Jones",
+            ),
+            ("1984.09.15 - Saga 3", "Saga"),
+            ("2000-13 Saga 3", "2000-13 Saga"),
+            ("Friday the 13th 2", "Friday the 13th"),
+            ("Tom 1 - Batman 003", "Batman"),
+            ("Blade Runner 2049 01 (2020)", "Blade Runner 2049"),
+            ("100 Bullets 005", "100 Bullets"),
+            ("The 1st Avengers 3", "The 1st Avengers"),
+            ("2nd Life 4", "2nd Life"),
+            (
+                "Friday the 13th-Opowieść Pameli#01- Tłumaczenie Micpru78",
+                "Friday the 13th-Opowieść Pameli",
+            ),
+            ("CGR25 - Tłumaczenie Micpru78", "CGR"),
+            ("Alec - V2 - Graffiti kitchen (2007)", "Alec"),
+            (
+                "Prace Zebrane - TOPPI v02 - Translacja ABC",
+                "Prace Zebrane TOPPI",
+            ),
         ] {
             assert_eq!(name_of(title).as_deref(), Some(series), "{title}");
         }
@@ -515,6 +625,9 @@ mod tests {
             "300",
             "100 Bullets - First Shot",
             "V for Vendetta",
+            "1990-07 Robocop PL",
+            "1984-09",
+            "Friday the 13th - Sprawca i Oprawca - Tłumaczenie Micpru78",
         ] {
             assert_eq!(name_of(title), None, "{title}");
         }

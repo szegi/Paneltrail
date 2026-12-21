@@ -143,10 +143,15 @@ pub enum Engine {
     EuroLlm,
     Gemma3Local,
     HyMt,
+    Lfm2Small,
+    Lfm2,
+    SmolLm2Small,
+    SmolLm2,
+    Phi4Mini,
 }
 
 impl Engine {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 21] = [
         Self::SameAsReader,
         Self::GoogleWeb,
         Self::MicrosoftWeb,
@@ -163,6 +168,11 @@ impl Engine {
         Self::EuroLlm,
         Self::Gemma3Local,
         Self::HyMt,
+        Self::Lfm2Small,
+        Self::Lfm2,
+        Self::SmolLm2Small,
+        Self::SmolLm2,
+        Self::Phi4Mini,
     ];
 
     pub fn label(self) -> &'static str {
@@ -183,6 +193,11 @@ impl Engine {
             Self::EuroLlm => "Offline: EuroLLM 1.7B (1.0 GB, European languages and more)",
             Self::Gemma3Local => "Offline: Gemma 3 1B (810 MB, multilingual)",
             Self::HyMt => "Offline: Hy-MT2 1.8B (1.1 GB, 33 languages)",
+            Self::Lfm2Small => "Offline: LFM2 350M (230 MB, ultra-light)",
+            Self::Lfm2 => "Offline: LFM2 1.2B (730 MB, light)",
+            Self::SmolLm2Small => "Offline: SmolLM2 360M (390 MB, ultra-light, weak)",
+            Self::SmolLm2 => "Offline: SmolLM2 1.7B (1.1 GB, mostly English)",
+            Self::Phi4Mini => "Offline: Phi-4-mini 3.8B (2.5 GB, slow, multilingual)",
         }
     }
 
@@ -229,7 +244,12 @@ impl Engine {
             | Self::M2m100
             | Self::EuroLlm
             | Self::Gemma3Local
-            | Self::HyMt => "",
+            | Self::HyMt
+            | Self::Lfm2Small
+            | Self::Lfm2
+            | Self::SmolLm2Small
+            | Self::SmolLm2
+            | Self::Phi4Mini => "",
             Self::Claude => "claude-opus-5-5",
             Self::Gemini => "gemini-flash-latest",
             Self::OpenAiCompatible => "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M",

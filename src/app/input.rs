@@ -57,6 +57,10 @@ impl CbzApp {
             }
         }
         let in_overview = self.overview.is_open();
+        if !in_overview {
+            self.riffle_keys(ctx);
+            self.riffle_on(ctx);
+        }
         let now = Self::now(ctx);
         for action in actions {
             // The rest is about the page being read.
@@ -167,6 +171,7 @@ impl CbzApp {
             Action::ToggleBubblePop => {
                 self.settings.bubble_pop = !self.settings.bubble_pop;
             }
+            Action::ToggleReadAloud => self.toggle_read_aloud(),
             Action::ToggleDepth => {
                 self.settings.depth_effect = !self.settings.depth_effect;
             }
@@ -198,6 +203,8 @@ impl CbzApp {
             // Only the question for a note goes away.
         } else if self.aids.thumb_menu.close() {
             // Only the menu goes away.
+        } else if self.speech.speaker.is_speaking() {
+            self.speech.speaker.stop();
         } else if self.comic.picks.pops.close() {
             // Only the balloon goes back.
         } else if self.comic.past_the_end {
@@ -224,6 +231,7 @@ impl CbzApp {
         response: &egui::Response,
         ctrl_held: bool,
     ) {
+        let now = Self::now(ui.ctx());
         if self.book.pages <= 1
             || self.dialog_open()
             || self.slider.dragging
@@ -231,6 +239,7 @@ impl CbzApp {
             || response.dragged()
             || response.drag_stopped()
         {
+            self.riffle_by_mouse(None, now);
             return;
         }
 
@@ -239,6 +248,19 @@ impl CbzApp {
         let (can_left, can_right) = self.can_navigate_sides();
         let in_left = |pos: egui::Pos2| can_left && pos.x <= rect.left() + zone_w;
         let in_right = |pos: egui::Pos2| can_right && pos.x >= rect.right() - zone_w;
+
+        // Held on a side, the button riffles through the pages.
+        let held = response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
+        let side = response
+            .interact_pointer_pos()
+            .filter(|_| held)
+            .and_then(|pos| {
+                let left = in_left(pos);
+                (left || in_right(pos)).then(|| self.way_of_side(left))
+            });
+        if self.riffle_by_mouse(side, now) {
+            return;
+        }
 
         if response
             .hover_pos()
@@ -250,7 +272,6 @@ impl CbzApp {
         if response.clicked()
             && let Some(pos) = response.interact_pointer_pos()
         {
-            let now = Self::now(ui.ctx());
             if in_left(pos) {
                 self.navigate_left(now);
             } else if in_right(pos) {

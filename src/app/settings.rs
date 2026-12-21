@@ -218,6 +218,7 @@ impl CbzApp {
             Item::Ghost => self.draw_ghost_settings(ui),
             Item::Detector => self.draw_detector_settings(ui),
             Item::Translation => self.draw_translation_settings(ui),
+            Item::ReadAloud => self.draw_read_aloud_settings(ui),
             Item::LibraryFolder => self.draw_library_folder_settings(ui),
             Item::Series => self.draw_series_settings(ui),
             Item::Extraction => self.draw_extraction_settings(ui),
@@ -236,6 +237,7 @@ impl CbzApp {
             return;
         }
 
+        self.settings_keys(ctx);
         const SIZE: egui::Vec2 = egui::vec2(540.0, 560.0);
         let mut open = self.settings_ui.open;
         let mut close_clicked = false;
@@ -328,7 +330,8 @@ impl CbzApp {
         found: &[&'static options::Entry],
     ) {
         let field = egui::TextEdit::singleline(&mut self.settings_ui.search)
-            .hint_text("Search")
+            .id(super::settings_keys::search_id())
+            .hint_text("Search (Ctrl+F)")
             .desired_width(f32::INFINITY);
         ui.add(field);
         ui.add_space(6.0);
@@ -401,6 +404,9 @@ fn plain_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
         Item::Resume | Item::Navigation | Item::Zoom | Item::Pan => {
             movement_option(ui, settings, item);
         }
+        Item::InterfaceSize | Item::HighContrast => {
+            super::settings_interface::interface_option(ui, settings, item);
+        }
         _ => comfort_option(ui, settings, item),
     }
 }
@@ -467,6 +473,17 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
             note(
                 ui,
                 "Rest the wheel for a moment, then scroll on to turn the page.",
+            );
+        }
+        Item::Riffle => {
+            ui.checkbox(
+                &mut comfort.riffle,
+                "Hold PageDown, PageUp, Shift and an arrow, or the mouse button on a side of the page to riffle",
+            );
+            note(
+                ui,
+                "Pages go by faster the longer it is held, and stop for a moment at chapters, \
+                 pins and spreads. A short press turns one page.",
             );
         }
         Item::MiddleZoom => {

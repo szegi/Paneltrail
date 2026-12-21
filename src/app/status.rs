@@ -52,6 +52,7 @@ impl CbzApp {
             && !depth_news
             && !balloon_model_missing
             && pop_failed.is_none()
+            && !self.has_speech_news()
         {
             return;
         }
@@ -96,6 +97,9 @@ impl CbzApp {
                     }
                     if self.overlays.translation || self.comic.translate_whole {
                         self.draw_translation_progress(ui);
+                    }
+                    if self.has_speech_news() {
+                        self.draw_speech_status(ui);
                     }
                 });
             });

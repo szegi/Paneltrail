@@ -1,0 +1,123 @@
+//! The panel reel: a short video that films pages the way the guided view reads them. The
+//! camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to
+//! the next page. The depth effect can let near things sway against far ones while it does.
+
+use crate::geometry::NormRect;
+use serde::{Deserialize, Serialize};
+
+mod camera;
+mod film;
+mod render;
+mod studio;
+
+pub use camera::View;
+pub use studio::{Job, Studio};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Shape {
+    #[default]
+    Tall,
+    Wide,
+}
+
+impl Shape {
+    pub const ALL: [(Self, &'static str, &'static str); 2] = [
+        (Self::Tall, "9:16", "For Shorts, Reels and TikTok"),
+        (Self::Wide, "16:9", "For YouTube and screens"),
+    ];
+
+    pub fn size(self) -> [u32; 2] {
+        match self {
+            Self::Tall => [1080, 1920],
+            Self::Wide => [1920, 1080],
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Container {
+    /// H.264, which plays everywhere.
+    #[default]
+    Mp4,
+    /// VP9, written by `ffmpeg`.
+    Webm,
+}
+
+impl Container {
+    pub fn ending(self) -> &'static str {
+        match self {
+            Self::Mp4 => "mp4",
+            Self::Webm => "webm",
+        }
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Mp4 => "MP4 video",
+            Self::Webm => "WebM video",
+        }
+    }
+}
+
+/// Lengths that can be picked, in seconds.
+pub const LENGTHS: [u32; 3] = [15, 30, 60];
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReelSettings {
+    pub shape: Shape,
+    pub container: Container,
+    /// How long the reel is meant to be.
+    pub seconds: u32,
+    /// Shows each page whole before the camera goes to its first panel.
+    pub overview: bool,
+    /// Near things sway against far ones (needs the depth model).
+    pub depth: bool,
+    /// Writes the comic and the pages on the reel.
+    pub citation: bool,
+}
+
+impl Default for ReelSettings {
+    fn default() -> Self {
+        Self {
+            shape: Shape::Tall,
+            container: Container::Mp4,
+            seconds: 30,
+            overview: true,
+            depth: false,
+            citation: true,
+        }
+    }
+}
+
+/// One place the camera rests at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shot {
+    /// Index into the loaded pages.
+    pub page: usize,
+    pub stop: NormRect,
+}
+
+/// The places to rest at, page after page: the whole page first if wanted, then its stops.
+pub fn shots(stops_of_pages: &[Vec<NormRect>], overview: bool) -> Vec<Shot> {
+    let mut shots = Vec::new();
+    for (page, stops) in stops_of_pages.iter().enumerate() {
+        let whole = stops.is_empty() || stops.as_slice() == [NormRect::FULL];
+        if whole || overview {
+            shots.push(Shot {
+                page,
+                stop: NormRect::FULL,
+            });
+        }
+        if !whole {
+            shots.extend(stops.iter().map(|&stop| Shot { page, stop }));
+        }
+    }
+    shots
+}
+
+/// At most this many shots fit into a reel of `seconds`.
+pub fn most_shots(seconds: f32) -> usize {
+    (((seconds + camera::MOVE_SECONDS) / (camera::SHORTEST_REST + camera::MOVE_SECONDS)) as usize)
+        .max(1)
+}

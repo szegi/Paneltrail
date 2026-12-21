@@ -105,7 +105,22 @@ fn all_models() -> Vec<Model> {
         OfflinePack::EuroLlm,
         OfflinePack::Gemma3,
         OfflinePack::HyMt,
+        OfflinePack::Lfm2Small,
+        OfflinePack::Lfm2,
+        OfflinePack::SmolLm2Small,
+        OfflinePack::SmolLm2,
+        OfflinePack::Phi4Mini,
     ];
+    for voice in crate::speech::Voice::ALL {
+        for pack in voice.packs() {
+            add(
+                &pack.label(),
+                "Reads balloons aloud",
+                pack.files(),
+                Downloadable::Voice(pack),
+            );
+        }
+    }
     for pack in OfflinePack::all_opus().chain(single) {
         add(
             &pack.label(),
@@ -140,6 +155,7 @@ fn is_needed(item: Downloadable, settings: &AppSettings) -> bool {
             translation.engine == Engine::OpusMt && leads_there && comes_from
         }
         Downloadable::Translator(pack) => translation.engine.single_pack() == Some(pack),
+        Downloadable::Voice(pack) => settings.speech.on && settings.speech.voice == pack.voice(),
     }
 }
 
@@ -613,6 +629,11 @@ mod tests {
         ));
         assert!(is_needed(Downloadable::Segmenter, &settings));
         assert!(!is_needed(Downloadable::DepthModel, &settings));
+        let voice = Downloadable::Voice(crate::speech::Pack::Supertonic);
+        settings.speech.voice = crate::speech::Voice::Supertonic;
+        assert!(!is_needed(voice, &settings), "reading aloud is off");
+        settings.speech.on = true;
+        assert!(is_needed(voice, &settings));
     }
 
     #[test]
