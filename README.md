@@ -1,6 +1,4 @@
-<img src="assets/paneltrail.png" alt="" width="96" align="right">
-
-# Paneltrail
+<h1><img src="assets/paneltrail.png" alt="" width="40" height="40"> Paneltrail</h1>
 
 A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP` and `RAR` archives and `PDF` files, built with Rust and [`egui`](https://github.com/emilk/egui).
 
