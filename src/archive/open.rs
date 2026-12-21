@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Opening each kind of archive: ZIP, 7z, RAR and streamed chapters, told apart by their first bytes.
 
+use super::epub;
 use super::info::parse_comic_info;
 use super::read::read_page;
 use super::{
@@ -74,17 +75,23 @@ impl ComicArchive {
             }
         }
 
+        let book = epub::Book::read(&mut archive)?;
         if entries.is_empty() {
             return Err("No supported images found in this archive.".into());
         }
 
-        entries.sort_by(|a, b| natord::compare(&a.1, &b.1));
-        let pages = entries.into_iter().map(|(page, _)| page).collect();
+        let pages = if let Some(book) = &book {
+            book.in_order(entries)
+        } else {
+            entries.sort_by(|a, b| natord::compare(&a.1, &b.1));
+            entries.into_iter().map(|(page, _)| page).collect()
+        };
 
         let comic_info = comic_info_idx.and_then(|idx| {
             let mut entry = archive.by_index(idx).ok()?;
             parse_comic_info(&read_page(&mut entry, 0).ok()?)
         });
+        let comic_info = comic_info.or(book.map(|book| book.info));
 
         Ok(Self {
             path: path.to_path_buf(),
@@ -335,7 +342,7 @@ pub(super) fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {
         .map(|s| s.to_ascii_lowercase())
         .as_deref()
     {
-        Some("cbz" | "zip") => Ok(ArchiveFormat::Zip),
+        Some("cbz" | "zip" | "epub") => Ok(ArchiveFormat::Zip),
         Some("cb7" | "7z") => Ok(ArchiveFormat::SevenZ),
         Some("cbr" | "rar") => Ok(ArchiveFormat::Rar),
         Some("pdf") => Ok(ArchiveFormat::Pdf),

@@ -135,7 +135,7 @@ pub fn completed_run(folder: &Path, finished: &BTreeSet<String>) -> Option<usize
         let extension = path.extension().unwrap_or_default().to_string_lossy();
         if !matches!(
             extension.to_ascii_lowercase().as_str(),
-            "cbz" | "cbr" | "cb7"
+            "cbz" | "cbr" | "cb7" | "epub"
         ) {
             continue;
         }

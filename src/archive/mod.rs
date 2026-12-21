@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use zip::ZipArchive;
 
+mod epub;
 mod info;
 mod open;
 mod pdf;
@@ -64,6 +65,7 @@ struct ZipPages {
     pages: Vec<ZipPage>,
 }
 
+#[derive(Clone, Copy)]
 struct ZipPage {
     index: usize,
     /// Offset and length of a page that was packed without compression.
@@ -308,7 +310,7 @@ pub fn is_supported_archive(path: &Path) -> bool {
         .is_some_and(|ext| {
             matches!(
                 ext.to_ascii_lowercase().as_str(),
-                "cbz" | "zip" | "cb7" | "7z" | "cbr" | "rar" | "pdf"
+                "cbz" | "zip" | "cb7" | "7z" | "cbr" | "rar" | "pdf" | "epub"
             )
         })
 }
@@ -357,10 +359,10 @@ mod tests {
     use zip::CompressionMethod::{Deflated, Stored};
 
     /// A folder of its own that is removed afterwards.
-    struct Folder(PathBuf);
+    pub(super) struct Folder(pub(super) PathBuf);
 
     impl Folder {
-        fn new(name: &str) -> Self {
+        pub(super) fn new(name: &str) -> Self {
             let path =
                 std::env::temp_dir().join(format!("paneltrail-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&path).unwrap();
@@ -374,7 +376,7 @@ mod tests {
         }
     }
 
-    fn pack(path: &Path, method: zip::CompressionMethod, files: &[(String, Vec<u8>)]) {
+    pub(super) fn pack(path: &Path, method: zip::CompressionMethod, files: &[(String, Vec<u8>)]) {
         let mut zip = zip::ZipWriter::new(File::create(path).unwrap());
         let options = zip::write::SimpleFileOptions::default().compression_method(method);
         for (name, bytes) in files {
@@ -384,7 +386,7 @@ mod tests {
         zip.finish().unwrap();
     }
 
-    fn png(level: u8) -> Vec<u8> {
+    pub(super) fn png(level: u8) -> Vec<u8> {
         let page = image::RgbaImage::from_pixel(40, 60, image::Rgba([level, 0, 0, 255]));
         let mut bytes = std::io::Cursor::new(Vec::new());
         page.write_to(&mut bytes, image::ImageFormat::Png).unwrap();

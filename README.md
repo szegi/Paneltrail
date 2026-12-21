@@ -1,6 +1,6 @@
 <h1><img src="assets/paneltrail.png" alt="" width="40" height="40"> Paneltrail</h1>
 
-A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP` and `RAR` archives and `PDF` files, built with Rust and [`egui`](https://github.com/emilk/egui).
+A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP` and `RAR` archives and `PDF` and comic `EPUB` files, built with Rust and [`egui`](https://github.com/emilk/egui).
 
 Paneltrail is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
 
@@ -34,6 +34,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
 - **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
 - **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high). Encrypted PDFs are not supported.
+- **Comic EPUB files** open like comic archives too: their pages come in the order the book gives, with its series, number and reading direction, and its table of contents in the Contents menu. EPUB books of text and copy-protected ones are not supported, and Paneltrail says so instead of showing only their pictures.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
 - Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.

@@ -395,7 +395,11 @@ impl Shelf {
 /// Zip archives have a table of contents; others may have to be unpacked from the start.
 fn is_quick_to_open(path: &Path) -> bool {
     let extension = path.extension().and_then(|e| e.to_str());
-    extension.is_some_and(|e| e.eq_ignore_ascii_case("cbz") || e.eq_ignore_ascii_case("zip"))
+    extension.is_some_and(|e| {
+        ["cbz", "zip", "epub"]
+            .iter()
+            .any(|z| e.eq_ignore_ascii_case(z))
+    })
 }
 
 pub fn upload(ctx: &egui::Context, id: &PageId, picture: Picture) -> egui::TextureHandle {

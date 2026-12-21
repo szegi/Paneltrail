@@ -73,7 +73,10 @@ impl CbzApp {
 
     pub(super) fn pick_file(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Comics", &["cbz", "zip", "cb7", "7z", "cbr", "rar", "pdf"])
+            .add_filter(
+                "Comics",
+                &["cbz", "zip", "cb7", "7z", "cbr", "rar", "pdf", "epub"],
+            )
             .pick_file()
         {
             self.open_file(path);
