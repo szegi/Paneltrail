@@ -16,7 +16,10 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | [Guided view](#guided-view) | [Bird's-eye view](#birds-eye-view) | [X-ray view](#x-ray-view) | [Pinboard](#pinboard) |
 | [Panel map](#panel-map) | [Accordion page slider](#accordion-page-slider) | [Object extraction](#object-extraction) | [Reading history](#opening-files-and-history) |
 | [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | [Settings](#settings) |
-| [Bubble pop](#bubble-pop) | | [Color vision filters](#color-vision-filters) | |
+| [Bubble pop](#bubble-pop) | [Reading online](#reading-online-aidoku-sources) | [Clips](#clips) | |
+| [Scroll view for webtoons](#scroll-view-for-webtoons) | | [Panel reel](#panel-reel) | |
+| [Reading aloud](#reading-aloud) | | [Page cleanup and coloring](#page-cleanup-and-coloring) | |
+| | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
 ### Pages and spreads
@@ -35,6 +38,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
 - Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
+
+![Holding PageDown: the pages run by, wait at two pinned pages, and Alt + Left goes back to the start](docs/media/riffle.gif)
 
 ![Zooming in on a spot and back with the middle mouse button, then scrolling to the edge, where the page waits before it turns](docs/media/zoom.gif)
 
@@ -212,6 +217,8 @@ Press `A` (or Effects → Make a clip) and click a few panels in their order, on
 
 ### Panel reel
 
+![The panel reel window, then the saved video: the whole page first, then from panel to panel](docs/media/reel.gif)
+
 Effects → **Make a panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
@@ -261,6 +268,8 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 ![Trying color filters in the settings window and typing to find an option](docs/media/settings.gif)
 
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
+
+![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
 **Interface size and contrast** (under **Look**, **Interface**): the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
