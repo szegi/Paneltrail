@@ -20,7 +20,7 @@ mkdir -p "$dir"
 cp "${papers[@]}" "packaging/$system/README.txt" "$dir"
 
 if [ $system = linux ]; then
-    cp "$program" "$dir"
+    cp "$program" assets/paneltrail.png "$dir"
     echo "Needs glibc $(objdump -T "$program" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)"
     ldd "$program"
     tar -C "$out" --owner=0 --group=0 -czf "$dir.tar.gz" "$name"
@@ -28,7 +28,7 @@ else
     app=$dir/Paneltrail.app/Contents
     mkdir -p "$app/MacOS" "$app/Resources"
     cp "$program" "$app/MacOS"
-    cp "${papers[@]}" "$app/Resources"
+    cp "${papers[@]}" assets/paneltrail.icns "$app/Resources"
     sed "s/VERSION/$version/" packaging/macos/Info.plist > "$app/Info.plist"
     # Without an account at Apple: seals the app, but macOS still asks at the first start.
     codesign --force --sign - "$dir/Paneltrail.app"

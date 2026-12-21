@@ -464,6 +464,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | serde_derive 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | serde_json 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | serde_repr 0.1.21 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-repr |
+| serde_spanned 1.1.3 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | servo_arc 0.4.3 | MIT OR Apache-2.0 | https://github.com/servo/stylo |
 | sevenz-rust2 0.25.0 | Apache-2.0 | https://github.com/hasenbanck/sevenz-rust |
 | sha2 0.10.9 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
@@ -510,9 +511,11 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | tinystr 0.8.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | tinyvec 1.13.3 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/tinyvec |
 | tokenizers 0.22.2 | Apache-2.0 | https://github.com/huggingface/tokenizers |
+| toml 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_datetime 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_edit 0.25.21+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_parser 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
+| toml_writer 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | tracing 0.1.44 | MIT | https://github.com/tokio-rs/tracing |
 | tracing-attributes 0.1.31 | MIT | https://github.com/tokio-rs/tracing |
 | tracing-core 0.1.36 | MIT | https://github.com/tokio-rs/tracing |
@@ -605,6 +608,7 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | windows_x86_64_msvc 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | winit 0.30.13 | Apache-2.0 | https://github.com/rust-windowing/winit |
 | winnow 1.0.5 | MIT | https://github.com/winnow-rs/winnow |
+| winresource 0.1.34 | MIT | https://github.com/BenjaminRi/winresource |
 | wl-clipboard-rs 0.9.5 | MIT OR Apache-2.0 | https://github.com/YaLTeR/wl-clipboard-rs |
 | writeable 0.6.4 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | x11-dl 2.21.0 | MIT | https://github.com/AltF02/x11-rs.git |
