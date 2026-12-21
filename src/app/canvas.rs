@@ -95,8 +95,12 @@ impl CbzApp {
         self.frame_pin(&painter, &drawn.plain, now);
         self.draw_bubble_pop(ui, &painter, &response, &drawn.plain, now);
         self.read_aloud(ui.ctx(), &response, &drawn.plain, read_clicked);
-        for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
-            self.filter_colors(&painter, *page_rect);
+        if let Some(area) = self.draw_curl(&canvas, &drawn) {
+            self.filter_colors(&painter, area);
+        } else {
+            for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
+                self.filter_colors(&painter, *page_rect);
+            }
         }
         if !drawn.turned.is_empty() && (self.overlays.translation || self.pick.is_on()) {
             draw_turned_note(&painter, rect);

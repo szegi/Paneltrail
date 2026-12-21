@@ -49,9 +49,7 @@ impl CbzApp {
                 if let Some(Release::Tap(_, way)) = self.riffle.release() {
                     match way {
                         Way::Onwards => self.next_page(),
-                        Way::Back => {
-                            self.go_to_page(self.book.page.saturating_sub(self.step_size()))
-                        }
+                        Way::Back => self.prev_page(),
                     }
                 }
             }

@@ -32,6 +32,8 @@ pub struct Comfort {
     /// Holding `PageDown`, `PageUp`, `Shift` and an arrow, or the mouse button on a side of the
     /// page riffles through the pages, which slow down at chapters, pins and spreads.
     pub riffle: bool,
+    /// A page that is turned curls over like paper.
+    pub page_curl: bool,
     /// How large the interface is drawn, 1 being the usual size.
     pub ui_scale: f32,
     /// White on black with thick outlines for the interface.
@@ -50,6 +52,7 @@ impl Default for Comfort {
             edge_stop: true,
             middle_zoom: true,
             riffle: true,
+            page_curl: false,
             ui_scale: 1.0,
             high_contrast_ui: false,
         }
