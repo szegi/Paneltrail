@@ -139,6 +139,7 @@ impl AppSettings {
         );
         fit(&mut self.cover_strength, 0.0..=1.0, usual.cover_strength);
         fit(&mut self.depth_strength, 0.0..=1.0, usual.depth_strength);
+        fit(&mut self.foil_strength, 0.0..=1.0, usual.foil_strength);
         fit(&mut self.pop_zoom, crate::pop::ZOOM, usual.pop_zoom);
     }
 }
