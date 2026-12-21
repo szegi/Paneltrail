@@ -29,7 +29,6 @@ else
     mkdir -p "$app/MacOS" "$app/Resources"
     cp "$program" "$app/MacOS"
     cp "${papers[@]}" "$app/Resources"
-    cp assets/icon/paneltrail.icns "$app/Resources"
     sed "s/VERSION/$version/" packaging/macos/Info.plist > "$app/Info.plist"
     # Without an account at Apple: seals the app, but macOS still asks at the first start.
     codesign --force --sign - "$dir/Paneltrail.app"

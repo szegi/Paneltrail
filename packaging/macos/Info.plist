@@ -8,8 +8,6 @@
 	<string>Paneltrail</string>
 	<key>CFBundleExecutable</key>
 	<string>paneltrail</string>
-	<key>CFBundleIconFile</key>
-	<string>paneltrail.icns</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
