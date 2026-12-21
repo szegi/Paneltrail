@@ -67,6 +67,18 @@ impl CbzApp {
                 "Gemma 3 1B: Google's smallest Gemma, any language, built-in llama.cpp. Google's \
                  Gemma terms of use apply."
             }
+            Engine::Lfm2Small | Engine::Lfm2 => {
+                "LFM2 (Liquid AI, LFM Open License: free below 10 million USD revenue): tiny models \
+                 that run on any PC, built-in llama.cpp. The 350M one is only good for short lines."
+            }
+            Engine::SmolLm2Small | Engine::SmolLm2 => {
+                "SmolLM2 (Hugging Face, Apache-2.0): tiny general models, built-in llama.cpp. They \
+                 know English best; the 360M one is a last resort for very weak PCs."
+            }
+            Engine::Phi4Mini => {
+                "Phi-4-mini 3.8B (Microsoft, MIT): the largest offline model here; needs about 3 GB \
+                 of memory and is slow on a CPU."
+            }
             _ => "Hy-MT2 (Tencent): a translation model for 33 languages, built-in llama.cpp.",
         };
         ui.label(egui::RichText::new(note).small());

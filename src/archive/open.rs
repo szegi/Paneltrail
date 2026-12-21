@@ -295,6 +295,17 @@ impl ComicArchive {
     }
 }
 
+impl ComicArchive {
+    pub(super) fn open_pdf(path: &Path) -> Result<Self, String> {
+        Ok(Self {
+            path: path.to_path_buf(),
+            backend: ArchiveBackend::Pdf(Box::new(super::pdf::PdfPages::open(path)?)),
+            comic_info: None,
+            recent: Mutex::default(),
+        })
+    }
+}
+
 pub(super) fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {
     let mut file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
     if file.metadata().is_ok_and(|m| m.is_file() && m.len() == 0) {
@@ -314,6 +325,9 @@ pub(super) fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {
     {
         return Ok(ArchiveFormat::Rar);
     }
+    if n >= 5 && &magic[..5] == b"%PDF-" {
+        return Ok(ArchiveFormat::Pdf);
+    }
 
     match path
         .extension()
@@ -324,6 +338,7 @@ pub(super) fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {
         Some("cbz" | "zip") => Ok(ArchiveFormat::Zip),
         Some("cb7" | "7z") => Ok(ArchiveFormat::SevenZ),
         Some("cbr" | "rar") => Ok(ArchiveFormat::Rar),
+        Some("pdf") => Ok(ArchiveFormat::Pdf),
         _ => Err("Unsupported archive format.".into()),
     }
 }

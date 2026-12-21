@@ -4,11 +4,11 @@ use super::error::OnlineError;
 use super::filters;
 use super::types::{Manga, MangaPageResult};
 use super::worker::Done;
-use super::{Online, Outcome, installed_sources};
+use super::{Health, Online, Outcome, installed_sources};
 use std::path::PathBuf;
 
 impl Online {
-    pub(super) fn take_answers(&mut self, outcome: &mut Outcome) {
+    pub(super) fn take_answers(&mut self, ctx: &egui::Context, outcome: &mut Outcome) {
         let mut answers: Vec<Done> = Vec::new();
         for (_, done) in [&self.worker, &self.saver, &self.streamer]
             .into_iter()
@@ -22,6 +22,7 @@ impl Online {
         for answer in answers {
             self.take_answer(answer, outcome);
         }
+        self.start_next_download(ctx);
     }
 
     fn take_answer(&mut self, answer: Done, outcome: &mut Outcome) {
@@ -51,7 +52,10 @@ impl Online {
             }
             Done::Found { turn, page, result } => self.found(turn, page, result),
             Done::Details(key, result) => self.details_arrived(&key, *result),
-            Done::Progress(text) => self.busy = Some(text),
+            Done::Checked(id, report) => {
+                self.health.insert(id, Health::Done(report));
+            }
+            Done::Progress(id, progress) => self.queue.progress(id, progress),
             Done::FoundIn { turn, id, result } => {
                 if turn == self.global_turn
                     && let Some(slot) = self.global.iter_mut().find(|(s, _)| *s == id)
@@ -67,7 +71,7 @@ impl Online {
             Done::StreamReady(path) => outcome.open = Some(path),
             Done::StreamProgress(text) => self.streaming = Some(text),
             Done::Streamed(result) => self.streamed(result, outcome),
-            Done::Saved { result, open, left } => self.saved(result, open, left, outcome),
+            Done::Saved { id, result } => self.saved(id, result, outcome),
         }
     }
 
@@ -119,26 +123,21 @@ impl Online {
 
     fn saved(
         &mut self,
-        result: Result<PathBuf, OnlineError>,
-        open: bool,
-        left: usize,
+        id: u64,
+        result: Result<(PathBuf, u64), OnlineError>,
         outcome: &mut Outcome,
     ) {
-        if left == 0 {
-            self.busy = None;
-        }
-        match result {
-            Ok(path) => {
+        let open = self.queue.items().iter().any(|i| i.id == id && i.open);
+        match &result {
+            Ok((path, _)) => {
                 outcome.saved_into = Some(self.config.folder());
                 self.note = Some(format!("Saved {}", path.display()));
                 if open {
-                    outcome.open = Some(path);
+                    outcome.open = Some(path.clone());
                 }
             }
-            Err(e) => {
-                self.busy = None;
-                self.note = Some(format!("Cannot save {e}"));
-            }
+            Err(e) => self.note = Some(format!("Cannot save {e}")),
         }
+        self.queue.finish(id, result.map_err(|e| e.to_string()));
     }
 }

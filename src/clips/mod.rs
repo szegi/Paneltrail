@@ -357,14 +357,6 @@ impl Film {
         frame
     }
 
-    /// Writes the clip to a file; false if it was stopped.
-    fn write(&self, path: &Path, progress: &Progress) -> Result<bool, String> {
-        match self.settings.kind {
-            Kind::Gif => self.write_gif(path, progress),
-            Kind::Video => self.write_video(path, progress),
-        }
-    }
-
     fn write_gif(&self, path: &Path, progress: &Progress) -> Result<bool, String> {
         use image::codecs::gif::{GifEncoder, Repeat};
         let failed = |e: image::ImageError| e.to_string();
@@ -428,14 +420,14 @@ fn gif_moments(panels: usize, settings: &ClipSettings) -> Vec<(f32, u32)> {
 
 /// Shared with the thread that writes the file.
 #[derive(Default)]
-struct Progress {
+pub(crate) struct Progress {
     /// In thousandths.
-    done: AtomicU32,
-    stop: AtomicBool,
+    pub(crate) done: AtomicU32,
+    pub(crate) stop: AtomicBool,
 }
 
 impl Progress {
-    fn go_on(&self, done: usize, of: usize) -> bool {
+    pub(crate) fn go_on(&self, done: usize, of: usize) -> bool {
         let share = done * 1000 / of.max(1);
         self.done.store(share as u32, Ordering::Relaxed);
         !self.stop.load(Ordering::Relaxed)
@@ -443,11 +435,26 @@ impl Progress {
 }
 
 /// `None` if it was stopped, otherwise the file and its size.
-type Written = Result<Option<(PathBuf, u64)>, String>;
+pub(crate) type Written = Result<Option<(PathBuf, u64)>, String>;
 
-struct Export {
-    progress: Arc<Progress>,
-    result: Receiver<Written>,
+pub(crate) struct Export {
+    pub(crate) progress: Arc<Progress>,
+    pub(crate) result: Receiver<Written>,
+}
+
+/// Something that can be written to a file frame by frame.
+pub(crate) trait Recording {
+    /// Writes it to `path`; false if it was stopped.
+    fn write(&self, path: &Path, progress: &Progress) -> Result<bool, String>;
+}
+
+impl Recording for Film {
+    fn write(&self, path: &Path, progress: &Progress) -> Result<bool, String> {
+        match self.settings.kind {
+            Kind::Gif => self.write_gif(path, progress),
+            Kind::Video => self.write_video(path, progress),
+        }
+    }
 }
 
 impl Drop for Export {
@@ -457,7 +464,7 @@ impl Drop for Export {
 }
 
 /// Writes next to the wanted file first, so that a half-finished clip never replaces one.
-fn write_file(film: &Film, path: &Path, progress: &Progress) -> Written {
+pub(crate) fn write_file(film: &impl Recording, path: &Path, progress: &Progress) -> Written {
     let ending = path.extension().unwrap_or_default().to_string_lossy();
     let draft = path.with_extension(format!("unfinished.{ending}"));
     let result = guarded(|| film.write(&draft, progress)).and_then(|finished| {
@@ -509,16 +516,21 @@ fn to_nv12(frame: &RgbaImage, data: &mut [u8]) {
     });
 }
 
+/// `ffmpeg` writes videos, if it is installed: MP4 on other systems than Windows, and WebM
+/// everywhere.
+#[path = "video_ffmpeg.rs"]
+pub(crate) mod ffmpeg;
+
 /// Windows brings a video encoder along. It is looked up when it is needed, because the
 /// editions without media features could not start the app otherwise.
 #[cfg(windows)]
 #[path = "video_windows.rs"]
-mod video;
+pub(crate) mod video;
 
-/// `ffmpeg` writes the video, if it is installed.
 #[cfg(not(windows))]
-#[path = "video_ffmpeg.rs"]
-mod video;
+pub(crate) mod video {
+    pub use super::ffmpeg::File;
+}
 
 #[cfg(test)]
 mod tests {

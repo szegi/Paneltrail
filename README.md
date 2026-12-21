@@ -1,10 +1,10 @@
 # Paneltrail
 
-A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP`, and `RAR` archives, built with Rust and [`egui`](https://github.com/emilk/egui).
+A fast, lightweight, native comic and manga reader for `CBZ`, `CBR`, `CB7`, `ZIP` and `RAR` archives and `PDF` files, built with Rust and [`egui`](https://github.com/emilk/egui).
 
 Paneltrail is designed for distraction-free reading with asynchronous page decoding, a sliding-window texture cache for smooth page turns, and full support for double-page spreads and right-to-left (RTL) manga layouts.
 
-> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0, with ideas from 0.2.2 to 0.2.4. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
+> Paneltrail is based on [Komaz by foxdie987](https://github.com/foxdie987/komaz), version 0.2.0, with ideas from 0.2.2 to 0.3.5. The panel tools, translation, library, reading stats and most other features below were added here and are not part of the original. It is an independent project, so please report problems with it [here](https://github.com/szegi/Paneltrail/issues) and not to the author of Komaz.
 
 ## Features
 
@@ -29,6 +29,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
+- **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
+- **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high). Encrypted PDFs are not supported.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
 - **More room for the page**: Settings can hide the toolbar and the pointer after 2 seconds of rest. The toolbar slides back in when the pointer nears the upper edge.
 - Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.
@@ -126,9 +128,11 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 
-**Search all** looks for a title in every installed source at once and shows what each found, with covers; a click opens the title in its source. Under **Browse**, pick a source, then one of its lists or a search, and a title. **Filters** shows what the source offers for its search, such as the order, genres to include or leave out, and the status. **Read** opens a chapter at once: its pages arrive while you read, the one you look at first, then those after it, and when all are in it is saved as a CBZ with a ComicInfo.xml. **Save** and **Save all** only save. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
+**Search all** looks for a title in every installed source at once and shows what each found, with covers; a click opens the title in its source. Under **Browse**, pick a source, then one of its lists or a search, and a title. **Filters** shows what the source offers for its search, such as the order, genres to include or leave out, and the status. **Read** opens a chapter at once: its pages arrive while you read, the one you look at first, then those after it, and when all are in it is saved as a CBZ with a ComicInfo.xml. **Save** and **Save all** only save: the chapters join the queue under **Downloads**, which saves one after another and shows how far each has got, its size and the speed. **Pause** lets the chapter being saved finish and holds the others back; a chapter that failed has a **Retry** button, and a chapter that has not started can be taken out. Chapters go to `Online/<title>/` in the program's folder (the link at the top picks another), and that folder joins the library, so the reader, stats, pins and everything else work on them as on any comic.
 
 **Follow** keeps an eye on a series: every 6 hours, or on **Check now** under **Following**, Paneltrail asks its source for the list of chapters (never the pictures) and shows how many are new, there and on the **Online...** button of the library. When a source stops working, **Find elsewhere** looks for the title in every source, and **Follow here instead of …** moves the series to the one you open, counting the chapters you had seen as seen.
+
+**Test** next to an installed source in **Sources** tries it the way reading does: it finds titles (by a search, or the first list when the search finds nothing), opens one, lists the pages of a chapter and fetches the first picture, and says which step broke and how long each took. A source that stopped working is found out before you want to read.
 
 Pictures are fetched two at a time with a short pause, the pace a source asks for is kept, a site that says it is busy is waited for, and cookies a site sets are kept until Paneltrail closes. Manga marked as read from right to left turn on right to left when opened. Saving goes on while you browse.
 
@@ -160,12 +164,23 @@ Point at the strip along the bottom edge and the pages fan out like a deck of ca
 
 Press `T` and the translation is written into the comic's own speech balloons: the lettering is painted over in the color of the balloon and the new text follows its shape. Point at a balloon to see the original. The example above was made offline, with the OPUS-MT translator.
 
-- **Offline, with no key**: a balloon detector plus PaddleOCR reads Polish, English and other Latin-script languages, Russian, Ukrainian, Korean, Chinese and Arabic (about 105 MB); an add-on reads Japanese (140 MB). The text is translated by OPUS-MT (110 MB per language pair), NLLB-200, M2M100, or a small LLM (EuroLLM 1.7B, Gemma 3 1B, Hy-MT2 1.8B).
+- **Offline, with no key**: a balloon detector plus PaddleOCR reads Polish, English and other Latin-script languages, Russian, Ukrainian, Korean, Chinese and Arabic (about 105 MB); an add-on reads Japanese (140 MB). The text is translated by OPUS-MT (110 MB per language pair), NLLB-200, M2M100, or a small LLM (EuroLLM 1.7B, Gemma 3 1B, Hy-MT2 1.8B, LFM2 350M/1.2B, SmolLM2 360M/1.7B, Phi-4-mini 3.8B).
 - **Online or on your own server**: Claude, Gemini, or any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, OpenRouter, OpenAI, Mistral, Groq, DeepSeek, xAI, Together) reads and translates; DeepL, Google Cloud Translation and LibreTranslate translate.
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
 - **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
 
 See [Translation setup](#translation-setup).
+
+### Reading aloud
+
+Press `W` (or tick "Read aloud" in the effects menu), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; Settings → Translation → Reading aloud can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
+
+- **Voice of the system**: nothing to download. SAPI on Windows (a missing language can be added in Windows Settings → Time & language → Speech), `say` on a Mac, Speech Dispatcher (`spd-say`) on Linux.
+- **Supertonic 3** (400 MB): natural voices in 31 languages, Polish among them, ten speakers, about a second for a balloon on a usual processor.
+- **Coqui VITS** (71 MB per language): Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Hungarian, Latvian, Lithuanian, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish and Ukrainian.
+- **MMS-TTS** (115 MB per language): Arabic, Dutch, English, French, German, Hindi, Indonesian, Polish, Portuguese, Romanian, Russian, Spanish, Thai, Turkish, Ukrainian and Vietnamese.
+
+No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui and MMS, only the languages you pick), and deleted in Settings → Models.
 
 ### X-ray view
 
@@ -194,6 +209,10 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 ### Clips
 
 Press `A` (or Effects → Make a clip) and click a few panels in their order, on as many pages as you like. "Make the clip" turns them into an animated GIF or an MP4 video without sound, in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
+
+### Panel reel
+
+Effects → **Make a panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
 
@@ -243,6 +262,10 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
+**Interface size and contrast** (under **Look**, **Interface**): the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
+
+In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it.
+
 ### Opening files and history
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
@@ -270,6 +293,7 @@ The settings window (`Ctrl + ,`) has the options on tabs and a search field that
 | **Next Color Filter** | `C` |
 | **Spoiler Cover** (hide unread panels) | `V` |
 | **Bubble Pop** | `U` |
+| **Read Aloud** (then Ctrl+click a balloon) | `W` |
 | **Depth Effect** (3D layers) | `Z` |
 | **Bird's-Eye View** | `B` |
 | **Pin the Panel or View** | `I` |
@@ -279,6 +303,7 @@ The settings window (`Ctrl + ,`) has the options on tabs and a search field that
 | **Reading Stats** | `S` |
 | **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
 | **Turn the Page by 90°** (until you close Paneltrail) | `R` |
+| **Riffle through the Pages** | Hold `PageDown` / `PageUp`, `Shift + Right` / `Shift + Left`, or the mouse button on a side of the page |
 | **Back / Forth after a Jump** | `Alt + Left` / `Alt + Right`, or the side buttons of the mouse |
 | **Menu around the Thumb** | Hold a finger on the page |
 | **Toggle Fullscreen** | `F` or `F11` |
@@ -341,12 +366,13 @@ cargo run --release -- /path/to/comic.cbz
 - `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
 - `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
 - `src/history.rs` — Remembers the last page of every comic.
-- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving and streaming chapters (`fetch.rs`), filters (`filters.rs`), followed series (`follow.rs`), right-to-left text (`bidi.rs`), and the window (`mod.rs`).
+- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving and streaming chapters (`fetch.rs`), the queue of downloads (`queue.rs`), the health check of a source (`health.rs`), filters (`filters.rs`), followed series (`follow.rs`), right-to-left text (`bidi.rs`), and the window (`mod.rs`).
 - `src/streamed.rs` — A comic whose pages are still arriving: the reader waits for a page and asks for it first.
 - `src/identity.rs` — Recognises comics whose files were moved, renamed or tagged, by their fingerprints.
 - `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
 - `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
+- `src/appearance.rs` — The size of the interface (also with `Ctrl` and `+`, `-`, `0`) and the high-contrast theme.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.
 - `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
@@ -415,6 +441,12 @@ Every download is compared with a SHA-256 checksum that comes with Paneltrail, a
 | [EuroLLM 1.7B](https://huggingface.co/utter-project/EuroLLM-1.7B-Instruct) | translation | Apache-2.0 |
 | [Gemma 3 1B](https://huggingface.co/google/gemma-3-1b-it) | translation | [Gemma terms of use](https://ai.google.dev/gemma/terms) |
 | [Hy-MT2 1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF) | translation | Apache-2.0 |
+| [LFM2 350M and 1.2B](https://huggingface.co/LiquidAI/LFM2-1.2B-GGUF) | translation | [LFM Open License 1.0](https://huggingface.co/LiquidAI/LFM2-1.2B/blob/main/LICENSE) |
+| [SmolLM2 360M and 1.7B](https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF) | translation | Apache-2.0 |
+| [Phi-4-mini 3.8B](https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF) | translation | MIT |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | reading aloud | [BigScience OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE) |
+| [Coqui VITS](https://huggingface.co/csukuangfj/vits-coqui-pl-mai_female) (Coqui TTS models, ONNX exports by sherpa-onnx) | reading aloud | BSD-3-Clause |
+| [MMS-TTS](https://huggingface.co/facebook/mms-tts-pol) (ONNX exports by [Xenova](https://huggingface.co/Xenova/mms-tts-eng) and [payam1394](https://huggingface.co/payam1394/traxlate-mms-tts-pol)) | reading aloud | CC-BY-NC-4.0 |
 | [MobileSAM](https://huggingface.co/Acly/MobileSAM) | cutting out objects | MIT |
 | [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) | depth effect | Apache-2.0 |
 | [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) | series in the library | Apache-2.0 |

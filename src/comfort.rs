@@ -29,6 +29,13 @@ pub struct Comfort {
     pub edge_stop: bool,
     /// The middle mouse button zooms in on a spot and back out.
     pub middle_zoom: bool,
+    /// Holding `PageDown`, `PageUp`, `Shift` and an arrow, or the mouse button on a side of the
+    /// page riffles through the pages, which slow down at chapters, pins and spreads.
+    pub riffle: bool,
+    /// How large the interface is drawn, 1 being the usual size.
+    pub ui_scale: f32,
+    /// White on black with thick outlines for the interface.
+    pub high_contrast_ui: bool,
 }
 
 impl Default for Comfort {
@@ -42,6 +49,9 @@ impl Default for Comfort {
             reading_row: true,
             edge_stop: true,
             middle_zoom: true,
+            riffle: true,
+            ui_scale: 1.0,
+            high_contrast_ui: false,
         }
     }
 }

@@ -10,8 +10,13 @@ pub struct File {
 }
 
 impl File {
+    /// A WebM file gets VP9, anything else H.264.
     pub fn create(path: &Path, w: u32, h: u32, per_second: u32) -> Result<Self, String> {
-        let mut ffmpeg = Command::new("ffmpeg")
+        let webm = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("webm"));
+        let mut command = Command::new("ffmpeg");
+        command
             .args([
                 "-y",
                 "-loglevel",
@@ -28,15 +33,30 @@ impl File {
                 "-vf",
                 "scale=out_color_matrix=bt709:out_range=tv",
             ])
-            .args(["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p"])
             .args(["-colorspace", "bt709", "-color_primaries", "bt709"])
-            .args(["-color_trc", "bt709", "-movflags", "+faststart"])
+            .args(["-color_trc", "bt709", "-pix_fmt", "yuv420p"]);
+        if webm {
+            // Constant quality; `-b:v 0` lets the quality alone decide the size.
+            command.args(["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0"]);
+            command.args(["-row-mt", "1", "-deadline", "good", "-cpu-used", "4"]);
+        } else {
+            command.args(["-c:v", "libx264", "-crf", "18", "-movflags", "+faststart"]);
+        }
+        let missing = if webm {
+            "WebM videos need ffmpeg. Install it, or save an MP4"
+        } else {
+            "videos need ffmpeg. Install it, or save a GIF"
+        };
+        // Without its own console window popping up.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+        let mut ffmpeg = command
             .arg(path)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|_| "videos need ffmpeg. Install it, or save a GIF".to_owned())?;
+            .map_err(|_| missing.to_owned())?;
         let mut stderr = ffmpeg.stderr.take();
         let errors = std::thread::spawn(move || {
             let mut text = String::new();

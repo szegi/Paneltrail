@@ -365,6 +365,7 @@ impl CbzApp {
             // Noticed by `follow_cleanup`.
             Downloadable::Upscaler | Downloadable::Colorizer => {}
             Downloadable::BalloonFinder => self.comic.analysis.balloon_boxes_requested.clear(),
+            Downloadable::Voice(_) => self.speech.speaker.forget_error(),
         }
     }
 

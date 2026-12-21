@@ -16,6 +16,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::SystemTime;
 
 mod covers;
+mod keys;
 mod scan;
 mod settings;
 mod shelf;

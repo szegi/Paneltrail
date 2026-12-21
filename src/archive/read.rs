@@ -60,6 +60,16 @@ impl ComicArchive {
                     }
                 }
             }
+            ArchiveBackend::Pdf(pdf) => {
+                let mut order: Vec<usize> = (0..pdf.len()).collect();
+                order.sort_by_key(|page| page.abs_diff(first));
+                for page in order {
+                    let file = pdf.file(page).unwrap_or(PageFile::Read(Vec::new()));
+                    if !visit(page, file) {
+                        break;
+                    }
+                }
+            }
             ArchiveBackend::SevenZCached { pages } => {
                 for (page, bytes) in pages.into_iter().enumerate() {
                     if !visit(page, PageFile::Kept(bytes)) {
@@ -143,6 +153,7 @@ impl ComicArchive {
         match &self.backend {
             ArchiveBackend::Zip(zip) => return zip.file(index),
             ArchiveBackend::SevenZApart(apart) => return apart.file(index),
+            ArchiveBackend::Pdf(pdf) => return pdf.file(index),
             ArchiveBackend::SevenZCached { pages } => {
                 return pages
                     .get(index)
@@ -237,6 +248,7 @@ impl ComicArchive {
             }
             ArchiveBackend::Zip(_)
             | ArchiveBackend::SevenZApart(_)
+            | ArchiveBackend::Pdf(_)
             | ArchiveBackend::SevenZCached { .. }
             | ArchiveBackend::Streamed { .. } => {
                 return self

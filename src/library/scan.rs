@@ -69,15 +69,15 @@ pub(super) fn scan(roots: &[PathBuf]) -> Result<Found, String> {
             }
             place.insert(id.clone(), comics.len());
             let title = title_of(&name);
-            let series = series::name_of(&title);
             let extension = path.extension().unwrap_or_default().to_string_lossy();
             comics.push(Comic {
                 key: format!("{} {within_key}", fold(&title)),
                 unsure: !extension.to_ascii_lowercase().starts_with("cb"),
                 path,
                 id,
-                stem: series::key_of(series.as_ref().unwrap_or(&title)),
-                series,
+                // Both are found below, when all titles are known.
+                stem: String::new(),
+                series: None,
                 title,
                 folder: within.clone(),
                 size: data.len(),
@@ -88,6 +88,12 @@ pub(super) fn scan(roots: &[PathBuf]) -> Result<Found, String> {
     }
     if !problems.is_empty() && problems.len() == roots.len() {
         return Err(problems.join("\n"));
+    }
+    let titles: Vec<&str> = comics.iter().map(|comic| comic.title.as_str()).collect();
+    let names = series::names_of(&titles);
+    for (comic, series) in comics.iter_mut().zip(names) {
+        comic.stem = series::key_of(series.as_ref().unwrap_or(&comic.title));
+        comic.series = series;
     }
     comics.sort_by(|a, b| natord::compare_ignore_case(&a.title, &b.title));
     Ok(Found { comics, problems })
