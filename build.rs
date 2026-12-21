@@ -13,7 +13,9 @@ fn main() {
         return;
     }
     let Some(compiler) = resource_compiler() else {
-        println!("cargo:warning=rc.exe of the Windows SDK was not found: the program file has no icon");
+        println!(
+            "cargo:warning=rc.exe of the Windows SDK was not found: the program file has no icon"
+        );
         return;
     };
     let folder = PathBuf::from(target("CARGO_MANIFEST_DIR"));
