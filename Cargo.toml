@@ -66,6 +66,9 @@ windows = { version = "0.62", features = ["Devices_Sensors", "Win32_Graphics_Gdi
 # The two kinds of windows on Linux.
 eframe = { version = "0.37", default-features = false, features = ["x11", "wayland"] }
 
+[build-dependencies]
+winresource = "0.1"
+
 [features]
 default = ["onnx", "llama", "online"]
 # Build without it (`--no-default-features`) for a heuristic-only detector and a smaller binary.

@@ -6,6 +6,8 @@
 	<string>io.github.szegi.paneltrail</string>
 	<key>CFBundleName</key>
 	<string>Paneltrail</string>
+	<key>CFBundleIconFile</key>
+	<string>paneltrail</string>
 	<key>CFBundleExecutable</key>
 	<string>paneltrail</string>
 	<key>CFBundlePackageType</key>
