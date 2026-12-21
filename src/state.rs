@@ -289,7 +289,7 @@ impl AppState {
         if state.history.entries.is_empty()
             && let Some(file) = &state.last_file
         {
-            state.history.visit(file, state.last_page, 0);
+            state.history.visit(file, state.last_page, 0, false);
         }
         state
     }

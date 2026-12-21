@@ -29,7 +29,7 @@ impl CbzApp {
             .book
             .path
             .as_deref()
-            .filter(|_| self.settings.track_reading && !pages.is_empty())
+            .filter(|_| self.settings.track_reading && !self.incognito.comic && !pages.is_empty())
             .map(|path| crate::reading::Shown {
                 path,
                 pages,
@@ -68,13 +68,19 @@ impl CbzApp {
 
     pub(super) fn state_to_save(&mut self) -> AppState {
         if let Some(file) = &self.book.path {
-            self.history.visit(file, self.book.page, self.book.pages);
+            let hidden = self.incognito.comic;
+            self.history
+                .visit(file, self.book.page, self.book.pages, hidden);
             self.history
                 .set_reached(file, self.comic.progress.reached());
         }
         self.book.saved_place = (self.book.page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {
             (None, 0)
+        } else if self.book.path.is_some() && self.incognito.comic {
+            // The next start goes on with the comic read before it.
+            let shown = self.history.listed().next();
+            shown.map_or((None, 0), |(_, e)| (Some(e.path.clone()), e.page))
         } else if let Some(ref file) = self.book.path {
             (Some(file.clone()), self.book.page)
         } else if let Some((ref file, page)) = self.book.resume_target {

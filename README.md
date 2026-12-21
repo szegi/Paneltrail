@@ -282,6 +282,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
+- **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
 
 ## Controls & Shortcuts
@@ -312,6 +313,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Library** | `L` |
 | **Next Comic** in the folder | `N` |
 | **Reading Stats** | `S` |
+| **Incognito** | `Ctrl + N` |
 | **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
 | **Turn the Page by 90°** (until you close Paneltrail) | `R` |
 | **Riffle through the Pages** | Hold `PageDown` / `PageUp`, `Shift + Right` / `Shift + Left`, or the mouse button on a side of the page |

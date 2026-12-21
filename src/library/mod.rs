@@ -225,7 +225,7 @@ struct Begun {
 
 /// The comics for the row at the top, wherever they are. `is_there` is asked about few files.
 fn begun(history: &History, is_there: impl Fn(&Path) -> bool) -> Vec<Begun> {
-    let unfinished = history.entries.iter().filter(|e| {
+    let unfinished = history.listed().map(|(_, e)| e).filter(|e| {
         let read = progress(e.page, e.reached, e.total_pages);
         read.is_some_and(|read| read < 1.0)
     });
@@ -427,9 +427,7 @@ impl Library {
     /// The comics to list, as places in `comics`, and how far each was read.
     fn listed(&self, history: &History, order: Order) -> Vec<(usize, Option<f32>)> {
         let read: HashMap<&str, (usize, Option<f32>)> = history
-            .entries
-            .iter()
-            .enumerate()
+            .listed()
             .map(|(i, e)| {
                 (
                     e.id.as_str(),
@@ -694,8 +692,8 @@ mod tests {
         settings.by_folder = false;
 
         let mut history = History::default();
-        history.visit(&deep.join("Red.Skull.01.cbr"), 4, 20);
-        history.visit(&root.join("Saga 10.cbz"), 19, 20);
+        history.visit(&deep.join("Red.Skull.01.cbr"), 4, 20, false);
+        history.visit(&root.join("Saga 10.cbz"), 19, 20, false);
         library.filter.clear();
         for (shown, count) in [
             (Shown::Unread, 3),
@@ -821,11 +819,12 @@ mod tests {
     fn the_row_at_the_top_has_unfinished_comics_only() {
         let mut history = History::default();
         for i in 0..7 {
-            history.visit(Path::new(&format!("a/Begun_{i}.cbz")), 4, 20);
+            history.visit(Path::new(&format!("a/Begun_{i}.cbz")), 4, 20, false);
         }
-        history.visit(Path::new("a/finished.cbz"), 19, 20);
-        history.visit(Path::new("a/unread.cbz"), 0, 20);
-        history.visit(Path::new("a/gone.cbz"), 4, 20);
+        history.visit(Path::new("a/finished.cbz"), 19, 20, false);
+        history.visit(Path::new("a/unread.cbz"), 0, 20, false);
+        history.visit(Path::new("a/gone.cbz"), 4, 20, false);
+        history.visit(Path::new("a/incognito.cbz"), 4, 20, true);
         let begun = begun(&history, |path| !path.ends_with("gone.cbz"));
         let titles: Vec<&str> = begun.iter().map(|b| b.title.as_str()).collect();
         assert_eq!(

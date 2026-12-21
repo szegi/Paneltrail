@@ -246,6 +246,16 @@ pub(super) struct Book {
     pub(super) saved_place: (usize, Option<f64>),
 }
 
+/// Reading without showing it in the history, the library or the stats. It ends with the
+/// program, as in a web browser.
+#[derive(Default)]
+pub(super) struct Incognito {
+    pub(super) on: bool,
+    /// The open comic was opened, or read on, while it was on. It stays so until the comic is
+    /// opened again, so that turning it off does not show what was just read.
+    pub(super) comic: bool,
+}
+
 /// Help while reading: jumps back, reminders to rest, and the menu under the thumb.
 pub(super) struct ReadingAids {
     pub(super) jumps: comfort::Jumps,

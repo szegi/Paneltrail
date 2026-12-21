@@ -173,7 +173,7 @@ impl CbzApp {
             {
                 self.open_dialog(Dialog::Online);
             }
-            if !self.history.entries.is_empty() {
+            if self.history.listed().next().is_some() {
                 ui.add_space(20.0);
                 ui.label(egui::RichText::new("Recently read").color(egui::Color32::GRAY));
                 // As wide as the longest name, so the list as a whole is centred.

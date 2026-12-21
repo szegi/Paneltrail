@@ -9,7 +9,7 @@ use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::install_lettering_font;
 use groups::{
-    Book, Chrome, Direction, Downloads, Effects, GuidedView, Overlays, Picking, PinJump,
+    Book, Chrome, Direction, Downloads, Effects, GuidedView, Incognito, Overlays, Picking, PinJump,
     ReadingAids, Retouching, ScrollView, SettingsWindow, SideWindows, SliderHold, SpreadMode,
     Studios, ViewMove, ZoomPan,
 };
@@ -105,6 +105,7 @@ pub struct CbzApp {
     /// What is shown over the pages: the panel map and the translation, with the page to translate again.
     overlays: Overlays,
     history: crate::history::History,
+    incognito: Incognito,
     /// Models: what is being downloaded, the list of those on disk, and what each service offers.
     downloads: Downloads,
     /// Clicking on the page to pick something: the tool, an area being dragged, and the requests it made.
@@ -168,6 +169,7 @@ impl CbzApp {
             wheel: crate::wheel::Wheel::default(),
             riffle: crate::riffle::Riffle::default(),
             history: state.history,
+            incognito: Incognito::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,

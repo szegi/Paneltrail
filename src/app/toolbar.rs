@@ -205,9 +205,22 @@ impl CbzApp {
         {
             clicks.push(Click::Library);
         }
-        lasting_menu("History")
+        // Named so while it is on, so that it is not forgotten. A button more would not fit.
+        let private = self.incognito.on;
+        let name = if private { "Incognito" } else { "History" };
+        lasting_menu(egui::Button::new(name).selected(private))
             .ui(ui, |ui| {
-                if self.history.entries.is_empty() {
+                let mut on = private;
+                let label = format!("Incognito ({})", hotkeys::primary_label(Action::Incognito));
+                if ui
+                    .checkbox(&mut on, label)
+                    .on_hover_text(INCOGNITO)
+                    .changed()
+                {
+                    clicks.push(Click::Key(Action::Incognito));
+                }
+                ui.separator();
+                if self.history.listed().next().is_none() {
                     ui.label("Comics you read will be listed here.");
                 }
                 let picked = egui::ScrollArea::vertical()
@@ -336,7 +349,8 @@ impl CbzApp {
         {
             clicks.push(Click::Key(Action::ToggleTranslation));
         }
-        let menu = lasting_menu("...").ui(ui, |ui| self.draw_translation_menu(ui));
+        let menu =
+            lasting_menu(egui::Button::new("...")).ui(ui, |ui| self.draw_translation_menu(ui));
         if menu
             .0
             .on_hover_text("Translate the whole comic or one page again")
@@ -385,7 +399,7 @@ impl CbzApp {
         {
             clicks.push(Click::Key(Action::ToggleXray));
         }
-        lasting_menu("Effects")
+        lasting_menu(egui::Button::new("Effects"))
             .ui(ui, |ui| self.draw_effects_menu(ui))
             .0
             .on_hover_text(format!(
@@ -486,9 +500,13 @@ fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
     }
 }
 
+/// What incognito does, for the hints.
+const INCOGNITO: &str = "What you read stays out of the history, the library's row of begun \
+    comics and the stats. The page you stop at is still remembered.";
+
 /// A menu that stays open while its fields and buttons are used.
-fn lasting_menu(label: &str) -> egui::containers::menu::MenuButton<'_> {
-    egui::containers::menu::MenuButton::new(label).config(
+fn lasting_menu(button: egui::Button<'_>) -> egui::containers::menu::MenuButton<'_> {
+    egui::containers::menu::MenuButton::from_button(button).config(
         egui::containers::menu::MenuConfig::new()
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
     )
