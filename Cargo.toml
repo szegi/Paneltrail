@@ -26,7 +26,7 @@ sevenz-rust2 = "0.25"
 unrar = "0.5"
 # Reads uncompressed pages straight from the archive.
 memmap2 = "0.9"
-quick-xml = "0.37"
+quick-xml = { version = "0.37", features = ["escape-html"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Recognises comics whose files were renamed.
