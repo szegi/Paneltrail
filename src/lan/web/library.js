@@ -260,7 +260,7 @@
     }
     made.appendChild(cover);
     made.appendChild(app.make('div', 'name', entry.title || entry.name));
-    if (entry.comics) made.appendChild(app.make('div', 'many', entry.comics + ' comics'));
+    if (entry.comics) made.appendChild(app.make('div', 'many', entry.comics + (entry.comics === 1 ? ' comic' : ' comics')));
     return made;
   }
 

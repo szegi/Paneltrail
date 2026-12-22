@@ -151,6 +151,20 @@ A small model can find the rest, such as "Asteriks" and "Asterix" or "The Smurfs
 
 A large language model can sort the names too (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
+### Reading on other devices
+
+**Other devices...** in the library or on the start screen (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
+
+The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can show a whole page, two pages side by side, or a large page that moves on step by step. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there.
+
+| | TV remote | Touch | Mouse |
+|---|---|---|---|
+| Go on, go back | arrows | tap on the right or left, or swipe | click on the right or left |
+| Menu | OK | tap in the middle | click in the middle |
+| Back to the library | Back | Library in the menu | Library in the menu |
+
+It works only while its window is open, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations and the guided view are not shown on other devices yet.
+
 ### Reading online (Aidoku sources)
 
 **Online...** in the library, or on the start screen, finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
@@ -351,6 +365,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Pin the Panel or View** | `I` |
 | **Pinboard** | `J` |
 | **Library** | `L` |
+| **Read on Other Devices** | `Ctrl + D` |
 | **Next Comic** in the folder | `N` |
 | **Reading Stats** | `S` |
 | **Incognito** | `Ctrl + N` |

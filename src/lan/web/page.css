@@ -63,9 +63,9 @@ a:focus, button:focus, input:focus { outline: 0.25rem solid #ffaa28; outline-off
 
 #covers { display: flex; flex-wrap: wrap; margin: 0 -0.5rem; }
 #covers a { width: 9rem; margin: 0.5rem; }
-.tv #covers a { width: 9.6rem; margin: 0.7rem 0.6rem; }
+.tv #covers a { width: 9.2rem; margin: 0.7rem 0.6rem; }
 .cover { position: relative; height: 13.5rem; background: #45403a; }
-.tv .cover { height: 14.4rem; }
+.tv .cover { height: 13.8rem; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* A series lies on a stack, and a folder has a tab. */
 .stack .cover { box-shadow: 0.25rem -0.25rem 0 #8a8072, 0.5rem -0.5rem 0 #5f574d; }

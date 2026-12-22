@@ -139,6 +139,7 @@ impl CbzApp {
                 Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
                 Action::ToggleAbout => self.toggle_dialog(Dialog::About),
                 Action::Incognito => self.toggle_incognito(ctx),
+                Action::ToggleDevices => self.toggle_devices(ctx),
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
                     self.toggle_fullscreen(ctx);
                 }

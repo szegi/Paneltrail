@@ -130,30 +130,29 @@ impl Window {
         self.keep_up(ctx, library, history);
         let mut open = self.open;
         let mut restart = false;
+        // Beside the page, and below the toolbars.
+        let corner = ctx.content_rect().right_top() + egui::vec2(-390.0, 90.0);
         egui::Window::new("Read on another device")
             .open(&mut open)
             .resizable(false)
+            .default_pos(corner)
             .default_width(340.0)
             .show(ctx, |ui| {
                 ui.set_width(340.0);
-                egui::ScrollArea::vertical()
-                    .max_height((ctx.content_rect().height() - 80.0).max(200.0))
-                    .show(ui, |ui| {
-                        if let Some(message) = &self.error {
-                            ui.colored_label(ui.visuals().error_fg_color, message);
-                            restart = ui.button("Try again").clicked();
-                        } else {
-                            self.draw_address(ui);
-                            self.draw_devices(ui);
-                        }
-                        ui.separator();
-                        draw_folders(ui, library);
-                        ui.add_space(4.0);
-                        ui.small(
-                            "Only for your home network: the connection is not encrypted. \
-                             Closing this window ends it.",
-                        );
-                    });
+                if let Some(message) = &self.error {
+                    ui.colored_label(ui.visuals().error_fg_color, message);
+                    restart = ui.button("Try again").clicked();
+                } else {
+                    self.draw_address(ui);
+                    self.draw_devices(ui);
+                }
+                ui.separator();
+                draw_folders(ui, library);
+                ui.add_space(4.0);
+                ui.small(
+                    "Only for your home network: the connection is not encrypted. \
+                     Closing this window ends it.",
+                );
             });
         if !open {
             self.close();
@@ -276,14 +275,19 @@ fn draw_folders(ui: &mut egui::Ui, library: &mut LibrarySettings) {
     let LibrarySettings {
         folders, private, ..
     } = library;
-    for folder in folders.iter() {
-        let mut shared = !private.contains(folder);
-        let text = folder.display().to_string();
-        if ui.checkbox(&mut shared, text).changed() {
-            private.retain(|known| known != folder);
-            if !shared {
-                private.push(folder.clone());
+    let scroll = egui::ScrollArea::vertical()
+        .max_height(130.0)
+        .min_scrolled_height(130.0);
+    scroll.show(ui, |ui| {
+        for folder in folders.iter() {
+            let mut shared = !private.contains(folder);
+            let text = folder.display().to_string();
+            if ui.checkbox(&mut shared, text).changed() {
+                private.retain(|known| known != folder);
+                if !shared {
+                    private.push(folder.clone());
+                }
             }
         }
-    }
+    });
 }
