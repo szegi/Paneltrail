@@ -77,6 +77,7 @@ impl CbzApp {
                         | Action::Incognito
                         | Action::TogglePinboard
                         | Action::ToggleLibrary
+                        | Action::ToggleDevices
                         | Action::NextColorFilter
                 )
             {
@@ -190,6 +191,7 @@ impl CbzApp {
             Action::Pin => self.ask_for_pin(),
             Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),
+            Action::ToggleDevices => self.toggle_devices(ctx),
             Action::NextComic => self.open_next_comic(),
             Action::TurnPage => self.turn_page(ctx),
             Action::JumpBack => self.jump_back(false),

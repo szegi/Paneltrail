@@ -110,7 +110,7 @@ fn work(shared: &Shared, done: &Sender<Made>, ctx: &egui::Context) {
     }
 }
 
-fn cover_folder() -> PathBuf {
+pub(super) fn cover_folder() -> PathBuf {
     AppState::path().with_file_name("covers")
 }
 

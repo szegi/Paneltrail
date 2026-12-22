@@ -169,6 +169,14 @@ impl CbzApp {
             {
                 self.open_library(ui.ctx());
             }
+            if !self.settings.library.folders.is_empty()
+                && ui
+                    .button("Other devices...")
+                    .on_hover_text("Read your comics on a TV, tablet, phone or e-reader at home")
+                    .clicked()
+            {
+                self.toggle_devices(ui.ctx());
+            }
             #[cfg(feature = "online")]
             if ui
                 .button("Online...")

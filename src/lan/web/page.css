@@ -1,0 +1,119 @@
+/* Made for browsers of old TVs and e-readers too: no grid, no variables, no web fonts. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { font-size: 17px; }
+/* Read from the sofa. */
+html.tv { font-size: 1.45vw; }
+body {
+  margin: 0;
+  background: #1f1d1b;
+  color: #f4ecdd;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.35;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+a { color: inherit; text-decoration: none; }
+h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+p { margin: 0; }
+button, input {
+  min-height: 2.6rem;
+  padding: 0.3rem 1rem;
+  border: 2px solid #5a544c;
+  border-radius: 0.4rem;
+  background: #2e2b28;
+  color: inherit;
+  font: inherit;
+}
+button { cursor: pointer; }
+button.on { background: #f4ecdd; border-color: #f4ecdd; color: #1f1d1b; }
+/* Where the remote control is. */
+a:focus, button:focus, input:focus { outline: 0.25rem solid #ffaa28; outline-offset: 0.12rem; }
+
+.view { padding: 1rem; padding-bottom: 3rem; }
+/* Some TVs cut off the edges of the picture. */
+.tv .view { padding: 3vh 4vw 8vh; }
+
+#pairing { text-align: center; padding-top: 8vh; }
+#pairing p { margin: 1rem 0; }
+#digits { height: 3.2rem; font-size: 2.2rem; letter-spacing: 0.4rem; font-weight: 700; }
+#keypad { max-width: 18rem; margin: 0 auto; }
+#keypad button { width: 5rem; margin: 0.35rem; font-size: 1.3rem; }
+
+#bar { display: flex; flex-wrap: wrap; align-items: center; margin: -0.3rem -0.3rem 0.8rem; }
+#bar > * { margin: 0.3rem; }
+#where { flex: 1 1 8rem; overflow: hidden; text-overflow: ellipsis; }
+#finder { flex: 0 1 15rem; }
+#find { width: 100%; }
+#news { margin: 1.5rem 0; font-size: 1.1rem; }
+
+#begun { display: flex; flex-wrap: wrap; margin: 0 -0.5rem 1rem; }
+#begun a {
+  display: flex;
+  align-items: center;
+  width: 20rem;
+  max-width: calc(100% - 1rem);
+  margin: 0.5rem;
+  background: #35312d;
+}
+#begun img { width: 4.2rem; height: 6.2rem; object-fit: cover; }
+#begun div { flex: 1; min-width: 0; padding: 0 0.9rem; }
+#begun b { display: block; max-height: 2.7em; overflow: hidden; }
+#begun span { color: #c3b8a6; }
+
+#covers { display: flex; flex-wrap: wrap; margin: 0 -0.5rem; }
+#covers a { width: 9rem; margin: 0.5rem; }
+.tv #covers a { width: 9.6rem; margin: 0.7rem 0.6rem; }
+.cover { position: relative; height: 13.5rem; background: #45403a; }
+.tv .cover { height: 14.4rem; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A series lies on a stack, and a folder has a tab. */
+.stack .cover { box-shadow: 0.25rem -0.25rem 0 #8a8072, 0.5rem -0.5rem 0 #5f574d; }
+.folder .cover { border-top: 0.7rem solid #b39a62; }
+.read { position: absolute; left: 0; bottom: 0; height: 0.35rem; background: #ffaa28; }
+.name { margin-top: 0.4rem; max-height: 2.7em; overflow: hidden; font-size: 0.92rem; }
+.many { color: #c3b8a6; font-size: 0.85rem; }
+#more { display: block; margin: 1.5rem auto; }
+
+#reader { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; }
+#stage { width: 100%; height: 100%; overflow: hidden; -webkit-overflow-scrolling: touch; }
+#stage.scrolls { overflow-y: auto; }
+#sheet { display: flex; justify-content: center; align-items: center; min-height: 100%; }
+#sheet img { display: block; flex: none; }
+#note {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  padding: 0.7rem 1.3rem;
+  background: #1f1d1b;
+  border-radius: 0.4rem;
+  transform: translateX(-50%);
+}
+#menu, #end { position: absolute; left: 0; right: 0; bottom: 0; background: #1f1d1b; padding: 1rem; }
+.tv #menu, .tv #end { padding: 1.2rem 4vw 5vh; }
+#menu-top { display: flex; justify-content: space-between; }
+#title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+#count { flex: none; margin-left: 1rem; }
+#track { height: 1.6rem; margin: 0.4rem 0; padding: 0.55rem 0; cursor: pointer; background: #45403a; background-clip: content-box; }
+#done { height: 100%; background: #ffaa28; }
+.rtl #done { margin-left: auto; }
+#choices, #end-choices { display: flex; flex-wrap: wrap; margin: 0 -0.3rem; }
+#choices button, #end-choices button { margin: 0.3rem; }
+#choices .gap { width: 1rem; }
+#end { top: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+#end p { margin: 1rem; }
+#end-choices { justify-content: center; }
+
+/* Electronic paper: black on white, and nothing that moves. */
+.paper body { background: #fff; color: #000; }
+.paper button, .paper input, .paper #begun a, .paper #menu, .paper #end, .paper #note { background: #fff; border-color: #000; color: #000; }
+.paper #menu, .paper #note { border: 2px solid #000; }
+.paper button.on { background: #000; color: #fff; }
+.paper a:focus, .paper button:focus, .paper input:focus { outline-color: #000; }
+.paper #begun a { border: 2px solid #000; }
+.paper .cover, .paper #track { background-color: #ddd; }
+.paper .many, .paper #begun span { color: #000; }
+.paper .read, .paper #done { background: #000; }
+.paper .stack .cover { box-shadow: 0.25rem -0.25rem 0 #888, 0.5rem -0.5rem 0 #ccc; }
+.paper .folder .cover { border-top-color: #000; }
+.paper #reader { background: #fff; }

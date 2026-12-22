@@ -29,6 +29,7 @@ mod history;
 mod hotkeys;
 mod http;
 mod identity;
+mod lan;
 mod lettering;
 mod library;
 mod likeness;

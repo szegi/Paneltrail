@@ -475,7 +475,7 @@ impl Library {
     }
 }
 
-/// Close, Online and the library folders, from the right.
+/// Close, Online, other devices and the library folders, from the right.
 fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
     if ui.button("Close").on_hover_text("Esc").clicked() {
         outcome.close = true;
@@ -496,6 +496,18 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
         .clicked()
     {
         outcome.online = true;
+    }
+    if !settings.folders.is_empty()
+        && ui
+            .button("Other devices...")
+            .on_hover_text(format!(
+                "Read these comics on a TV, tablet, phone or e-reader at home, \
+                 in its browser ({})",
+                crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleDevices)
+            ))
+            .clicked()
+    {
+        outcome.devices = true;
     }
     let text = match &settings.folders[..] {
         [] => return,
