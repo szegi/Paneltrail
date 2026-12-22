@@ -26,6 +26,7 @@ pub enum Action {
     ToggleBubblePop,
     ToggleReadAloud,
     ToggleReading,
+    Incognito,
     ToggleOverview,
     Pin,
     TogglePinboard,
@@ -194,6 +195,12 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::S],
         ctrl: false,
         description: "Reading stats: time left, bedtime and calendar",
+    },
+    Keybind {
+        action: Action::Incognito,
+        keys: &[egui::Key::N],
+        ctrl: true,
+        description: "Incognito: keep what you read out of the history, the library and the stats",
     },
     Keybind {
         action: Action::ToggleHud,

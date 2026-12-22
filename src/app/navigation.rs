@@ -30,6 +30,7 @@ impl CbzApp {
         if self.book.path.is_some() {
             self.save_state();
         }
+        self.incognito.comic = self.incognito.on;
         identity::meet(&path);
         self.library.close();
         self.book.generation = self.book.generation.next();
@@ -68,6 +69,19 @@ impl CbzApp {
         self.book.opening = Some((path, start_page));
         if let Some(comic) = known {
             self.show_opened(comic);
+        }
+    }
+
+    /// Starts or stops keeping what is read out of the history, the library and the stats.
+    pub(super) fn toggle_incognito(&mut self, ctx: &egui::Context) {
+        self.incognito.on = !self.incognito.on;
+        if self.incognito.on && (self.book.path.is_some() || self.book.opening.is_some()) {
+            self.incognito.comic = true;
+            self.save_state();
+        }
+        if self.library.is_open() {
+            // Its row of begun comics is made when it opens.
+            self.open_library(ctx);
         }
     }
 
