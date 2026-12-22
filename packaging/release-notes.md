@@ -11,6 +11,8 @@ To update, extract the new files over the old ones. Your settings, library and r
 - **Comic EPUB files** open like comic archives: the pages come in the order the book gives, with its series, number and reading direction, and its table of contents in the Contents menu. EPUB books of text and copy-protected ones are not supported, and Paneltrail says so.
 - **Page curl**: turn it on in Settings → Reading, and a page curls over like paper when you turn it, with the next page appearing under it. It works both ways, in spreads and for right-to-left comics.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu): what you read stays out of the history, the library's row of begun comics, the progress on covers, the next start and the stats. The page is still remembered, so the comic opens where you stopped.
+- **Fixed**: the clip preview plays at its real speed (it ran at about half), and scans of a printed comic whose pages differ a little in height no longer open in Scroll as if they were a webtoon.
+- The README shows page curl, comic EPUB files, incognito, Scroll, clips, page cleanup and the hiding toolbar in new recordings.
 
 ### New in 0.5.1
 - **Its own icon**: Paneltrail now has its own icon, in the program file on Windows, the window and taskbar, the Mac app, the Linux package and the Microsoft Store package.
