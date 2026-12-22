@@ -41,15 +41,27 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
 
+**Riffling**: holding `PageDown`, the pages run by and wait at two pinned pages, then `Alt + Left` goes back to the start.
+
 ![Holding PageDown: the pages run by, wait at two pinned pages, and Alt + Left goes back to the start](docs/media/riffle.gif)
+
+**Turning a page** (`R`): a page scanned on its side is turned upright, and the turn is kept after going away and back.
 
 ![Turning a page scanned on its side with R, and the turn kept after going away and back](docs/media/rotate.gif)
 
+**Page curl**: pages curl over like paper, one at a time and as a two-page spread.
+
 ![Turning pages with page curl, one at a time and as a two-page spread](docs/media/page-curl.gif)
+
+**Comic EPUB**: chapters picked from the Contents menu.
 
 ![Opening chapters of a comic EPUB from the Contents menu](docs/media/epub.gif)
 
+**More room for the page**: the toolbar slides away at rest and comes back when the pointer nears the top edge.
+
 ![The toolbar slides away at rest and comes back when the pointer nears the top edge](docs/media/autohide.gif)
+
+**Zoom**: a middle click zooms in on a spot and back, then scrolling waits at the edge before the page turns.
 
 ![Zooming in on a spot and back with the middle mouse button, then scrolling to the edge, where the page waits before it turns](docs/media/zoom.gif)
 
@@ -305,7 +317,11 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
 
+**History and the next comic**: a comic opened from the History menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
+
 ![Opening a comic from the History menu, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
+
+**Incognito**: the comic read does not show in the history or in the library's row of begun comics.
 
 ![Reading in incognito: the comic does not show in the history or in the row of begun comics](docs/media/incognito.gif)
 
