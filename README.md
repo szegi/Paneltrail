@@ -32,7 +32,6 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
-
 - **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
 - **Page curl**: turn it on in Settings (*Reading*), and a page curls over like paper when you turn it, with the next page appearing under it. In a spread the back of the leaf carries the next page. It works both ways and for right-to-left comics.
 - **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high). Encrypted PDFs are not supported.
