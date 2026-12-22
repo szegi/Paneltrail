@@ -32,6 +32,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
+
 - **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
 - **Page curl**: turn it on in Settings (*Reading*), and a page curls over like paper when you turn it, with the next page appearing under it. In a spread the back of the leaf carries the next page. It works both ways and for right-to-left comics.
 - **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high). Encrypted PDFs are not supported.
@@ -42,6 +43,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
 
 ![Holding PageDown: the pages run by, wait at two pinned pages, and Alt + Left goes back to the start](docs/media/riffle.gif)
+
+![Turning a page scanned on its side with R, and the turn kept after going away and back](docs/media/rotate.gif)
 
 ![Turning pages with page curl, one at a time and as a two-page spread](docs/media/page-curl.gif)
 
@@ -63,6 +66,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
 - **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
 - **Arrow**: where the next panel is not the one beside or the first below, as in columns, a small arrow at the edge of the panel points to it.
+
+![The next panel waits as a grey picture in the margin, and an arrow points to a panel that is not beside or below](docs/media/ghost.gif)
 
 ### Panel map
 
@@ -261,6 +266,8 @@ Press `Z` and characters shift a little against the background as you move the m
 
 Turn on **Holographic foil** in Settings and the same depth becomes a relief: a soft light follows the mouse and glints over the shapes with a rainbow sheen, like the foil of a variant cover. The graphics card works out the surface from the depth map, so it costs next to nothing. With the depth strength at 0% the foil shows alone.
 
+![The holographic foil: a rainbow shine follows the pointer over the shapes of a page](docs/media/foil.gif)
+
 ### Reading stats
 
 ![Time left, the reading calendar, milestones and the time of day](docs/media/stats.gif)
@@ -298,6 +305,8 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
+
+![Opening a comic from the History menu, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
 
 ![Reading in incognito: the comic does not show in the history or in the row of begun comics](docs/media/incognito.gif)
 
