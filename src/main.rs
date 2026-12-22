@@ -11,6 +11,7 @@ mod cards;
 mod clips;
 mod colorfilter;
 mod comfort;
+mod curl;
 mod cutouts;
 mod depth;
 mod downloads;

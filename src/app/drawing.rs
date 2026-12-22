@@ -5,6 +5,9 @@ const DIM_OUTSIDE_STOP: egui::Color32 = egui::Color32::from_black_alpha(200);
 pub(super) const MAP_DIM: egui::Color32 = egui::Color32::from_black_alpha(140);
 pub(super) const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
 
+/// Around the pages.
+pub(super) const CANVAS_COLOR: egui::Color32 = egui::Color32::from_gray(20);
+
 /// Between two pages next to each other, in points.
 pub(super) const SPREAD_GAP: f32 = 6.0;
 

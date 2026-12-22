@@ -56,6 +56,7 @@ pub enum Item {
     EdgeStop,
     MiddleZoom,
     Riffle,
+    PageCurl,
     Slider,
     SliderWheel,
     AutoHide,
@@ -150,6 +151,13 @@ pub const ENTRIES: &[Entry] = &[
         "Pages",
         "riffle flip thumb hold page down up fast quick chapters pins spreads brake \
          kartkowanie kartkuj kciuk przytrzymanie szybkie rozdziały piny rozkładówki hamulec",
+    ),
+    entry(
+        Item::PageCurl,
+        Tab::Reading,
+        "Pages",
+        "page curl paper turn animation physical book transition \
+         zawijanie kartki papier przewracanie animacja przejście",
     ),
     entry(
         Item::MiddleZoom,
@@ -376,6 +384,8 @@ mod tests {
             [Item::EdgeStop, Item::MiddleZoom, Item::SliderWheel]
         );
         assert_eq!(found("opór"), [Item::EdgeStop]);
+        assert_eq!(found("curl"), [Item::PageCurl]);
+        assert_eq!(found("zawijanie"), [Item::PageCurl]);
         assert_eq!(found("glebia"), [Item::Depth]);
         assert_eq!(found("głęb"), [Item::Depth]);
         assert_eq!(found("protan"), [Item::Colors]);

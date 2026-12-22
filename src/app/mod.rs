@@ -29,6 +29,7 @@ mod groups;
 mod guided_view;
 mod input;
 mod navigation;
+mod page_curl;
 mod page_layout;
 mod panel_map;
 mod pinboard;
@@ -249,7 +250,7 @@ impl eframe::App for CbzApp {
 
         self.make_room_for_settings(ui);
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(20)))
+            .frame(egui::Frame::NONE.fill(drawing::CANVAS_COLOR))
             .show(ui, |ui| {
                 self.draw_canvas(ui);
             });

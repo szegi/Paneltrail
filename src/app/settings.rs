@@ -486,6 +486,14 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                  pins and spreads. A short press turns one page.",
             );
         }
+        Item::PageCurl => {
+            ui.checkbox(&mut comfort.page_curl, "Pages curl over like paper");
+            note(
+                ui,
+                "When one page is turned. Jumps and riffling go straight to the page, and so do \
+                 the guided view, the scroll view and pages under the spoiler cover.",
+            );
+        }
         Item::MiddleZoom => {
             ui.checkbox(
                 &mut comfort.middle_zoom,

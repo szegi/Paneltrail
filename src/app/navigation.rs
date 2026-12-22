@@ -260,11 +260,14 @@ impl CbzApp {
     pub(super) fn next_page(&mut self) {
         let page = self.book.page;
         self.go_to_page(page.saturating_add(self.step_size()));
+        self.curl_from(page);
         self.comic.past_the_end = self.book.pages > 0 && self.book.page == page;
     }
 
-    fn prev_page(&mut self) {
-        self.go_to_page(self.book.page.saturating_sub(self.step_size()));
+    pub(super) fn prev_page(&mut self) {
+        let page = self.book.page;
+        self.go_to_page(page.saturating_sub(self.step_size()));
+        self.curl_from(page);
     }
 
     pub(super) fn can_navigate_sides(&self) -> (bool, bool) {
