@@ -44,6 +44,10 @@ pub struct Studio {
     preview: Option<Preview>,
     paused: bool,
     time: f32,
+    /// When the preview last moved on, by the clock of egui. A real clock, because the frames
+    /// come only every 33 ms and making one can take longer, so the time between frames that
+    /// egui guesses would play the clip slower than it is.
+    ticked: Option<f64>,
     export: Option<Export>,
     written: Option<PathBuf>,
     message: Option<String>,
@@ -381,9 +385,16 @@ impl Studio {
         };
         // Writing the file needs the processor more.
         if !self.paused && self.export.is_none() {
-            let passed = ui.input(|i| i.stable_dt).min(0.1);
+            let now = ui.input(|i| i.time);
+            let passed = self
+                .ticked
+                .map_or(0.0, |then| (now - then) as f32)
+                .clamp(0.0, 0.1);
+            self.ticked = Some(now);
             self.time = (self.time + passed) % preview.film.seconds();
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        } else {
+            self.ticked = None;
         }
         if preview.time != self.time {
             preview.time = self.time;
