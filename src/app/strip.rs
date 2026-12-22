@@ -87,7 +87,7 @@ pub(super) fn looks_like_slices(ratios: &[f32]) -> bool {
     let (low, high) = ratios
         .iter()
         .fold((f32::MAX, 0.0f32), |(l, h), r| (l.min(*r), h.max(*r)));
-    let uneven = ratios.len() > 1 && high > low * 1.05 && high > 1.5;
+    let uneven = ratios.len() > 1 && high > low * 1.05 && high > 1.8;
     // Manga pages are about 1.4 times as tall as wide; webtoon slices are taller.
     let tall = low > 1.7;
     uneven || tall
@@ -215,5 +215,7 @@ mod tests {
     fn uneven_pages_that_are_not_tall_are_not() {
         assert!(!looks_like_slices(&[1.1, 1.4]));
         assert!(!looks_like_slices(&[1.45, 1.49]));
+        // Scans of a printed comic, some cut a little longer than others.
+        assert!(!looks_like_slices(&[1.38, 1.42, 1.55, 1.62]));
     }
 }

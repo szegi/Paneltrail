@@ -43,6 +43,12 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Holding PageDown: the pages run by, wait at two pinned pages, and Alt + Left goes back to the start](docs/media/riffle.gif)
 
+![Turning pages with page curl, one at a time and as a two-page spread](docs/media/page-curl.gif)
+
+![Opening chapters of a comic EPUB from the Contents menu](docs/media/epub.gif)
+
+![The toolbar slides away at rest and comes back when the pointer nears the top edge](docs/media/autohide.gif)
+
 ![Zooming in on a spot and back with the middle mouse button, then scrolling to the edge, where the page waits before it turns](docs/media/zoom.gif)
 
 **Tablets**: hold a finger on the page for a half circle of buttons around your thumb: guided view, translation, spoiler cover, pin, library and toolbar. Slide onto one and let go, or let go and tap.
@@ -149,6 +155,8 @@ Builds without the `online` feature, such as the one for the Microsoft Store (`c
 
 ### Scroll view for webtoons
 
+![Switching from one page to two and to Scroll, then scrolling over a page boundary](docs/media/scroll.gif)
+
 Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and goes back to one page for the next comic that is not.
 
 ### Bird's-eye view
@@ -215,6 +223,8 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Clips
 
+![Clicking three panels and playing the clip made from them](docs/media/clip.gif)
+
 Press `A` (or Effects → Make a clip) and click a few panels in their order, on as many pages as you like. "Make the clip" turns them into an animated GIF or an MP4 video without sound, in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
 
 ### Panel reel
@@ -224,6 +234,8 @@ Press `A` (or Effects → Make a clip) and click a few panels in their order, on
 Effects → **Make a panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
+
+![Cutting off white borders, straightening a crooked scan and removing noise](docs/media/cleanup.gif)
 
 These are off at first and are under Settings → Look. The comic files are never changed.
 
@@ -286,6 +298,8 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
+
+![Reading in incognito: the comic does not show in the history or in the row of begun comics](docs/media/incognito.gif)
 
 ## Controls & Shortcuts
 
