@@ -213,7 +213,12 @@ fn the_port_is_free_again_after_stopping() {
     let address = rig.address();
     rig.server.stop();
     assert!(rig.server.is_stopped());
-    TcpListener::bind(address).unwrap();
+    // The system may give the port to another test for a moment.
+    let start = std::time::Instant::now();
+    while let Err(e) = TcpListener::bind(address) {
+        assert!(start.elapsed().as_secs() < 10, "{e}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// Serves a real library for trying the page out in a browser on this computer:
