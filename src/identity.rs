@@ -95,6 +95,8 @@ struct Index {
     taken: HashSet<String>,
     /// Unknown files already compared with all known comics of their size.
     strangers: HashSet<String>,
+    /// The sizes of the files opened since the program started, and of those that come next.
+    sizes: HashMap<PathBuf, u64>,
 }
 
 impl Index {
@@ -192,10 +194,12 @@ fn save() {
 }
 
 /// The id of a comic. It stays the same when the file is moved, and when it is renamed too if
-/// Paneltrail has met the comic before.
+/// Paneltrail has met the comic before. For a comic that was opened the drive is not asked: it
+/// may be gone by now, which must not make it another comic, nor hold up the window.
 pub fn comic_id(path: &Path) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
-    let size = std::fs::metadata(path).map_or(0, |m| m.len());
+    let size = with(|index| index.sizes.get(path).copied());
+    let size = size.unwrap_or_else(|| std::fs::metadata(path).map_or(0, |m| m.len()));
     comic_id_of(path, &name.to_string_lossy(), size)
 }
 
@@ -239,6 +243,21 @@ fn has_files(id: &str) -> bool {
     beside("pins").join(id).exists() || beside("translations").join(format!("{id}.json")).exists()
 }
 
+/// Asks the drive about a comic that may be opened soon, so that [`comic_id`] need not.
+pub fn prepare(path: &Path) {
+    if remember_size(path) > 0 {
+        comic_id(path);
+    }
+}
+
+fn remember_size(path: &Path) -> u64 {
+    let size = std::fs::metadata(path).map_or(0, |m| m.len());
+    if size > 0 {
+        with(|index| index.sizes.insert(path.to_owned(), size));
+    }
+    size
+}
+
 /// To be called before a comic is opened: learns to recognise it, or recognises it.
 pub fn meet(path: &Path) {
     // A comic still arriving has no lasting file to know it by.
@@ -246,7 +265,7 @@ pub fn meet(path: &Path) {
         return;
     }
     let name = path.file_name().unwrap_or(path.as_os_str());
-    let size = std::fs::metadata(path).map_or(0, |m| m.len());
+    let size = remember_size(path);
     let id = id_of(&name.to_string_lossy(), size);
     let met = |index: &mut Index| {
         index.book.comics.contains_key(&id) || index.book.renamed.contains_key(&id)
@@ -382,6 +401,34 @@ mod tests {
         comic(&twin, &[("1.jpg", b"one"), ("2.jpg", b"tow")]);
         meet(&twin);
         assert_ne!(comic_id(&twin), id);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_comic_keeps_its_place_when_its_drive_goes_away() {
+        let folder = folder("gone");
+        let path = folder.join("read now.cbz");
+        comic(&path, &[("1.jpg", b"gone one"), ("2.jpg", b"gone two")]);
+        meet(&path);
+        let id = comic_id(&path);
+        let mut history = crate::history::History::default();
+        history.visit(&path, 5, 20, false);
+        history.set_reached(&path, 9);
+
+        std::fs::remove_dir_all(&folder).unwrap();
+        history.visit(&path, 6, 20, false);
+        assert_eq!(comic_id(&path), id);
+        assert_eq!(history.entries.len(), 1);
+        assert_eq!((history.page_of(&path), history.reached_of(&path)), (6, 9));
+        // Opened again while it is away, it is still the same.
+        meet(&path);
+        assert_eq!(comic_id(&path), id);
+
+        // Another file in its place is another comic, once it is opened.
+        std::fs::create_dir_all(&folder).unwrap();
+        comic(&path, &[("1.jpg", b"quite another comic"), ("2.jpg", b"x")]);
+        meet(&path);
+        assert_ne!(comic_id(&path), id);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

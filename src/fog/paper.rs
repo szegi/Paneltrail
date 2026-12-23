@@ -25,6 +25,11 @@ pub struct PaperMap {
     islands: usize,
 }
 
+fn brightness([r, g, b]: [u8; 3]) -> u8 {
+    // At most 256 * 255, which still fits.
+    ((77 * u16::from(r) + 150 * u16::from(g) + 29 * u16::from(b)) >> 8) as u8
+}
+
 impl PaperMap {
     /// Where the paper is, or `None` when the page has no gutters to trust: art to the edges,
     /// or a drawing on a white page.
@@ -39,7 +44,7 @@ impl PaperMap {
             .min(height);
         let level = |x: usize, y: usize| {
             let [r, g, b, _] = page.get_pixel(x as u32, y as u32).0;
-            ((77 * u32::from(r) + 150 * u32::from(g) + 29 * u32::from(b)) >> 8) as u8
+            brightness([r, g, b])
         };
         // The paper is what most of the edge is.
         let edge = |x: usize, y: usize| {
@@ -62,13 +67,18 @@ impl PaperMap {
             return None;
         }
         // A cell is paper only when nothing in it is drawn, so that thin lines still hold.
-        let column: Vec<usize> = (0..width).map(|x| x * across / width).collect();
         let mut drawn = vec![false; across * down];
-        for y in 0..height {
-            let row = (y * down / height) * across;
-            for x in 0..width {
-                if !like_paper(level(x, y)) {
-                    drawn[row + column[x]] = true;
+        // The lines of a row of cells together first, which goes many pixels at a time.
+        let mut inked = vec![false; width];
+        let mut lines = page.as_raw().chunks_exact(width * 4).enumerate().peekable();
+        while let Some((y, line)) = lines.next() {
+            for (inked, px) in inked.iter_mut().zip(line.as_chunks::<4>().0) {
+                *inked |= !like_paper(brightness([px[0], px[1], px[2]]));
+            }
+            let row = y * down / height;
+            if lines.peek().is_none_or(|(y, _)| y * down / height != row) {
+                for (x, inked) in inked.iter_mut().enumerate() {
+                    drawn[row * across + x * across / width] |= std::mem::take(inked);
                 }
             }
         }

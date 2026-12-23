@@ -4,7 +4,6 @@ use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Passwo
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::BufReader;
-use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use zip::ZipArchive;
@@ -51,7 +50,7 @@ enum ArchiveBackend {
         names: Vec<String>,
     },
     /// Pages of a PDF, drawn when they are asked for.
-    Pdf(Box<pdf::PdfPages>),
+    Pdf(Arc<pdf::PdfPages>),
     /// Pages that are still arriving, each a file in this folder.
     Streamed {
         folder: PathBuf,
@@ -176,9 +175,24 @@ pub enum PageFile {
     /// Part of the archive itself. Not to be held for longer than decoding takes: meanwhile
     /// Windows does not let the archive be deleted or shortened.
     Mapped(memmap2::Mmap),
+    /// Not a file: a page of a PDF, which is drawn by the thread that decodes it.
+    ToDraw(Arc<pdf::PdfPages>, usize),
 }
 
-impl Deref for PageFile {
+impl PageFile {
+    pub fn decode(self) -> Result<image::DynamicImage, String> {
+        let decoded = match self {
+            Self::ToDraw(pdf, page) => return pdf.draw(page).map(Into::into),
+            Self::Read(bytes) => image::load_from_memory(&bytes),
+            Self::Kept(bytes) => image::load_from_memory(&bytes),
+            Self::Mapped(map) => image::load_from_memory(&map),
+        };
+        decoded.map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+impl std::ops::Deref for PageFile {
     type Target = [u8];
 
     fn deref(&self) -> &[u8] {
@@ -186,6 +200,7 @@ impl Deref for PageFile {
             Self::Read(bytes) => bytes,
             Self::Kept(bytes) => bytes,
             Self::Mapped(map) => map,
+            Self::ToDraw(..) => &[],
         }
     }
 }

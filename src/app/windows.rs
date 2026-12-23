@@ -2,11 +2,11 @@
 //! Windows over the reader: About, the library, the accordion, habits and reading online.
 
 use super::CbzApp;
+use super::arrival::Start;
 #[cfg(feature = "online")]
 use super::dialogs::Dialog;
 use crate::accordion;
 use crate::hotkeys::{self, Action};
-use crate::identity;
 use crate::library;
 use crate::state::{PageNavMode, PanMode};
 
@@ -82,9 +82,7 @@ impl CbzApp {
             if self.book.path.as_ref() == Some(&path) {
                 self.library.close();
             } else {
-                identity::meet(&path);
-                let page = self.history.start_of(&path);
-                self.open_file_at(path, page);
+                self.approach(path, Start::PlaceOrAgain, None);
             }
         } else if outcome.close {
             self.library.close();

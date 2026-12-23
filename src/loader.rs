@@ -4,6 +4,7 @@
 //! list of all pages it would like to have, so a jump never waits behind older requests.
 
 use crate::archive::{ComicArchive, ComicInfo, next_in_folder};
+use crate::identity;
 use crate::scale::{self, Fit, Picture};
 use std::collections::{HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -264,7 +265,10 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
                             .finished
                             .push_back(Event::Opened(path.clone(), opened));
                         ctx.request_repaint();
-                        next_in_folder(&path).map(|next| Event::Following(path, next))
+                        next_in_folder(&path).map(|next| {
+                            identity::prepare(&next);
+                            Event::Following(path, next)
+                        })
                     }
                     Err(message) => {
                         // Not tried again until the app asks for it.

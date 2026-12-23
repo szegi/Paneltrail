@@ -2,12 +2,12 @@
 //! The side panel with the map of pages and panels, the history and the contents.
 
 use super::CbzApp;
+use super::arrival::Start;
 use super::drawing::{ACCENT, MAP_DIM};
 use super::drawing::{dim_outside, fit_size};
 use super::groups::StopTarget;
 use crate::analysis::Downloadable;
 use crate::guided;
-use crate::identity;
 use crate::panels::DetectorKind;
 
 /// What a click on the panel map asks for.
@@ -44,10 +44,7 @@ impl CbzApp {
                     self.shelf.point_at(&entry.path, entry.page);
                 }
                 if button.clicked() {
-                    let renamed = (!entry.path.exists())
-                        .then(|| identity::renamed_to(&entry.path, &entry.id))
-                        .flatten();
-                    open = Some((renamed.unwrap_or_else(|| entry.path.clone()), entry.page));
+                    open = Some((entry.path.clone(), entry.page, entry.id.clone()));
                 }
             });
         }
@@ -55,11 +52,11 @@ impl CbzApp {
             self.history.forget(i);
             self.save_state();
         }
-        let Some((path, page)) = open else {
+        let Some((path, page, id)) = open else {
             return false;
         };
         if self.book.path.as_ref() != Some(&path) {
-            self.open_file_at(path, page);
+            self.approach(path, Start::Page(page), Some(id));
         }
         true
     }

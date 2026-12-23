@@ -3,6 +3,7 @@
 
 use crate::history::History;
 use crate::identity;
+use crate::patient;
 use crate::series::{Asking, Named, Names};
 use covers::{Covers, Job, lock};
 use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
@@ -23,6 +24,14 @@ mod listing;
 mod scan;
 mod settings;
 mod shelf;
+/// For tests on real comics.
+#[cfg(test)]
+pub fn comics_in(folder: PathBuf) -> Vec<PathBuf> {
+    let found = scan(&[folder]).map(|found| found.comics);
+    let comics = found.unwrap_or_default().into_iter();
+    comics.map(|comic| comic.path).collect()
+}
+
 #[cfg(test)]
 mod speed;
 mod stacks;
@@ -324,6 +333,8 @@ pub struct Library {
     leafing: Option<(String, f64, bool)>,
     /// Comics that were begun but not finished, the last read first.
     begun: Vec<Begun>,
+    /// The same, while their files are being looked for.
+    looking: Option<Receiver<Vec<Begun>>>,
     /// Covers needed in this frame that are not there yet.
     wanted: Vec<Job>,
     /// Whether covers were missing in the last frame.
@@ -347,7 +358,7 @@ impl Library {
         history: &History,
     ) {
         self.open = true;
-        self.begun = begun(history, Path::is_file);
+        self.look_for_begun(ctx, history);
         self.find = current.map(Path::to_owned);
         if let Some(covers) = &self.covers {
             covers.change(|queue| queue.paused = false);
@@ -381,6 +392,17 @@ impl Library {
         self.scanning = Some(scanning);
     }
 
+    /// Finds the comics for the row at the top. Those on a drive that does not answer come later.
+    fn look_for_begun(&mut self, ctx: &egui::Context, history: &History) {
+        let (history, ctx) = (history.clone(), ctx.clone());
+        let find = move || begun(&history, Path::is_file);
+        let found = patient::ask(find, move || ctx.request_repaint());
+        // Not even for a moment those of before: they may have been read incognito since.
+        let soon = found.recv_timeout(patient::MOMENT);
+        self.looking = soon.is_err().then_some(found);
+        self.begun = soon.unwrap_or_default();
+    }
+
     pub fn close(&mut self) {
         self.open = false;
         self.note = None;
@@ -392,6 +414,10 @@ impl Library {
     }
 
     fn take_results(&mut self, ctx: &egui::Context) {
+        if let Some(Ok(begun)) = self.looking.as_ref().map(Receiver::try_recv) {
+            self.looking = None;
+            self.begun = begun;
+        }
         if let Some(Ok(result)) = self.scanning.as_ref().map(Receiver::try_recv) {
             self.scanning = None;
             match result {

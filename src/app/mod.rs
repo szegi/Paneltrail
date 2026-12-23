@@ -6,7 +6,7 @@ use crate::identity;
 use crate::library::Library;
 use crate::pins;
 use crate::shelf::Shelf;
-use crate::state::{AppSettings, AppState, ResumeMode};
+use crate::state::{AppSettings, AppState};
 use balloon_text::install_lettering_font;
 use groups::{
     Book, Chrome, Direction, Downloads, Effects, GuidedView, Incognito, Overlays, Picking, PinJump,
@@ -17,6 +17,7 @@ use session::ComicSession;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+mod arrival;
 mod background;
 mod balloon_text;
 mod birds_eye;
@@ -54,6 +55,8 @@ mod windows;
 mod xray_view;
 
 pub struct CbzApp {
+    /// For threads to have the window drawn again when they are done.
+    waker: egui::Context,
     /// Loads pages and keeps those of other comics.
     shelf: Shelf,
     /// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
@@ -128,15 +131,15 @@ impl CbzApp {
     pub fn new(ctx: egui::Context, initial_file: Option<PathBuf>) -> Self {
         install_lettering_font(&ctx);
         let state = AppState::load();
-        let resume_mode = state.settings.resume_mode;
         let cover_on = state.settings.cover_unread;
         let resume_target = state.last_file.map(|path| (path, state.last_page));
 
         let cleanup = &state.settings.cleanup;
         crate::trim::set(cleanup.crop, cleanup.straighten);
         let shelf = Shelf::new(ctx.clone());
-        let analyzer = Analyzer::spawn(ctx);
+        let analyzer = Analyzer::spawn(ctx.clone());
         let mut app = Self {
+            waker: ctx.clone(),
             chrome: Chrome::default(),
             aids: ReadingAids::default(),
             book: Book::default(),
@@ -189,14 +192,11 @@ impl CbzApp {
         );
 
         if let Some(path) = initial_file {
+            // Until that one is open, the last one is still the one to go on with.
+            app.book.away = resume_target;
             app.open_file(path);
-        } else if let Some((path, page)) = resume_target {
-            match resume_mode {
-                _ if !path.is_file() => app.book.away = Some((path, page)),
-                ResumeMode::Auto => app.open_file_at(path, page),
-                ResumeMode::Prompt => app.book.resume_target = Some((path, page)),
-                ResumeMode::Off => {}
-            }
+        } else if let Some(target) = resume_target {
+            app.look_for_last(&ctx, target);
         }
         app
     }

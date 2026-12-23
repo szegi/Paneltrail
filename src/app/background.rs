@@ -521,6 +521,8 @@ impl CbzApp {
     }
 
     pub(super) fn handle_worker_events(&mut self, ctx: &egui::Context) {
+        self.hear_of_last();
+        self.hear_of_arrival();
         let open = match &self.book.opening {
             Some((path, _)) => Some(path.clone()),
             None => self.book.path.clone(),
