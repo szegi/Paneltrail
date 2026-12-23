@@ -3,14 +3,17 @@
 
 use super::CbzApp;
 use super::balloon_text::BlankBalloon;
-use super::drawing::SPREAD_GAP;
+use super::drawing::{SPREAD_GAP, fit_size};
 use super::groups::{SpreadMode, StopTarget};
+use super::navigation::SCROLL_WIDTH;
 use super::session::Extracting;
 use super::settings_models::{DownloadState, ModelList};
 use super::tool::PickTool;
 use crate::analysis::{AnalysisEvent, Downloadable, Generation, PageIndex};
 use crate::cards;
+use crate::comfort;
 use crate::geometry::NormRect;
+use crate::guided;
 use crate::loader::{Event, PageId};
 use crate::panels::DetectorKind;
 use crate::scale;
@@ -463,12 +466,28 @@ impl CbzApp {
         retoucher.want(self.retouch.job, pages);
     }
 
+    /// How many times larger the guided view shows the page than all of it would be.
+    fn close_up(&self, page: usize) -> f32 {
+        if !self.guide.on {
+            return 1.0;
+        }
+        let Some(texture) = self.comic.textures.get(&page) else {
+            return 1.0;
+        };
+        let size = comfort::turned_size(texture.size_vec2(), self.quarters(page));
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area);
+        let shown = guided::page_rect_for_view(self.view.to, size, area);
+        shown.height() / fit_size(size, area.size()).y.max(1.0)
+    }
+
     /// The room in which a page is drawn, so that it can be made in just that size.
     fn room_for(&self, page: usize, zoom: f32, pixels_per_point: f32) -> scale::Fit {
-        // Parts of the page are enlarged there, each differently. Slices of a long strip are
-        // seldom large, and are shown at the strip's width whatever their height.
-        if self.guide.on || self.settings.bubble_pop || self.spread_mode == SpreadMode::Scroll {
-            return None;
+        if self.in_strip() {
+            // Slices of a long strip are seldom large, and are shown at the strip's width
+            // whatever their height.
+            let width = self.page_area.x.min(SCROLL_WIDTH);
+            let area = egui::vec2(width, f32::MAX.sqrt());
+            return scale::room(area, zoom, pixels_per_point).in_full();
         }
         let mut area = self.page_area;
         if self.spread_mode == SpreadMode::Double && page + 1 - page % 2 < self.book.pages {
@@ -477,7 +496,13 @@ impl CbzApp {
         if self.quarters(page) % 2 == 1 {
             area = area.yx();
         }
-        scale::room(area, zoom, pixels_per_point)
+        let fit = scale::room(area, zoom, pixels_per_point);
+        // Parts of the page are enlarged there, each differently.
+        if self.guide.on || self.settings.bubble_pop {
+            fit.in_full()
+        } else {
+            fit
+        }
     }
 
     /// Keeps the pages in graphics memory that can be needed next. See [`Shelf`].
@@ -505,7 +530,10 @@ impl CbzApp {
                 fits: self
                     .visible_pages()
                     .into_iter()
-                    .map(|page| (page, self.room_for(page, self.camera.zoom, density)))
+                    .map(|page| {
+                        let zoom = self.camera.zoom * self.close_up(page);
+                        (page, self.room_for(page, zoom, density))
+                    })
                     .collect(),
                 usual,
                 improved: self.comic.improved.clone(),

@@ -2,7 +2,7 @@
 //! reader can jump to from there.
 
 use crate::loader::{Event, Opened, PageId, PageLoader, Stamp, Wish};
-use crate::scale::{self, Fit, Picture};
+use crate::scale::{self, Fit, Picture, Reserve};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -48,11 +48,14 @@ pub struct Place {
 
 impl Place {
     fn fit(&self, page: usize) -> Fit {
-        if self.sharp.contains(&page) {
-            return None;
-        }
         let fit = self.fits.iter().find(|(other, _)| *other == page);
-        fit.map_or(self.usual, |(_, fit)| *fit)
+        let sharp = self.sharp.contains(&page);
+        match fit {
+            Some((_, fit)) if sharp => fit.in_full(),
+            Some((_, fit)) => *fit,
+            None if sharp => Fit::FULL,
+            None => self.usual,
+        }
     }
 }
 
@@ -113,8 +116,8 @@ pub struct Shelf {
     following: HashMap<Arc<Path>, PathBuf>,
     /// Pages of comics that are not the open one.
     spare: HashMap<PageId, egui::TextureHandle>,
-    /// Pages whose pictures are smaller than in the file.
-    reduced: HashSet<PageId>,
+    /// Pages whose pictures could be larger, and those of a PDF that were drawn larger.
+    reserves: HashMap<PageId, Reserve>,
     /// The room for the pages on screen, and since when it is like this.
     fits: (Vec<(usize, Fit)>, f64),
     /// Not tried again: comics that did not open and pages of other comics that did not decode.
@@ -137,7 +140,7 @@ impl Shelf {
             known: HashMap::new(),
             following: HashMap::new(),
             spare: HashMap::new(),
-            reduced: HashSet::new(),
+            reserves: HashMap::new(),
             fits: (Vec::new(), 0.0),
             broken_comics: HashSet::new(),
             broken_pages: HashSet::new(),
@@ -206,10 +209,10 @@ impl Shelf {
     }
 
     fn note_size(&mut self, id: &PageId, picture: &Picture) {
-        if picture.whole {
-            self.reduced.remove(id);
+        if picture.reserve == Reserve::NONE {
+            self.reserves.remove(id);
         } else {
-            self.reduced.insert(id.clone());
+            self.reserves.insert(id.clone(), picture.reserve);
         }
     }
 
@@ -248,7 +251,7 @@ impl Shelf {
         // A new loader, so that nothing it is working on arrives any more.
         self.loader = PageLoader::spawn(ctx.clone());
         self.spare.clear();
-        self.reduced.clear();
+        self.reserves.clear();
         self.planned.clear();
         self.broken_pages.clear();
     }
@@ -317,7 +320,7 @@ impl Shelf {
         textures.retain(|&page, _| self.planned.contains(&here(page)));
         errors.retain(|&page, _| self.planned.contains(&here(page)));
         self.spare.retain(|id, _| self.planned.contains(id));
-        self.reduced.retain(|id| self.planned.contains(id));
+        self.reserves.retain(|id, _| self.planned.contains(id));
 
         if self.fits.0 != place.fits {
             self.fits = (place.fits.clone(), now);
@@ -325,9 +328,9 @@ impl Shelf {
         let unsettled = SETTLED_AFTER - (now - self.fits.1);
         // Pages on screen that are there, but made for another zoom or window.
         let unfit = |id: &PageId, texture: &egui::TextureHandle| {
-            let whole = !self.reduced.contains(id);
+            let reserve = self.reserves.get(id).copied().unwrap_or(Reserve::NONE);
             !place.improved.contains(&id.page)
-                && !scale::fits(texture.size(), whole, place.fit(id.page))
+                && !scale::fits(texture.size(), reserve, place.fit(id.page))
         };
         let mut waiting = false;
 
@@ -430,7 +433,7 @@ mod tests {
             step,
             sharp: Vec::new(),
             fits: Vec::new(),
-            usual: None,
+            usual: Fit::FULL,
             improved: HashSet::new(),
         }
     }

@@ -14,6 +14,8 @@ mod epub;
 mod info;
 mod open;
 mod pdf;
+mod pdf_detail;
+mod picture;
 mod read;
 mod unpacking;
 pub use info::ComicInfo;
