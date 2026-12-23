@@ -1,15 +1,9 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
-//! Reading pages: all of them in a row, one by one, or the cover alone, with a cap on how large a page may be.
+//! Reading pages: all of them in a row, or one by one, with a cap on how large a page may be.
 
-use super::open::detect_format;
-use super::{
-    ArchiveBackend, ArchiveFormat, ComicArchive, MAX_PREALLOC_BYTES, PageFile, RECENT_KEPT,
-    is_ignored_path, is_supported_image,
-};
-use sevenz_rust2::{ArchiveReader as SevenZReader, Password};
+use super::{ArchiveBackend, ComicArchive, MAX_PREALLOC_BYTES, PageFile, RECENT_KEPT};
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, PoisonError};
 
@@ -120,31 +114,6 @@ impl ComicArchive {
             }
         }
         Ok(())
-    }
-
-    /// The image file of a comic's first page. Does not unpack the other pages, unlike opening
-    /// a small 7z file.
-    pub fn cover_file(path: &Path) -> Result<PageFile, String> {
-        if !matches!(detect_format(path)?, ArchiveFormat::SevenZ) {
-            return Self::open(path)?.page_file(0);
-        }
-        let file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
-        let mut reader = SevenZReader::new(BufReader::new(file), Password::empty())
-            .map_err(|e| format!("Failed to read 7Z/CB7 archive: {e}"))?;
-        let files = reader.archive().files.iter();
-        let cover = files
-            .filter(|entry| !entry.is_directory() && entry.has_stream())
-            .filter(|entry| !is_ignored_path(entry.name()) && is_supported_image(entry.name()))
-            .min_by(|a, b| natord::compare(a.name(), b.name()))
-            .ok_or("No supported images found in this archive.")?;
-        let name = cover.name().to_owned();
-        if cover.size() > MAX_PAGE_BYTES {
-            return Err(too_large(&name));
-        }
-        reader
-            .read_file(&name)
-            .map(PageFile::Read)
-            .map_err(|e| format!("Failed to decompress '{name}': {e}"))
     }
 
     /// The image file of a page. Several threads can ask at once.
@@ -276,9 +245,9 @@ const READ_AHEAD: usize = 6;
 
 /// No page of a comic is near this; a larger one is a broken or hostile file that would use up
 /// the memory when unpacked.
-const MAX_PAGE_BYTES: u64 = 256 * 1024 * 1024;
+pub(super) const MAX_PAGE_BYTES: u64 = 256 * 1024 * 1024;
 
-fn too_large(name: &str) -> String {
+pub(super) fn too_large(name: &str) -> String {
     format!("'{name}' is too large to be a page")
 }
 

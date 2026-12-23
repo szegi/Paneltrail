@@ -131,7 +131,7 @@ Press `L` and choose one or more folders: the covers of all comics in them, and 
 
 ![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)
 
-Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on).
+Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on). These pages wait until the covers on screen are there.
 
 ![Going on with two comics from the row at the top of the library](docs/media/recent.gif)
 

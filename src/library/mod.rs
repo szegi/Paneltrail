@@ -315,6 +315,8 @@ pub struct Library {
     begun: Vec<Begun>,
     /// Covers needed in this frame that are not there yet.
     wanted: Vec<Job>,
+    /// Whether covers were missing in the last frame.
+    covers_due: bool,
 }
 
 type Alike = Vec<(String, String)>;
