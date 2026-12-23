@@ -82,6 +82,7 @@ pub(super) fn parse_comic_info(bytes: &[u8]) -> Option<ComicInfo> {
         || info.number.is_some()
         || info.title.is_some()
         || info.right_to_left
+        || info.long_strip
         || !info.bookmarks.is_empty()
     {
         Some(info)

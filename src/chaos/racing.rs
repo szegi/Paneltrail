@@ -14,7 +14,7 @@ const THREADS: usize = 8;
 
 /// What happens to the file while it is read.
 fn change(path: &Path, other: &[u8], how: usize) -> &'static str {
-    // On Windows an open or mapped file often cannot be changed; then it stays as it was.
+    // On Windows an open file often cannot be changed; then it stays as it was.
     match how {
         0 => {
             let _ = std::fs::write(path, other);
