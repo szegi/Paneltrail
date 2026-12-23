@@ -14,7 +14,7 @@ use std::fs::File;
 use xml::Node;
 use zip::ZipArchive;
 
-const CONTAINER: &str = "META-INF/container.xml";
+pub(super) const CONTAINER: &str = "META-INF/container.xml";
 /// Lists the files that are encrypted.
 const ENCRYPTION: &str = "META-INF/encryption.xml";
 /// A book with more letters than this for each of its pictures is one to read as text. Comics
