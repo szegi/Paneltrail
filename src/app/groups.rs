@@ -243,6 +243,9 @@ pub(super) struct Book {
     /// The comic being opened and the page to start at.
     pub(super) opening: Option<(PathBuf, usize)>,
     pub(super) resume_target: Option<(PathBuf, usize)>,
+    /// What would be resumed, but is not there now, as when its drive is not connected. It is
+    /// kept for the next start unless another comic is opened.
+    pub(super) away: Option<(PathBuf, usize)>,
     /// The page last written to disk, and when the reader moved on from it.
     pub(super) saved_place: (usize, Option<f64>),
 }

@@ -267,19 +267,14 @@ impl AppState {
         data_dir().join("config").join("paneltrail_state.json")
     }
 
-    /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
+    /// Loads state from disk, cleaning up `last_file` if resume is disabled. A file that is missing
+    /// stays: it may lie on a drive that is not connected now.
     pub fn load() -> Self {
         let mut state: Self = read_or_salvage(&Self::path());
         crate::secrets::fill(&mut state.settings);
         state.settings.sanitize();
-        if state.settings.resume_mode == ResumeMode::Off {
-            if state.last_file.is_some() || state.last_page != 0 {
-                state.last_file = None;
-                state.last_page = 0;
-                state.clone().save();
-            }
-        } else if let Some(ref file) = state.last_file
-            && !file.is_file()
+        if state.settings.resume_mode == ResumeMode::Off
+            && (state.last_file.is_some() || state.last_page != 0)
         {
             state.last_file = None;
             state.last_page = 0;
@@ -288,6 +283,7 @@ impl AppState {
         // Saved before every comic had its own place.
         if state.history.entries.is_empty()
             && let Some(file) = &state.last_file
+            && file.is_file()
         {
             state.history.visit(file, state.last_page, 0, false);
         }
@@ -423,7 +419,7 @@ fn read_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(path: &
 
 const STARTS_OVER: &str = "it starts over empty";
 
-/// Files that could not be read since the last [`take_damaged`], for the user to see.
+/// Files that could not be read or written since the last [`take_damaged`], for the user to see.
 static DAMAGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ANY_DAMAGED: AtomicBool = AtomicBool::new(false);
 /// Files that could neither be read nor put aside: [`write_file`] leaves them as they are until
@@ -463,11 +459,7 @@ fn put_aside(path: &Path, why: &str, then: &str) {
             )
         }
     };
-    DAMAGED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push(note);
-    ANY_DAMAGED.store(true, Ordering::Relaxed);
+    tell(note);
 }
 
 /// A name beside `path` that is not taken yet.
@@ -489,13 +481,37 @@ fn damaged_name(path: &Path, taken: impl Fn(&Path) -> bool) -> Option<PathBuf> {
         .find(|aside| !taken(aside))
 }
 
-/// What was put aside since the last call, one line per file.
+/// What was put aside or could not be written since the last call, one line per file.
 pub fn take_damaged() -> Option<String> {
     if !ANY_DAMAGED.swap(false, Ordering::Relaxed) {
         return None;
     }
     let notes = std::mem::take(&mut *DAMAGED.lock().unwrap_or_else(PoisonError::into_inner));
     (!notes.is_empty()).then(|| notes.join("\n"))
+}
+
+/// Files that could not be written, which the user was told.
+static UNWRITTEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Tells the user that a file cannot be written, once for each until the program is started again.
+fn tell_unwritten(path: &Path, why: &std::io::Error) {
+    let mut told = UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if told.iter().any(|p| p == path) {
+        return;
+    }
+    told.push(path.to_path_buf());
+    tell(format!(
+        "Changes are not saved: {} cannot be written ({why}).",
+        path.display()
+    ));
+}
+
+fn tell(note: String) {
+    DAMAGED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(note);
+    ANY_DAMAGED.store(true, Ordering::Relaxed);
 }
 
 /// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
@@ -513,6 +529,7 @@ pub fn write_file(path: &Path, text: &str) {
     if let Err(e) = fs::write(&draft, text).and_then(|()| fs::rename(&draft, path)) {
         eprintln!("Cannot write {}: {e}", path.display());
         let _ = fs::remove_file(&draft);
+        tell_unwritten(path, &e);
     }
 }
 
@@ -561,6 +578,21 @@ mod damaged_tests {
         assert!(!path.exists());
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "kept aside");
         assert_eq!(read_text(&dir.join("none.json")), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_written_is_told_once() {
+        let dir = std::env::temp_dir().join(format!("paneltrail-unwritten-{}", std::process::id()));
+        // A folder in its place.
+        let path = dir.join("unwritten.json");
+        fs::create_dir_all(path.join("inside")).unwrap();
+        write_file(&path, "new");
+        write_file(&path, "newer");
+        let told = UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(told.iter().filter(|told| **told == path).count(), 1);
+        drop(told);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no draft is left");
         fs::remove_dir_all(&dir).unwrap();
     }
 

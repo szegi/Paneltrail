@@ -436,6 +436,7 @@ impl CbzApp {
             .or_else(|| Some(path.file_name()?.to_string_lossy().into_owned()));
         self.book.path = Some(path);
         self.book.resume_target = None;
+        self.book.away = None;
         self.book.pages = comic.total_pages;
         self.book.page = self.normalize_page(page);
         self.chrome.status = None;

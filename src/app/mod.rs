@@ -192,6 +192,7 @@ impl CbzApp {
             app.open_file(path);
         } else if let Some((path, page)) = resume_target {
             match resume_mode {
+                _ if !path.is_file() => app.book.away = Some((path, page)),
                 ResumeMode::Auto => app.open_file_at(path, page),
                 ResumeMode::Prompt => app.book.resume_target = Some((path, page)),
                 ResumeMode::Off => {}
