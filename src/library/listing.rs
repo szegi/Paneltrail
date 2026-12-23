@@ -1,6 +1,7 @@
 //! Keeps what is listed from frame to frame: with tens of thousands of comics, putting the list
 //! together takes longer than a frame may.
 
+use super::unread::read_in;
 use super::{Item, Library, LibrarySettings, Order, Shown};
 use crate::history::History;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -63,6 +64,7 @@ impl Library {
         if let Some(last) = self.listing.as_ref().filter(|l| l.choices == choices) {
             return last.items.clone();
         }
+        self.read = read_in(history);
         let items = Arc::new(self.items(&self.listed(history, settings.order), settings));
         self.listing = Some(Listing {
             choices,

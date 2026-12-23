@@ -139,6 +139,8 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
+Right-click a cover (or hold a finger on it) and choose **Mark as unread** to forget that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack this covers all comics in it, after one more click. The reading stats keep what they counted.
+
 **Leafing through a cover**: the pointer moves over covers and shows pages from inside the comics.
 
 ![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)

@@ -2,6 +2,8 @@
 //! Keeping the place in the comic and the reading log, and saving the state for the next start.
 
 use super::CbzApp;
+use crate::fog;
+use crate::identity::comic_id;
 use crate::state::{AppState, ResumeMode};
 
 impl CbzApp {
@@ -65,6 +67,26 @@ impl CbzApp {
         } else {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(DELAY));
         }
+    }
+
+    /// Forgets that comics were read and where reading stopped. The stats keep what they counted.
+    /// The open comic goes back to its first page: its old place would be saved again otherwise.
+    pub(super) fn mark_unread(&mut self, ctx: &egui::Context, ids: &[String]) {
+        let paths = self.history.forget_comics(ids);
+        let here = self.book.path.as_deref();
+        if here.is_some_and(|here| ids.contains(&comic_id(here))) {
+            self.go_to_page(0);
+            self.comic.progress = fog::Progress::new(0);
+            self.comic.picks.scratches.clear();
+        }
+        // Neither would be offered at the old page at the next start.
+        for later in [&mut self.book.resume_target, &mut self.book.away] {
+            later.take_if(|(path, _)| paths.contains(path));
+        }
+        // Its first page is worked out again.
+        self.comic.next_comic = None;
+        self.library.look_for_begun(ctx, &self.history);
+        self.save_state();
     }
 
     /// Saves in the background, so that writing the file does not hold up the window.
