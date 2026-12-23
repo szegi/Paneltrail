@@ -392,7 +392,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
-- `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu.
+- `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
 **History and the next comic**: a comic opened from the History menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
 

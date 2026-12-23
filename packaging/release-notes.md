@@ -7,6 +7,12 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.8.1
+- **Sharper PDF pages**: a page is drawn again, sharper, when you zoom in or a panel fills the window. Pages that are only scans get no sharper than the scan.
+- **Contents** opens at the chapter you are reading and marks it.
+- **Smoother and faster**: the window stays free while a scan of the library finishes its work, and the pages of a solid RAR comic are listed without unpacking it.
+- **Fixed**: keys pressed with `Alt`, such as `Alt + Space`, no longer turn the page, the window title no longer names the comic open before when the next one cannot be opened, and no arrows show at the sides while the page slider is dragged.
+
 ### New in 0.8.0
 - **Collecting panels from several comics**: the panels stay collected when you open another comic. The window lists the comics, so you can leave one out or use only one, and the citation names all of them. *Go to* beside a panel or a cut-out opens the page it is from.
 - **The pinboard shows all comics**: *All comics* lists the pins of every comic, except those read incognito, and a click opens the comic at that place.
