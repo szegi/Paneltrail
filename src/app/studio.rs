@@ -148,8 +148,8 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.label(if count < crate::clips::MOST_PANELS {
-                        "Click panels in their order, on as many pages and in as many comics \
-                         as you like. Click one again to take it out."
+                        "Click panels in their order, on any pages and in any comics. \
+                         Click one again to take it out."
                     } else {
                         "No more panels fit in. Click one again to take it out."
                     });
@@ -338,8 +338,11 @@ impl CbzApp {
             y: (pos.y - page_rect.min.y) / page_rect.height(),
             include,
         };
+        let Some(comic) = self.book.path.clone() else {
+            return;
+        };
         let refine = !include || ui.input(|i| i.modifiers.shift);
-        let (prompts, replace) = match self.studios.cutouts.last_on_page(page) {
+        let (prompts, replace) = match self.studios.cutouts.last_on_page(&comic, page) {
             Some(last) if refine => {
                 let mut prompts = last.prompts.clone();
                 prompts.push(prompt);

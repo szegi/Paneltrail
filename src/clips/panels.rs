@@ -3,8 +3,9 @@
 
 use super::collection::{Comic, Picked};
 use crate::archive::ComicArchive;
-use crate::cards;
+use crate::cards::{self, Pick};
 use crate::cutouts::to_color_image;
+use crate::pins::Spot;
 use image::RgbaImage;
 use std::path::Path;
 use std::sync::Arc;
@@ -12,13 +13,19 @@ use std::sync::Arc;
 pub(super) struct Panel {
     pub(super) comic: Arc<Comic>,
     pub(super) page: usize,
+    pick: Pick,
     pub(super) image: Arc<RgbaImage>,
     pub(super) texture: egui::TextureHandle,
 }
 
 impl Panel {
     pub(super) fn new(ctx: &egui::Context, cut: CutPanel) -> Self {
-        let CutPanel { comic, page, image } = cut;
+        let CutPanel {
+            comic,
+            page,
+            pick,
+            image,
+        } = cut;
         let shrink = (160.0 / image.width().max(image.height()) as f32).min(1.0);
         let side = |v: u32| ((v as f32 * shrink) as u32).max(1);
         let (w, h) = (side(image.width()), side(image.height()));
@@ -26,9 +33,22 @@ impl Panel {
         Self {
             comic,
             page,
+            pick,
             image: Arc::new(image),
             texture: ctx.load_texture("clip_panel", small, egui::TextureOptions::LINEAR),
         }
+    }
+}
+
+impl Panel {
+    /// Where it is in its comic.
+    pub(super) fn spot(&self) -> Spot {
+        Spot::shown(
+            &self.comic.path,
+            &self.comic.id,
+            self.page,
+            self.pick.rect(),
+        )
     }
 }
 
@@ -139,6 +159,7 @@ impl Panels {
 pub(super) struct CutPanel {
     comic: Arc<Comic>,
     page: usize,
+    pick: Pick,
     image: RgbaImage,
 }
 
@@ -178,6 +199,7 @@ pub(super) fn cut_panels(picks: &[Picked]) -> Cut {
             Some((_, _, Ok(image))) => cut.panels.push(CutPanel {
                 comic: comic.clone(),
                 page: *page,
+                pick: *pick,
                 image: cards::cut_panel(image, pick),
             }),
             Some((_, _, Err(message))) => {
@@ -197,12 +219,12 @@ pub(super) fn cut_panels(picks: &[Picked]) -> Cut {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cards::Pick;
     use crate::geometry::NormRect;
 
     fn comic(name: &str) -> Arc<Comic> {
         Arc::new(Comic {
             path: format!("{name}.cbz").into(),
+            id: name.into(),
             name: name.into(),
         })
     }
@@ -213,6 +235,7 @@ mod tests {
             let cut = CutPanel {
                 comic: (*comic).clone(),
                 page: *page,
+                pick: Pick::Panel(NormRect::FULL),
                 image: RgbaImage::new(4, 4),
             };
             Panel::new(&ctx, cut)
@@ -263,6 +286,7 @@ mod tests {
             }
             Arc::new(Comic {
                 path,
+                id: name.into(),
                 name: name.into(),
             })
         };

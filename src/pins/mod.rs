@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 mod board;
+mod others;
+mod spot;
+pub use spot::Spot;
 
 /// Longest side of a stored picture.
 const PICTURE_SIDE: f32 = 800.0;
@@ -78,6 +81,25 @@ impl Place {
         self.folder.join("pins.json")
     }
 
+    /// Which comic the pins are from, so that they can be found without it.
+    fn source(&self) -> PathBuf {
+        self.folder.join("comic.json")
+    }
+
+    fn noted_comic(&self) -> Option<PathBuf> {
+        let text = std::fs::read_to_string(self.source()).ok()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    /// Notes the comic, if that is new or its file was moved.
+    fn note_comic(&self) {
+        if self.noted_comic().as_ref() != Some(&self.comic)
+            && let Ok(json) = serde_json::to_string(&self.comic)
+        {
+            write_file(&self.source(), &json);
+        }
+    }
+
     fn picture(&self, id: u64) -> PathBuf {
         self.folder.join(format!("{id}.jpg"))
     }
@@ -93,7 +115,11 @@ struct Popup {
 }
 
 pub struct Pinboard {
+    /// Where the pins of all comics are.
+    folder: PathBuf,
     place: Option<Place>,
+    /// The pins of all comics, if the board shows them instead.
+    others: Option<others::Others>,
     /// In the order of the pages.
     pins: Vec<Pin>,
     pictures: HashMap<u64, Result<egui::TextureHandle, String>>,
@@ -115,7 +141,9 @@ pub struct Pinboard {
 impl Default for Pinboard {
     fn default() -> Self {
         Self {
+            folder: PathBuf::new(),
             place: None,
+            others: None,
             pins: Vec::new(),
             pictures: HashMap::new(),
             asked: HashSet::new(),
@@ -134,6 +162,8 @@ impl Default for Pinboard {
 /// What the reader chose on the board.
 pub enum Choice {
     Jump(Pin),
+    /// Go to a pin that may be in another comic.
+    Open(Spot),
     /// Pin what is on screen behind the board.
     Add,
     Back,
@@ -155,11 +185,15 @@ impl Pinboard {
         self.pictures.clear();
         self.asked.clear();
         self.pins.clear();
+        self.folder = folder.to_owned();
         self.place = Some(Place {
             comic: comic.to_owned(),
             folder: folder.join(comic_id(comic)),
         });
         self.reload();
+        if let Some(place) = self.place.as_ref().filter(|_| !self.pins.is_empty()) {
+            place.note_comic();
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -196,6 +230,7 @@ impl Pinboard {
         let open = std::mem::take(&mut self.open);
         if !self.outside {
             self.forget_removed();
+            self.others = None;
             if open {
                 self.drop_pictures();
             }
@@ -216,6 +251,7 @@ impl Pinboard {
         } else if std::mem::take(&mut self.outside) {
             self.keep_note();
             self.forget_removed();
+            self.others = None;
             self.drop_pictures();
         }
     }
@@ -247,6 +283,10 @@ impl Pinboard {
         let _ = std::fs::create_dir_all(&place.folder);
         if let Ok(json) = serde_json::to_string_pretty(&self.pins) {
             write_file(&place.list(), &json);
+        }
+        place.note_comic();
+        if self.others.is_some() {
+            self.others = Some(others::Others::Wanted);
         }
     }
 
@@ -309,7 +349,12 @@ impl Pinboard {
 
     /// Has a picture loaded, or made if there is none yet.
     fn want(&mut self, ctx: &egui::Context, pin: &Pin) {
-        let Some(place) = &self.place else { return };
+        if let Some(place) = self.place.clone() {
+            self.want_from(ctx, &place, pin);
+        }
+    }
+
+    fn want_from(&mut self, ctx: &egui::Context, place: &Place, pin: &Pin) {
         if !self.asked.insert(pin.id) {
             return;
         }

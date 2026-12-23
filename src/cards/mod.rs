@@ -640,7 +640,8 @@ mod tests {
             rect: NormRect::FULL,
             around: None,
         };
-        board.put(4, Vec::new(), cutout, None, "Comic · p. 5".into());
+        let source = crate::pins::Spot::shown(Path::new("a.cbz"), "a", 4, cutout.rect);
+        board.put(source, Vec::new(), cutout, None, "Comic · p. 5".into());
         let ctx = egui::Context::default();
         let format = Format::Wide;
         let render = |studio: &Studio| {

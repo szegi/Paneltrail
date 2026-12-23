@@ -89,6 +89,7 @@ impl CbzApp {
 
     fn arrive(&mut self, path: &Path, start: Start, found: Option<Found>) {
         let Some(Found { path, stamp }) = found else {
+            self.book.spot = None;
             self.say(format!("Cannot find {}", path.display()));
             return;
         };

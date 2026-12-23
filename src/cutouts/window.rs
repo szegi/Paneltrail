@@ -191,6 +191,9 @@ impl Board {
                 if clicks.card {
                     self.for_card = Some(item.id);
                 }
+                if clicks.go_to {
+                    self.go_to = item.source.clone();
+                }
                 if clicks.remove {
                     remove = Some(item.id);
                 }

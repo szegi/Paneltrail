@@ -335,11 +335,13 @@ impl CbzApp {
             match result {
                 Ok(cutout) => {
                     let path = self.book.path.clone().unwrap_or_default();
+                    let id = crate::identity::comic_id(&path);
+                    let source = crate::pins::Spot::shown(&path, &id, page, cutout.rect);
                     let title = self.comic.title.as_deref();
                     let citation = cards::citation(title, &path, page);
                     self.studios
                         .cutouts
-                        .put(page, prompts, cutout, replace, citation);
+                        .put(source, prompts, cutout, replace, citation);
                 }
                 Err(message) => self.pick.extract_error = Some(message),
             }

@@ -1,6 +1,7 @@
 //! The panels the reader collected on the pages, from as many comics as they like.
 
 use crate::cards::Pick;
+use crate::identity::comic_id;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -11,6 +12,8 @@ pub const MOST_PANELS: usize = 48;
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Comic {
     pub(super) path: PathBuf,
+    /// Finds it if its file was renamed.
+    pub(super) id: String,
     pub(super) name: String,
 }
 
@@ -60,6 +63,7 @@ impl Collection {
             let comic = same.map(|panel| panel.comic.clone()).unwrap_or_else(|| {
                 Arc::new(Comic {
                     path: comic.to_owned(),
+                    id: comic_id(comic),
                     name: name(),
                 })
             });

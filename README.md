@@ -259,7 +259,7 @@ Press `X` and click anything in the picture, or drag over an area. A vision mode
 
 ![Cutting two figures out of a drawing and arranging them](docs/media/extract.gif)
 
-Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
+Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. "Go to" opens the page an object is from. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
 
 On Windows you can drag a cut-out from the list, or from the canvas over the edge of the window, onto the desktop or into a messenger or image editor. It arrives as a PNG file with a transparent background.
 
@@ -279,7 +279,7 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
-The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used.
+The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from.
 
 Then choose:
 
@@ -356,7 +356,7 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
-Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
 
 ### Settings
 

@@ -2,6 +2,7 @@
 //! Pins: pinning what is on screen, the pinboard window and jumping to a pin.
 
 use super::CbzApp;
+use super::arrival::Start;
 use super::dialogs::Dialog;
 use super::drawing::ACCENT;
 use super::drawing::to_page;
@@ -170,16 +171,45 @@ impl CbzApp {
         Some(parts)
     }
 
-    fn jump_to_pin(&mut self, pin: &pins::Pin) {
-        let page = pin.page().min(self.book.pages.saturating_sub(1));
+    /// Goes to a place in any comic, which is opened first if it is another one. If its file
+    /// cannot be found, the reader is told so and the open comic stays.
+    pub(super) fn go_to_spot(&mut self, ctx: &egui::Context, spot: pins::Spot) {
+        self.stop_waiting();
+        self.library.close();
+        crate::side::focus_reader(ctx);
+        if self.book.path.as_ref() == Some(&spot.comic) {
+            self.jump_to_parts(spot.page(), &spot.parts);
+            return;
+        }
+        let (comic, page, id) = (spot.comic.clone(), spot.page(), spot.id.clone());
+        self.book.spot = Some(spot);
+        self.approach(comic, Start::Page(page), Some(id));
+    }
+
+    /// Shows where in the comic just opened the reader wanted to go.
+    pub(super) fn arrive_at_spot(&mut self) {
+        let Some(spot) = self.book.spot.take() else {
+            return;
+        };
+        let id = self.book.path.as_deref().map(crate::identity::comic_id);
+        // Another comic may have been chosen meanwhile.
+        if self.book.path.as_ref() == Some(&spot.comic) || id.as_ref() == Some(&spot.id) {
+            self.jump_to_parts(spot.page(), &spot.parts);
+            // There is no page to go back to in this comic.
+            self.pin_jump.left_for = None;
+        }
+    }
+
+    fn jump_to_parts(&mut self, page: usize, parts: &[pins::Part]) {
+        let page = page.min(self.book.pages.saturating_sub(1));
         if self.normalize_page(page) != self.book.page {
             self.pin_jump.left_for = Some(self.book.page);
         }
         self.turn_to_page(page);
         self.reset_view();
         if !self.guide.on {
-            self.pin_jump.shown = Some((pin.parts.clone(), None));
-        } else if let Some(part) = pin.parts.iter().find(|part| part.page == page) {
+            self.pin_jump.shown = Some((parts.to_vec(), None));
+        } else if let Some(part) = parts.iter().find(|part| part.page == page) {
             self.guide.pending_stop = Some(StopTarget::At(part.area));
         }
     }
@@ -229,6 +259,7 @@ impl CbzApp {
         let mut board = std::mem::take(&mut self.pins);
         let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
         let top = if self.chrome.hud { 34.0 } else { 0.0 };
+        board.look_for_others(ctx, &self.history);
         board.show_popup(ctx, top, &filter);
         let choice = board.show(
             ctx,
@@ -237,7 +268,7 @@ impl CbzApp {
             &filter,
         );
         self.pins = board;
-        self.act_on_pins(choice);
+        self.act_on_pins(ctx, choice);
     }
 
     fn close_pins_window(&mut self) {
@@ -271,13 +302,13 @@ impl CbzApp {
             Some((None, false)) => {}
             Some((choice, _)) => {
                 self.library.close();
-                self.act_on_pins(choice);
+                self.act_on_pins(ctx, choice);
                 crate::side::focus_reader(ctx);
             }
         }
     }
 
-    fn act_on_pins(&mut self, choice: Option<pins::Choice>) {
+    fn act_on_pins(&mut self, ctx: &egui::Context, choice: Option<pins::Choice>) {
         match choice {
             Some(pins::Choice::Switch) => {
                 let own = !self.settings.windows.pins.own;
@@ -286,7 +317,8 @@ impl CbzApp {
                 self.settings.windows.pins.own = own;
                 self.toggle_pinboard();
             }
-            Some(pins::Choice::Jump(pin)) => self.jump_to_pin(&pin),
+            Some(pins::Choice::Jump(pin)) => self.jump_to_parts(pin.page(), &pin.parts),
+            Some(pins::Choice::Open(spot)) => self.go_to_spot(ctx, spot),
             Some(pins::Choice::Add) => self.ask_for_pin(),
             Some(pins::Choice::Back) => {
                 if let Some(page) = self.pin_jump.left_for.take() {

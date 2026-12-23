@@ -12,6 +12,7 @@ use super::{
 use crate::cards;
 use crate::cutouts::{open_path, to_color_image};
 use crate::loader::guarded;
+use crate::pins::Spot;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -37,6 +38,8 @@ struct Preview {
 #[derive(Default)]
 pub struct Studio {
     pub open: bool,
+    /// The reader wants to see where a panel is from.
+    pub go_to: Option<Spot>,
     make: Make,
     loading: Option<Receiver<Result<Cut, String>>>,
     pub(super) panels: Panels,
@@ -301,6 +304,7 @@ impl Studio {
             Remove(usize),
         }
         let mut order = None;
+        let mut go_to = None;
         let count = self.panels.len();
         ui.add_space(6.0);
         let comics = self.panels.comics();
@@ -310,7 +314,13 @@ impl Studio {
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (i, panel) in self.panels.iter().enumerate() {
                 ui.push_id(i, |ui| {
-                    ui.label(format!("{}. page {}", i + 1, panel.page + 1));
+                    ui.horizontal(|ui| {
+                        ui.label(format!("{}. page {}", i + 1, panel.page + 1));
+                        let about = format!("Open the page it is from in {}", panel.comic.name);
+                        if ui.small_button("Go to").on_hover_text(about).clicked() {
+                            go_to = Some(panel.spot());
+                        }
+                    });
                     if comics.len() > 1 {
                         let name = egui::RichText::new(&panel.comic.name).small().weak();
                         ui.add(egui::Label::new(name).truncate());
@@ -338,6 +348,7 @@ impl Studio {
                 });
             }
         });
+        self.go_to = self.go_to.take().or(go_to);
         match order {
             Some(Order::Swap(a, b)) => self.panels.swap(a, b),
             Some(Order::Remove(i)) => {

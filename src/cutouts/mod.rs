@@ -4,6 +4,7 @@
 use crate::dragout;
 use crate::extract::{Cutout, Prompt};
 use crate::geometry::NormRect;
+use crate::pins::Spot;
 use image::RgbaImage;
 use image::imageops::{self, FilterType};
 use std::path::{Path, PathBuf};
@@ -25,6 +26,8 @@ pub struct Item {
     pub id: u64,
     /// `None` for a pasted picture.
     pub page: Option<usize>,
+    /// Where to find it again; `None` for a pasted picture.
+    source: Option<Spot>,
     pub prompts: Vec<Prompt>,
     pub cutout: Cutout,
     /// The comic and the page it is from, for a card; empty for a pasted picture.
@@ -72,6 +75,10 @@ impl Item {
                 egui::TextureOptions::LINEAR,
             )
         })
+    }
+
+    fn is_on(&self, comic: &Path, page: usize) -> bool {
+        self.page == Some(page) && self.source.as_ref().is_some_and(|s| s.comic == comic)
     }
 
     /// Where it is from, for the reader.
@@ -122,6 +129,8 @@ impl Item {
 pub struct Board {
     pub items: Vec<Item>,
     pub open: bool,
+    /// The reader wants to see where an object is from.
+    pub go_to: Option<Spot>,
     next_id: u64,
     active: Option<u64>,
     canvas: [u32; 2],
@@ -148,6 +157,7 @@ impl Default for Board {
             background: Background::Transparent,
             message: None,
             clearing: false,
+            go_to: None,
             for_card: None,
             card_open: false,
             dragged_from: None,
@@ -156,14 +166,14 @@ impl Default for Board {
 }
 
 impl Board {
-    pub fn last_on_page(&self, page: usize) -> Option<&Item> {
-        self.items.iter().rev().find(|i| i.page == Some(page))
+    pub fn last_on_page(&self, comic: &Path, page: usize) -> Option<&Item> {
+        self.items.iter().rev().find(|i| i.is_on(comic, page))
     }
 
     /// Adds a new cut-out, or replaces `replace` (refined with more clicks).
     pub fn put(
         &mut self,
-        page: usize,
+        source: Spot,
         prompts: Vec<Prompt>,
         cutout: Cutout,
         replace: Option<u64>,
@@ -177,7 +187,7 @@ impl Board {
             item.scale = item.scale.min(fit);
             return;
         }
-        self.add(Some(page), prompts, cutout, citation);
+        self.add(Some(source), prompts, cutout, citation);
         self.open = true;
     }
 
@@ -204,7 +214,7 @@ impl Board {
 
     fn add(
         &mut self,
-        page: Option<usize>,
+        source: Option<Spot>,
         prompts: Vec<Prompt>,
         cutout: Cutout,
         citation: String,
@@ -213,7 +223,8 @@ impl Board {
         let scale = self.fit_scale(&cutout.image);
         let item = Item {
             id: self.next_id,
-            page,
+            page: source.as_ref().map(Spot::page),
+            source,
             prompts,
             cutout,
             citation,
@@ -269,10 +280,11 @@ impl Board {
         &mut self,
         ctx: &egui::Context,
         painter: &egui::Painter,
+        comic: &Path,
         page: usize,
         page_rect: egui::Rect,
     ) {
-        for item in self.items.iter_mut().filter(|i| i.page == Some(page)) {
+        for item in self.items.iter_mut().filter(|i| i.is_on(comic, page)) {
             let rect = item.cutout.rect.on_screen(page_rect);
             let texture = item.texture(ctx).id();
             painter.image(
@@ -379,6 +391,10 @@ pub fn open_path(path: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    fn on(page: usize) -> Spot {
+        Spot::shown(Path::new("one.cbz"), "one", page, NormRect::FULL)
+    }
+
     #[test]
     fn composition_places_items() {
         let mut board = Board {
@@ -387,7 +403,7 @@ mod tests {
         };
         let image = RgbaImage::from_pixel(10, 10, image::Rgba([255, 0, 0, 255]));
         board.put(
-            0,
+            on(0),
             Vec::new(),
             Cutout {
                 image,
@@ -439,7 +455,8 @@ mod tests {
             [1, 2, 3, 255]
         );
         // It is on no page, so clicks in the comic do not change it.
-        assert!(board.last_on_page(0).is_none());
+        let comic = Path::new("one.cbz");
+        assert!(board.last_on_page(comic, 0).is_none());
         press(&mut board, vec![egui::Event::Paste("text".into())]);
         assert_eq!(board.items.len(), 2);
         // Only the selected one goes, and nothing is selected after that.
@@ -459,11 +476,14 @@ mod tests {
             rect: NormRect::FULL,
             around: None,
         };
-        board.put(3, Vec::new(), cut(5), None, String::new());
+        board.put(on(3), Vec::new(), cut(5), None, String::new());
         let id = board.items[0].id;
-        board.put(3, Vec::new(), cut(9), Some(id), String::new());
+        board.put(on(3), Vec::new(), cut(9), Some(id), String::new());
         assert_eq!(board.items.len(), 1);
         assert_eq!(board.items[0].cutout.image.width(), 9);
-        assert_eq!(board.last_on_page(3).map(|i| i.id), Some(id));
+        let comic = Path::new("one.cbz");
+        // The same page of another comic is another page.
+        assert!(board.last_on_page(Path::new("two.cbz"), 3).is_none());
+        assert_eq!(board.last_on_page(comic, 3).map(|i| i.id), Some(id));
     }
 }
