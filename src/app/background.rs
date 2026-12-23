@@ -25,6 +25,9 @@ impl CbzApp {
             return;
         }
         let visible = self.visible_pages();
+        if let Some(&first) = visible.first() {
+            self.analyzer.look_at(PageIndex::new(first));
+        }
         if self.guide.on
             || self.overlays.panel_map
             || self.covering()
