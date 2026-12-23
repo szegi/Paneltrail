@@ -10,7 +10,7 @@ To update, extract the new files over the old ones. Your settings, library and r
 ### New in 0.8.1
 - **Sharper PDF pages**: a page is drawn again, sharper, when you zoom in or a panel fills the window. Pages that are only scans get no sharper than the scan.
 - **Contents** opens at the chapter you are reading and marks it.
-- **Smoother and faster**: the window stays free while a scan of the library finishes its work, and the pages of a solid RAR comic are listed without unpacking it.
+- **Smoother and faster**: the library no longer stops for a moment after it opens, a page in the guided view is decoded once instead of two or three times, which takes about half the time, and the pages of a solid RAR comic are listed without unpacking it.
 - **Fixed**: keys pressed with `Alt`, such as `Alt + Space`, no longer turn the page, the window title no longer names the comic open before when the next one cannot be opened, and no arrows show at the sides while the page slider is dragged.
 
 ### New in 0.8.0
