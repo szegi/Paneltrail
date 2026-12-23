@@ -122,7 +122,7 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleClip,
         keys: &[egui::Key::A],
         ctrl: false,
-        description: "Make an animated clip: click a few panels for a GIF or a video",
+        description: "Collect panels: click them on several pages and save them as pictures, a GIF or a video",
     },
     Keybind {
         action: Action::NextColorFilter,

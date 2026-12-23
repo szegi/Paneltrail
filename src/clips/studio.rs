@@ -1,8 +1,11 @@
-//! The clip studio: picking panels, previewing the film and saving it as a video or a GIF.
+//! The window for collected panels: their order, the preview of the film and saving it as a
+//! video or a GIF. Saving them as pictures is in `studio_pictures`.
 
+use super::pages::Slots;
+use super::studio_pictures::{Dragged, SheetPreview};
 use super::{
-    Change, ClipSettings, Export, Film, Kind, Movement, PREVIEW, Progress, Shape, scale_of,
-    write_file,
+    Change, ClipSettings, Export, Film, Kind, MOST_IN_CLIP, Movement, PREVIEW, Progress, Shape,
+    scale_of, write_file,
 };
 use crate::archive::ComicArchive;
 use crate::cards::{self, Pick};
@@ -14,9 +17,17 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
 
-struct Panel {
-    page: usize,
-    image: Arc<RgbaImage>,
+/// What the panels become.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Make {
+    #[default]
+    Pictures,
+    Clip,
+}
+
+pub(super) struct Panel {
+    pub(super) page: usize,
+    pub(super) image: Arc<RgbaImage>,
     texture: egui::TextureHandle,
 }
 
@@ -35,22 +46,26 @@ type NumberedPanel = (usize, RgbaImage);
 #[derive(Default)]
 pub struct Studio {
     pub open: bool,
+    make: Make,
     loading: Option<Receiver<Result<Vec<NumberedPanel>, String>>>,
-    panels: Vec<Panel>,
-    rtl: bool,
-    name: String,
+    pub(super) panels: Vec<Panel>,
+    /// Which panel is in which frame of the pages.
+    pub(super) slots: Slots,
+    pub(super) rtl: bool,
+    pub(super) name: String,
     /// `None` until the reader writes one.
     citation: Option<String>,
     preview: Option<Preview>,
+    pub(super) sheet: Option<SheetPreview>,
     paused: bool,
     time: f32,
     /// When the preview last moved on, by the clock of egui. A real clock, because the frames
     /// come only every 33 ms and making one can take longer, so the time between frames that
     /// egui guesses would play the clip slower than it is.
     ticked: Option<f64>,
-    export: Option<Export>,
-    written: Option<PathBuf>,
-    message: Option<String>,
+    pub(super) export: Option<Export>,
+    pub(super) written: Option<PathBuf>,
+    pub(super) message: Option<String>,
 }
 
 impl Studio {
@@ -58,6 +73,7 @@ impl Studio {
     pub fn start(
         &mut self,
         ctx: &egui::Context,
+        make: Make,
         comic: PathBuf,
         name: String,
         picks: Vec<(usize, Pick)>,
@@ -72,6 +88,7 @@ impl Studio {
         });
         *self = Self {
             open: true,
+            make,
             loading: Some(rx),
             rtl,
             name,
@@ -92,7 +109,7 @@ impl Studio {
         let closed = ctx.show_viewport_immediate(
             Self::viewport(),
             egui::ViewportBuilder::default()
-                .with_title("Paneltrail — clip")
+                .with_title("Paneltrail — collected panels")
                 .with_inner_size([900.0, 760.0]),
             |ui, _| {
                 self.ui(ui, settings);
@@ -124,6 +141,7 @@ impl Studio {
                         }
                     });
                     self.panels = panels.collect();
+                    self.slots = Slots::in_order(self.panels.len());
                 }
                 Err(message) => self.message = Some(message),
             }
@@ -138,13 +156,13 @@ impl Studio {
                     message
                 }
                 Ok(None) => "Stopped.".into(),
-                Err(message) => format!("Could not write the clip: {message}"),
+                Err(message) => format!("Could not save: {message}"),
             });
         }
     }
 
     /// Where the panels are from.
-    fn own_citation(&self) -> String {
+    pub(super) fn own_citation(&self) -> String {
         let pages = self.panels.iter().map(|panel| panel.page + 1);
         let (first, last) = (pages.clone().min(), pages.max());
         match (first, last) {
@@ -156,7 +174,7 @@ impl Studio {
         }
     }
 
-    fn line_text(&self, settings: &ClipSettings) -> Option<String> {
+    pub(super) fn line_text(&self, settings: &ClipSettings) -> Option<String> {
         let text = self.citation.clone().unwrap_or_else(|| self.own_citation());
         let text = text.trim();
         (settings.citation && !text.is_empty()).then(|| text.to_owned())
@@ -167,14 +185,27 @@ impl Studio {
         let line = self.line_text(settings).and_then(|text| {
             cards::draw_line(ctx, &text, cards::LINE_SIZE * scale, size[0] as f32 * 0.8)
         });
-        let panels: Vec<_> = self.panels.iter().map(|p| p.image.clone()).collect();
+        let panels = self.panels.iter().take(MOST_IN_CLIP);
+        let panels: Vec<_> = panels.map(|p| p.image.clone()).collect();
         Film::new(&panels, size, settings, self.rtl, line)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
         egui::Panel::top("clip_toolbar").show(ui, |ui| {
             ui.add_space(4.0);
-            self.draw_choices(ui, settings);
+            ui.horizontal(|ui| {
+                ui.label("Make:");
+                ui.selectable_value(&mut self.make, Make::Pictures, "Pictures")
+                    .on_hover_text(
+                        "All panels in one picture, on pages with frames, or each in its own",
+                    );
+                ui.selectable_value(&mut self.make, Make::Clip, "Clip")
+                    .on_hover_text("A video or GIF that shows one panel after the other");
+            });
+            match self.make {
+                Make::Pictures => self.draw_picture_choices(ui, &mut settings.pictures),
+                Make::Clip => self.draw_choices(ui, settings),
+            }
             self.draw_saving(ui, settings);
             ui.add_space(2.0);
         });
@@ -184,7 +215,11 @@ impl Studio {
             .show(ui, |ui| self.draw_panels(ui));
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
-            .show(ui, |ui| self.draw_preview(ui, settings));
+            .show(ui, |ui| match self.make {
+                _ if self.panels.is_empty() => self.draw_empty(ui),
+                Make::Pictures => self.draw_sheet(ui, settings),
+                Make::Clip => self.draw_preview(ui, settings),
+            });
     }
 
     fn draw_choices(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
@@ -239,7 +274,7 @@ impl Studio {
     fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut settings.citation, "Citation:")
-                .on_hover_text("Write the comic and the pages on the clip");
+                .on_hover_text("Write the comic and the pages on it");
             let mut text = self.citation.clone().unwrap_or_else(|| self.own_citation());
             let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
             if ui.add_enabled(settings.citation, edit).changed() {
@@ -259,17 +294,20 @@ impl Studio {
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(200));
             } else {
-                let ready = !self.panels.is_empty();
+                let ready = !self.panels.is_empty() && !self.too_many();
                 if ui
                     .add_enabled(ready, egui::Button::new("Save..."))
                     .clicked()
                 {
-                    self.save(ui.ctx(), settings);
+                    match self.make {
+                        Make::Pictures => self.save_pictures(ui.ctx(), settings),
+                        Make::Clip => self.save(ui.ctx(), settings),
+                    }
                 }
                 if let Some(path) = &self.written
                     && ui
                         .button("Open")
-                        .on_hover_text("With the app that plays such files")
+                        .on_hover_text("With the app for such files")
                         .clicked()
                     && let Err(message) = open_path(path)
                 {
@@ -278,9 +316,18 @@ impl Studio {
             }
         });
         let count = self.panels.len();
-        let length = count as f32 * settings.seconds;
         let plural = if count == 1 { "panel" } else { "panels" };
-        let hint = format!("{count} {plural}, {length:.1} seconds. Nothing is posted anywhere.");
+        let hint = match self.make {
+            Make::Pictures => format!("{count} {plural}. Nothing is posted anywhere."),
+            Make::Clip if self.too_many() => format!(
+                "A clip holds at most {MOST_IN_CLIP} panels, and these are {count}. Take some \
+                 out, or save them as pictures."
+            ),
+            Make::Clip => {
+                let length = count as f32 * settings.seconds;
+                format!("{count} {plural}, {length:.1} seconds. Nothing is posted anywhere.")
+            }
+        };
         let text = self.message.as_deref().unwrap_or(&hint);
         ui.label(egui::RichText::new(text).small().weak());
     }
@@ -299,7 +346,10 @@ impl Studio {
                     ui.label(format!("{}. page {}", i + 1, panel.page + 1));
                     let size = panel.texture.size_vec2();
                     let size = size * (ui.available_width() / size.x).min(110.0 / size.y).min(1.0);
-                    ui.image((panel.texture.id(), size));
+                    // It can be dragged into a frame of a page.
+                    let picture = egui::Image::new((panel.texture.id(), size));
+                    ui.add(picture.sense(egui::Sense::drag()))
+                        .dnd_set_drag_payload(Dragged::Panel(i));
                     ui.horizontal(|ui| {
                         let up = egui::Button::new("Up").small();
                         if ui.add_enabled(i > 0, up).clicked() {
@@ -319,31 +369,39 @@ impl Studio {
         });
         match order {
             Some(Order::Swap(a, b)) => self.panels.swap(a, b),
-            Some(Order::Remove(i)) => drop(self.panels.remove(i)),
+            Some(Order::Remove(i)) => {
+                self.panels.remove(i);
+                self.slots.remove(i);
+            }
             None => return,
         }
         self.preview = None;
+        self.sheet = None;
+    }
+
+    /// More panels than a clip can hold.
+    fn too_many(&self) -> bool {
+        self.make == Make::Clip && self.panels.len() > MOST_IN_CLIP
+    }
+
+    /// Says why there is nothing to see.
+    fn draw_empty(&self, ui: &egui::Ui) {
+        let text = match (&self.loading, &self.message) {
+            (Some(_), _) => "Cutting out the panels...",
+            (None, Some(message)) => message,
+            (None, None) => "No panels left. Close this window and pick some.",
+        };
+        ui.painter().text(
+            ui.available_rect_before_wrap().center(),
+            egui::Align2::CENTER_CENTER,
+            text,
+            egui::FontId::proportional(15.0),
+            egui::Color32::from_gray(200),
+        );
     }
 
     fn draw_preview(&mut self, ui: &mut egui::Ui, settings: &ClipSettings) {
         let area = ui.available_rect_before_wrap().shrink(16.0);
-        if self.panels.is_empty() {
-            let text = match (&self.loading, &self.message) {
-                (Some(_), _) => "Cutting out the panels...",
-                (None, Some(message)) => message,
-                (None, None) => "No panels left. Close this window and pick some.",
-            };
-            let font = egui::FontId::proportional(15.0);
-            let color = egui::Color32::from_gray(200);
-            ui.painter().text(
-                area.center(),
-                egui::Align2::CENTER_CENTER,
-                text,
-                font,
-                color,
-            );
-            return;
-        }
         let ctx = ui.ctx().clone();
         let [w, h] = settings.shape.size(Kind::Video).map(|v| v as f32);
         let points = (area.width() / w).min(area.height() / h).max(0.01);
@@ -424,16 +482,25 @@ impl Studio {
         else {
             return;
         };
-        self.message = None;
-        self.written = None;
         // Its text needs the fonts of the window.
         let size = settings.shape.size(settings.kind);
         let film = self.film(ctx, settings, size);
+        self.export_with(ctx, move |progress| write_file(&film, &path, progress));
+    }
+
+    /// Writes files in the background.
+    pub(super) fn export_with(
+        &mut self,
+        ctx: &egui::Context,
+        write: impl FnOnce(&Progress) -> super::Written + Send + 'static,
+    ) {
+        self.message = None;
+        self.written = None;
         let progress = Arc::new(Progress::default());
         let (tx, result) = mpsc::channel();
         let (theirs, repaint) = (progress.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let _ = tx.send(write_file(&film, &path, &theirs));
+            let _ = tx.send(write(&theirs));
             repaint.request_repaint();
         });
         self.export = Some(Export { progress, result });

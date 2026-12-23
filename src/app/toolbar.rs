@@ -390,6 +390,16 @@ impl CbzApp {
             clicks.push(Click::Key(Action::ToggleCard));
         }
         if ui
+            .selectable_label(self.pick.tool == PickTool::Clip, "Collect")
+            .on_hover_text(format!(
+                "Click panels on several pages and save them as pictures, a GIF or a video ({})",
+                hotkeys::primary_label(Action::ToggleClip)
+            ))
+            .clicked()
+        {
+            clicks.push(Click::Key(Action::ToggleClip));
+        }
+        if ui
             .selectable_label(self.pick.tool == PickTool::Xray, "X-ray")
             .on_hover_text(format!(
                 "Click anything in the picture, or drag over an area, to learn what it is ({})",
