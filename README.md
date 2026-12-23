@@ -277,7 +277,11 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Collected panels and clips
 
-Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel. Then choose:
+Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
+
+The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used.
+
+Then choose:
 
 - **Save as pictures** puts up to 48 panels on one picture, as PNG or JPEG: in rows, one below the other or side by side. **Page with frames** offers ten pages with two to nine frames: drag the panels into the frames you want. A panel is never stretched; it is shown whole, or fills its frame and is cut at the edges. If there are more panels than frames, further pages follow, saved together in a new folder. **Separate pictures** saves each panel as a PNG file of its own.
 - **Make a clip** turns up to 24 panels into an animated GIF or an MP4 video.

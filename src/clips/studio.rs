@@ -1,18 +1,18 @@
 //! The window for collected panels: their order, the preview of the film and saving it as a
 //! video or a GIF. Saving them as pictures is in `studio_pictures`.
 
+use super::collection::{Collection, Comic};
 use super::pages::Slots;
+use super::panels::{Cut, Panel, Panels, cut_panels};
 use super::studio_pictures::{Dragged, SheetPreview};
 use super::{
     Change, ClipSettings, Export, Film, Kind, MOST_IN_CLIP, Movement, PREVIEW, Progress, Shape,
     scale_of, write_file,
 };
-use crate::archive::ComicArchive;
-use crate::cards::{self, Pick};
+use crate::cards;
 use crate::cutouts::{open_path, to_color_image};
 use crate::loader::guarded;
-use image::RgbaImage;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
@@ -25,12 +25,6 @@ pub enum Make {
     Clip,
 }
 
-pub(super) struct Panel {
-    pub(super) page: usize,
-    pub(super) image: Arc<RgbaImage>,
-    texture: egui::TextureHandle,
-}
-
 struct Preview {
     settings: ClipSettings,
     line: Option<String>,
@@ -40,19 +34,15 @@ struct Preview {
     time: f32,
 }
 
-/// A panel picture and the page it comes from.
-type NumberedPanel = (usize, RgbaImage);
-
 #[derive(Default)]
 pub struct Studio {
     pub open: bool,
     make: Make,
-    loading: Option<Receiver<Result<Vec<NumberedPanel>, String>>>,
-    pub(super) panels: Vec<Panel>,
+    loading: Option<Receiver<Result<Cut, String>>>,
+    pub(super) panels: Panels,
     /// Which panel is in which frame of the pages.
     pub(super) slots: Slots,
     pub(super) rtl: bool,
-    pub(super) name: String,
     /// `None` until the reader writes one.
     citation: Option<String>,
     preview: Option<Preview>,
@@ -70,19 +60,12 @@ pub struct Studio {
 
 impl Studio {
     /// Opens the window with the picked panels, which are cut out in the background.
-    pub fn start(
-        &mut self,
-        ctx: &egui::Context,
-        make: Make,
-        comic: PathBuf,
-        name: String,
-        picks: Vec<(usize, Pick)>,
-        rtl: bool,
-    ) {
+    pub fn start(&mut self, ctx: &egui::Context, make: Make, panels: &Collection, rtl: bool) {
+        let picks = panels.0.clone();
         let (tx, rx) = mpsc::channel();
         let repaint = ctx.clone();
         std::thread::spawn(move || {
-            let result = guarded(|| cut_panels(&comic, &picks));
+            let result = guarded(|| Ok(cut_panels(&picks)));
             let _ = tx.send(result);
             repaint.request_repaint();
         });
@@ -91,7 +74,6 @@ impl Studio {
             make,
             loading: Some(rx),
             rtl,
-            name,
             ..Self::default()
         };
         ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
@@ -126,22 +108,11 @@ impl Studio {
         if let Some(result) = self.loading.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.loading = None;
             match result {
-                Ok(panels) => {
-                    let panels = panels.into_iter().map(|(page, image)| {
-                        let shrink = (160.0 / image.width().max(image.height()) as f32).min(1.0);
-                        let side = |v: u32| ((v as f32 * shrink) as u32).max(1);
-                        let (w, h) = (side(image.width()), side(image.height()));
-                        let small = image::imageops::thumbnail(&image, w, h);
-                        let small = to_color_image(&small);
-                        let options = egui::TextureOptions::LINEAR;
-                        Panel {
-                            page,
-                            image: Arc::new(image),
-                            texture: ctx.load_texture("clip_panel", small, options),
-                        }
-                    });
-                    self.panels = panels.collect();
+                Ok(cut) => {
+                    let panels = cut.panels.into_iter().map(|cut| Panel::new(ctx, cut));
+                    self.panels = Panels::new(panels.collect());
                     self.slots = Slots::in_order(self.panels.len());
+                    self.message = cut.problem;
                 }
                 Err(message) => self.message = Some(message),
             }
@@ -163,15 +134,7 @@ impl Studio {
 
     /// Where the panels are from.
     pub(super) fn own_citation(&self) -> String {
-        let pages = self.panels.iter().map(|panel| panel.page + 1);
-        let (first, last) = (pages.clone().min(), pages.max());
-        match (first, last) {
-            (Some(first), Some(last)) if first < last => {
-                format!("{} · p. {first}–{last}", self.name)
-            }
-            (Some(first), _) => format!("{} · p. {first}", self.name),
-            _ => self.name.clone(),
-        }
+        self.panels.citation()
     }
 
     pub(super) fn line_text(&self, settings: &ClipSettings) -> Option<String> {
@@ -340,10 +303,18 @@ impl Studio {
         let mut order = None;
         let count = self.panels.len();
         ui.add_space(6.0);
+        let comics = self.panels.comics();
+        if comics.len() > 1 {
+            self.draw_comics(ui, &comics);
+        }
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (i, panel) in self.panels.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     ui.label(format!("{}. page {}", i + 1, panel.page + 1));
+                    if comics.len() > 1 {
+                        let name = egui::RichText::new(&panel.comic.name).small().weak();
+                        ui.add(egui::Label::new(name).truncate());
+                    }
                     let size = panel.texture.size_vec2();
                     let size = size * (ui.available_width() / size.x).min(110.0 / size.y).min(1.0);
                     // It can be dragged into a frame of a page.
@@ -379,6 +350,58 @@ impl Studio {
         self.sheet = None;
     }
 
+    /// Chooses the comics whose panels are in the list, in the preview and in what is saved.
+    fn draw_comics(&mut self, ui: &mut egui::Ui, comics: &[(Arc<Comic>, usize)]) {
+        let used = |comic: &Arc<Comic>| self.panels.uses(comic);
+        let mut hidden: Vec<_> = (comics.iter())
+            .filter(|(comic, _)| !used(comic))
+            .map(|(comic, _)| comic.clone())
+            .collect();
+        let before = hidden.clone();
+        ui.horizontal(|ui| {
+            ui.strong("From these comics:");
+            let all = egui::Button::new("All").small();
+            if ui.add_enabled(!hidden.is_empty(), all).clicked() {
+                hidden.clear();
+            }
+        });
+        let list = egui::ScrollArea::vertical().id_salt("clip_comics");
+        list.max_height(130.0).show(ui, |ui| {
+            for (i, (comic, count)) in comics.iter().enumerate() {
+                ui.push_id(i, |ui| {
+                    ui.horizontal(|ui| {
+                        let mut on = !hidden.contains(comic);
+                        if ui.checkbox(&mut on, "").changed() {
+                            hidden.retain(|other| other != comic);
+                            if !on {
+                                hidden.push(comic.clone());
+                            }
+                        }
+                        let name = format!("({count}) {}", comic.name);
+                        let name = egui::Label::new(name).truncate();
+                        if ui
+                            .add(name.sense(egui::Sense::click()))
+                            .on_hover_text(format!("{}\nClick to use only this comic", comic.name))
+                            .clicked()
+                        {
+                            let others = comics.iter().filter(|(other, _)| other != comic);
+                            hidden = others.map(|(other, _)| other.clone()).collect();
+                        }
+                    });
+                });
+            }
+        });
+        ui.separator();
+        if hidden != before {
+            let moved = self.panels.hide(hidden);
+            self.slots.follow(&moved, self.panels.len());
+            self.preview = None;
+            self.sheet = None;
+            // The list and the preview above it are drawn again.
+            ui.ctx().request_repaint();
+        }
+    }
+
     /// More panels than a clip can hold.
     fn too_many(&self) -> bool {
         self.make == Make::Clip && self.panels.len() > MOST_IN_CLIP
@@ -388,8 +411,9 @@ impl Studio {
     fn draw_empty(&self, ui: &egui::Ui) {
         let text = match (&self.loading, &self.message) {
             (Some(_), _) => "Cutting out the panels...",
-            (None, Some(message)) => message,
-            (None, None) => "No panels left. Close this window and pick some.",
+            (None, Some(message)) if !self.panels.all_hidden() => message,
+            (None, _) if self.panels.all_hidden() => "No comic is ticked on the left.",
+            (None, _) => "No panels left. Close this window and pick some.",
         };
         ui.painter().text(
             ui.available_rect_before_wrap().center(),
@@ -505,24 +529,4 @@ impl Studio {
         });
         self.export = Some(Export { progress, result });
     }
-}
-
-/// The picked panels, from pages as they are on screen.
-fn cut_panels(comic: &Path, picks: &[(usize, Pick)]) -> Result<Vec<(usize, RgbaImage)>, String> {
-    let archive = ComicArchive::open(comic)?;
-    let mut last: Option<(usize, RgbaImage)> = None;
-    let mut panels = Vec::new();
-    for (page, pick) in picks {
-        if last.as_ref().is_none_or(|(known, _)| known != page) {
-            let image = match crate::retouch::finished(comic, *page) {
-                Some(image) => image::DynamicImage::ImageRgb8(image),
-                None => archive.decode_page(*page)?,
-            };
-            last = Some((*page, image.into_rgba8()));
-        }
-        if let Some((_, image)) = &last {
-            panels.push((*page, cards::cut_panel(image, pick)));
-        }
-    }
-    Ok(panels)
 }
