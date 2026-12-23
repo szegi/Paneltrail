@@ -82,7 +82,7 @@ fn scale_for(width: f32, height: f32) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -93,7 +93,7 @@ mod tests {
     }
 
     /// A PDF of one page, 100 by 200 points, black in its lower half.
-    fn one_page_pdf() -> Vec<u8> {
+    pub(in crate::archive) fn one_page_pdf() -> Vec<u8> {
         let content = "0 0 0 rg 0 0 100 100 re f";
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),

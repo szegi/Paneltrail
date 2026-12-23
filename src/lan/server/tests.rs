@@ -249,3 +249,74 @@ fn serve_a_library() {
         println!("{place:?}");
     }
 }
+
+/// Odd and hostile requests from a device that was let in get an answer, and the server goes on
+/// answering after them.
+#[test]
+fn odd_requests_do_no_harm() {
+    let rig = Rig::new("Odd");
+    let cookie = rig.pair();
+    let shelf = rig.library(&cookie);
+    let id = shelf["entries"][0]["id"].as_str().unwrap().to_owned();
+    let paths = [
+        format!("/comic/{id}/18446744073709551615"),
+        format!("/comic/{id}/-1"),
+        format!("/comic/{id}/99999999999999999999999"),
+        format!("/comic/{id}/0?w=18446744073709551615&h=18446744073709551615"),
+        format!("/comic/{id}/0?w=-5&h=abc&as=gif&look=x"),
+        format!("/comic/{id}/0?part=NaN,0,1,1"),
+        format!("/comic/{id}/0?part=inf,0,1,1"),
+        format!("/comic/{id}/0?part=1e30,-1e30,-7,3"),
+        format!("/comic/{id}/0?part=1,1,1,1"),
+        format!("/comic/{id}/0?part=0.5,0.5,0.5,0.5&w=1&h=1"),
+        format!("/comic/{id}/0?part=,,,"),
+        format!("/comic/{id}/0?part=%00%ff%"),
+        format!("/comic/{id}/99/stops?rtl=yes"),
+        "/comic/../../../etc/passwd".to_owned(),
+        "/cover/..%2F..%2Fsecret".to_owned(),
+        "/library?at=..%2F..%2F&from=18446744073709551615&find=%".to_owned(),
+        "/library?at=C:%5CWindows&stack=%ff%fe".to_owned(),
+        "/comic//".to_owned(),
+        "//".to_owned(),
+        format!("/comic/{id}/0/stops/more"),
+    ];
+    for path in &paths {
+        let (head, _) = rig.get(path, &cookie);
+        assert!(head.starts_with("HTTP/1.1 "), "{path}: {head}");
+        assert!(!head.starts_with("HTTP/1.1 5"), "{path}: {head}");
+    }
+    for body in [
+        "",
+        "-1",
+        "18446744073709551615",
+        "99999999999999999999",
+        "x",
+    ] {
+        let (head, _) = rig.post(&format!("/place/{id}"), &cookie, body);
+        assert!(head.starts_with("HTTP/1.1 "), "{body}: {head}");
+    }
+    // Requests that are not HTTP, or stop in the middle: the server just hangs up.
+    for garbage in [
+        "\r\n\r\n",
+        "GET\r\n\r\n",
+        "\u{0}\u{1}\u{2}\r\n\r\n",
+        "GET / HTTP/1.1\r\nHost",
+    ] {
+        let mut stream = TcpStream::connect(rig.address()).unwrap();
+        stream.write_all(garbage.as_bytes()).unwrap();
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(15)))
+            .unwrap();
+        let mut answer = Vec::new();
+        let _ = stream.read_to_end(&mut answer);
+    }
+    // A head that never ends is cut off.
+    let mut stream = TcpStream::connect(rig.address()).unwrap();
+    let endless = format!("GET / HTTP/1.1\r\nX: {}\r\n", "a".repeat(64 * 1024));
+    let _ = stream.write_all(endless.as_bytes());
+    drop(stream);
+
+    let (head, _) = rig.get(&format!("/comic/{id}/0?w=200&h=0"), &cookie);
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+}

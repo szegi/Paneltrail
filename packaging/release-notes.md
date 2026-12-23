@@ -7,6 +7,12 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.7.1
+- **Faster on large libraries**: after a scan the size of every comic is no longer asked for a second time, which kept a hard disk with tens of thousands of comics busy for minutes, and RAR comics whose pages are slow to find are read in one go.
+- **Safer settings**: one setting that cannot be read, as after going back to an older version, no longer costs all the others and the reading history. Two windows keep each other's settings, the last comic is remembered while its drive is not connected, and settings that cannot be saved are told over an open comic too.
+- **Sturdier**: the work in the background goes on after an error in it, covers and pictures of pins are written in one piece, and a damaged or hand-edited reading log, history or settings file no longer brings the program down or makes it count wrongly.
+- **Reading on other devices**: a damaged or hand-edited access file can no longer let a device in without the code; devices it lists with keys that Paneltrail did not make have to pair again.
+
 ### New in 0.7.0
 - **Reading on other devices** (`Ctrl + D`, or *Other devices...* in the library): a TV, tablet, phone or e-reader at home reads your comics in its browser, panel by panel or as whole pages, with nothing to install on it. It works in your home network only, while its window is open. It has been tried in browsers on a computer, but not yet on a real TV or e-reader, so please [report](https://github.com/szegi/Paneltrail/issues) what does not work on yours.
 - **Collecting panels** (`A`, or *Collect* in the toolbar): click panels on as many pages as you like and save them as one picture, on a page with frames, as separate pictures, or as a clip as before.

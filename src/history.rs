@@ -124,7 +124,7 @@ impl History {
         let entry = self.entries.iter().find(|e| e.id == id);
         // Two pages may be open side by side.
         entry
-            .filter(|e| e.page + 2 < e.total_pages)
+            .filter(|e| e.page.saturating_add(2) < e.total_pages)
             .map_or(0, |e| e.page)
     }
 
@@ -141,6 +141,18 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_place_past_any_comic_does_not_overflow() {
+        let path = Path::new("far.cbz");
+        let mut history = History::default();
+        history.visit(path, usize::MAX, 30, false);
+        assert_eq!(history.start_of(path), 0, "as if read to the end");
+        assert_eq!(history.reached_of(path), usize::MAX);
+        let mut progress = crate::fog::Progress::new(history.reached_of(path));
+        progress.visit(3, 2);
+        assert!(progress.opened(3));
+    }
 
     #[test]
     fn each_comic_keeps_its_own_page() {

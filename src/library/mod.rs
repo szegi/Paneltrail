@@ -156,7 +156,7 @@ fn progress(page: usize, reached: usize, total: usize) -> Option<f32> {
         return None;
     }
     // Two pages may be open side by side.
-    if page + 2 >= total {
+    if page.saturating_add(2) >= total {
         return Some(1.0);
     }
     Some((page + 1) as f32 / total as f32)
@@ -865,6 +865,11 @@ mod tests {
         assert_eq!(progress(9, 9, 20), Some(0.5));
         assert_eq!(progress(18, 18, 20), Some(1.0));
         assert_eq!(progress(5, 5, 0), None);
+        assert_eq!(
+            progress(usize::MAX, 0, 20),
+            Some(1.0),
+            "from a damaged file"
+        );
     }
 
     #[test]

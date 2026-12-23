@@ -320,7 +320,10 @@ impl CbzApp {
         ui.separator();
         ui.horizontal(|ui| {
             ui.label("Pages to translate ahead:");
-            ui.add(egui::DragValue::new(&mut self.settings.translate_ahead).range(0..=200));
+            ui.add(
+                egui::DragValue::new(&mut self.settings.translate_ahead)
+                    .range(0..=crate::state::MOST_AHEAD),
+            );
         });
         if self.settings.translation.engine.is_free_web() {
             ui.weak("The free web translators work one page ahead at most.");
