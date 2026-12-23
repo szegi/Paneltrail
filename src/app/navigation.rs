@@ -480,6 +480,7 @@ impl CbzApp {
         self.book.page = self.normalize_page(page);
         self.chrome.status = None;
         self.save_state();
+        self.arrive_at_spot();
     }
 
     pub(super) fn open_next_comic(&mut self) {

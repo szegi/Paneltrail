@@ -80,6 +80,15 @@ impl History {
         }
     }
 
+    /// Takes comics off the list by their ids. Returns where their
+    /// files were.
+    pub fn forget_comics(&mut self, ids: &[String]) -> Vec<PathBuf> {
+        let gone = self.entries.extract_if(.., |e| ids.contains(&e.id));
+        let (ids, paths): (Vec<_>, Vec<_>) = gone.map(|e| (e.id, e.path)).unzip();
+        self.forgotten.extend(ids);
+        paths
+    }
+
     /// Adds what another window of Paneltrail saved meanwhile: comics this one does not know
     /// go below its own, and the furthest page reached is kept. A comic not read in this window
     /// is hidden or shown as the other one left it.
@@ -188,6 +197,22 @@ mod tests {
         assert_eq!(names, ["one.cbz", "two.cbz"]);
         assert_eq!(own.page_of(Path::new("a/one.cbz")), 2);
         assert_eq!(own.reached_of(Path::new("a/one.cbz")), 9);
+    }
+
+    #[test]
+    fn comics_marked_as_unread_stay_unread_after_saving() {
+        let (one, two) = (Path::new("a/one.cbz"), Path::new("a/two.cbz"));
+        let mut history = History::default();
+        history.visit(one, 9, 20, false);
+        history.visit(two, 29, 30, false);
+        let on_disk = history.clone();
+        assert_eq!(history.forget_comics(&[comic_id(one)]), [one]);
+        history.merge(on_disk);
+        assert_eq!((history.page_of(one), history.reached_of(one)), (0, 0));
+        assert_eq!(history.page_of(two), 29);
+        // Read again from the start.
+        history.visit(one, 2, 20, false);
+        assert_eq!((history.page_of(one), history.reached_of(one)), (2, 2));
     }
 
     #[test]

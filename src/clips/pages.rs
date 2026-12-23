@@ -152,6 +152,24 @@ impl Slots {
         self.0.retain(Option::is_some);
     }
 
+    /// Other panels are used now: `moved` tells which one each panel is, or that it is left out,
+    /// and `panels` how many there are. New ones go after the others.
+    pub(super) fn follow(&mut self, moved: &[Option<usize>], panels: usize) {
+        self.0.retain_mut(|slot| match *slot {
+            Some(panel) => {
+                *slot = moved.get(panel).copied().flatten();
+                slot.is_some()
+            }
+            None => true,
+        });
+        self.trim();
+        for panel in 0..panels {
+            if !self.0.contains(&Some(panel)) {
+                self.0.push(Some(panel));
+            }
+        }
+    }
+
     fn trim(&mut self) {
         while self.0.last() == Some(&None) {
             self.0.pop();
@@ -198,6 +216,11 @@ mod tests {
         slots.remove(1);
         assert_eq!(slots.0, [Some(1), None, Some(0)]);
         slots.close_up();
+        assert_eq!(slots.0, [Some(1), Some(0)]);
+        // The first panel is left out, and then used again.
+        slots.follow(&[None, Some(0)], 1);
+        assert_eq!(slots.0, [Some(0)]);
+        slots.follow(&[Some(1)], 2);
         assert_eq!(slots.0, [Some(1), Some(0)]);
     }
 }

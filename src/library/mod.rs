@@ -35,6 +35,7 @@ pub fn comics_in(folder: PathBuf) -> Vec<PathBuf> {
 #[cfg(test)]
 mod speed;
 mod stacks;
+mod unread;
 mod view;
 
 /// Height of a stored cover in pixels.
@@ -263,6 +264,8 @@ pub struct Outcome {
     pub close: bool,
     /// Asks for the window to add folders to the library.
     pub add_folders: bool,
+    /// Comics to show as unread again, by their ids.
+    pub unread: Vec<String>,
     /// Takes this folder out of the library; its files stay.
     pub remove_folder: Option<PathBuf>,
     /// Asks for the window for reading online.
@@ -299,6 +302,10 @@ pub struct Library {
     changes: u64,
     /// What was listed last.
     listing: Option<Listing>,
+    /// Ids of the comics that were read, as of that listing.
+    read: HashSet<String>,
+    /// Whether a menu was open when this frame began: a click then only closes it.
+    menu_open: bool,
     /// Whether pages from inside a comic may be shown.
     may_leaf: bool,
     filter: String,
@@ -393,7 +400,7 @@ impl Library {
     }
 
     /// Finds the comics for the row at the top. Those on a drive that does not answer come later.
-    fn look_for_begun(&mut self, ctx: &egui::Context, history: &History) {
+    pub fn look_for_begun(&mut self, ctx: &egui::Context, history: &History) {
         let (history, ctx) = (history.clone(), ctx.clone());
         let find = move || begun(&history, Path::is_file);
         let found = patient::ask(find, move || ctx.request_repaint());
