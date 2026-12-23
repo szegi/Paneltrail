@@ -3,7 +3,7 @@
 
 mod package;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 mod xml;
 
 use super::read::read_page;

@@ -212,7 +212,10 @@ impl Milestone {
         match self {
             Self::Streak => Some(format!("{} / {STREAK} days", log.streaks(today).1)),
             Self::Pages => {
-                let pages: u32 = log.days.values().map(|d| d.pages).sum();
+                let pages = log
+                    .days
+                    .values()
+                    .fold(0u32, |all, d| all.saturating_add(d.pages));
                 Some(format!("{pages} / 1,000 pages"))
             }
             _ => None,

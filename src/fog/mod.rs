@@ -153,7 +153,7 @@ impl Progress {
     /// Notes that a page was opened. `step` is how many pages are turned at once: the pages
     /// skipped by a longer jump were not read.
     pub fn visit(&mut self, page: usize, step: usize) {
-        if page <= self.reached + step {
+        if page <= self.reached.saturating_add(step) {
             self.reached = self.reached.max(page);
         }
     }

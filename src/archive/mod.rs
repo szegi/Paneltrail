@@ -364,6 +364,12 @@ fn is_supported_image(name: &str) -> bool {
     )
 }
 
+/// The files of a small EPUB manga, unpacked, for changing them before they are packed.
+#[cfg(test)]
+pub(crate) fn epub_files() -> Vec<(String, Vec<u8>)> {
+    epub::tests::manga()
+}
+
 /// Small comics of each kind that can be made here, for trying out what damage does to them.
 #[cfg(test)]
 pub(crate) fn samples() -> Vec<(String, Vec<u8>)> {
@@ -400,9 +406,22 @@ pub(crate) fn samples() -> Vec<(String, Vec<u8>)> {
         .push_archive_entries(entries.collect(), readers.collect())
         .unwrap();
     solid.finish().unwrap();
-    ["stored.cbz", "packed.cbz", "apart.cb7", "solid.cb7"]
-        .map(|name| (name.to_owned(), std::fs::read(path(name)).unwrap()))
-        .into()
+    tests::pack(
+        &path("book.epub"),
+        zip::CompressionMethod::Deflated,
+        &epub::tests::manga(),
+    );
+    std::fs::write(path("one.pdf"), pdf::tests::one_page_pdf()).unwrap();
+    [
+        "stored.cbz",
+        "packed.cbz",
+        "apart.cb7",
+        "solid.cb7",
+        "book.epub",
+        "one.pdf",
+    ]
+    .map(|name| (name.to_owned(), std::fs::read(path(name)).unwrap()))
+    .into()
 }
 
 #[cfg(test)]

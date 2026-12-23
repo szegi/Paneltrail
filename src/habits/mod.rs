@@ -160,7 +160,12 @@ impl Window {
             days_read += usize::from(day.pages > 0);
         }
         self.draw_totals(ui, log, &total, days_read, (start, today));
-        draw_rank(ui, log.days.values().map(|d| d.issues).sum());
+        draw_rank(
+            ui,
+            log.days
+                .values()
+                .fold(0, |all, d| all.saturating_add(d.issues)),
+        );
         ui.add_space(6.0);
         self.draw_measure_picker(ui);
         ui.add_space(4.0);

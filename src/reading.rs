@@ -43,8 +43,8 @@ pub struct Day {
 
 impl Day {
     pub fn add(&mut self, other: &Self) {
-        self.pages += other.pages;
-        self.issues += other.issues;
+        self.pages = self.pages.saturating_add(other.pages);
+        self.issues = self.issues.saturating_add(other.issues);
         self.seconds += other.seconds;
     }
 }
@@ -65,7 +65,7 @@ impl Read {
         self.pages.push((page, page));
         self.pages.sort_unstable();
         self.pages.dedup_by(|next, run| {
-            let joins = next.0 <= run.1 + 1;
+            let joins = next.0 <= run.1.saturating_add(1);
             if joins {
                 run.1 = run.1.max(next.1);
             }
@@ -173,7 +173,51 @@ pub struct Log {
     pub seen_bests: Option<Bests>,
 }
 
+/// Days before and after these are not read on: they come from a damaged or edited file, and
+/// counting from them runs off the end of the calendar.
+const FIRST_DAY: NaiveDate = NaiveDate::from_ymd_opt(1970, 1, 1).unwrap();
+const LAST_DAY: NaiveDate = NaiveDate::from_ymd_opt(9999, 12, 31).unwrap();
+/// Seconds in a day: the times of sessions are within one.
+const DAY_SECONDS: u32 = 24 * 3600;
+
 impl Log {
+    /// Leaves out what this program never writes, as dates at the ends of the calendar and
+    /// times that are not times, which a damaged or edited file can hold.
+    fn tidy(&mut self) {
+        let fits = |date: &NaiveDate| (FIRST_DAY..=LAST_DAY).contains(date);
+        self.days.retain(|date, _| fits(date));
+        self.diary.retain(|date, _| fits(date));
+        for diary in self.diary.values_mut() {
+            for session in &mut diary.sessions {
+                session.start = session.start.min(DAY_SECONDS);
+                session.end = session.end.clamp(session.start, DAY_SECONDS);
+            }
+            for hour in &mut diary.hours {
+                if !hour.is_finite() || *hour < 0.0 {
+                    *hour = 0.0;
+                }
+            }
+        }
+        for day in self.days.values_mut() {
+            if !day.seconds.is_finite() || day.seconds < 0.0 {
+                day.seconds = 0.0;
+            }
+        }
+        if !fits(&self.counted.0) {
+            self.counted = Default::default();
+        }
+        let is_time = |t: &f32| t.is_finite() && *t >= 0.0;
+        self.times.retain(is_time);
+        for comic in &mut self.comics {
+            comic.times.retain(is_time);
+        }
+        self.runs.retain(|run| fits(&run.date));
+        self.milestones.retain(|_, date| fits(date));
+        if self.seen_bests.is_some_and(|bests| !fits(&bests.day)) {
+            self.seen_bests = None;
+        }
+    }
+
     fn comic(&mut self, id: &str) -> &mut Comic {
         let comic = match self.comics.iter().position(|c| c.id == id) {
             Some(at) => self.comics.remove(at),
@@ -217,8 +261,8 @@ impl Log {
         }
         if new > 0 || finished {
             let day = self.days.entry(today).or_default();
-            day.pages += new as u32;
-            day.issues += u32::from(finished);
+            day.pages = day.pages.saturating_add(new as u32);
+            day.issues = day.issues.saturating_add(u32::from(finished));
         }
         new > 0
     }
@@ -391,6 +435,15 @@ impl Tracker {
         self.log.finished.iter()
     }
 
+    /// A tracker that keeps its log in memory only, starting from this one.
+    #[cfg(test)]
+    pub(crate) fn in_memory(log: Log) -> Self {
+        let mut tracker = Self::at(None);
+        tracker.log = log;
+        tracker.log.tidy();
+        tracker
+    }
+
     fn at(file: Option<PathBuf>) -> Self {
         let mut tracker = Self {
             log: Log::default(),
@@ -420,6 +473,7 @@ impl Tracker {
         match serde_json::from_str(&text) {
             Ok(log) => {
                 self.log = log;
+                self.log.tidy();
                 // Finished before finished comics were kept: nothing else leaves one without
                 // pages but with their times.
                 for comic in &self.log.comics {
@@ -850,5 +904,37 @@ mod tests {
         });
         assert!(kept, "the broken log is kept beside it");
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn what_no_version_writes_is_left_out_of_the_log() {
+        let (first, last) = (NaiveDate::MIN.to_string(), NaiveDate::MAX.to_string());
+        let text = format!(
+            r#"{{"days": {{"{first}": {{"pages": 3}}, "{last}": {{"pages": 3}},
+                "2026-03-04": {{"pages": 4294967295, "issues": 4294967295}},
+                "2026-03-05": {{"pages": 4294967295, "issues": 4294967295}}}},
+              "diary": {{"2026-03-05": {{"sessions": [{{"start": 4294967290, "end": 4294967295}}]}}}},
+              "times": [1e39, -1.0, 2.0],
+              "milestones": {{"Streak": "{last}"}}}}"#
+        );
+        let log: Log = serde_json::from_str(&text).unwrap();
+        let tracker = Tracker::in_memory(log);
+        let log = &tracker.log;
+        assert_eq!(log.days.len(), 2, "the ends of the calendar are left out");
+        assert!(log.milestones.is_empty());
+        assert_eq!(log.times, [2.0]);
+        let session = &log.diary[&day(5)].sessions[0];
+        assert_eq!((session.start, session.end), (24 * 3600, 24 * 3600));
+        assert_eq!(log.streaks(day(5)), (2, 2));
+        crate::rewards::bests(log);
+        let goal = crate::rewards::Goal::default();
+        assert_eq!(
+            goal.progress(log, day(5)).0,
+            u32::MAX,
+            "full, not wrapped around"
+        );
+        for milestone in crate::rewards::Milestone::ALL {
+            milestone.progress(log, day(5));
+        }
     }
 }

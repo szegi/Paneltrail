@@ -32,6 +32,9 @@ pub enum ResumeMode {
     Off,
 }
 
+/// Pages translated in advance at most.
+pub const MOST_AHEAD: usize = 200;
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -141,6 +144,10 @@ impl AppSettings {
         fit(&mut self.depth_strength, 0.0..=1.0, usual.depth_strength);
         fit(&mut self.foil_strength, 0.0..=1.0, usual.foil_strength);
         fit(&mut self.pop_zoom, crate::pop::ZOOM, usual.pop_zoom);
+        // The last minute of the day; later would put bedtime on another day.
+        self.bedtime = self.bedtime.min(23 * 60 + 59);
+        // As far as the settings let it be set.
+        self.translate_ahead = self.translate_ahead.min(MOST_AHEAD);
     }
 }
 
@@ -288,6 +295,14 @@ impl AppState {
         {
             state.history.visit(file, state.last_page, 0, false);
         }
+        state
+    }
+
+    /// Reads a state file as [`load`](Self::load) does, without what that changes elsewhere.
+    #[cfg(test)]
+    pub(crate) fn read_at(path: &Path) -> Self {
+        let (mut state, _): (Self, _) = read_or_salvage(path);
+        state.settings.sanitize();
         state
     }
 
@@ -703,6 +718,8 @@ mod sanitize_tests {
             ghost_strength: f32::NAN,
             pop_zoom: 99.0,
             depth_strength: -1.0,
+            bedtime: u16::MAX,
+            translate_ahead: usize::MAX,
             ..AppSettings::default()
         };
         settings.sanitize();
@@ -713,5 +730,7 @@ mod sanitize_tests {
         );
         assert_eq!(settings.pop_zoom, *crate::pop::ZOOM.end());
         assert_eq!(settings.depth_strength, 0.0);
+        assert_eq!(settings.bedtime, 23 * 60 + 59);
+        assert_eq!(settings.translate_ahead, super::MOST_AHEAD);
     }
 }

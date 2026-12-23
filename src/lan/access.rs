@@ -42,7 +42,34 @@ impl Access {
     }
 
     pub(super) fn load() -> Self {
-        read_json(&Self::path())
+        let mut access: Self = read_json(&Self::path());
+        if access.repair() {
+            access.save();
+        }
+        access
+    }
+
+    /// A file edited by hand or damaged must not open the door: an empty or short code or key
+    /// is easily guessed, and an empty key of a device is sent by any browser. What does not
+    /// look as it is made here is made anew; devices with such keys have to pair again.
+    /// Says whether anything changed.
+    fn repair(&mut self) -> bool {
+        let made_here = |text: &str, length: usize, digits: u32| {
+            text.len() == length && text.chars().all(|c| c.is_digit(digits))
+        };
+        let mut changed = false;
+        if !made_here(&self.code, 6, 10) {
+            self.code = new_code();
+            changed = true;
+        }
+        if !made_here(&self.key, 32, 16) {
+            self.key = new_key();
+            changed = true;
+        }
+        let known = self.devices.len();
+        self.devices.retain(|key| made_here(key, 32, 16));
+        self.devices.truncate(MOST_DEVICES);
+        changed || self.devices.len() != known
     }
 
     pub(super) fn save(&self) {
@@ -56,7 +83,7 @@ impl Access {
     }
 
     pub(super) fn knows(&self, device: &str) -> bool {
-        self.devices.iter().any(|known| known == device)
+        !device.is_empty() && self.devices.iter().any(|known| known == device)
     }
 
     /// Lets a device in and gives it a key of its own.
@@ -108,14 +135,16 @@ pub(super) struct Guesses {
 
 impl Guesses {
     pub(super) fn check(&mut self, access: &Access, given: &str, now: Instant) -> Answer {
+        // Nothing is never right, whatever the file says; it counts as a wrong guess.
+        let is = |answer: &str| !given.is_empty() && given == answer;
         // Whoever has seen the QR code does not guess, and is not held up by one who does.
-        if given == access.key {
+        if is(&access.key) {
             return Answer::Right;
         }
         if self.wait_until.is_some_and(|until| now < until) {
             return Answer::Wait;
         }
-        if given == access.code {
+        if is(&access.code) {
             *self = Self::default();
             return Answer::Right;
         }
@@ -163,5 +192,29 @@ mod tests {
             access.let_in();
         }
         assert_eq!(access.devices.len(), MOST_DEVICES);
+    }
+
+    #[test]
+    fn a_file_that_opens_the_door_is_repaired() {
+        let device = new_key();
+        let mut access: Access = serde_json::from_str(&format!(
+            r#"{{"code": "", "key": "1", "devices": ["", "x", "{device}"]}}"#
+        ))
+        .unwrap();
+        assert!(access.repair());
+        assert_eq!((access.code.len(), access.key.len()), (6, 32));
+        assert_eq!(access.devices, [device.clone()]);
+        assert!(!access.repair(), "what is made here stays");
+        assert!(!access.knows(""));
+        let mut guesses = Guesses::default();
+        let now = Instant::now();
+        let open = Access {
+            code: String::new(),
+            key: String::new(),
+            devices: vec![String::new()],
+            ..Access::default()
+        };
+        assert_eq!(guesses.check(&open, "", now), Answer::Wrong);
+        assert!(!open.knows(""));
     }
 }
