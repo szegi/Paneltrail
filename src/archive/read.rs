@@ -59,8 +59,7 @@ impl ComicArchive {
                 let mut order: Vec<usize> = (0..pdf.len()).collect();
                 order.sort_by_key(|page| page.abs_diff(first));
                 for page in order {
-                    let file = pdf.file(page).unwrap_or(PageFile::Read(Vec::new()));
-                    if !visit(page, file) {
+                    if !visit(page, PageFile::ToDraw(pdf.clone(), page)) {
                         break;
                     }
                 }
@@ -123,7 +122,12 @@ impl ComicArchive {
         match &self.backend {
             ArchiveBackend::Zip(zip) => return zip.file(index),
             ArchiveBackend::SevenZApart(apart) => return apart.file(index),
-            ArchiveBackend::Pdf(pdf) => return pdf.file(index),
+            ArchiveBackend::Pdf(pdf) => {
+                if index >= pdf.len() {
+                    return Err(format!("Page index {index} out of bounds"));
+                }
+                return Ok(PageFile::ToDraw(pdf.clone(), index));
+            }
             ArchiveBackend::SevenZCached { pages } => {
                 return pages
                     .get(index)
@@ -227,9 +231,7 @@ impl ComicArchive {
             | ArchiveBackend::Pdf(_)
             | ArchiveBackend::SevenZCached { .. }
             | ArchiveBackend::Streamed { .. } => {
-                return self
-                    .page_file(first)
-                    .map(|file| vec![(first, file.to_vec())]);
+                return Err("These pages are read one by one".into());
             }
         }
         Ok(pages)
@@ -237,7 +239,9 @@ impl ComicArchive {
 
     /// Straightened and without its borders, if that is wanted.
     pub fn decode_page(&self, index: usize) -> Result<image::DynamicImage, String> {
-        let image = image::load_from_memory(&self.page_file(index)?)
+        let image = self
+            .page_file(index)?
+            .decode()
             .map_err(|e| format!("Failed to decode page {}: {e}", index + 1))?;
         Ok(crate::trim::apply(&self.path, index, image))
     }

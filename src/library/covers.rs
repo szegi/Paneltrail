@@ -129,7 +129,8 @@ pub(super) fn cover(
             return Ok(Some(crate::cutouts::to_color_image(&cover)));
         }
     }
-    let page = image::load_from_memory(&ComicArchive::cover_file(comic)?)
+    let page = ComicArchive::cover_file(comic)?
+        .decode()
         .map_err(|e| format!("The first page cannot be shown: {e}"))?;
     let cover = crate::scale::smaller_than(page, [COVER_PIXELS * 2, COVER_PIXELS]).into_rgb8();
     // Without the file it is made again next time.

@@ -23,6 +23,14 @@ mod listing;
 mod scan;
 mod settings;
 mod shelf;
+/// For tests on real comics.
+#[cfg(test)]
+pub fn comics_in(folder: PathBuf) -> Vec<PathBuf> {
+    let found = scan(&[folder]).map(|found| found.comics);
+    let comics = found.unwrap_or_default().into_iter();
+    comics.map(|comic| comic.path).collect()
+}
+
 #[cfg(test)]
 mod speed;
 mod stacks;

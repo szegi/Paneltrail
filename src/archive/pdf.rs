@@ -2,11 +2,11 @@
 //! PDF files: a comic saved as a PDF is read like an archive of its pages. Each page is drawn
 //! by hayro (pure Rust) into a picture, which goes on as any page of an archive does.
 
-use super::PageFile;
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
+use image::RgbImage;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -17,7 +17,7 @@ const LONGEST_SIDE: f32 = 8192.0;
 /// No PDF is larger than this; a larger file is not a comic.
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
-pub(super) struct PdfPages {
+pub struct PdfPages {
     pdf: Pdf,
 }
 
@@ -40,8 +40,8 @@ impl PdfPages {
         self.pdf.pages().len()
     }
 
-    /// A page drawn on white, as a BMP file: quick to write and to read again.
-    pub(super) fn file(&self, index: usize) -> Result<PageFile, String> {
+    /// A page drawn on white.
+    pub(super) fn draw(&self, index: usize) -> Result<RgbImage, String> {
         let page = self
             .pdf
             .pages()
@@ -65,16 +65,12 @@ impl PdfPages {
         );
         let (width, height) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
         // On white everything is opaque, so the colours need no unpremultiplying.
-        let rgb: Vec<u8> = pixmap
-            .data_as_u8_slice()
-            .chunks_exact(4)
-            .flat_map(|px| [px[0], px[1], px[2]])
-            .collect();
-        let mut bmp = Vec::with_capacity(rgb.len() + 64);
-        image::codecs::bmp::BmpEncoder::new(&mut bmp)
-            .encode(&rgb, width, height, image::ExtendedColorType::Rgb8)
-            .map_err(|e| format!("Failed to draw page {}: {e}", index + 1))?;
-        Ok(PageFile::Read(bmp))
+        let mut page = RgbImage::new(width, height);
+        let drawn = pixmap.data_as_u8_slice().chunks_exact(4);
+        for (to, from) in page.chunks_exact_mut(3).zip(drawn) {
+            to.copy_from_slice(&from[..3]);
+        }
+        Ok(page)
     }
 }
 

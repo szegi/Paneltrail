@@ -80,6 +80,81 @@ pub fn resize<P: Pixel<Subpixel = u8> + 'static>(
         .unwrap_or_else(|| imageops::resize(picture, width, height, filter))
 }
 
+/// Gives the very pixels `imageops::thumbnail` gives, several times faster: each is the mean of
+/// those it stands for. Panels are looked for on such pictures, and would move with other ones.
+pub fn shrink<P: Pixel<Subpixel = u8> + 'static>(
+    picture: &ImageBuffer<P, Vec<u8>>,
+    width: u32,
+    height: u32,
+) -> ImageBuffer<P, Vec<u8>> {
+    let (w, h) = picture.dimensions();
+    if width == 0 || height == 0 || width > w || height > h {
+        return imageops::thumbnail(picture, width, height);
+    }
+    let (Some(columns), Some(rows)) = (shares(w, width), shares(h, height)) else {
+        return imageops::thumbnail(picture, width, height);
+    };
+    let small = match P::CHANNEL_COUNT {
+        1 => means::<1>(picture.as_raw(), w as usize, &columns, &rows),
+        3 => means::<3>(picture.as_raw(), w as usize, &columns, &rows),
+        4 => means::<4>(picture.as_raw(), w as usize, &columns, &rows),
+        _ => None,
+    };
+    small
+        .and_then(|small| ImageBuffer::from_raw(width, height, small))
+        .unwrap_or_else(|| imageops::thumbnail(picture, width, height))
+}
+
+/// The mean of each part of a picture with `C` channels. Nothing if too many lines become one.
+fn means<const C: usize>(
+    picture: &[u8],
+    width: usize,
+    columns: &[(usize, usize)],
+    rows: &[(usize, usize)],
+) -> Option<Vec<u8>> {
+    /// So many full bytes fit into the sums of a column.
+    const MOST_LINES: usize = 257;
+    let mut small = Vec::with_capacity(columns.len() * rows.len() * C);
+    // The lines that become one, added up first: that goes many bytes at a time.
+    let mut sums = vec![0u16; width * C];
+    for &(top, bottom) in rows {
+        if bottom - top > MOST_LINES {
+            return None;
+        }
+        sums.fill(0);
+        for line in picture[top * width * C..bottom * width * C].chunks_exact(width * C) {
+            for (sum, &value) in sums.iter_mut().zip(line) {
+                *sum += u16::from(value);
+            }
+        }
+        let (pixels, _) = sums.as_chunks::<C>();
+        for &(left, right) in columns {
+            let count = ((right - left) * (bottom - top)) as u32;
+            let mut whole = [count / 2; C];
+            for pixel in &pixels[left..right] {
+                for (whole, &part) in whole.iter_mut().zip(pixel) {
+                    *whole += u32::from(part);
+                }
+            }
+            small.extend(whole.map(|whole| (whole / count) as u8));
+        }
+    }
+    Some(small)
+}
+
+/// Which pixels, of `from` in a line, each of `to` stands for, as `imageops::thumbnail` has it.
+/// Nothing if there is not at least one for each.
+fn shares(from: u32, to: u32) -> Option<Vec<(usize, usize)>> {
+    let ratio = from as f32 / to as f32;
+    let share = |at: u32| {
+        let start = at as f32 * ratio;
+        let first = (start.ceil() as u32).min(from - 1);
+        let end = ((start + ratio).ceil() as u32).clamp(first, from);
+        (first < end).then_some((first as usize, end as usize))
+    };
+    (0..to).map(share).collect()
+}
+
 /// Nothing when the fast way does not know the filter or the kind of picture.
 fn fast_resize<P: Pixel<Subpixel = u8> + 'static>(
     picture: &ImageBuffer<P, Vec<u8>>,
@@ -222,6 +297,25 @@ mod tests {
                 assert!(alike(&fast, &imageops::resize(&page, w, h, filter)));
                 let fast = fast_resize(&gray, w, h, filter).unwrap();
                 assert!(alike(&fast, &imageops::resize(&gray, w, h, filter)));
+            }
+        }
+    }
+
+    #[test]
+    fn shrinking_fast_gives_the_very_same_pixels() {
+        let mut seed = 7u32;
+        let page = image::RgbaImage::from_fn(613, 907, |_, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            image::Rgba(seed.to_be_bytes())
+        });
+        let gray = imageops::grayscale(&page);
+        let rgb = DynamicImage::from(page.clone()).into_rgb8();
+        let sides = |full: u32| [1, 2, 7, full / 3, full / 2, full / 2 + 1, full - 1, full];
+        for w in sides(613) {
+            for h in sides(907) {
+                assert_eq!(shrink(&page, w, h), imageops::thumbnail(&page, w, h));
+                assert_eq!(shrink(&rgb, w, h), imageops::thumbnail(&rgb, w, h));
+                assert_eq!(shrink(&gray, w, h), imageops::thumbnail(&gray, w, h));
             }
         }
     }

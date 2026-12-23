@@ -315,7 +315,7 @@ impl ComicArchive {
     pub(super) fn open_pdf(path: &Path) -> Result<Self, String> {
         Ok(Self {
             path: path.to_path_buf(),
-            backend: ArchiveBackend::Pdf(Box::new(super::pdf::PdfPages::open(path)?)),
+            backend: ArchiveBackend::Pdf(Arc::new(super::pdf::PdfPages::open(path)?)),
             comic_info: None,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),

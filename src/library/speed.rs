@@ -54,11 +54,7 @@ fn parts_of_covers(paths: &[PathBuf], file: &Path) {
     let (mut shrink, mut save) = (Times::new(), Times::new());
     for path in paths {
         let page = time(&mut find, path, || ComicArchive::cover_file(path));
-        let page = page.and_then(|page| {
-            time(&mut decode, path, || {
-                image::load_from_memory(&page).map_err(|e| e.to_string())
-            })
-        });
+        let page = page.and_then(|page| time(&mut decode, path, || page.decode()));
         let Some(page) = page else { continue };
         let small = time(&mut shrink, path, || {
             let room = [super::COVER_PIXELS * 2, super::COVER_PIXELS];
@@ -86,9 +82,7 @@ fn read(paths: &[PathBuf]) {
         for page in 0..comic.page_count().min(9) {
             let times = if page == 0 { &mut first } else { &mut turn };
             if let Some(file) = time(times, path, || comic.page_file(page)) {
-                time(&mut decode, path, || {
-                    image::load_from_memory(&file).map_err(|e| e.to_string())
-                });
+                time(&mut decode, path, || file.decode());
             }
         }
         let far = comic.page_count() * 3 / 4;
@@ -99,6 +93,29 @@ fn read(paths: &[PathBuf]) {
     tell("file of a page after it", turn);
     tell("decode a page", decode);
     tell("file of a page far away", jump);
+}
+
+/// The small pictures of all pages, for the slider and the bird's-eye view, by page.
+fn small_pages(paths: &[PathBuf]) {
+    let mut times = Times::new();
+    for path in paths {
+        let Ok(comic) = ComicArchive::open(path) else {
+            continue;
+        };
+        let pages = comic.page_count();
+        drop(comic);
+        let start = Instant::now();
+        let thumbs = crate::thumbs::Thumbs::spawn(egui::Context::default(), path.clone(), pages, 0);
+        let mut made = 0;
+        while made < pages && start.elapsed() < Duration::from_secs(20) {
+            match thumbs.next() {
+                Some(_) => made += 1,
+                None => std::thread::sleep(Duration::from_millis(1)),
+            }
+        }
+        times.push((start.elapsed() / made.max(1) as u32, path.clone()));
+    }
+    tell("small picture of a page", times);
 }
 
 /// What the window does with the list: once after a scan, and in every frame.
@@ -165,7 +182,9 @@ fn speed_of_a_library() {
         }
         tell("cover", covers);
         parts_of_covers(&paths.by_ref().take(SAMPLES).collect::<Vec<_>>(), &nowhere);
-        read(&paths.take(SAMPLES).collect::<Vec<_>>());
+        let read_too: Vec<_> = paths.take(SAMPLES).collect();
+        read(&read_too);
+        small_pages(&read_too[..read_too.len().min(4)]);
     }
     let _ = std::fs::remove_file(&nowhere);
 }
