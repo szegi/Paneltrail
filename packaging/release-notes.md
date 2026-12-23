@@ -13,7 +13,7 @@ To update, extract the new files over the old ones. Your settings, library and r
 - **Mark as unread**: right-click a cover, a folder or a stack in the library to forget that its comics were read. They start at their first page again and leave the history; the reading stats stay.
 - **Faster PDF files and slow drives**: PDF pages are drawn on several threads and made small faster, and comics on a slow or missing drive open without holding up the window.
 - **Safer with USB drives**: unplugging a drive while a comic on it is open no longer ends the program.
-- **Fixed**: a comic marked only as a webtoon opens in Scroll, and the pinboard works in a very narrow window.
+- **Fixed**: a comic marked only as a webtoon opens in Scroll, a cut-out no longer shows up on the same page of another comic, and the pinboard works in a very narrow window.
 
 ### New in 0.7.1
 - **Faster on large libraries**: after a scan the size of every comic is no longer asked for a second time, which kept a hard disk with tens of thousands of comics busy for minutes, and RAR comics whose pages are slow to find are read in one go.
