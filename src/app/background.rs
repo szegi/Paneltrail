@@ -589,6 +589,8 @@ impl CbzApp {
                     {
                         self.book.opening = None;
                         self.chrome.status = Some(message);
+                        // Not the name of the comic that was open before.
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Title("Paneltrail".into()));
                     }
                 }
                 Event::Page(id, Ok(image)) => {

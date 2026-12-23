@@ -4,7 +4,7 @@
 use super::ahead::Jumps;
 use super::epub;
 use super::info::parse_comic_info;
-use super::read::read_page;
+use super::read::{MAX_PAGE_BYTES, read_page};
 use super::{
     ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, Readers,
     SevenZPages, Unpacking, ZipPages, apart_reader, is_comic_info, is_ignored_path,
@@ -14,7 +14,7 @@ use crate::loader::Stamp;
 use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
 use std::fs::File;
 use std::io::{BufReader, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use zip::ZipArchive;
 
@@ -259,44 +259,36 @@ impl ComicArchive {
     }
 
     pub(super) fn open_rar(path: &Path) -> Result<Self, String> {
-        let mut archive = unrar::Archive::new(path)
-            .open_for_processing()
+        // Only listed, as Komaz 0.2.5 does: going past the files of a solid archive in any other
+        // way unpacks all of them.
+        let listing = unrar::Archive::new(path)
+            .open_for_listing()
             .map_err(|e| format!("Failed to read RAR/CBR archive: {e}"))?;
 
         let mut names = Vec::new();
-        let mut comic_info: Option<ComicInfo> = None;
+        let mut comic_info_name: Option<PathBuf> = None;
         let mut jumps = Jumps::start(path);
 
-        while let Some(header) = archive
-            .read_header()
-            .map_err(|e| format!("Failed to inspect RAR entry: {e}"))?
-        {
-            let entry = header.entry();
+        for entry in listing {
+            let entry = entry.map_err(|e| format!("Failed to inspect RAR entry: {e}"))?;
             let name = entry.filename.to_string_lossy().into_owned();
-            let is_file = entry.is_file() && !is_ignored_path(&name);
-            let size = entry.unpacked_size;
-
-            if is_file && comic_info.is_none() && is_comic_info(&name) {
-                let (bytes, next) = header
-                    .read()
-                    .map_err(|e| format!("Failed to read ComicInfo.xml: {e}"))?;
-                comic_info = parse_comic_info(&bytes);
-                archive = next;
-            } else {
-                if is_file && is_supported_image(&name) {
+            if entry.is_file() && !is_ignored_path(&name) {
+                if comic_info_name.is_none() && is_comic_info(&name) {
+                    comic_info_name = Some(entry.filename);
+                } else if is_supported_image(&name) {
                     names.push(name);
                 }
-                archive = header
-                    .skip()
-                    .map_err(|e| format!("Failed to skip RAR entry: {e}"))?;
             }
-            jumps.passed(size);
+            jumps.passed(entry.unpacked_size);
         }
 
         if names.is_empty() {
             return Err("No supported images found in this archive.".into());
         }
 
+        // In a solid archive this unpacks what comes before it. It is read all the same, for the
+        // reading direction and the chapters.
+        let comic_info = comic_info_name.and_then(|name| rar_comic_info(path, &name));
         names.sort_by(|a, b| natord::compare(a, b));
 
         Ok(Self {
@@ -324,6 +316,22 @@ impl ComicArchive {
             stamp: Stamp::default(),
         })
     }
+}
+
+/// Reads the ComicInfo.xml of a RAR archive, which `name` is the path of in there.
+fn rar_comic_info(path: &Path, name: &Path) -> Option<ComicInfo> {
+    let mut archive = unrar::Archive::new(path).open_for_processing().ok()?;
+    while let Some(header) = archive.read_header().ok()? {
+        if header.entry().filename == name {
+            if header.entry().unpacked_size > MAX_PAGE_BYTES {
+                return None;
+            }
+            let (bytes, _) = header.read().ok()?;
+            return parse_comic_info(&bytes);
+        }
+        archive = header.skip().ok()?;
+    }
+    None
 }
 
 pub(super) fn detect_format(path: &Path) -> Result<ArchiveFormat, String> {

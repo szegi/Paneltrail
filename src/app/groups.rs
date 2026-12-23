@@ -300,6 +300,8 @@ pub(super) struct Chrome {
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
+    /// The list of chapters was scrolled to the current one since it was opened.
+    pub(super) contents_placed: bool,
     /// The size and theme of the interface now on screen.
     pub(super) look: crate::appearance::Appearance,
 }
@@ -313,6 +315,7 @@ impl Default for Chrome {
             notice: Default::default(),
             fullscreen_fallback: Default::default(),
             new_title: Default::default(),
+            contents_placed: Default::default(),
             look: Default::default(),
         }
     }
