@@ -243,6 +243,9 @@ pub(super) struct Book {
     /// The comic being opened and the page to start at.
     pub(super) opening: Option<(PathBuf, usize)>,
     pub(super) resume_target: Option<(PathBuf, usize)>,
+    /// What would be resumed, but is not there now, as when its drive is not connected. It is
+    /// kept for the next start unless another comic is opened.
+    pub(super) away: Option<(PathBuf, usize)>,
     /// The page last written to disk, and when the reader moved on from it.
     pub(super) saved_place: (usize, Option<f64>),
 }
@@ -281,6 +284,8 @@ pub(super) struct Chrome {
     pub(super) hud: bool,
     pub(super) about: bool,
     pub(super) status: Option<String>,
+    /// Something the user has to know, as that settings cannot be saved; shown until it is closed.
+    pub(super) notice: Option<String>,
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -294,6 +299,7 @@ impl Default for Chrome {
             hud: true,
             about: Default::default(),
             status: Default::default(),
+            notice: Default::default(),
             fullscreen_fallback: Default::default(),
             new_title: Default::default(),
             look: Default::default(),

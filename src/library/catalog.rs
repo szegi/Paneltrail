@@ -79,8 +79,8 @@ impl Catalog {
     /// be read.
     pub fn read(settings: LibrarySettings) -> Result<Self, String> {
         let found = scan(&settings.folders)?;
-        let paths = found.comics.iter().map(|comic| comic.path.clone());
-        identity::learn(paths.collect());
+        let sized = |comic: &Comic| (comic.path.clone(), comic.size);
+        identity::learn(found.comics.iter().map(sized));
         let mut library = Library {
             folders: settings.folders.clone(),
             comics: found.comics,

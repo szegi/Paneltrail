@@ -124,7 +124,11 @@ pub(super) fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) 
                 ctx.request_repaint();
             };
             while let Ok(job) = job_receiver.recv() {
-                run(job, &mut loaded, &send);
+                // A source that breaks down must not take the others with it.
+                let _ = crate::loader::guarded(|| {
+                    run(job, &mut loaded, &send);
+                    Ok(())
+                });
             }
         })
         .expect("cannot start the thread for online sources");

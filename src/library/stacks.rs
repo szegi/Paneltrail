@@ -41,6 +41,7 @@ impl Library {
     pub(super) fn join_names(&mut self) {
         let names = self.comics.iter();
         self.joined = series::join(names.map(|c| (c.series.as_deref(), c.title.as_str())));
+        self.changes += 1;
         self.compare_again();
     }
 
@@ -90,6 +91,7 @@ impl Library {
     }
 
     fn take_alike(&mut self, pairs: &[(String, String)]) {
+        self.changes += 1;
         self.alike.clear();
         let names: HashMap<&str, &Named> =
             self.joined.values().map(|n| (n.key.as_str(), n)).collect();
@@ -245,6 +247,9 @@ impl Library {
     }
 
     pub(super) fn names(&mut self) -> &mut Names {
+        if self.names.is_none() {
+            self.changes += 1;
+        }
         self.names.get_or_insert_with(Names::load)
     }
 
@@ -268,6 +273,7 @@ impl Library {
         let Some(mut asking) = self.asking.take() else {
             return;
         };
+        self.changes += 1;
         match asking.take(self.names()) {
             Ok(true) => self.asking = Some(asking),
             Ok(false) => {}
@@ -313,6 +319,7 @@ impl Library {
             }
             if !self.names().is_empty() && ui.button("Forget its names").clicked() {
                 self.names().forget();
+                self.changes += 1;
             }
         });
         if let Some(message) = &self.asking_failed {

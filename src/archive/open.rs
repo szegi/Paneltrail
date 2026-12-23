@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Opening each kind of archive: ZIP, 7z, RAR and streamed chapters, told apart by their first bytes.
 
+use super::ahead::Jumps;
 use super::epub;
 use super::info::parse_comic_info;
 use super::read::read_page;
@@ -263,6 +264,7 @@ impl ComicArchive {
 
         let mut names = Vec::new();
         let mut comic_info: Option<ComicInfo> = None;
+        let mut jumps = Jumps::start(path);
 
         while let Some(header) = archive
             .read_header()
@@ -271,6 +273,7 @@ impl ComicArchive {
             let entry = header.entry();
             let name = entry.filename.to_string_lossy().into_owned();
             let is_file = entry.is_file() && !is_ignored_path(&name);
+            let size = entry.unpacked_size;
 
             if is_file && comic_info.is_none() && is_comic_info(&name) {
                 let (bytes, next) = header
@@ -286,6 +289,7 @@ impl ComicArchive {
                     .skip()
                     .map_err(|e| format!("Failed to skip RAR entry: {e}"))?;
             }
+            jumps.passed(size);
         }
 
         if names.is_empty() {

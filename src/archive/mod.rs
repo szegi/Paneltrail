@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use zip::ZipArchive;
 
+mod ahead;
 mod cover;
 mod epub;
 mod info;
@@ -361,6 +362,47 @@ fn is_supported_image(name: &str) -> bool {
         ext.to_ascii_lowercase().as_str(),
         "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp"
     )
+}
+
+/// Small comics of each kind that can be made here, for trying out what damage does to them.
+#[cfg(test)]
+pub(crate) fn samples() -> Vec<(String, Vec<u8>)> {
+    use sevenz_rust2::{ArchiveEntry, ArchiveWriter, SourceReader};
+    let folder = tests::Folder::new("samples");
+    let mut files: Vec<_> = (1..=8)
+        .map(|i| (format!("{i}.png"), tests::png(i)))
+        .collect();
+    files.push((
+        "ComicInfo.xml".into(),
+        b"<ComicInfo><Series>Saga &amp; co</Series><Pages><Page Image=\"3\" Bookmark=\"x\"/></Pages></ComicInfo>".to_vec(),
+    ));
+    let path = |name: &str| folder.0.join(name);
+    tests::pack(&path("stored.cbz"), zip::CompressionMethod::Stored, &files);
+    tests::pack(
+        &path("packed.cbz"),
+        zip::CompressionMethod::Deflated,
+        &files,
+    );
+    let mut apart = ArchiveWriter::create(path("apart.cb7")).unwrap();
+    for (name, bytes) in &files {
+        let entry = ArchiveEntry::new_file(name);
+        apart
+            .push_archive_entry(entry, Some(bytes.as_slice()))
+            .unwrap();
+    }
+    apart.finish().unwrap();
+    let mut solid = ArchiveWriter::create(path("solid.cb7")).unwrap();
+    let entries = files.iter().map(|(name, _)| ArchiveEntry::new_file(name));
+    let readers = files
+        .iter()
+        .map(|(_, bytes)| SourceReader::new(bytes.as_slice()));
+    solid
+        .push_archive_entries(entries.collect(), readers.collect())
+        .unwrap();
+    solid.finish().unwrap();
+    ["stored.cbz", "packed.cbz", "apart.cb7", "solid.cb7"]
+        .map(|name| (name.to_owned(), std::fs::read(path(name)).unwrap()))
+        .into()
 }
 
 #[cfg(test)]

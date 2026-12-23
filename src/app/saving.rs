@@ -89,8 +89,10 @@ impl CbzApp {
             shown.map_or((None, 0), |(_, e)| (Some(e.path.clone()), e.page))
         } else if let Some(ref file) = self.book.path {
             (Some(file.clone()), self.book.page)
-        } else if let Some((ref file, page)) = self.book.resume_target {
-            (Some(file.clone()), page)
+        } else if let Some((file, page)) =
+            self.book.resume_target.as_ref().or(self.book.away.as_ref())
+        {
+            (Some(file.clone()), *page)
         } else {
             (None, 0)
         };

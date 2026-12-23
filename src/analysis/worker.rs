@@ -4,6 +4,7 @@ use super::{AnalysisEvent, Cmd, DECODED_PAGES_KEPT, Downloadable, Generation, Pa
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
 use crate::lettering;
+use crate::loader::guarded;
 use crate::panels::DetectorKind;
 use crate::translate::{self, TranslationCache, TranslationSettings};
 use crate::trim;
@@ -31,9 +32,10 @@ impl Worker {
                 kind,
                 custom_model,
             } => {
-                let result = self
-                    .page(page.get())
-                    .and_then(|image| self.detectors.detect(&image, kind, custom_model.as_ref()));
+                let result = guarded(|| {
+                    let image = self.page(page.get())?;
+                    self.detectors.detect(&image, kind, custom_model.as_ref())
+                });
                 self.send(AnalysisEvent::Panels {
                     generation,
                     page,
@@ -55,9 +57,10 @@ impl Worker {
             } => self.load_translation(generation, page.get(), fingerprint),
             Cmd::Download { item } => self.download(item),
             Cmd::Balloons { generation, page } => {
-                let result = self
-                    .page(page.get())
-                    .and_then(|image| self.find_balloons(&image));
+                let result = guarded(|| {
+                    let image = self.page(page.get())?;
+                    self.find_balloons(&image)
+                });
                 self.send(AnalysisEvent::Balloons {
                     generation,
                     page,
@@ -65,10 +68,11 @@ impl Worker {
                 });
             }
             Cmd::Paper { generation, page } => {
-                let map = self
-                    .page(page.get())
-                    .ok()
-                    .and_then(|image| crate::fog::PaperMap::find(&image));
+                let map = guarded(|| {
+                    let image = self.page(page.get())?;
+                    Ok(crate::fog::PaperMap::find(&image))
+                });
+                let map = map.ok().flatten();
                 self.send(AnalysisEvent::Paper {
                     generation,
                     page,
@@ -97,9 +101,10 @@ impl Worker {
                 page,
                 pick,
             } => {
-                let result = self
-                    .as_on_screen(page.get())
-                    .map(|image| crate::cards::Source::cut(&image, page.get(), &pick));
+                let result = guarded(|| {
+                    let image = self.as_on_screen(page.get())?;
+                    Ok(crate::cards::Source::cut(&image, page.get(), &pick))
+                });
                 self.send(AnalysisEvent::Card {
                     generation,
                     page,
@@ -118,9 +123,10 @@ impl Worker {
                 page,
                 prompts,
             } => {
-                let result = self
-                    .page(page.get())
-                    .and_then(|image| self.segment(generation, page.get(), &image, &prompts));
+                let result = guarded(|| {
+                    let image = self.page(page.get())?;
+                    self.segment(generation, page.get(), &image, &prompts)
+                });
                 self.send(AnalysisEvent::Extracted { request, result });
             }
             Cmd::Xray {
@@ -142,7 +148,9 @@ impl Worker {
                     }
                 };
                 self.in_background(move || {
-                    let result = crate::xray::inspect(&image, target, panel, &xray, &translation);
+                    let result = guarded(|| {
+                        crate::xray::inspect(&image, target, panel, &xray, &translation)
+                    });
                     AnalysisEvent::Xray { request, result }
                 });
             }
@@ -209,8 +217,9 @@ impl Worker {
         let ctx = self.ctx.clone();
         thread::spawn(move || {
             #[cfg(feature = "onnx")]
-            let result = image.and_then(|image| {
+            let result = guarded(|| {
                 let mut depth = depth.lock().unwrap_or_else(|e| e.into_inner());
+                let image = image?;
                 depth.measure(&image, &panels)
             });
             #[cfg(not(feature = "onnx"))]
@@ -283,14 +292,15 @@ impl Worker {
         let ctx = self.ctx.clone();
         let turn = translate::turns::Turn::new(generation, page);
         thread::spawn(move || {
-            let result =
-                translate::translate_page(&image, &settings, rtl, &turn).map(|mut translation| {
+            let result = guarded(|| translate::translate_page(&image, &settings, rtl, &turn)).map(
+                |mut translation| {
                     for bubble in &mut translation.bubbles {
                         bubble.rect = trim::in_file(&comic, page, bubble.rect);
                     }
                     let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
                     cache.put(page, &fingerprint, translation);
-                });
+                },
+            );
             let _ = events.send(AnalysisEvent::Translated {
                 generation,
                 page: PageIndex::new(page),

@@ -214,7 +214,8 @@ fn retouched(
     let Some(page) = work_on(page, job, models)? else {
         return Ok(None);
     };
-    keep(&file, &page);
+    // Without the file the page is worked out again next time.
+    let _ = crate::jpeg::keep(&page, &file, 92);
     Ok(Some(page))
 }
 
@@ -234,21 +235,6 @@ fn work_on(page: RgbImage, job: Job, models: &mut Models) -> Result<Option<RgbIm
         page = models.color(&page)?;
     }
     Ok(Some(page))
-}
-
-/// Without the file the page is worked out again next time.
-fn keep(file: &Path, page: &RgbImage) {
-    let save = || -> Option<()> {
-        std::fs::create_dir_all(file.parent()?).ok()?;
-        let draft = file.with_extension("tmp");
-        let mut out = std::io::BufWriter::new(std::fs::File::create(&draft).ok()?);
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92)
-            .encode_image(page)
-            .ok()?;
-        drop(out);
-        std::fs::rename(&draft, file).ok()
-    };
-    let _ = save();
 }
 
 /// Deletes the oldest pages if there are too many.

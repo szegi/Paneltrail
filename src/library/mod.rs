@@ -6,6 +6,7 @@ use crate::identity;
 use crate::series::{Asking, Named, Names};
 use covers::{Covers, Job, lock};
 use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
+use listing::Listing;
 use scan::{Found, scan, title_of};
 use settings::names_of;
 pub use settings::{LibrarySettings, Order};
@@ -18,9 +19,12 @@ use std::time::SystemTime;
 pub mod catalog;
 mod covers;
 mod keys;
+mod listing;
 mod scan;
 mod settings;
 mod shelf;
+#[cfg(test)]
+mod speed;
 mod stacks;
 mod view;
 
@@ -279,6 +283,13 @@ pub struct Library {
     failed: HashMap<String, String>,
     /// Ordinary archives that turned out to be comics.
     proven: HashSet<String>,
+    /// All of `comics` that have to be proven.
+    unsure: HashSet<String>,
+    /// How often something changed that decides what is listed, but for the settings and the
+    /// history.
+    changes: u64,
+    /// What was listed last.
+    listing: Option<Listing>,
     /// Whether pages from inside a comic may be shown.
     may_leaf: bool,
     filter: String,
@@ -346,6 +357,7 @@ impl Library {
         if self.folders != folders {
             self.folders = folders.to_owned();
             self.comics.clear();
+            self.changes += 1;
             self.selected = 0;
             self.at = PathBuf::new();
             self.stack = None;
@@ -357,9 +369,12 @@ impl Library {
         let (done, scanning) = mpsc::channel();
         let (folders, ctx) = (folders.to_owned(), ctx.clone());
         std::thread::spawn(move || {
-            let found = scan(&folders);
-            let comics = found.iter().flat_map(|found| &found.comics);
-            identity::learn(comics.map(|comic| comic.path.clone()).collect());
+            let found = crate::loader::guarded(|| {
+                let found = scan(&folders)?;
+                let sized = |comic: &Comic| (comic.path.clone(), comic.size);
+                identity::learn(found.comics.iter().map(sized));
+                Ok(found)
+            });
             let _ = done.send(found);
             ctx.request_repaint();
         });
@@ -391,6 +406,7 @@ impl Library {
                         path: c.path.clone(),
                         show: false,
                     };
+                    self.unsure = unsure.iter().map(|c| c.id.clone()).collect();
                     let rest = unsure.iter().chain(&sure).map(job).collect();
                     let covers = self.covers.get_or_insert_with(|| Covers::spawn(ctx));
                     covers.change(|queue| queue.rest = rest);
@@ -399,6 +415,7 @@ impl Library {
                 }
                 Err(message) => {
                     self.comics.clear();
+                    self.changes += 1;
                     self.error = Some(message);
                 }
             }
@@ -419,7 +436,11 @@ impl Library {
                         let texture = ctx.load_texture(format!("cover_{id}"), cover, options);
                         self.textures.insert(id.clone(), (texture, self.frame));
                     }
-                    self.proven.insert(id);
+                    // The others are listed either way.
+                    let counts = self.unsure.contains(&id);
+                    if self.proven.insert(id) && counts {
+                        self.changes += 1;
+                    }
                 }
                 Err(message) => {
                     self.failed.insert(id, message);

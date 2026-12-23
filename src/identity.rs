@@ -271,22 +271,29 @@ pub fn meet(path: &Path) {
 /// Those files are fingerprinted in the background, so that they can be renamed from now on.
 pub fn start(ids: impl Iterator<Item = String>, paths: Vec<PathBuf>) {
     with(|index| index.taken.extend(ids));
-    learn(paths);
+    std::thread::spawn(move || {
+        let sized = |path: PathBuf| {
+            let size = std::fs::metadata(&path).ok()?.len();
+            Some((path, size))
+        };
+        learn(paths.into_iter().filter_map(sized));
+    });
 }
 
-/// Fingerprints those of the files that have something stored about them.
-pub fn learn(mut paths: Vec<PathBuf>) {
-    let wanted = |path: &PathBuf| {
-        let (Some(name), Ok(data)) = (path.file_name(), std::fs::metadata(path)) else {
-            return false;
+/// Fingerprints in the background those of the files that have something stored about them. They
+/// come with their sizes: asking for those of a large library keeps a slow disk busy for minutes.
+pub fn learn(comics: impl Iterator<Item = (PathBuf, u64)>) {
+    let wanted: Vec<PathBuf> = with(|index| {
+        let wanted = |(path, size): &(PathBuf, u64)| {
+            let name = path.file_name().unwrap_or(path.as_os_str());
+            let id = id_of(&name.to_string_lossy(), *size);
+            index.taken.contains(&id) && !index.book.comics.contains_key(&id)
         };
-        let id = id_of(&name.to_string_lossy(), data.len());
-        with(|index| index.taken.contains(&id) && !index.book.comics.contains_key(&id))
-    };
-    std::thread::spawn(move || {
-        paths.retain(wanted);
-        paths.iter().for_each(|path| meet(path));
+        comics.filter(wanted).map(|(path, _)| path).collect()
     });
+    if !wanted.is_empty() {
+        std::thread::spawn(move || wanted.iter().for_each(|path| meet(path)));
+    }
 }
 
 /// Where a comic is now, if its file was renamed in its folder.

@@ -267,19 +267,15 @@ impl AppState {
         data_dir().join("config").join("paneltrail_state.json")
     }
 
-    /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
+    /// Loads state from disk, cleaning up `last_file` if resume is disabled. A file that is missing
+    /// stays: it may lie on a drive that is not connected now.
     pub fn load() -> Self {
-        let mut state: Self = read_json(&Self::path());
+        let (mut state, _): (Self, _) = read_or_salvage(&Self::path());
         crate::secrets::fill(&mut state.settings);
         state.settings.sanitize();
-        if state.settings.resume_mode == ResumeMode::Off {
-            if state.last_file.is_some() || state.last_page != 0 {
-                state.last_file = None;
-                state.last_page = 0;
-                state.clone().save();
-            }
-        } else if let Some(ref file) = state.last_file
-            && !file.is_file()
+        *known_settings() = Some(state.settings.clone());
+        if state.settings.resume_mode == ResumeMode::Off
+            && (state.last_file.is_some() || state.last_page != 0)
         {
             state.last_file = None;
             state.last_page = 0;
@@ -288,6 +284,7 @@ impl AppState {
         // Saved before every comic had its own place.
         if state.history.entries.is_empty()
             && let Some(file) = &state.last_file
+            && file.is_file()
         {
             state.history.visit(file, state.last_page, 0, false);
         }
@@ -295,7 +292,7 @@ impl AppState {
     }
 
     /// Writes `paneltrail_state.json`, creating the `config/` directory if needed. Comics that
-    /// another window added to the file meanwhile are kept.
+    /// another window added to the file meanwhile are kept, and so are settings it changed.
     pub fn save(self) {
         self.write(SAVES.fetch_add(1, Ordering::Relaxed));
     }
@@ -340,13 +337,31 @@ impl AppState {
             let _ = fs::create_dir_all(parent);
         }
         crate::secrets::store(&self.settings);
-        let on_disk: Self = read_json(&path);
+        let (on_disk, whole): (Self, _) = read_or_salvage(&path);
         self.history.merge(on_disk.history);
-        if let Ok(json) = serde_json::to_string_pretty(&self) {
-            write_file(&path, &json);
+        let ours = self.settings.clone();
+        let mut known = known_settings();
+        if whole
+            && let Some(known) = known.as_ref()
+            && let Some(mut merged) = crate::merge::merge(&ours, known, &on_disk.settings)
+        {
+            merged.sanitize();
+            self.settings = merged;
+        }
+        if let Ok(json) = serde_json::to_string_pretty(&self)
+            && write_file(&path, &json)
+        {
+            *known = Some(ours);
         }
         *written = Some(number);
     }
+}
+
+/// The settings of this window when they were last read or written, to tell its own changes from
+/// those of another window.
+fn known_settings() -> std::sync::MutexGuard<'static, Option<AppSettings>> {
+    static KNOWN: Mutex<Option<AppSettings>> = Mutex::new(None);
+    KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The files of Komaz that Paneltrail goes on with, without their first word.
@@ -405,7 +420,27 @@ pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
     }
 }
 
-/// Files that could not be read since the last [`take_damaged`], for the user to see.
+/// Like [`read_json`], but keeps those parts of a damaged file that can still be read. Also tells
+/// whether there was a file and all of it could be read.
+fn read_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(path: &Path) -> (T, bool) {
+    let Some(text) = read_text(path) else {
+        return (T::default(), false);
+    };
+    let read = serde_json::from_str(&text).map(|read| (read, true));
+    read.unwrap_or_else(|e| {
+        let kept = crate::salvage::salvage(&text);
+        let then = match kept {
+            Some(_) => "what could still be read is used",
+            None => STARTS_OVER,
+        };
+        put_aside(path, &e.to_string(), then);
+        (kept.unwrap_or_default(), false)
+    })
+}
+
+const STARTS_OVER: &str = "it starts over empty";
+
+/// Files that could not be read or written since the last [`take_damaged`], for the user to see.
 static DAMAGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ANY_DAMAGED: AtomicBool = AtomicBool::new(false);
 /// Files that could neither be read nor put aside: [`write_file`] leaves them as they are until
@@ -416,6 +451,11 @@ static LEFT_ALONE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// in it. Each one gets a name of its own, as `pins.damaged-1765871234.json`, so an earlier one is
 /// never replaced. The user is told through [`take_damaged`].
 pub fn keep_damaged(path: &Path, why: &str) {
+    put_aside(path, why, STARTS_OVER);
+}
+
+/// `then` tells the user what happens without the file.
+fn put_aside(path: &Path, why: &str, then: &str) {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     eprintln!("Cannot read {}: {why}", path.display());
     let kept = damaged_name(path, |p| p.exists())
@@ -427,7 +467,7 @@ pub fn keep_damaged(path: &Path, why: &str) {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned();
-            format!("{name} could not be read and was kept as {aside}; it starts over empty.")
+            format!("{name} could not be read and was kept as {aside}; {then}.")
         }
         None => {
             LEFT_ALONE
@@ -440,11 +480,7 @@ pub fn keep_damaged(path: &Path, why: &str) {
             )
         }
     };
-    DAMAGED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push(note);
-    ANY_DAMAGED.store(true, Ordering::Relaxed);
+    tell(note);
 }
 
 /// A name beside `path` that is not taken yet.
@@ -466,7 +502,7 @@ fn damaged_name(path: &Path, taken: impl Fn(&Path) -> bool) -> Option<PathBuf> {
         .find(|aside| !taken(aside))
 }
 
-/// What was put aside since the last call, one line per file.
+/// What was put aside or could not be written since the last call, one line per file.
 pub fn take_damaged() -> Option<String> {
     if !ANY_DAMAGED.swap(false, Ordering::Relaxed) {
         return None;
@@ -475,12 +511,37 @@ pub fn take_damaged() -> Option<String> {
     (!notes.is_empty()).then(|| notes.join("\n"))
 }
 
-/// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
-pub fn write_file(path: &Path, text: &str) {
+/// Files that could not be written, which the user was told.
+static UNWRITTEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Tells the user that a file cannot be written, once for each until the program is started again.
+fn tell_unwritten(path: &Path, why: &std::io::Error) {
+    let mut told = UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if told.iter().any(|p| p == path) {
+        return;
+    }
+    told.push(path.to_path_buf());
+    tell(format!(
+        "Changes are not saved: {} cannot be written ({why}).",
+        path.display()
+    ));
+}
+
+fn tell(note: String) {
+    DAMAGED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(note);
+    ANY_DAMAGED.store(true, Ordering::Relaxed);
+}
+
+/// Replaces a file in one step, so an interrupted write cannot leave half of it behind. Whether
+/// it was written; if not, the user is told.
+pub fn write_file(path: &Path, text: &str) -> bool {
     let left_alone = LEFT_ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     if left_alone.iter().any(|p| p == path) {
         eprintln!("Not writing {}: it could not be read", path.display());
-        return;
+        return false;
     }
     drop(left_alone);
     // Of its own, so that two windows or threads writing at once do not mix their drafts.
@@ -490,7 +551,10 @@ pub fn write_file(path: &Path, text: &str) {
     if let Err(e) = fs::write(&draft, text).and_then(|()| fs::rename(&draft, path)) {
         eprintln!("Cannot write {}: {e}", path.display());
         let _ = fs::remove_file(&draft);
+        tell_unwritten(path, &e);
+        return false;
     }
+    true
 }
 
 #[cfg(test)]
@@ -538,6 +602,21 @@ mod damaged_tests {
         assert!(!path.exists());
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "kept aside");
         assert_eq!(read_text(&dir.join("none.json")), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_written_is_told_once() {
+        let dir = std::env::temp_dir().join(format!("paneltrail-unwritten-{}", std::process::id()));
+        // A folder in its place.
+        let path = dir.join("unwritten.json");
+        fs::create_dir_all(path.join("inside")).unwrap();
+        write_file(&path, "new");
+        write_file(&path, "newer");
+        let told = UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(told.iter().filter(|told| **told == path).count(), 1);
+        drop(told);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "no draft is left");
         fs::remove_dir_all(&dir).unwrap();
     }
 

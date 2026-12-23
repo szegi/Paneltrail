@@ -118,7 +118,8 @@ fn start(ctx: egui::Context) -> (Sender<Wanted>, Receiver<Got>) {
                 let Ok((url, headers)) = next else {
                     break;
                 };
-                let picture = fetch(&url, &headers);
+                let picture =
+                    crate::loader::guarded(|| Ok(fetch(&url, &headers))).unwrap_or_default();
                 if got_sender.send((url, picture)).is_err() {
                     break;
                 }

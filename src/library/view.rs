@@ -45,13 +45,10 @@ impl Library {
             self.take_names();
         }
         self.look_for_stack(settings);
-        let mut items = self.items(&self.listed(history, settings.order), settings);
-        let choices = self.choices(settings);
+        let items = self.listing(history, settings);
         self.draw_bar(ui, settings, comics_in(&items), active, &mut outcome);
         // The bar may have changed what is listed.
-        if self.choices(settings) != choices {
-            items = self.items(&self.listed(history, settings.order), settings);
-        }
+        let items = self.listing(history, settings);
         self.selected = self.selected.min(items.len().saturating_sub(1));
         if let Some(at) = self.item_to_show(&items) {
             self.selected = at;
@@ -113,15 +110,6 @@ impl Library {
             ui.ctx().request_repaint();
         }
         outcome
-    }
-
-    /// All that can be chosen in the bar and changes what is listed.
-    fn choices(&self, settings: &LibrarySettings) -> impl PartialEq + use<> {
-        (
-            (self.filter.clone(), self.shown, settings.order),
-            (settings.by_folder, self.at.clone()),
-            (settings.stacks, self.stack.clone()),
-        )
     }
 
     /// Backspace goes up a folder or out of a stack; Escape too, or clears the filter, or

@@ -318,7 +318,7 @@ impl Pinboard {
             let (ready, ctx) = (self.ready.0.clone(), ctx.clone());
             std::thread::spawn(move || {
                 for (place, pin) in orders {
-                    let picture = stored_picture(&place, &pin);
+                    let picture = crate::loader::guarded(|| stored_picture(&place, &pin));
                     let picture = picture.map(|image| crate::cutouts::to_color_image(&image));
                     if ready.send((pin.id, picture)).is_err() {
                         break;
@@ -361,18 +361,9 @@ fn stored_picture(place: &Place, pin: &Pin) -> Result<RgbaImage, String> {
         })
         .collect::<Result<Vec<_>, String>>()?;
     let picture = cut(&pages);
-    let save = || -> Result<(), String> {
-        std::fs::create_dir_all(&place.folder).map_err(|e| e.to_string())?;
-        let draft = file.with_extension("tmp");
-        let mut out = std::fs::File::create(&draft).map_err(|e| e.to_string())?;
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
-            .encode_image(&image::DynamicImage::ImageRgba8(picture.clone()).into_rgb8())
-            .map_err(|e| e.to_string())?;
-        drop(out);
-        std::fs::rename(&draft, &file).map_err(|e| e.to_string())
-    };
+    let solid = image::DynamicImage::ImageRgba8(picture.clone()).into_rgb8();
     // Without the file it is cut out again next time.
-    let _ = save();
+    let _ = crate::jpeg::keep(&solid, &file, 90);
     Ok(picture)
 }
 
