@@ -114,6 +114,15 @@ pub(super) fn cover_folder() -> PathBuf {
     AppState::path().with_file_name("covers")
 }
 
+/// The ids of all comics that have a cover.
+pub(super) fn made(folder: &Path) -> HashSet<String> {
+    let files = std::fs::read_dir(folder).into_iter().flatten();
+    let names = files.flatten().map(|file| file.file_name());
+    names
+        .filter_map(|name| Some(name.to_str()?.strip_suffix(".jpg")?.to_owned()))
+        .collect()
+}
+
 /// The small picture of a comic's first page, from `file` or else from the comic itself.
 pub(super) fn cover(
     comic: &Path,

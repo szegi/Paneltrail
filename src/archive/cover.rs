@@ -27,6 +27,19 @@ impl ComicArchive {
             ArchiveFormat::Pdf => Self::open(path)?.page_file(0),
         }
     }
+
+    /// Whether the first page in a RAR file is surely the first one of the comic.
+    #[cfg(test)]
+    pub fn starts_with_its_cover(path: &Path) -> bool {
+        let Ok(listing) = unrar::Archive::new(path).open_for_listing() else {
+            return false;
+        };
+        let names = listing.flatten().filter(|entry| entry.is_file());
+        let mut names = names.map(|entry| entry.filename.to_string_lossy().into_owned());
+        names
+            .find(|n| is_page(n))
+            .is_some_and(|n| starts_a_comic(&n))
+    }
 }
 
 fn is_page(name: &str) -> bool {
