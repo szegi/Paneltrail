@@ -5,7 +5,7 @@
 use super::{Architecture, DetectorKind};
 use crate::geometry::{self, NormRect};
 use image::RgbaImage;
-use image::imageops::{self, FilterType};
+use image::imageops::FilterType;
 use ort::session::{Session, SessionOutputs};
 use ort::value::Tensor;
 use std::collections::HashMap;
@@ -103,7 +103,7 @@ struct Input {
 
 impl Input {
     fn stretched(page: &RgbaImage, side: u32, mean: [f32; 3], std: [f32; 3]) -> Self {
-        let square = imageops::resize(page, side, side, FilterType::Triangle);
+        let square = crate::scale::resize(page, side, side, FilterType::Triangle);
         Self {
             side,
             pixels: channel_planes(&square, mean, std),
@@ -118,7 +118,7 @@ impl Input {
         let pixels_for =
             |length: f32| ((side as f32 * length / long).round() as u32).clamp(1, side);
         let (width, height) = (pixels_for(w), pixels_for(h));
-        let small = imageops::resize(page, width, height, FilterType::Triangle);
+        let small = crate::scale::resize(page, width, height, FilterType::Triangle);
         let (left, top) = ((side - width) / 2, (side - height) / 2);
         let plane = (side * side) as usize;
         let mut pixels = vec![BARS; 3 * plane];

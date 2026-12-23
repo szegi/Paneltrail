@@ -11,6 +11,7 @@ use crate::translate::{PageTranslation, TranslationCache, TranslationSettings};
 use image::RgbaImage;
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -144,6 +145,25 @@ impl Cmd {
             | Self::Xray { generation, .. } => Some(*generation),
         }
     }
+
+    /// How long the command can wait while the reader looks at `page`. What is looked for on
+    /// every page by itself comes later the farther away the page is; pages flipped past must
+    /// not hold up the one on screen.
+    fn wait(&self, page: usize) -> usize {
+        match self {
+            Self::Detect { page: its, .. }
+            | Self::Balloons { page: its, .. }
+            | Self::Paper { page: its, .. } => its.get().abs_diff(page),
+            _ => 0,
+        }
+    }
+}
+
+/// Takes the command to carry out next; of those that can wait equally long, the oldest.
+fn next_command(pending: &mut VecDeque<Cmd>, page: usize) -> Option<Cmd> {
+    let waits = pending.iter().map(|cmd| cmd.wait(page)).enumerate();
+    let (at, _) = waits.min_by_key(|(_, wait)| *wait)?;
+    pending.remove(at)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -283,6 +303,8 @@ pub enum AnalysisEvent {
 pub struct Analyzer {
     tx: Sender<Cmd>,
     rx: Receiver<AnalysisEvent>,
+    /// The page the reader looks at.
+    looking_at: Arc<AtomicUsize>,
 }
 
 struct Worker {
@@ -307,6 +329,8 @@ impl Analyzer {
     pub fn spawn(ctx: egui::Context) -> Self {
         let (tx, cmd_rx) = mpsc::channel::<Cmd>();
         let (event_tx, rx) = mpsc::channel::<AnalysisEvent>();
+        let looking_at = Arc::new(AtomicUsize::new(0));
+        let page = looking_at.clone();
         thread::spawn(move || {
             let mut worker = Worker {
                 ctx,
@@ -343,12 +367,17 @@ impl Analyzer {
                         keep
                     });
                 }
-                if let Some(cmd) = pending.pop_front() {
+                if let Some(cmd) = next_command(&mut pending, page.load(Ordering::Relaxed)) {
                     worker.handle(cmd);
                 }
             }
         });
-        Self { tx, rx }
+        Self { tx, rx, looking_at }
+    }
+
+    /// Pages near this one are looked through first.
+    pub fn look_at(&self, page: PageIndex) {
+        self.looking_at.store(page.get(), Ordering::Relaxed);
     }
 
     pub fn open(&self, generation: Generation, path: PathBuf) {
@@ -477,5 +506,62 @@ impl Analyzer {
 
     pub fn poll_events(&self) -> Vec<AnalysisEvent> {
         self.rx.try_iter().collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_on_screen_comes_before_those_flipped_past() {
+        let generation = Generation::default();
+        let page = PageIndex::new;
+        let balloons = |at| Cmd::Balloons {
+            generation,
+            page: page(at),
+        };
+        let paper = |at| Cmd::Paper {
+            generation,
+            page: page(at),
+        };
+        let mut pending = VecDeque::from([
+            Cmd::Open {
+                generation,
+                path: PathBuf::new(),
+            },
+            balloons(3),
+            paper(3),
+            balloons(4),
+            balloons(10),
+            Cmd::CutBalloons {
+                generation,
+                page: page(3),
+                balloons: Vec::new(),
+            },
+            balloons(9),
+            paper(9),
+        ]);
+        let mut order = Vec::new();
+        while let Some(cmd) = next_command(&mut pending, 9) {
+            order.push(match cmd {
+                Cmd::Open { .. } => "open".to_owned(),
+                Cmd::CutBalloons { page, .. } => format!("cut {page}"),
+                Cmd::Balloons { page, .. } => format!("balloons {page}"),
+                Cmd::Paper { page, .. } => format!("paper {page}"),
+                _ => unreachable!(),
+            });
+        }
+        let nearest_first = [
+            "open",
+            "cut 3",
+            "balloons 9",
+            "paper 9",
+            "balloons 10",
+            "balloons 4",
+            "balloons 3",
+            "paper 3",
+        ];
+        assert_eq!(order, nearest_first);
     }
 }

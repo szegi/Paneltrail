@@ -400,7 +400,7 @@ fn cut(pages: &[(RgbaImage, NormRect)]) -> RgbaImage {
         .map(|piece| {
             let width = ((shape(piece) * height as f32).round() as u32).max(1);
             let filter = image::imageops::FilterType::CatmullRom;
-            image::imageops::resize(piece, width, height, filter)
+            crate::scale::resize(piece, width, height, filter)
         })
         .collect();
     let mut picture = RgbaImage::new(pieces.iter().map(|p| p.width()).sum(), height);

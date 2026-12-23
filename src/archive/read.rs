@@ -2,6 +2,7 @@
 //! Reading pages: all of them in a row, one by one, or the cover alone, with a cap on how large a page may be.
 
 use super::open::detect_format;
+use super::unpacking::READ_AHEAD;
 use super::{
     ArchiveBackend, ArchiveFormat, ComicArchive, MAX_PREALLOC_BYTES, PageFile, RECENT_KEPT,
     is_ignored_path, is_supported_image,
@@ -168,9 +169,15 @@ impl ComicArchive {
             }
             ArchiveBackend::SevenZStream { .. } | ArchiveBackend::Rar { .. } => {}
         }
-        if let Some((_, bytes)) = recent().iter().find(|(page, _)| *page == index) {
-            return Ok(PageFile::Kept(bytes.clone()));
-        }
+        let kept = || {
+            let recent = recent();
+            let (_, bytes) = recent.iter().find(|(page, _)| *page == index)?;
+            Some(bytes.clone())
+        };
+        let _run = match self.unpacking.wait_or_begin(index, kept) {
+            Ok(bytes) => return Ok(PageFile::Kept(bytes)),
+            Err(run) => run,
+        };
         // Getting at a page of these means unpacking all before it, so the pages that are
         // probably read next are kept from the same pass.
         let pages = self.unpack_from(index)?;
@@ -270,9 +277,6 @@ impl ComicArchive {
         Ok(self.decode_page(index)?.into_rgba8())
     }
 }
-
-/// How many pages are unpacked together from archives that are read from the start each time.
-const READ_AHEAD: usize = 6;
 
 /// No page of a comic is near this; a larger one is a broken or hostile file that would use up
 /// the memory when unpacked.

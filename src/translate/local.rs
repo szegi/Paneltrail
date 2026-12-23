@@ -120,7 +120,7 @@ pub(super) fn detect_text(
     page: &RgbaImage,
 ) -> Result<Vec<Detection>, String> {
     let (w, h) = page.dimensions();
-    let stretched = imageops::resize(page, DETECTOR_SIDE, DETECTOR_SIDE, FilterType::Triangle);
+    let stretched = crate::scale::resize(page, DETECTOR_SIDE, DETECTOR_SIDE, FilterType::Triangle);
     let side = DETECTOR_SIDE as usize;
     let images = Tensor::from_array((
         [1usize, 3, side, side],
@@ -259,7 +259,7 @@ fn encode(session: &mut Session, crop: &RgbaImage) -> Result<(Vec<usize>, Vec<f3
     let gray = DynamicImage::ImageRgba8(crop.clone())
         .grayscale()
         .to_rgba8();
-    let resized = imageops::resize(&gray, OCR_SIDE, OCR_SIDE, FilterType::Triangle);
+    let resized = crate::scale::resize(&gray, OCR_SIDE, OCR_SIDE, FilterType::Triangle);
     let side = OCR_SIDE as usize;
     let input = Tensor::from_array((
         [1usize, 3, side, side],
