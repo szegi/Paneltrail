@@ -227,7 +227,7 @@ impl Pinboard {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 // Leaves room for the scroll bar.
-                if let Some(pin) = self.draw_cards(ui, width - 14.0, filter) {
+                if let Some(pin) = self.draw_cards(ui, (width - 14.0).max(0.0), filter) {
                     choice = Some(Choice::Jump(pin));
                 }
             });
@@ -299,7 +299,8 @@ impl Pinboard {
 /// and the height of everything.
 pub(super) fn lay_out(shapes: &[f32], width: f32) -> (Vec<egui::Rect>, f32) {
     let mut frames = Vec::with_capacity(shapes.len());
-    let room = |cards: usize| width - GAP * cards as f32;
+    // A window can be made narrower than the gaps.
+    let room = |cards: usize| (width - GAP * cards as f32).max(1.0);
     let (mut top, mut start) = (4.0, 0);
     while start < shapes.len() {
         let (mut end, mut sum) = (start, 0.0);

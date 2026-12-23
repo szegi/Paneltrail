@@ -461,9 +461,9 @@ The models that Paneltrail can download are not part of it. Their licences are l
 | selectors 0.33.0 | MPL-2.0 | https://github.com/servo/stylo |
 | self_cell 1.3.0 | Apache-2.0 OR GPL-2.0-only | https://github.com/Voultapher/self_cell |
 | semver 1.0.28 | MIT OR Apache-2.0 | https://github.com/dtolnay/semver |
-| serde 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
-| serde_core 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
-| serde_derive 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| serde 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| serde_core 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| serde_derive 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | serde_json 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | serde_repr 0.1.21 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-repr |
 | serde_spanned 1.1.3 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
@@ -1114,7 +1114,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-**adler2 2.0.1, allocator-api2 0.2.22, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, async-trait 0.1.92, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, corosensei 0.3.4, dary_heap 0.3.9, displaydoc 0.2.7, dtoa 1.0.11, endi 1.1.1, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.7.0, glow 0.17.0, itoa 1.0.19, leb128fmt 0.1.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, minimal-lexical 0.2.1, monostate 0.1.18, monostate-impl 0.1.18, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, paste 1.0.15, pastey 0.2.3, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, prettyplease 0.2.37, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 1.1.0, rustc-hash 2.1.4, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, servo_arc 0.4.3, smol_str 0.2.2, syn 1.0.109, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, unicode-ident 1.0.27, unrar 0.5.8, utf-8 0.7.6, utf8-zero 0.8.1, wasm-encoder 0.264.0, wasmparser 0.264.0, wast 264.0.0, wat 1.264.0, x11-dl 2.21.0, zbus-lockstep 0.5.2, zbus-lockstep-macros 0.5.2, zmij 1.0.23, zvariant_utils 4.2.0**
+**adler2 2.0.1, allocator-api2 0.2.22, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, async-trait 0.1.92, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, corosensei 0.3.4, dary_heap 0.3.9, displaydoc 0.2.7, dtoa 1.0.11, endi 1.1.1, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.7.0, glow 0.17.0, itoa 1.0.19, leb128fmt 0.1.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, minimal-lexical 0.2.1, monostate 0.1.18, monostate-impl 0.1.18, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, paste 1.0.15, pastey 0.2.3, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, prettyplease 0.2.37, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 1.1.0, rustc-hash 2.1.4, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, servo_arc 0.4.3, smol_str 0.2.2, syn 1.0.109, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, unicode-ident 1.0.27, unrar 0.5.8, utf-8 0.7.6, utf8-zero 0.8.1, wasm-encoder 0.264.0, wasmparser 0.264.0, wast 264.0.0, wat 1.264.0, x11-dl 2.21.0, zbus-lockstep 0.5.2, zbus-lockstep-macros 0.5.2, zmij 1.0.23, zvariant_utils 4.2.0**
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -1472,7 +1472,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org/>
 ```
 
-**allocator-api2 0.2.22, async-trait 0.1.92, constant_time_eq 0.6.2, corosensei 0.3.4, dary_heap 0.3.9, dtoa 1.0.11, glifo 0.3.0, itoa 1.0.19, libc 0.2.191, litrs 1.1.0, mach2 0.4.3, monostate 0.1.18, monostate-impl 0.1.18, paste 1.0.15, pastey 0.2.3, prettyplease 0.2.37, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 2.1.4, rustversion 1.0.23, ryu 1.0.23, semver 1.0.28, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, shared-buffer 0.1.4, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, unicode-ident 1.0.27, unrar 0.5.8, utf-8 0.7.6, utf8-zero 0.8.1**
+**allocator-api2 0.2.22, async-trait 0.1.92, constant_time_eq 0.6.2, corosensei 0.3.4, dary_heap 0.3.9, dtoa 1.0.11, glifo 0.3.0, itoa 1.0.19, libc 0.2.191, litrs 1.1.0, mach2 0.4.3, monostate 0.1.18, monostate-impl 0.1.18, paste 1.0.15, pastey 0.2.3, prettyplease 0.2.37, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 2.1.4, rustversion 1.0.23, ryu 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, shared-buffer 0.1.4, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, unicode-ident 1.0.27, unrar 0.5.8, utf-8 0.7.6, utf8-zero 0.8.1**
 
 ```text
                               Apache License

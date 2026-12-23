@@ -463,6 +463,9 @@ mod tests {
             }
         }
         assert!(lay_out(&[], 500.0).0.is_empty());
+        // In a window with hardly any room the frames are tiny, but never turned inside out.
+        let (frames, height) = lay_out(&[1.0, 0.5, 2.0], 0.0);
+        assert!(height > 0.0 && frames.iter().all(|f| f.is_positive()));
         // A single pin is not blown up.
         assert_eq!(lay_out(&[1.0], 1400.0).0[0].height(), ROW_HEIGHT);
     }

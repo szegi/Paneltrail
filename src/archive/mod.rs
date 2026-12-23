@@ -63,22 +63,14 @@ struct ZipPages {
     /// Readers not in use right now. A thread that finds none opens the file once more, so
     /// pages that need unpacking are not read one after the other.
     readers: Readers<ZipArchive<BufReader<File>>>,
-    /// Set if pages may be read by mapping the file into memory.
-    mapped: Option<File>,
-    pages: Vec<ZipPage>,
-}
-
-#[derive(Clone, Copy)]
-struct ZipPage {
-    index: usize,
-    /// It was packed without compression.
-    stored: bool,
+    /// The places of the pages in the archive.
+    pages: Vec<usize>,
 }
 
 impl ZipPages {
     /// The file of a page as it was before packing.
     fn file(&self, page: usize) -> Result<PageFile, String> {
-        let &ZipPage { index, stored } = self
+        let &index = self
             .pages
             .get(page)
             .ok_or_else(|| format!("Page index {page} out of bounds"))?;
@@ -96,14 +88,11 @@ impl ZipPages {
                 .by_index(index)
                 .map_err(|e| format!("Failed to read page {}: {e}", page + 1))?;
             let size = entry.size();
-            let mapped = self.mapped.as_ref().filter(|_| stored);
-            let map = mapped.and_then(|file| map_range(file, entry.data_start()?, size));
-            match map {
-                Some(map) => PageFile::Mapped(map),
-                None => read_page(&mut entry, size)
-                    .map(PageFile::Read)
-                    .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?,
-            }
+            // Never mapped into memory: if a drive goes away meanwhile, Windows ends the program,
+            // and it takes many USB drives for built-in ones.
+            read_page(&mut entry, size)
+                .map(PageFile::Read)
+                .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?
         };
         self.readers.give_back(archive);
         Ok(file)
@@ -172,9 +161,6 @@ impl<T> Readers<T> {
 pub enum PageFile {
     Read(Vec<u8>),
     Kept(Arc<Vec<u8>>),
-    /// Part of the archive itself. Not to be held for longer than decoding takes: meanwhile
-    /// Windows does not let the archive be deleted or shortened.
-    Mapped(memmap2::Mmap),
     /// Not a file: a page of a PDF, which is drawn by the thread that decodes it.
     ToDraw(Arc<pdf::PdfPages>, usize),
 }
@@ -185,7 +171,6 @@ impl PageFile {
             Self::ToDraw(pdf, page) => return pdf.draw(page).map(Into::into),
             Self::Read(bytes) => image::load_from_memory(&bytes),
             Self::Kept(bytes) => image::load_from_memory(&bytes),
-            Self::Mapped(map) => image::load_from_memory(&map),
         };
         decoded.map_err(|e| e.to_string())
     }
@@ -199,65 +184,9 @@ impl std::ops::Deref for PageFile {
         match self {
             Self::Read(bytes) => bytes,
             Self::Kept(bytes) => bytes,
-            Self::Mapped(map) => map,
             Self::ToDraw(..) => &[],
         }
     }
-}
-
-fn map_range(file: &File, offset: u64, length: u64) -> Option<memmap2::Mmap> {
-    // A damaged archive may give a place that is not in the file.
-    let end = offset.checked_add(length)?;
-    if end > file.metadata().ok()?.len() {
-        return None;
-    }
-    let length = usize::try_from(length).ok()?;
-    let mut options = memmap2::MmapOptions::new();
-    // SAFETY: the bytes must not change under the decoder. Only files on fixed disks of
-    // Windows get here (see `may_map`), which cannot be shortened while they are mapped. A
-    // program writing into the archive right now could at worst garble the page.
-    let map = unsafe { options.offset(offset).len(length).map(file) }.ok()?;
-    fetch_ahead(&map);
-    Some(map)
-}
-
-/// Has the whole range read from the disk at once instead of bit by bit as it is used.
-#[cfg(windows)]
-fn fetch_ahead(map: &memmap2::Mmap) {
-    use windows::Win32::System::Memory::{PrefetchVirtualMemory, WIN32_MEMORY_RANGE_ENTRY};
-    use windows::Win32::System::Threading::GetCurrentProcess;
-    let range = WIN32_MEMORY_RANGE_ENTRY {
-        VirtualAddress: map.as_ptr().cast_mut().cast(),
-        NumberOfBytes: map.len(),
-    };
-    // SAFETY: the range is the mapping itself. It is only a hint, so failing is fine.
-    let _ = unsafe { PrefetchVirtualMemory(GetCurrentProcess(), &[range], 0) };
-}
-
-#[cfg(not(windows))]
-fn fetch_ahead(_map: &memmap2::Mmap) {}
-
-/// Whether the file is on a built-in disk. If a network share or a USB stick goes away while a
-/// mapped file on it is read, the whole program is ended, so there pages are read normally.
-#[cfg(windows)]
-fn may_map(path: &Path) -> bool {
-    use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumePathNameW};
-    use windows::core::PCWSTR;
-    const DRIVE_FIXED: u32 = 3;
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    let mut root = vec![0u16; wide.len().max(260) + 1];
-    // SAFETY: both strings end with a zero, and the buffer's length is passed along.
-    unsafe {
-        GetVolumePathNameW(PCWSTR(wide.as_ptr()), &mut root).is_ok()
-            && GetDriveTypeW(PCWSTR(root.as_ptr())) == DRIVE_FIXED
-    }
-}
-
-/// Elsewhere a file can be shortened while it is mapped, which would end the program.
-#[cfg(not(windows))]
-fn may_map(_path: &Path) -> bool {
-    false
 }
 
 pub struct ComicArchive {
@@ -614,6 +543,13 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_webtoon_is_known_by_its_format_alone() {
+        let info = parse_comic_info(b"<ComicInfo><Format>Webtoon</Format></ComicInfo>");
+        assert!(info.unwrap().long_strip);
+        assert!(parse_comic_info(b"<ComicInfo><Format>Annual</Format></ComicInfo>").is_none());
+    }
+
     /// Set PANELTRAIL_TEST_COMIC to any comic; its pages are packed again in a temporary folder.
     #[test]
     #[ignore = "measures speed, needs PANELTRAIL_TEST_COMIC"]
@@ -630,20 +566,13 @@ mod tests {
         let total: usize = files.iter().map(|f| f.1.len()).sum();
         println!("{} pages, {} KB", files.len(), total / 1024);
         let per_page = |time: Duration| time.as_secs_f64() * 1000.0 / files.len() as f64;
-        for (name, method, map) in [
-            ("deflate", Deflated, false),
-            ("stored, read", Stored, false),
-            ("stored, mapped", Stored, true),
-        ] {
+        for (name, method) in [("deflate", Deflated), ("stored", Stored)] {
             let path = folder.0.join("comic.cbz");
             pack(&path, method, &files);
             let mut times = [Duration::MAX; 3];
             for _ in 0..8 {
                 forget_cached(&path);
-                let mut comic = ComicArchive::open(&path).unwrap();
-                if let (ArchiveBackend::Zip(zip), false) = (&mut comic.backend, map) {
-                    zip.mapped = None;
-                }
+                let comic = ComicArchive::open(&path).unwrap();
                 let mut sum = 0u64;
                 for (i, time) in times.iter_mut().take(2).enumerate() {
                     // The first round comes from the disk, the second from memory.
