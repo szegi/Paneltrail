@@ -71,6 +71,9 @@ impl CbzApp {
             self.filter_colors(&ui.painter_at(area), area);
         }
         self.change_library_folders(ui.ctx(), &outcome);
+        if !outcome.unread.is_empty() {
+            self.mark_unread(ui.ctx(), &outcome.unread);
+        }
         #[cfg(feature = "online")]
         if outcome.online {
             self.open_dialog(Dialog::Online);
