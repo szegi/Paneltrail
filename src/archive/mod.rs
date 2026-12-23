@@ -16,6 +16,7 @@ mod info;
 mod open;
 mod pdf;
 mod read;
+mod shared;
 mod unpacking;
 pub use info::ComicInfo;
 use open::detect_format;

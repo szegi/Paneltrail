@@ -210,7 +210,8 @@ fn retouched(
     {
         return Ok(Some(page.into_rgb8()));
     }
-    let page = archive.decode_page(id.page)?.into_rgb8();
+    // The reader decodes the same page to show it until this is done.
+    let page = archive.shared_page(id.page)?.to_rgb8();
     let Some(page) = work_on(page, job, models)? else {
         return Ok(None);
     };

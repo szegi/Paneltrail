@@ -276,7 +276,8 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
             }
             Job::Page(Wish { id, fit }, archive) => {
                 let most = ctx.input(|i| i.max_texture_side);
-                let page = || archive.decode_page(id.page);
+                // The analysis may want the same page; zooming wants it again in another size.
+                let page = || archive.shared_page(id.page).map(Arc::unwrap_or_clone);
                 let picture = guarded(|| Ok(scale::picture(page()?, fit, most)));
                 Some(Event::Page(id, picture))
             }
