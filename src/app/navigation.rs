@@ -2,6 +2,7 @@
 //! Opening comics and moving through them: turning and jumping to pages, spreads, the scroll view, zoom and full screen.
 
 use super::CbzApp;
+use super::arrival::Start;
 use super::groups::PinJump;
 use super::groups::{SpreadMode, StopTarget};
 use super::session::ComicSession;
@@ -10,9 +11,11 @@ use crate::accordion::Accordion;
 use crate::comfort;
 use crate::fog;
 use crate::guided;
-use crate::identity;
-use crate::loader::{Opened, PageId};
+use crate::loader::{Opened, PageId, Stamp};
+use crate::patient;
+use crate::state::ResumeMode;
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 
 /// The widest the strip of the scroll view is drawn, before zooming.
 const SCROLL_WIDTH: f32 = 800.0;
@@ -20,18 +23,54 @@ const SCROLL_WIDTH: f32 = 800.0;
 const MIN_ZOOM: f32 = 0.25;
 
 impl CbzApp {
-    pub(super) fn open_file(&mut self, path: PathBuf) {
-        identity::meet(&path);
-        let page = self.history.page_of(&path);
-        self.open_file_at(path, page);
+    /// Goes on with the comic of the last time if its file is there. A drive that takes long to
+    /// tell does not hold up the window.
+    pub(super) fn look_for_last(&mut self, ctx: &egui::Context, target: (PathBuf, usize)) {
+        let (path, ctx) = (target.0.clone(), ctx.clone());
+        let answer = patient::ask(move || path.is_file(), move || ctx.request_repaint());
+        let soon = answer.recv_timeout(patient::MOMENT);
+        let name = target.0.file_name().unwrap_or_default();
+        let name = name.to_string_lossy().into_owned();
+        self.book.away = Some(target);
+        match soon {
+            Ok(there) => self.resume_last(there),
+            Err(_) => {
+                self.chrome.status = Some(format!("Looking for {name}..."));
+                self.book.looking = Some(answer);
+            }
+        }
     }
 
-    pub(super) fn open_file_at(&mut self, path: PathBuf, start_page: usize) {
+    /// Takes the answer of a slow drive.
+    pub(super) fn hear_of_last(&mut self) {
+        if let Some(Ok(there)) = self.book.looking.as_ref().map(Receiver::try_recv) {
+            self.book.looking = None;
+            self.chrome.status = None;
+            self.resume_last(there);
+        }
+    }
+
+    fn resume_last(&mut self, there: bool) {
+        let Some((path, page)) = self.book.away.take_if(|_| there) else {
+            return;
+        };
+        match self.settings.resume_mode {
+            // Not while the reader is already choosing something else.
+            ResumeMode::Auto if !self.library.is_open() && !self.dialog_open() => {
+                self.approach(path, Start::Page(page), None);
+            }
+            ResumeMode::Auto | ResumeMode::Prompt => self.book.resume_target = Some((path, page)),
+            ResumeMode::Off => {}
+        }
+    }
+
+    /// Opens a comic that is known to be there, see [`Self::approach`].
+    pub(super) fn open_file_at(&mut self, path: PathBuf, stamp: &Stamp, start_page: usize) {
         if self.book.path.is_some() {
             self.save_state();
         }
+        self.stop_waiting();
         self.incognito.comic = self.incognito.on;
-        identity::meet(&path);
         self.library.close();
         self.book.generation = self.book.generation.next();
         // What is on screen now stays at hand for going back.
@@ -43,7 +82,7 @@ impl CbzApp {
             let page = self.book.page;
             (PageId { comic, page }, left)
         });
-        let (textures, known) = self.shelf.open(&path, left);
+        let (textures, known) = self.shelf.open(&path, stamp, left);
         // Everything that belongs to the comic starts afresh.
         self.comic = ComicSession {
             textures,
@@ -441,11 +480,12 @@ impl CbzApp {
         self.book.page = self.normalize_page(page);
         self.chrome.status = None;
         self.save_state();
+        self.arrive_at_spot();
     }
 
     pub(super) fn open_next_comic(&mut self) {
         if let Some((path, page)) = self.comic.next_comic.clone() {
-            self.open_file_at(path, page);
+            self.approach(path, Start::Page(page), None);
         }
     }
 

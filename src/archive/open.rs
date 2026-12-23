@@ -7,8 +7,8 @@ use super::info::parse_comic_info;
 use super::read::read_page;
 use super::{
     ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, Readers,
-    SevenZPages, Unpacking, ZipPage, ZipPages, apart_reader, is_comic_info, is_ignored_path,
-    is_supported_image, may_map,
+    SevenZPages, Unpacking, ZipPages, apart_reader, is_comic_info, is_ignored_path,
+    is_supported_image,
 };
 use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
 use std::fs::File;
@@ -41,11 +41,10 @@ impl ComicArchive {
 
     pub(super) fn open_zip(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
-        let mapped = file.try_clone().ok().filter(|_| may_map(path));
         let mut archive = ZipArchive::new(BufReader::new(file))
             .map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?;
 
-        let mut entries: Vec<(ZipPage, String)> = Vec::new();
+        let mut entries: Vec<(usize, String)> = Vec::new();
         let mut comic_info_idx: Option<usize> = None;
 
         for i in 0..archive.len() {
@@ -65,14 +64,11 @@ impl ComicArchive {
             if comic_info_idx.is_none() && is_comic_info(&name) {
                 comic_info_idx = Some(i);
             } else if is_supported_image(&name) {
-                let stored = entry.compression() == zip::CompressionMethod::Stored
-                    && entry.size() > 0
-                    && entry.size() == entry.compressed_size();
                 if entry.encrypted() {
                     // Says what is wrong with it.
                     archive.by_index(i).map_err(inspect)?;
                 }
-                entries.push((ZipPage { index: i, stored }, name));
+                entries.push((i, name));
             }
         }
 
@@ -99,7 +95,6 @@ impl ComicArchive {
             backend: ArchiveBackend::Zip(ZipPages {
                 path: path.to_path_buf(),
                 readers: Readers::new(archive),
-                mapped,
                 pages,
             }),
             comic_info,
@@ -315,7 +310,7 @@ impl ComicArchive {
     pub(super) fn open_pdf(path: &Path) -> Result<Self, String> {
         Ok(Self {
             path: path.to_path_buf(),
-            backend: ArchiveBackend::Pdf(Box::new(super::pdf::PdfPages::open(path)?)),
+            backend: ArchiveBackend::Pdf(Arc::new(super::pdf::PdfPages::open(path)?)),
             comic_info: None,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),

@@ -335,11 +335,13 @@ impl CbzApp {
             match result {
                 Ok(cutout) => {
                     let path = self.book.path.clone().unwrap_or_default();
+                    let id = crate::identity::comic_id(&path);
+                    let source = crate::pins::Spot::shown(&path, &id, page, cutout.rect);
                     let title = self.comic.title.as_deref();
                     let citation = cards::citation(title, &path, page);
                     self.studios
                         .cutouts
-                        .put(page, prompts, cutout, replace, citation);
+                        .put(source, prompts, cutout, replace, citation);
                 }
                 Err(message) => self.pick.extract_error = Some(message),
             }
@@ -403,6 +405,8 @@ impl CbzApp {
         }
         self.overview.clear();
         self.comic.forget_places();
+        // The pages of the other comics are cut in the same way.
+        self.studios.collected.clear();
         self.reset_view();
         self.guide.pending_stop = Some(StopTarget::First);
     }
@@ -521,6 +525,8 @@ impl CbzApp {
     }
 
     pub(super) fn handle_worker_events(&mut self, ctx: &egui::Context) {
+        self.hear_of_last();
+        self.hear_of_arrival();
         let open = match &self.book.opening {
             Some((path, _)) => Some(path.clone()),
             None => self.book.path.clone(),

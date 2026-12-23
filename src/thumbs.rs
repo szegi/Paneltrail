@@ -74,7 +74,7 @@ impl Thumbs {
                         break;
                     }
                     let thumb = crate::loader::guarded(|| {
-                        let page = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+                        let page = bytes.decode()?;
                         let page = crate::trim::apply(&comic, index, page);
                         Ok(make(&page.to_rgba8(), total))
                     });
@@ -146,7 +146,7 @@ impl Leaves {
                 }
                 let page = crate::loader::guarded(|| archive.decode_page(index));
                 let Ok(page) = page else { continue };
-                let page = page.thumbnail(height * 2, height).into_rgba8();
+                let page = crate::scale::smaller_than(page, [height * 2, height]).into_rgba8();
                 let page = crate::cutouts::to_color_image(&page);
                 if tx.send((index, page)).is_err() {
                     return;
@@ -178,7 +178,7 @@ pub(crate) fn make(page: &RgbaImage, total: usize) -> Thumb {
         .sqrt()
         .clamp(MIN_HEIGHT, MAX_HEIGHT);
     let scale = (wanted / height).min(1.0);
-    let small = image::imageops::thumbnail(
+    let small = crate::scale::shrink(
         page,
         ((width * scale) as u32).max(1),
         ((height * scale) as u32).max(1),

@@ -7,6 +7,14 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.8.0
+- **Collecting panels from several comics**: the panels stay collected when you open another comic. The window lists the comics, so you can leave one out or use only one, and the citation names all of them. *Go to* beside a panel or a cut-out opens the page it is from.
+- **The pinboard shows all comics**: *All comics* lists the pins of every comic, except those read incognito, and a click opens the comic at that place.
+- **Mark as unread**: right-click a cover, a folder or a stack in the library to forget that its comics were read. They start at their first page again and leave the history; the reading stats stay.
+- **Faster PDF files and slow drives**: PDF pages and covers are made about 40% faster on Windows, and comics on a slow or missing drive open without holding up the window.
+- **Safer with USB drives**: pages of uncompressed CBZ files are no longer mapped into memory, so unplugging a drive while you read should not end the program any more.
+- **Fixed**: a comic marked only as a webtoon opens in Scroll, a cut-out no longer shows up on the same page of another comic, and the pinboard works in a very narrow window.
+
 ### New in 0.7.1
 - **Faster on large libraries**: after a scan the size of every comic is no longer asked for a second time, which kept a hard disk with tens of thousands of comics busy for minutes, and RAR comics whose pages are slow to find are read in one go.
 - **Safer settings**: one setting that cannot be read, as after going back to an older version, no longer costs all the others and the reading history. Two windows keep each other's settings, the last comic is remembered while its drive is not connected, and settings that cannot be saved are told over an open comic too.

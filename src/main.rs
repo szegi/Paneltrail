@@ -45,6 +45,7 @@ mod options;
 mod overview;
 mod panels;
 mod parallax;
+mod patient;
 mod pins;
 mod pop;
 mod reading;

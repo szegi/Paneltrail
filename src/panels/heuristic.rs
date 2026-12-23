@@ -3,7 +3,7 @@
 //! strip, until no strip is left (recursive X-Y cut). Also fills in what the ML models miss.
 
 use crate::geometry::NormRect;
-use image::{RgbaImage, imageops};
+use image::{GrayImage, RgbaImage, imageops};
 
 /// Pages are shrunk to this long side first; strips stay visible and dust disappears.
 const LONG_SIDE: u32 = 800;
@@ -46,12 +46,19 @@ impl Ink {
     fn of(page: &RgbaImage) -> Self {
         let (w, h) = page.dimensions();
         let shrink = f64::from(LONG_SIDE) / f64::from(w.max(h).max(1));
-        let gray = if shrink < 1.0 {
+        if shrink < 1.0 {
             let side = |s: u32| ((f64::from(s) * shrink) as u32).max(1);
-            imageops::grayscale(&imageops::thumbnail(page, side(w), side(h)))
+            Self::in_gray(&imageops::grayscale(&crate::scale::shrink(
+                page,
+                side(w),
+                side(h),
+            )))
         } else {
-            imageops::grayscale(page)
-        };
+            Self::in_gray(&imageops::grayscale(page))
+        }
+    }
+
+    fn in_gray(gray: &GrayImage) -> Self {
         let (width, height) = gray.dimensions();
         let on_edge = |x: u32, y: u32| x < 4 || y < 4 || x + 4 >= width || y + 4 >= height;
         let paper = most_common(
@@ -136,7 +143,10 @@ pub(crate) fn most_common(levels: impl Iterator<Item = u8>) -> u8 {
 
 /// The panels of a page, in no particular order. None when it does not look like a page of panels.
 pub fn detect(page: &RgbaImage) -> Vec<NormRect> {
-    let ink = Ink::of(page);
+    panels_in(&Ink::of(page))
+}
+
+fn panels_in(ink: &Ink) -> Vec<NormRect> {
     let narrowest = ((ink.width.max(ink.height) as f32 * STRIP) as u32).max(2);
     let mut parts = vec![Part {
         x: (0, ink.width),
@@ -144,7 +154,7 @@ pub fn detect(page: &RgbaImage) -> Vec<NormRect> {
     }];
     let mut panels = Vec::new();
     while let Some(part) = parts.pop() {
-        match cut(&ink, part, narrowest) {
+        match cut(ink, part, narrowest) {
             Cut::Empty => {}
             Cut::Two(a, b) => parts.extend([a, b]),
             Cut::Whole(panel) => {
@@ -274,5 +284,64 @@ mod tests {
     fn nothing_is_found_on_empty_paper_or_in_a_small_drawing() {
         assert!(detect(&page(250, &[])).is_empty());
         assert!(detect(&page(250, &[(100, 100, 250, 250)])).is_empty());
+    }
+
+    /// The panels found on a page that was made small slowly, by `imageops`, and those found now:
+    /// `PANELTRAIL_TEST_LIBRARY=path/to/comics cargo test --release same_panels -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a folder of comics"]
+    fn same_panels_as_with_the_slow_way() {
+        let Some(folder) = std::env::var_os("PANELTRAIL_TEST_LIBRARY") else {
+            return;
+        };
+        let comics = crate::library::comics_in(folder.into());
+        let (mut pages, mut other, mut slow, mut fast) = (0, 0, 0.0, 0.0);
+        for path in comics.iter().step_by((comics.len() / 60).max(1)) {
+            let Ok(comic) = crate::archive::ComicArchive::open(path) else {
+                continue;
+            };
+            let count = comic.page_count();
+            for index in [count / 5, count / 3, count / 2, count * 3 / 4] {
+                let Ok(page) = comic.load_page(index) else {
+                    continue;
+                };
+                let (w, h) = page.dimensions();
+                let shrink = f64::from(LONG_SIDE) / f64::from(w.max(h));
+                if shrink >= 1.0 {
+                    continue;
+                }
+                let side = |s: u32| ((f64::from(s) * shrink) as u32).max(1);
+                let start = std::time::Instant::now();
+                let small = imageops::thumbnail(&page, side(w), side(h));
+                let before = panels_in(&Ink::in_gray(&imageops::grayscale(&small)));
+                slow += start.elapsed().as_secs_f64();
+                let start = std::time::Instant::now();
+                let after = detect(&page);
+                fast += start.elapsed().as_secs_f64();
+                pages += 1;
+                let near = |a: &NormRect, b: &NormRect| {
+                    let off = [a.x0 - b.x0, a.y0 - b.y0, a.x1 - b.x1, a.y1 - b.y1];
+                    off.iter().all(|off| off.abs() < 0.01)
+                };
+                let same = before.len() == after.len()
+                    && before.iter().all(|a| after.iter().any(|b| near(a, b)));
+                if !same {
+                    other += 1;
+                    println!(
+                        "{} {index}: {} and {}",
+                        path.display(),
+                        before.len(),
+                        after.len()
+                    );
+                }
+            }
+        }
+        let each = |seconds: f64| seconds * 1000.0 / f64::from(pages.max(1));
+        println!(
+            "{other} of {pages} pages differ; {:.1} ms and now {:.1} ms a page",
+            each(slow),
+            each(fast)
+        );
+        assert_eq!(other, 0);
     }
 }

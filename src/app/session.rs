@@ -6,7 +6,6 @@
 use super::balloon_text::BlankBalloon;
 use super::cover::RegionsCut;
 use super::xray_view::XrayPopup;
-use crate::cards;
 use crate::fog;
 use crate::geometry::NormRect;
 use crate::panels::DetectorKind;
@@ -78,13 +77,12 @@ pub(super) struct PageAnalysis {
     pub(super) translating: HashSet<(usize, String)>,
 }
 
-/// What the reader started on the pages, which depends on where the panels are: cards and
-/// clips being picked, balloons popped, the cover wiped, an X-ray answer and a cutout on its way.
+/// What the reader started on the pages, which depends on where the panels are: cards
+/// being cut, balloons popped, the cover wiped, an X-ray answer and a cutout on its way.
 #[derive(Default)]
 pub(super) struct PagePicks {
     /// The card being cut: its page and where it was asked for.
     pub(super) card_pending: Option<(usize, egui::Pos2)>,
-    pub(super) clip_picks: Vec<(usize, cards::Pick)>,
     pub(super) pops: pop::Pops,
     /// Where the cover was wiped off, for the panels found by the detector.
     pub(super) scratches: HashMap<(usize, DetectorKind), fog::Scratches>,

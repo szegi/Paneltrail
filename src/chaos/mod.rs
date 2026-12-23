@@ -9,7 +9,7 @@ mod racing;
 mod saved;
 mod xml;
 
-use crate::archive::{ComicArchive, page_checksums};
+use crate::archive::{ComicArchive, PageFile, page_checksums};
 use crate::geometry::NormRect;
 use image::{Rgba, RgbaImage};
 use std::collections::BTreeMap;
@@ -136,11 +136,12 @@ fn damage(bytes: &mut Vec<u8>, dice: &mut Dice) -> &'static str {
 fn use_comic(path: &Path) {
     // A panic in one of them does not keep the others from being tried.
     let step = |work: &dyn Fn()| drop(catch_unwind(AssertUnwindSafe(work)));
-    step(&|| drop(ComicArchive::cover_file(path)));
+    step(&|| drop(ComicArchive::cover_file(path).and_then(PageFile::decode)));
     step(&|| drop(page_checksums(path)));
     step(&|| {
         let mut left = 8;
-        let _ = ComicArchive::read_all(path, 2, &mut |_, _| {
+        let _ = ComicArchive::read_all(path, 2, &mut |_, page| {
+            drop(page.decode());
             left -= 1;
             left > 0
         });

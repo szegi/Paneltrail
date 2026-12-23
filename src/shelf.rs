@@ -218,6 +218,7 @@ impl Shelf {
     pub fn open(
         &mut self,
         comic: &Path,
+        stamp: &Stamp,
         left: Option<(PageId, HashMap<usize, egui::TextureHandle>)>,
     ) -> (HashMap<usize, egui::TextureHandle>, Option<Opened>) {
         self.broken_comics.remove(comic);
@@ -231,7 +232,7 @@ impl Shelf {
             }
             self.previous = Some(id);
         }
-        let same = |opened: &&Opened| opened.stamp == Stamp::of(comic);
+        let same = |opened: &&Opened| opened.stamp == *stamp;
         let known = self.known.get(comic).filter(same).cloned();
         if known.is_none() {
             self.known.remove(comic);

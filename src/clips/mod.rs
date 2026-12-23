@@ -12,11 +12,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
 
+mod collection;
 mod pages;
+mod panels;
 mod pictures;
 mod plan;
 mod studio;
 mod studio_pictures;
+pub use collection::{Collection, MOST_PANELS};
 pub use pictures::PictureSettings;
 pub use studio::{Make, Studio};
 
@@ -132,8 +135,6 @@ const ZOOM: f32 = 1.06;
 const PREVIEW: f32 = 720.0;
 /// More would make very large files.
 const MOST_IN_CLIP: usize = 24;
-/// How many panels can be collected; all of them are in memory in full size.
-pub const MOST_PANELS: usize = 48;
 
 /// Left, top and size of a picture on the clip.
 type Place = [f32; 4];

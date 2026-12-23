@@ -7,7 +7,7 @@ pub(super) mod tests;
 mod xml;
 
 use super::read::read_page;
-use super::{ComicInfo, ZipPage, is_supported_image};
+use super::{ComicInfo, is_supported_image};
 use package::Package;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -97,16 +97,16 @@ impl Book {
 
     /// The pages of the book out of all pictures in the archive, or all of them by their names
     /// if the book does not tell.
-    pub(super) fn in_order(&self, mut pictures: Vec<(ZipPage, String)>) -> Vec<ZipPage> {
+    pub(super) fn in_order(&self, mut pictures: Vec<(usize, String)>) -> Vec<usize> {
         if self.pages.is_empty() {
             pictures.sort_by(|a, b| natord::compare(&a.1, &b.1));
             return pictures.into_iter().map(|(page, _)| page).collect();
         }
-        let by_index: HashMap<usize, ZipPage> =
-            pictures.into_iter().map(|(p, _)| (p.index, p)).collect();
+        let known: HashSet<usize> = pictures.into_iter().map(|(page, _)| page).collect();
         self.pages
             .iter()
-            .filter_map(|index| by_index.get(index).copied())
+            .copied()
+            .filter(|page| known.contains(page))
             .collect()
     }
 }

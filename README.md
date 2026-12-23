@@ -139,6 +139,12 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
+Right-click a cover (or hold a finger on it) and choose **Mark as unread** to forget that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack this covers all comics in it, after one more click. The reading stats keep what they counted.
+
+**Mark as unread**: a comic loses its line and its place in the row of begun comics.
+
+![Marking a comic as unread with a right click on its cover](docs/media/unread.gif)
+
 **Leafing through a cover**: the pointer moves over covers and shows pages from inside the comics.
 
 ![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)
@@ -259,7 +265,7 @@ Press `X` and click anything in the picture, or drag over an area. A vision mode
 
 ![Cutting two figures out of a drawing and arranging them](docs/media/extract.gif)
 
-Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
+Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. "Go to" opens the page an object is from. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
 
 On Windows you can drag a cut-out from the list, or from the canvas over the edge of the window, onto the desktop or into a messenger or image editor. It arrives as a PNG file with a transparent background.
 
@@ -277,7 +283,11 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Collected panels and clips
 
-Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel. Then choose:
+Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
+
+The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from.
+
+Then choose:
 
 - **Save as pictures** puts up to 48 panels on one picture, as PNG or JPEG: in rows, one below the other or side by side. **Page with frames** offers ten pages with two to nine frames: drag the panels into the frames you want. A panel is never stretched; it is shown whole, or fills its frame and is cut at the edges. If there are more panels than frames, further pages follow, saved together in a new folder. **Separate pictures** saves each panel as a PNG file of its own.
 - **Make a clip** turns up to 24 panels into an animated GIF or an MP4 video.
@@ -287,6 +297,10 @@ In the window that opens you can still change the order and take panels out.
 **Save as pictures**: panels clicked on two pages come together in rows on one picture.
 
 ![Collecting panels on two pages and saving them as one picture](docs/media/collect.gif)
+
+**Panels of several comics**: panels from a second comic join those already collected, and a comic is left out and taken in again.
+
+![Collecting panels from a second comic and choosing whose panels are on the picture](docs/media/collect-comics.gif)
 
 **Page with frames**: the collected panels are laid out on a page and dragged into other frames.
 
@@ -352,7 +366,11 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
-Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+
+**All comics**: the pinboard shows the pins of every comic, and a click opens another comic at the pinned panel.
+
+![Showing the pins of all comics and opening another comic at one of them](docs/media/pins-all.gif)
 
 ### Settings
 
@@ -370,7 +388,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 
 ### Opening files and history
 
-- Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
+- Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
@@ -435,7 +453,7 @@ Get the file for your system from the [latest release](https://github.com/szegi/
 - **Linux (64-bit, about as new as Ubuntu 24.04)**, `linux-x64.tar.gz`: extract it and run `./paneltrail`. A very small system, such as Ubuntu in WSL, may first need `sudo apt install libgomp1 libxkbcommon-x11-0 zenity`. Settings stay in that folder, or go to `~/.local/share/paneltrail` if you may not write there.
 - **Macs with Apple silicon (macOS 14 or newer)**, `macos-arm64.zip`: move `Paneltrail.app` to your Applications. It is not signed by Apple, so macOS blocks it at first: choose "Open Anyway" in System Settings under Privacy & Security. Settings are kept in `~/Library/Application Support/Paneltrail`. Use `Cmd` where this page says `Ctrl`.
 
-Linux and macOS are new and have hardly been tried on real computers. Tilting a tablet for the depth effect and reading straight from the memory-mapped archive work on Windows only, and on a Mac a comic cannot be opened with "Open With" yet. For Intel Macs, [build it from source](#building-from-source) without ONNX Runtime.
+Linux and macOS are new and have hardly been tried on real computers. Tilting a tablet for the depth effect works on Windows only, and on a Mac a comic cannot be opened with "Open With" yet. For Intel Macs, [build it from source](#building-from-source) without ONNX Runtime.
 
 **Coming from Komaz?** Put `paneltrail.exe` in the same folder as `komaz.exe`. At its first start it copies your settings, reading history and stats, and it goes on using the `models` folder and the pins, covers and translations in `config`. The old program keeps working.
 
@@ -491,7 +509,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.
-- `src/archive.rs` — Archive readers (memory-mapped for uncompressed ZIP/CBZ), natural page sorting, `ComicInfo.xml`, and image decoding.
+- `src/archive.rs` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
 - `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
 - `src/analysis.rs` — Background worker for panel detection, translation and model downloads.
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).

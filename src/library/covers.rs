@@ -114,6 +114,15 @@ pub(super) fn cover_folder() -> PathBuf {
     AppState::path().with_file_name("covers")
 }
 
+/// The ids of all comics that have a cover.
+pub(super) fn made(folder: &Path) -> HashSet<String> {
+    let files = std::fs::read_dir(folder).into_iter().flatten();
+    let names = files.flatten().map(|file| file.file_name());
+    names
+        .filter_map(|name| Some(name.to_str()?.strip_suffix(".jpg")?.to_owned()))
+        .collect()
+}
+
 /// The small picture of a comic's first page, from `file` or else from the comic itself.
 pub(super) fn cover(
     comic: &Path,
@@ -129,7 +138,8 @@ pub(super) fn cover(
             return Ok(Some(crate::cutouts::to_color_image(&cover)));
         }
     }
-    let page = image::load_from_memory(&ComicArchive::cover_file(comic)?)
+    let page = ComicArchive::cover_file(comic)?
+        .decode()
         .map_err(|e| format!("The first page cannot be shown: {e}"))?;
     let cover = crate::scale::smaller_than(page, [COVER_PIXELS * 2, COVER_PIXELS]).into_rgb8();
     // Without the file it is made again next time.

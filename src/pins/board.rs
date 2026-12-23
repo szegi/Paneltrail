@@ -1,10 +1,11 @@
 //! Drawing the pinboard: the cards in rows, their pictures and notes, and the popup that asks for a note.
 
+use super::others::Others;
 use super::{CAPTION, Choice, GAP, Pin, Pinboard, Popup, ROW_HEIGHT, SHAPES};
 
 impl Pinboard {
     /// Draws the picture of a pin into `frame`. `filter` changes its colors as on the pages.
-    fn draw_picture(
+    pub(super) fn draw_picture(
         &self,
         painter: &egui::Painter,
         pin: &Pin,
@@ -182,8 +183,19 @@ impl Pinboard {
     ) -> Option<Choice> {
         let mut choice = None;
         ui.horizontal_wrapped(|ui| {
+            let mut all = self.others.is_some();
+            ui.selectable_value(&mut all, false, "This comic");
+            ui.selectable_value(&mut all, true, "All comics")
+                .on_hover_text("The pins of every comic, to go to the comic they are from");
+            if all != self.others.is_some() {
+                self.keep_note();
+                self.others = all.then_some(Others::Wanted);
+                ui.ctx().request_repaint();
+            }
+            ui.separator();
             let key = crate::hotkeys::primary_label(crate::hotkeys::Action::Pin);
             ui.label(match self.pins.len() {
+                _ if all => "Click a pin to open its comic there.".into(),
                 0 => format!(
                     "Nothing pinned in this comic yet. Press {key} while reading to pin \
                              the panel or view on screen."
@@ -227,7 +239,12 @@ impl Pinboard {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 // Leaves room for the scroll bar.
-                if let Some(pin) = self.draw_cards(ui, width - 14.0, filter) {
+                let room = (width - 14.0).max(0.0);
+                if self.others.is_some() {
+                    if let Some(spot) = self.draw_others(ui, room, filter) {
+                        choice = Some(Choice::Open(spot));
+                    }
+                } else if let Some(pin) = self.draw_cards(ui, room, filter) {
                     choice = Some(Choice::Jump(pin));
                 }
             });
@@ -261,11 +278,7 @@ impl Pinboard {
                 let kind = egui::StrokeKind::Outside;
                 ui.painter().rect_stroke(frame, 4.0, stroke, kind);
             }
-            let caption = egui::Rect::from_min_max(
-                frame.left_bottom() + egui::vec2(0.0, 3.0),
-                frame.right_bottom() + egui::vec2(0.0, CAPTION),
-            );
-            let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption));
+            let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption_of(frame)));
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.horizontal(|ui| {
                 ui.strong(pin.title());
@@ -295,11 +308,20 @@ impl Pinboard {
     }
 }
 
+/// Where the title and the note of a picture go.
+pub(super) fn caption_of(frame: egui::Rect) -> egui::Rect {
+    egui::Rect::from_min_max(
+        frame.left_bottom() + egui::vec2(0.0, 3.0),
+        frame.right_bottom() + egui::vec2(0.0, CAPTION),
+    )
+}
+
 /// Places cards of these shapes in rows that fill `width`. Gives the frames of their pictures
 /// and the height of everything.
 pub(super) fn lay_out(shapes: &[f32], width: f32) -> (Vec<egui::Rect>, f32) {
     let mut frames = Vec::with_capacity(shapes.len());
-    let room = |cards: usize| width - GAP * cards as f32;
+    // A window can be made narrower than the gaps.
+    let room = |cards: usize| (width - GAP * cards as f32).max(1.0);
     let (mut top, mut start) = (4.0, 0);
     while start < shapes.len() {
         let (mut end, mut sum) = (start, 0.0);
