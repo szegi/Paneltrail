@@ -384,7 +384,8 @@ impl Worker {
             .archive
             .as_ref()
             .ok_or("The comic could not be opened for analysis")?;
-        let image = Arc::new(archive.load_page(index)?);
+        // Most often the reader has just decoded the very page.
+        let image = Arc::new(archive.shared_page(index)?.to_rgba8());
         self.decoded.push_back((index, image.clone()));
         if self.decoded.len() > DECODED_PAGES_KEPT {
             self.decoded.pop_front();

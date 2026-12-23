@@ -51,9 +51,11 @@ fn read_together(path: &Path, seed: u64) {
                 let mut dice = Dice((seed + thread) | 1);
                 for _ in 0..40 {
                     let page = dice.roll(pages + 2);
-                    match dice.roll(3) {
+                    match dice.roll(4) {
                         0 => drop(comic.load_page(page)),
                         1 => drop(comic.decode_page(page)),
+                        // As the reader and the analysis do, sharing what is decoded.
+                        2 => drop(comic.shared_page(page)),
                         _ => drop(comic.page_count()),
                     }
                 }

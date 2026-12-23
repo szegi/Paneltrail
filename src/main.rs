@@ -49,6 +49,8 @@ mod patient;
 mod pins;
 mod pop;
 mod reading;
+#[cfg(test)]
+mod reading_speed;
 mod reel;
 mod retouch;
 mod rewards;

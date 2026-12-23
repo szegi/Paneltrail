@@ -33,7 +33,7 @@ pub struct Wish {
 }
 
 /// Tells whether a file was changed since.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stamp(Option<(u64, SystemTime)>);
 
 impl Stamp {

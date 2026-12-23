@@ -2,19 +2,26 @@
 //! would be blurred. The idea is from Komaz 0.3 (https://github.com/foxdie987/komaz).
 
 use super::pdf::PdfPages;
-use super::{ComicArchive, PageFile};
+use super::{ArchiveBackend, ComicArchive};
 use crate::loader::guarded;
 use crate::scale::{self, Fit, Picture, Reserve};
 use crate::trim;
 use image::DynamicImage;
+use std::sync::Arc;
 
 impl ComicArchive {
     /// A page in the size it is wanted in. `most` is the longest side the graphics card takes.
     pub fn picture(&self, index: usize, fit: Fit, most: usize) -> Result<Picture, String> {
-        match self.page_file(index)? {
-            PageFile::ToDraw(pdf, page) => self.drawn(&pdf, page, fit, most),
-            file => Ok(scale::picture(self.decode_file(index, file)?, fit, most)),
+        match &self.backend {
+            ArchiveBackend::Pdf(pdf) => self.drawn(pdf, index, fit, most),
+            // The analysis may want the same page; zooming wants it again in another size.
+            _ => Ok(scale::picture(self.own_page(index)?, fit, most)),
         }
+    }
+
+    /// A copy of the page that is shared with the analysis and the cleanup.
+    fn own_page(&self, index: usize) -> Result<DynamicImage, String> {
+        self.shared_page(index).map(Arc::unwrap_or_clone)
     }
 
     fn drawn(&self, pdf: &PdfPages, page: usize, fit: Fit, most: usize) -> Result<Picture, String> {
@@ -33,7 +40,12 @@ impl ComicArchive {
         {
             return Ok(enlarged(image, times, reserve));
         }
-        let image = DynamicImage::from(pdf.draw(page)?);
+        // What is shared has its borders cut off already.
+        let image = if trim::code() == 0 {
+            self.own_page(page)?
+        } else {
+            DynamicImage::from(pdf.draw(page)?)
+        };
         // Looked at in the usual size only, or the page would move a little with every zoom.
         let trim = trim::look_at(&self.path, page, &image);
         let cut = |image| match &trim {
