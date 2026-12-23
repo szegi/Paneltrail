@@ -2,6 +2,7 @@
 //! The reading area: drawing the pages and what goes over them.
 
 use super::CbzApp;
+use super::arrival::Start;
 #[cfg(feature = "online")]
 use super::dialogs::Dialog;
 use super::drawing::ACCENT;
@@ -154,7 +155,7 @@ impl CbzApp {
                     .on_hover_text(path.display().to_string())
                     .clicked()
                 {
-                    self.open_file_at(path, page);
+                    self.approach(path, Start::Page(page), None);
                 }
             }
             ui.add_space(12.0);

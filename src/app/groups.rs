@@ -1,5 +1,6 @@
 //! Small groups of the reader's state that belong together.
 
+use super::arrival::Arrival;
 use super::settings_models::{DownloadState, ModelLists};
 use super::tool::PickTool;
 
@@ -249,6 +250,8 @@ pub(super) struct Book {
     pub(super) away: Option<(PathBuf, usize)>,
     /// Whether that comic is there, while its drive has not answered yet.
     pub(super) looking: Option<Receiver<bool>>,
+    /// The comic to open as soon as its drive answers.
+    pub(super) arrival: Option<Arrival>,
     /// The page last written to disk, and when the reader moved on from it.
     pub(super) saved_place: (usize, Option<f64>),
 }

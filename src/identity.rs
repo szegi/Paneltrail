@@ -95,7 +95,7 @@ struct Index {
     taken: HashSet<String>,
     /// Unknown files already compared with all known comics of their size.
     strangers: HashSet<String>,
-    /// The sizes of the files opened since the program started.
+    /// The sizes of the files opened since the program started, and of those that come next.
     sizes: HashMap<PathBuf, u64>,
 }
 
@@ -243,6 +243,21 @@ fn has_files(id: &str) -> bool {
     beside("pins").join(id).exists() || beside("translations").join(format!("{id}.json")).exists()
 }
 
+/// Asks the drive about a comic that may be opened soon, so that [`comic_id`] need not.
+pub fn prepare(path: &Path) {
+    if remember_size(path) > 0 {
+        comic_id(path);
+    }
+}
+
+fn remember_size(path: &Path) -> u64 {
+    let size = std::fs::metadata(path).map_or(0, |m| m.len());
+    if size > 0 {
+        with(|index| index.sizes.insert(path.to_owned(), size));
+    }
+    size
+}
+
 /// To be called before a comic is opened: learns to recognise it, or recognises it.
 pub fn meet(path: &Path) {
     // A comic still arriving has no lasting file to know it by.
@@ -250,10 +265,7 @@ pub fn meet(path: &Path) {
         return;
     }
     let name = path.file_name().unwrap_or(path.as_os_str());
-    let size = std::fs::metadata(path).map_or(0, |m| m.len());
-    if size > 0 {
-        with(|index| index.sizes.insert(path.to_owned(), size));
-    }
+    let size = remember_size(path);
     let id = id_of(&name.to_string_lossy(), size);
     let met = |index: &mut Index| {
         index.book.comics.contains_key(&id) || index.book.renamed.contains_key(&id)

@@ -17,6 +17,7 @@ use session::ComicSession;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+mod arrival;
 mod background;
 mod balloon_text;
 mod birds_eye;
@@ -54,6 +55,8 @@ mod windows;
 mod xray_view;
 
 pub struct CbzApp {
+    /// For threads to have the window drawn again when they are done.
+    waker: egui::Context,
     /// Loads pages and keeps those of other comics.
     shelf: Shelf,
     /// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
@@ -136,6 +139,7 @@ impl CbzApp {
         let shelf = Shelf::new(ctx.clone());
         let analyzer = Analyzer::spawn(ctx.clone());
         let mut app = Self {
+            waker: ctx.clone(),
             chrome: Chrome::default(),
             aids: ReadingAids::default(),
             book: Book::default(),
@@ -188,6 +192,8 @@ impl CbzApp {
         );
 
         if let Some(path) = initial_file {
+            // Until that one is open, the last one is still the one to go on with.
+            app.book.away = resume_target;
             app.open_file(path);
         } else if let Some(target) = resume_target {
             app.look_for_last(&ctx, target);

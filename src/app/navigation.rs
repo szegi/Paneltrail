@@ -2,6 +2,7 @@
 //! Opening comics and moving through them: turning and jumping to pages, spreads, the scroll view, zoom and full screen.
 
 use super::CbzApp;
+use super::arrival::Start;
 use super::groups::PinJump;
 use super::groups::{SpreadMode, StopTarget};
 use super::session::ComicSession;
@@ -10,8 +11,7 @@ use crate::accordion::Accordion;
 use crate::comfort;
 use crate::fog;
 use crate::guided;
-use crate::identity;
-use crate::loader::{Opened, PageId};
+use crate::loader::{Opened, PageId, Stamp};
 use crate::patient;
 use crate::state::ResumeMode;
 use std::path::PathBuf;
@@ -57,25 +57,20 @@ impl CbzApp {
         match self.settings.resume_mode {
             // Not while the reader is already choosing something else.
             ResumeMode::Auto if !self.library.is_open() && !self.dialog_open() => {
-                self.open_file_at(path, page);
+                self.approach(path, Start::Page(page), None);
             }
             ResumeMode::Auto | ResumeMode::Prompt => self.book.resume_target = Some((path, page)),
             ResumeMode::Off => {}
         }
     }
 
-    pub(super) fn open_file(&mut self, path: PathBuf) {
-        identity::meet(&path);
-        let page = self.history.page_of(&path);
-        self.open_file_at(path, page);
-    }
-
-    pub(super) fn open_file_at(&mut self, path: PathBuf, start_page: usize) {
+    /// Opens a comic that is known to be there, see [`Self::approach`].
+    pub(super) fn open_file_at(&mut self, path: PathBuf, stamp: &Stamp, start_page: usize) {
         if self.book.path.is_some() {
             self.save_state();
         }
+        self.stop_waiting();
         self.incognito.comic = self.incognito.on;
-        identity::meet(&path);
         self.library.close();
         self.book.generation = self.book.generation.next();
         // What is on screen now stays at hand for going back.
@@ -87,7 +82,7 @@ impl CbzApp {
             let page = self.book.page;
             (PageId { comic, page }, left)
         });
-        let (textures, known) = self.shelf.open(&path, left);
+        let (textures, known) = self.shelf.open(&path, stamp, left);
         // Everything that belongs to the comic starts afresh.
         self.comic = ComicSession {
             textures,
@@ -104,7 +99,6 @@ impl CbzApp {
         self.aids.thumb_menu.close();
         self.overview.clear();
         self.book.path = None;
-        self.book.looking = None;
         self.book.pages = 0;
         self.book.page = 0;
         self.chrome.status = Some(format!("Loading {}...", path.display()));
@@ -490,7 +484,7 @@ impl CbzApp {
 
     pub(super) fn open_next_comic(&mut self) {
         if let Some((path, page)) = self.comic.next_comic.clone() {
-            self.open_file_at(path, page);
+            self.approach(path, Start::Page(page), None);
         }
     }
 
