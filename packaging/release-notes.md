@@ -7,6 +7,13 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.7.0
+- **Reading on other devices** (`Ctrl + D`, or *Other devices...* in the library): a TV, tablet, phone or e-reader at home reads your comics in its browser, panel by panel or as whole pages, with nothing to install on it. It works in your home network only, while its window is open. It has been tried in browsers on a computer, but not yet on a real TV or e-reader, so please [report](https://github.com/szegi/Paneltrail/issues) what does not work on yours.
+- **Collecting panels** (`A`, or *Collect* in the toolbar): click panels on as many pages as you like and save them as one picture, on a page with frames, as separate pictures, or as a clip as before.
+- **Page curl with the mouse**: take a page at its corner and drag it over. Let go too early, and it falls back.
+- **Faster**: covers in large libraries are made with less reading from the disk, CBZ/ZIP comics open with fewer reads, neighbouring pages of RAR and solid 7z comics are unpacked together, pages are made ready for the models several times faster, and reels with the depth effect are filmed about three times faster. After quick page turning, the page on screen is analysed first.
+- The README shows the new features in recordings, and every recording that shares a section with others now has a line above it that says what it shows.
+
 ### New in 0.6.0
 - **Comic EPUB files** open like comic archives: the pages come in the order the book gives, with its series, number and reading direction, and its table of contents in the Contents menu. EPUB books of text and copy-protected ones are not supported, and Paneltrail says so.
 - **Page curl**: turn it on in Settings → Reading, and a page curls over like paper when you turn it, with the next page appearing under it. It works both ways, in spreads and for right-to-left comics.
