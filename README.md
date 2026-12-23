@@ -18,7 +18,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | [Settings](#settings) |
 | [Bubble pop](#bubble-pop) | [Reading online](#reading-online-aidoku-sources) | [Collected panels and clips](#collected-panels-and-clips) | |
 | [Scroll view for webtoons](#scroll-view-for-webtoons) | | [Panel reel](#panel-reel) | |
-| [Reading aloud](#reading-aloud) | | [Page cleanup and coloring](#page-cleanup-and-coloring) | |
+| [Reading aloud](#reading-aloud) | [Reading on other devices](#reading-on-other-devices) | [Page cleanup and coloring](#page-cleanup-and-coloring) | |
 | | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
@@ -53,6 +53,10 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Turning pages with page curl, one at a time and as a two-page spread](docs/media/page-curl.gif)
 
+**Dragging a page over**: a page taken at its corner follows the pointer, and one let go too early falls back.
+
+![Dragging a curling page over with the mouse, and a page let go too early falling back](docs/media/curl-drag.gif)
+
 **Comic EPUB**: chapters picked from the Contents menu.
 
 ![Opening chapters of a comic EPUB from the Contents menu](docs/media/epub.gif)
@@ -77,6 +81,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
 - **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
 - **Arrow**: where the next panel is not the one beside or the first below, as in columns, a small arrow at the edge of the panel points to it.
+
+**Ghost and arrow**: the next panel waits as a grey picture in the margin, and an arrow points to a panel that is not beside or below.
 
 ![The next panel waits as a grey picture in the margin, and an arrow points to a panel that is not beside or below](docs/media/ghost.gif)
 
@@ -109,6 +115,8 @@ You can also use your own YOLO model: any `.onnx`/`.ort` export with class 0 = p
 
 Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered.
 
+**Scratch to reveal**: the blur is rubbed off two panels with the pointer.
+
 ![Rubbing the blur off two panels](docs/media/scratch.gif)
 
 With "Scratch to reveal" in Settings you rub the blur away bit by bit instead, by dragging with the mouse, a pen or a finger. A panel opens fully once about half of it is clear. A click still uncovers the next panel, and `Ctrl` + drag moves the page. Scratching is not available in the guided view.
@@ -118,6 +126,8 @@ With "Scratch to reveal" in Settings you rub the blur away bit by bit instead, b
 ![Speech balloons come forward under the pointer](docs/media/bubble.gif)
 
 Press `U`, then rest the pointer on a speech balloon: only the balloon comes forward enlarged, cut out along its outline, while the art stays as it is. Settings has the size, and can make it wait for a click. It needs a small balloon finder model (44 MB), which is downloaded once.
+
+**From balloon to balloon**: `Tab` goes through the balloons of a page in reading order.
 
 ![Going from balloon to balloon with Tab](docs/media/balloons.gif)
 
@@ -129,21 +139,29 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
+**Leafing through a cover**: the pointer moves over covers and shows pages from inside the comics.
+
 ![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)
 
 Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on). These pages wait until the covers on screen are there.
+
+**Begun comics**: two comics are opened again from the row at the top of the library.
 
 ![Going on with two comics from the row at the top of the library](docs/media/recent.gif)
 
 A row at the top holds up to five comics you began and did not finish, with the page you are on, wherever their files are. One click changes between them.
 
+**Folders**: a folder is opened in the library, then a comic in it.
+
 ![Opening a folder and a comic in the library](docs/media/folders.gif)
 
 "Folders" shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
 
+**Series**: two stacks of comics are opened and closed again.
+
 ![Opening two stacks of comics in the library](docs/media/series.gif)
 
-**Series**: comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
+Comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
 
 Names written in different ways are joined by simple rules, at once and without any model: "Black Hood" and "Black Hood Comics", "Topix v2" and "Topix v4", "CGR" and "Career Girl Romances". **Settings → Library** turns this off.
 
@@ -152,6 +170,10 @@ A small model can find the rest, such as "Asteriks" and "Asterix" or "The Smurfs
 A large language model can sort the names too (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
 
 ### Reading on other devices
+
+**In the browser of a TV**: with the arrows and OK, a comic is opened from the library, read panel by panel, then shown as a whole page.
+
+![The library in the browser of another device, then a comic read panel by panel and shown as a whole page](docs/media/devices.gif)
 
 **Other devices...** in the library or on the start screen (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
@@ -247,13 +269,13 @@ On Windows you can drag a cut-out from the list, or from the canvas over the edg
 
 Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080) or 9:16 (1080 × 1920) on a blurred background. An optional line says which comic and page it is from. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
 
+**A cut-out on a card**: a figure is cut out, then moved and flipped on the card.
+
 ![Cutting out a figure, then moving and flipping it on a card](docs/media/card-cutout.gif)
 
 Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card of one object, on a blurred picture of where it was. If a card is open already, the object goes in front of its panel or balloon, and "Add cut-out" in the card window does the same. Click an object on the card to move, resize, flip or remove it.
 
 ### Collected panels and clips
-
-![Clicking three panels and playing the clip made from them](docs/media/clip.gif)
 
 Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel. Then choose:
 
@@ -262,7 +284,19 @@ Press `A` (or click **Collect** in the toolbar) and click panels in their order,
 
 In the window that opens you can still change the order and take panels out.
 
+**Save as pictures**: panels clicked on two pages come together in rows on one picture.
+
+![Collecting panels on two pages and saving them as one picture](docs/media/collect.gif)
+
+**Page with frames**: the collected panels are laid out on a page and dragged into other frames.
+
+![Choosing a page with frames and dragging a panel into another frame](docs/media/collect-page.gif)
+
 Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
+
+**Make a clip**: three panels are clicked and the clip made from them plays.
+
+![Clicking three panels and playing the clip made from them](docs/media/clip.gif)
 
 ### Panel reel
 
@@ -298,6 +332,8 @@ Press `Z` and characters shift a little against the background as you move the m
 
 Turn on **Holographic foil** in Settings and the same depth becomes a relief: a soft light follows the mouse and glints over the shapes with a rainbow sheen, like the foil of a variant cover. The graphics card works out the surface from the depth map, so it costs next to nothing. With the depth strength at 0% the foil shows alone.
 
+**Holographic foil**: a rainbow shine follows the pointer over the shapes of a page.
+
 ![The holographic foil: a rainbow shine follows the pointer over the shapes of a page](docs/media/foil.gif)
 
 ### Reading stats
@@ -324,9 +360,11 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
+**Interface size and contrast**: the interface is made larger and back, then the high-contrast interface is turned on.
+
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
-**Interface size and contrast** (under **Look**, **Interface**): the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
+Under **Look**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
 In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it.
 
