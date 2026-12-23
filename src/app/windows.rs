@@ -75,6 +75,9 @@ impl CbzApp {
         if outcome.online {
             self.open_dialog(Dialog::Online);
         }
+        if outcome.devices {
+            self.toggle_devices(ui.ctx());
+        }
         if let Some(path) = outcome.open {
             if self.book.path.as_ref() == Some(&path) {
                 self.library.close();

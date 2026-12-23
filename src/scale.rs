@@ -112,6 +112,16 @@ fn fast_resize<P: Pixel<Subpixel = u8> + 'static>(
     ImageBuffer::from_raw(width, height, to.into_vec())
 }
 
+/// Makes a picture small enough for the room, and leaves smaller ones alone.
+pub fn smaller_than(image: DynamicImage, room: [u32; 2]) -> DynamicImage {
+    let scale = scale([image.width() as usize, image.height() as usize], room);
+    if scale < 1.0 {
+        smaller(image, scale, u32::MAX)
+    } else {
+        image
+    }
+}
+
 fn smaller(image: DynamicImage, scale: f32, limit: u32) -> DynamicImage {
     let image = match image {
         DynamicImage::ImageRgb8(_) | DynamicImage::ImageLuma8(_) => image,

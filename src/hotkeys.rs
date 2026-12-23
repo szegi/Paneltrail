@@ -31,6 +31,7 @@ pub enum Action {
     Pin,
     TogglePinboard,
     ToggleLibrary,
+    ToggleDevices,
     NextComic,
     TurnPage,
     JumpBack,
@@ -195,6 +196,12 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::S],
         ctrl: false,
         description: "Reading stats: time left, bedtime and calendar",
+    },
+    Keybind {
+        action: Action::ToggleDevices,
+        keys: &[egui::Key::D],
+        ctrl: true,
+        description: "Read on a TV, tablet, phone or e-reader at home",
     },
     Keybind {
         action: Action::Incognito,

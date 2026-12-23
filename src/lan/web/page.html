@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Paneltrail</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<div id="pairing" class="view" hidden>
+  <h1>Paneltrail</h1>
+  <p id="pair-note">Type the code from the window on your computer.</p>
+  <div id="digits"></div>
+  <div id="keypad"></div>
+</div>
+
+<div id="library" class="view" hidden>
+  <div id="bar">
+    <button id="up">Back</button>
+    <h1 id="where">Library</h1>
+    <button id="unread">Only unread</button>
+    <button id="paper">E-ink look</button>
+    <form id="finder"><input id="find" type="search" placeholder="Find a comic" autocomplete="off"></form>
+  </div>
+  <p id="news" hidden></p>
+  <div id="begun" hidden></div>
+  <div id="covers"></div>
+  <button id="more" hidden>Show more</button>
+</div>
+
+<div id="reader" hidden>
+  <div id="stage"><div id="sheet"></div></div>
+  <div id="note" hidden></div>
+  <div id="menu" hidden>
+    <div id="menu-top"><span id="title"></span><span id="count"></span></div>
+    <div id="track"><div id="done"></div></div>
+    <div id="choices"></div>
+  </div>
+  <div id="end" hidden>
+    <h1>The end</h1>
+    <p id="end-note"></p>
+    <div id="end-choices"></div>
+  </div>
+</div>
+<script src="/library.js"></script>
+<script src="/reader.js"></script>
+</body>
+</html>

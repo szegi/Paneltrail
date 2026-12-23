@@ -23,6 +23,7 @@ mod birds_eye;
 mod bubble_pop;
 mod canvas;
 mod cover;
+mod devices;
 mod dialogs;
 mod drawing;
 mod groups;
@@ -72,6 +73,8 @@ pub struct CbzApp {
     habits: crate::habits::Window,
     overview: crate::overview::Overview,
     library: Library,
+    /// Reading on other devices in the home network.
+    lan: crate::lan::Window,
     /// Asked for where no egui context is at hand.
     open_overview: bool,
     /// What the page slider is doing: dragged, scrubbed, or moved with the wheel.
@@ -160,6 +163,7 @@ impl CbzApp {
             habits: crate::habits::Window::default(),
             overview: crate::overview::Overview::default(),
             library: Library::default(),
+            lan: Default::default(),
             open_overview: false,
             accordion: Accordion::default(),
             turned: HashMap::new(),
@@ -216,6 +220,7 @@ impl eframe::App for CbzApp {
         self.handle_input(&ctx);
         self.request_analysis();
         self.save_place(&ctx);
+        self.show_devices(&ctx);
         if let Some(item) = self
             .studios
             .cutouts
@@ -293,6 +298,8 @@ impl eframe::App for CbzApp {
             self.effects.foil.destroy(gl);
             self.effects.ghost.destroy(gl);
         }
+        self.take_places();
+        self.lan.close();
         self.pins.set_outside(false);
         self.pins.close();
         self.reading.end_visit();
