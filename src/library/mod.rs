@@ -21,6 +21,8 @@ mod keys;
 mod scan;
 mod settings;
 mod shelf;
+#[cfg(test)]
+mod speed;
 mod stacks;
 mod view;
 
