@@ -172,8 +172,8 @@ impl Library {
             if stack.name.is_empty() {
                 name.unwrap_or_default().clone_into(&mut stack.name);
             }
-            // A copy in the same folder.
-            if stack.comics.contains(index) {
+            // A copy in the same folder; it comes right after.
+            if stack.comics.last() == Some(index) {
                 continue;
             }
             stack.comics.push(*index);
@@ -202,14 +202,17 @@ impl Library {
             }
         }
         if settings.order == Order::Name {
-            let name = |item: &Item| match item {
-                Item::Folder(folder) => folder.name.clone(),
-                Item::Stack(stack) => stack.name.clone(),
-                Item::Comic { index, .. } => self.comics[*index].title.clone(),
-            };
-            sheet.sort_by(|a, b| natord::compare_ignore_case(&name(a), &name(b)));
+            sheet.sort_by(|a, b| natord::compare_ignore_case(self.name_of(a), self.name_of(b)));
         }
         sheet
+    }
+
+    fn name_of<'a>(&'a self, item: &'a Item) -> &'a str {
+        match item {
+            Item::Folder(folder) => &folder.name,
+            Item::Stack(stack) => &stack.name,
+            Item::Comic { index, .. } => &self.comics[*index].title,
+        }
     }
 
     /// Leaves the stack when the comic that is being read is not on it, or when it is gone.
