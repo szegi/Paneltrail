@@ -199,11 +199,14 @@ impl Default for Picking {
     }
 }
 
-/// The windows that make something to share: cut-outs, cards and clips.
+/// The windows that make something to share: cut-outs, cards and clips, with the panels
+/// collected for them.
 #[derive(Default)]
 pub(super) struct Studios {
     pub(super) cutouts: crate::cutouts::Board,
     pub(super) cards: cards::Studio,
+    /// From all comics opened so far.
+    pub(super) collected: crate::clips::Collection,
     pub(super) clips: crate::clips::Studio,
     pub(super) reel: crate::reel::Studio,
 }
@@ -250,6 +253,8 @@ pub(super) struct Book {
     pub(super) away: Option<(PathBuf, usize)>,
     /// Whether that comic is there, while its drive has not answered yet.
     pub(super) looking: Option<Receiver<bool>>,
+    /// Where to go in the comic being opened, once it is there.
+    pub(super) spot: Option<pins::Spot>,
     /// The comic to open as soon as its drive answers.
     pub(super) arrival: Option<Arrival>,
     /// The page last written to disk, and when the reader moved on from it.

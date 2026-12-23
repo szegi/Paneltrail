@@ -31,11 +31,15 @@ impl Library {
         }
         self.may_leaf = leaf;
         self.take_results(ui.ctx());
-        let pressed = |key| active && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+        self.menu_open = egui::Popup::is_any_open(ui.ctx());
+        // Keys such as Esc are for the menu while one is open.
+        let keys_here = active && !self.menu_open;
+        let pressed =
+            |key| keys_here && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
         // Taken before the filter field sees them.
-        let steps = keys::pressed(ui, active);
+        let steps = keys::pressed(ui, keys_here);
         let enter = pressed(Key::Enter);
-        self.go_up_on_keys(ui, active, settings, &mut outcome);
+        self.go_up_on_keys(ui, keys_here, settings, &mut outcome);
 
         if settings.by_folder {
             self.look_for_folder();
@@ -378,13 +382,15 @@ impl Library {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 outcome.pointed = Some(comic.path.clone());
             }
-            if response.clicked() && active {
+            if response.clicked() && active && !self.menu_open {
                 outcome.open = Some(comic.path.clone());
             }
+            self.offer_unread(&response, std::slice::from_ref(&comic.id), active, outcome);
             response.on_hover_ui(|ui| {
                 ui.set_max_width(420.0);
                 ui.strong(printable(ui.ctx(), &comic.title));
                 ui.label(comic.path.display().to_string());
+                ui.weak(super::unread::HINT);
             });
         }
         self.begun = begun;

@@ -211,10 +211,18 @@ impl Studio {
     /// Asks where to, and saves the panels there in the background.
     pub(super) fn save_pictures(&mut self, ctx: &egui::Context, settings: &ClipSettings) {
         if settings.pictures.arrangement == Arrangement::Files {
-            let panel = |(i, panel): (usize, &super::studio::Panel)| -> Named {
+            let first = self.panels.iter().next().map(|panel| &panel.comic);
+            let several = self.panels.iter().any(|panel| Some(&panel.comic) != first);
+            let panel = |(i, panel): (usize, &super::panels::Panel)| -> Named {
                 let image = panel.image.clone();
+                let source = if several {
+                    let name: String = panel.comic.name.chars().take(60).collect();
+                    format!("{} ", cards::plain_name(&name))
+                } else {
+                    String::new()
+                };
                 (
-                    format!("{:02} p{}", i + 1, panel.page + 1),
+                    format!("{:02} {source}p{}", i + 1, panel.page + 1),
                     Box::new(move |_| Some((*image).clone())),
                 )
             };

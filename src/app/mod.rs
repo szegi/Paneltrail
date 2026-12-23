@@ -238,6 +238,10 @@ impl eframe::App for CbzApp {
         self.studios
             .clips
             .show_window(&ctx, &mut self.settings.clip);
+        let spot = self.studios.clips.go_to.take();
+        if let Some(spot) = spot.or_else(|| self.studios.cutouts.go_to.take()) {
+            self.go_to_spot(&ctx, spot);
+        }
         self.studios.reel.show_window(&ctx, &mut self.settings.reel);
         #[cfg(feature = "online")]
         self.show_online(&ctx);
