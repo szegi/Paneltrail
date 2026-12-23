@@ -239,11 +239,12 @@ impl Pinboard {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 // Leaves room for the scroll bar.
+                let room = (width - 14.0).max(0.0);
                 if self.others.is_some() {
-                    if let Some(spot) = self.draw_others(ui, width - 14.0, filter) {
+                    if let Some(spot) = self.draw_others(ui, room, filter) {
                         choice = Some(Choice::Open(spot));
                     }
-                } else if let Some(pin) = self.draw_cards(ui, width - 14.0, filter) {
+                } else if let Some(pin) = self.draw_cards(ui, room, filter) {
                     choice = Some(Choice::Jump(pin));
                 }
             });
@@ -319,7 +320,8 @@ pub(super) fn caption_of(frame: egui::Rect) -> egui::Rect {
 /// and the height of everything.
 pub(super) fn lay_out(shapes: &[f32], width: f32) -> (Vec<egui::Rect>, f32) {
     let mut frames = Vec::with_capacity(shapes.len());
-    let room = |cards: usize| width - GAP * cards as f32;
+    // A window can be made narrower than the gaps.
+    let room = |cards: usize| (width - GAP * cards as f32).max(1.0);
     let (mut top, mut start) = (4.0, 0);
     while start < shapes.len() {
         let (mut end, mut sum) = (start, 0.0);
