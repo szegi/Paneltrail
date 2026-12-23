@@ -3,6 +3,7 @@
 
 use super::access::Access;
 use super::network::{home_addresses, qr_image};
+use super::panels::Guiding;
 use super::server::{Reached, Server};
 use crate::history::History;
 use crate::library::{LibrarySettings, Order};
@@ -72,9 +73,15 @@ impl Window {
     }
 
     /// Opens the window and starts the server.
-    pub fn open(&mut self, ctx: &egui::Context, library: &LibrarySettings, history: &History) {
+    pub fn open(
+        &mut self,
+        ctx: &egui::Context,
+        library: &LibrarySettings,
+        history: &History,
+        guiding: &Guiding,
+    ) {
         self.open = true;
-        self.start(ctx, library, history);
+        self.start(ctx, library, history, guiding);
     }
 
     /// Closes the window and ends the server.
@@ -84,7 +91,13 @@ impl Window {
         self.error = None;
     }
 
-    fn start(&mut self, ctx: &egui::Context, library: &LibrarySettings, history: &History) {
+    fn start(
+        &mut self,
+        ctx: &egui::Context,
+        library: &LibrarySettings,
+        history: &History,
+        guiding: &Guiding,
+    ) {
         // First, as it holds the port.
         self.running = None;
         self.error = None;
@@ -94,7 +107,14 @@ impl Window {
         let (send, reached) = channel();
         let woken = ctx.clone();
         let wake = move || woken.request_repaint();
-        match Server::start(&homes, access.clone(), history.clone(), send, wake) {
+        match Server::start(
+            &homes,
+            access.clone(),
+            history.clone(),
+            guiding.clone(),
+            send,
+            wake,
+        ) {
             Ok(server) => {
                 let shared = library.shared();
                 let arrangement = Arrangement::of(&shared);
@@ -120,14 +140,20 @@ impl Window {
     }
 
     /// Tells the devices what was read here.
-    pub fn follow(&mut self, history: &History, incognito: bool) {
+    pub fn follow(&mut self, history: &History, incognito: bool, guiding: &Guiding) {
         if let Some(running) = &self.running {
-            running.server.follow(history, incognito);
+            running.server.follow(history, incognito, guiding);
         }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context, library: &mut LibrarySettings, history: &History) {
-        self.keep_up(ctx, library, history);
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        library: &mut LibrarySettings,
+        history: &History,
+        guiding: &Guiding,
+    ) {
+        self.keep_up(ctx, library, history, guiding);
         let mut open = self.open;
         let mut restart = false;
         // Beside the page, and below the toolbars.
@@ -157,12 +183,18 @@ impl Window {
         if !open {
             self.close();
         } else if restart {
-            self.start(ctx, library, history);
+            self.start(ctx, library, history, guiding);
         }
     }
 
     /// Follows changes of the network and of the library, and notices when the server ended.
-    fn keep_up(&mut self, ctx: &egui::Context, library: &LibrarySettings, history: &History) {
+    fn keep_up(
+        &mut self,
+        ctx: &egui::Context,
+        library: &LibrarySettings,
+        history: &History,
+        guiding: &Guiding,
+    ) {
         ctx.request_repaint_after(LOOK_AGAIN);
         let Some(running) = &mut self.running else {
             return;
@@ -181,7 +213,7 @@ impl Window {
         if running.looked.elapsed() > LOOK_AGAIN {
             running.looked = Instant::now();
             if home_addresses() != running.homes {
-                self.start(ctx, library, history);
+                self.start(ctx, library, history, guiding);
             }
         }
     }

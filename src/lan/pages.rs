@@ -1,6 +1,8 @@
 //! Pages as small pictures for other devices, in the size of their screens.
 
+use super::panels::{Finder, Guiding};
 use crate::archive::ComicArchive;
+use crate::geometry::NormRect;
 use crate::loader::guarded;
 use crate::scale;
 use image::DynamicImage;
@@ -12,6 +14,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 const MOST_KEPT: usize = 160 << 20;
 /// Comics kept open.
 const MOST_OPEN: usize = 3;
+/// Unpacked pages kept: the panels of one are cut out of it one after another.
+const MOST_DECODED: usize = 3;
 /// Pages made at a time: the window on this computer needs the rest of it.
 const AT_ONCE: usize = 2;
 /// WebP has no larger pictures.
@@ -53,6 +57,8 @@ pub(super) struct Wish {
     room: [u32; 2],
     pub(super) look: Look,
     pub(super) format: Format,
+    /// The part of the page to cut out, in steps of a ten-thousandth of its sides.
+    part: Option<[u16; 4]>,
 }
 
 impl Wish {
@@ -66,9 +72,25 @@ impl Wish {
             room: [side(width), height],
             look,
             format,
+            part: None,
+        }
+    }
+
+    /// Only this part of the page, such as a panel.
+    pub(super) fn cut_to(self, part: NormRect) -> Self {
+        let part = part.clamped();
+        let step = |v: f32| (v * STEPS).round() as u16;
+        Self {
+            part: Some([part.x0, part.y0, part.x1, part.y1].map(step)),
+            ..self
         }
     }
 }
+
+const STEPS: f32 = 10_000.0;
+
+/// A page as it is in the archive, after its borders were cut off.
+type Decoded = (PathBuf, usize, u8, Arc<DynamicImage>);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Key {
@@ -120,6 +142,9 @@ pub(super) struct Pages {
     /// The last used one at the end.
     open: Mutex<Vec<(PathBuf, Arc<ComicArchive>)>>,
     kept: Mutex<Kept>,
+    /// The last used one at the end.
+    decoded: Mutex<Vec<Decoded>>,
+    finder: Finder,
     /// A page was finished.
     done: Condvar,
 }
@@ -140,6 +165,41 @@ impl Pages {
             open.remove(0);
         }
         Ok(archive)
+    }
+
+    fn decoded(&self, path: &Path, page: usize) -> Result<Arc<DynamicImage>, String> {
+        let trim = crate::trim::code();
+        let mut decoded = lock(&self.decoded);
+        let same = |(p, n, t, _): &Decoded| p == path && *n == page && *t == trim;
+        if let Some(at) = decoded.iter().position(same) {
+            let known = decoded.remove(at);
+            let image = known.3.clone();
+            decoded.push(known);
+            return Ok(image);
+        }
+        drop(decoded);
+        let image = Arc::new(self.open(path)?.decode_page(page)?);
+        let mut decoded = lock(&self.decoded);
+        decoded.push((path.to_owned(), page, trim, image.clone()));
+        if decoded.len() > MOST_DECODED {
+            decoded.remove(0);
+        }
+        Ok(image)
+    }
+
+    /// Where the guided view stops on a page, in reading order, and what went wrong with the
+    /// chosen way to find panels.
+    pub(super) fn stops(
+        &self,
+        path: &Path,
+        page: usize,
+        guiding: &Guiding,
+        rtl: bool,
+    ) -> Result<(Vec<NormRect>, Option<String>), String> {
+        guarded(|| {
+            let read = || self.decoded(path, page);
+            self.finder.stops(path, page, guiding, rtl, read)
+        })
     }
 
     /// The picture of a page, made now if it is not kept.
@@ -169,8 +229,8 @@ impl Pages {
         kept.busy.push(key.clone());
         drop(kept);
         let made = guarded(|| {
-            let image = self.open(path)?.decode_page(page)?;
-            encoded(&fitted(image, wish), wish.format)
+            let image = self.decoded(path, page)?;
+            encoded(&fitted(&image, wish), wish.format)
         });
         let made = made.map(Arc::new);
         let mut kept = lock(&self.kept);
@@ -186,12 +246,25 @@ impl Pages {
 
 /// The page in the size and look that a device wants. It is never enlarged: the device can do
 /// that itself.
-fn fitted(page: DynamicImage, wish: Wish) -> DynamicImage {
+fn fitted(page: &DynamicImage, wish: Wish) -> DynamicImage {
+    let page = match wish.part {
+        Some(part) => cut(page, part.map(|v| f32::from(v) / STEPS)),
+        None => page.clone(),
+    };
     let page = scale::smaller_than(page, wish.room);
     match wish.look {
         Look::Color => page,
         Look::Paper => DynamicImage::ImageLuma8(for_paper(page.into_luma8())),
     }
+}
+
+fn cut(page: &DynamicImage, [x0, y0, x1, y1]: [f32; 4]) -> DynamicImage {
+    let (w, h) = (page.width() as f32, page.height() as f32);
+    // At least a pixel, also when the part is at the very edge.
+    let (x, y) = ((x0 * w).floor().min(w - 1.0), (y0 * h).floor().min(h - 1.0));
+    let (right, bottom) = ((x1 * w).ceil().min(w), (y1 * h).ceil().min(h));
+    let side = |from: f32, to: f32| (to - from).max(1.0) as u32;
+    page.crop_imm(x as u32, y as u32, side(x, right), side(y, bottom))
 }
 
 /// Electronic paper shows few grays and no real black: what is nearly white or nearly black in
@@ -271,7 +344,7 @@ mod tests {
     fn pictures_fit_the_screen() {
         let page = DynamicImage::new_rgb8(1000, 1500);
         let size = |wish| {
-            let page = fitted(page.clone(), wish);
+            let page = fitted(&page, wish);
             (page.width(), page.height())
         };
         let color = |w, h| wish(w, h, Look::Color, Format::WebP);
@@ -280,8 +353,13 @@ mod tests {
         // Not enlarged.
         assert_eq!(size(color(3840, 0)), (1000, 1500));
         assert_eq!(color(1901, 1050), color(1920, 1080));
+        let panel = color(400, 400).cut_to(NormRect::new(0.5, 0.0, 1.0, 0.2));
+        assert_eq!(size(panel), (400, 240));
+        // A part at the very edge still gives a picture.
+        let edge = color(3840, 0).cut_to(NormRect::new(1.0, 1.0, 1.0, 7.0));
+        assert!(size(edge).0 >= 1 && size(edge).1 >= 1);
         // Too long for WebP.
-        let strip = fitted(DynamicImage::new_rgb8(800, 30_000), color(800, 0));
+        let strip = fitted(&DynamicImage::new_rgb8(800, 30_000), color(800, 0));
         assert!(strip.height() <= LONGEST && strip.width() > 400);
     }
 

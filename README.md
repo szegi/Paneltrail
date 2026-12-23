@@ -155,7 +155,7 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 **Other devices...** in the library or on the start screen (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
-The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can show a whole page, two pages side by side, or a large page that moves on step by step. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there.
+The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there.
 
 | | TV remote | Touch | Mouse |
 |---|---|---|---|
@@ -163,7 +163,7 @@ The device shows the library with the comics you began at the top, and gets ever
 | Menu | OK | tap in the middle | click in the middle |
 | Back to the library | Back | Library in the menu | Library in the menu |
 
-It works only while its window is open, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations and the guided view are not shown on other devices yet.
+It works only while its window is open, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations are not shown on other devices yet.
 
 ### Reading online (Aidoku sources)
 

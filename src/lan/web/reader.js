@@ -11,8 +11,13 @@
   var page = 0;
   var onScreen = 1;
   var rtl = false;
-  // 'page' fits a page, 'two' puts two side by side, 'wide' is large and scrolls.
-  var mode = app.recall('mode', app.isTv ? 'wide' : 'page');
+  // 'page' fits a page, 'two' puts two side by side, 'wide' is large and scrolls, and 'panels'
+  // goes from panel to panel.
+  var mode = app.recall('mode', app.isTv ? 'panels' : 'page');
+  // In 'panels': the panel on screen, and the panels of pages once they are found.
+  var panel = 0;
+  var panels = {};
+  var warned = false;
   // Loaded pictures by their address, and the shape of pages: width by height.
   var pictures = {};
   var shapes = {};
@@ -36,17 +41,19 @@
     probe.src = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
   }
 
-  function addressOf(n) {
+  function addressOf(n, part) {
     var dots = Math.min(window.devicePixelRatio || 1, 2);
     var width = Math.round(window.innerWidth * dots * (mode === 'wide' ? share(n) : 1));
     var height = mode === 'wide' ? 0 : Math.round(window.innerHeight * dots);
     return '/comic/' + comic.id + '/' + n + '?w=' + width + '&h=' + height +
-      '&look=' + app.look + '&as=' + format + '&v=' + comic.version;
+      '&look=' + app.look + '&as=' + format + '&v=' + comic.version +
+      (part ? '&part=' + part.map(function (v) { return v.toFixed(4); }).join(',') : '');
   }
 
-  /* Calls `done` with the picture of a page, or with nothing if there is none. */
-  function load(n, done) {
-    var address = addressOf(n);
+  /* Calls `done` with the picture of a page or of a part of it, or with nothing if there is
+     none. */
+  function load(n, done, part) {
+    var address = addressOf(n, part);
     var kept = pictures[address];
     if (!kept) {
       kept = pictures[address] = { page: n, image: new Image(), state: '', waiting: [] };
@@ -58,7 +65,7 @@
         waiting.forEach(function (call) { call(state === 'there' ? kept.image : null); });
       };
       kept.image.onload = function () {
-        shapes[n] = kept.image.naturalWidth / kept.image.naturalHeight;
+        if (!part) shapes[n] = kept.image.naturalWidth / kept.image.naturalHeight;
         finish('there');
       };
       kept.image.onerror = function () { finish('failed'); };
@@ -67,7 +74,7 @@
     }
     var call = function (image) {
       // Two pages in one get the whole width, which is known only now.
-      if (image && comic && addressOf(n) !== address && mode === 'wide' && shapes[n] > 1) {
+      if (!part && image && comic && addressOf(n) !== address && mode === 'wide' && shapes[n] > 1) {
         return load(n, done);
       }
       done(image);
@@ -101,6 +108,7 @@
   }
 
   function show(n, atEnd, keep) {
+    if (mode === 'panels') return showPanel(n, atEnd ? Infinity : 0, keep);
     turn += 1;
     var mine = turn;
     var wanted = [n];
@@ -109,7 +117,7 @@
     loadAll(wanted, function (images) {
       clearTimeout(slow);
       if (mine !== turn || !comic) return;
-      if (!images[0]) return failed(n);
+      if (!images[0]) return failed(n, function () { show(n, atEnd, keep); });
       note('');
       var moved = page !== n;
       page = n;
@@ -122,6 +130,73 @@
         if (next >= 0 && next < comic.pages) load(next, function () {});
       });
     });
+  }
+
+  // ---- Panel by panel ----
+
+  /* Calls `done` with the places of the panels on a page, or with nothing. */
+  function findPanels(n, done) {
+    if (panels[n]) return done(panels[n]);
+    var from = comic.id;
+    var way = rtl;
+    app.ask('GET', '/comic/' + from + '/' + n + '/stops?rtl=' + (rtl ? 'yes' : 'no'), null, function (status, text) {
+      if (!comic || comic.id !== from || way !== rtl) return;
+      if (status !== 200) return done(null);
+      var found = JSON.parse(text);
+      panels[n] = found.stops;
+      if (found.problem && !warned) {
+        warned = true;
+        hint('Panels are found the simple way. ' + found.problem);
+      }
+      done(found.stops);
+    });
+  }
+
+  function showPanel(n, at, keep) {
+    turn += 1;
+    var mine = turn;
+    var slow = setTimeout(function () { note('Loading…'); }, 400);
+    var again = function () { clearTimeout(slow); failed(n, function () { showPanel(n, at, keep); }); };
+    findPanels(n, function (stops) {
+      if (mine !== turn || !comic) return clearTimeout(slow);
+      if (!stops) return again();
+      at = Math.min(at, stops.length - 1);
+      load(n, function (image) {
+        clearTimeout(slow);
+        if (mine !== turn || !comic) return;
+        if (!image) return again();
+        note('');
+        var moved = page !== n;
+        page = n;
+        panel = at;
+        onScreen = 1;
+        layOut([image]);
+        if (moved && !keep) savePlace(700);
+        drawMenu();
+        getReady(n, at, stops);
+      }, stops[at]);
+    });
+  }
+  /* The next panel and the one before are there when they are wanted, and nothing else is. */
+  function getReady(n, at, stops) {
+    var near = [addressOf(n, stops[at])];
+    var want = function (of, part) {
+      near.push(addressOf(of, part));
+      load(of, function () {}, part);
+    };
+    if (at + 1 < stops.length) want(n, stops[at + 1]);
+    if (at > 0) want(n, stops[at - 1]);
+    var next = panels[n + 1];
+    if (next) want(n + 1, next[0]);
+    Object.keys(pictures).forEach(function (address) {
+      if (near.indexOf(address) < 0) delete pictures[address];
+    });
+    if (!next && n + 1 < comic.pages) {
+      var mine = turn;
+      findPanels(n + 1, function (found) {
+        if (found && mine === turn && mode === 'panels') load(n + 1, function () {}, found[0]);
+      });
+    }
   }
 
   function layOut(images, atEnd) {
@@ -163,12 +238,16 @@
 
   function forward() {
     if (!comic) return;
+    if (mode === 'panels' && panels[page] && panel + 1 < panels[page].length) {
+      return showPanel(page, panel + 1);
+    }
     var rest = stage.scrollHeight - stage.clientHeight - stage.scrollTop;
     if (mode === 'wide' && rest > 8) return scrollBy(stage.clientHeight * 0.8);
     nextPage();
   }
   function backward() {
     if (!comic) return;
+    if (mode === 'panels' && panel > 0) return showPanel(page, panel - 1);
     if (mode === 'wide' && stage.scrollTop > 8) return scrollBy(-stage.clientHeight * 0.8);
     previousPage(true);
   }
@@ -191,13 +270,23 @@
     get('note').textContent = text;
     get('note').hidden = !text;
   }
-  function failed(n) {
+  /* Something to know, which goes away by itself. */
+  function hint(text) {
+    note(text);
+    setTimeout(function () { if (get('note').textContent === text) note(''); }, 6000);
+  }
+  /* Shows the same place again, after the view or the screen changed. */
+  function refresh() {
+    if (mode === 'panels' && panels[page]) showPanel(page, panel, true);
+    else show(page, false, true);
+  }
+  function failed(n, again) {
     note('Page ' + (n + 1) + ' did not arrive. Trying again…');
     var mine = turn;
     app.ask('GET', '/comic/' + comic.id, null, function (status) {
       if (mine !== turn || !comic) return;
       if (status === 401) return app.go('');
-      setTimeout(function () { if (mine === turn && comic) show(n); }, 3000);
+      setTimeout(function () { if (mine === turn && comic) again(); }, 3000);
     });
   }
 
@@ -237,7 +326,8 @@
   function drawMenu() {
     if (!isMenuOpen()) return;
     get('title').textContent = comic.title;
-    get('count').textContent = 'Page ' + (page + 1) + ' of ' + comic.pages;
+    get('count').textContent = 'Page ' + (page + 1) + ' of ' + comic.pages +
+      (mode === 'panels' && panels[page] ? ', panel ' + (panel + 1) + ' of ' + panels[page].length : '');
     get('menu').className = rtl ? 'rtl' : '';
     get('done').style.width = (page + onScreen) / comic.pages * 100 + '%';
     var choices = get('choices');
@@ -250,7 +340,7 @@
       return function () { show(Math.max(0, Math.min(page + by, comic.pages - 1))); };
     };
     var view = function (name) {
-      return function () { mode = name; app.keep('mode', name); show(page, false, true); };
+      return function () { mode = name; app.keep('mode', name); panel = 0; refresh(); };
     };
     add('Go on reading', closeMenu);
     add('Library', function () { app.back(); });
@@ -258,17 +348,20 @@
     add('10 back', jump(-10));
     add('10 on', jump(10));
     gap();
+    add('Panel by panel', view('panels'), mode === 'panels');
     add('Whole page', view('page'), mode === 'page');
     if (landscape()) add('Two pages', view('two'), mode === 'two');
     add('Large', view('wide'), mode === 'wide');
     gap();
     add('E-ink look', function () {
       app.setLook(app.look === 'paper' ? 'color' : 'paper');
-      show(page, false, true);
+      refresh();
     }, app.look === 'paper');
     add('Right to left', function () {
       rtl = !rtl;
       app.keep('rtl-' + comic.id, rtl ? 'yes' : 'no');
+      panels = {};
+      panel = 0;
       show(page, false, true);
       drawMenu();
     }, rtl);
@@ -322,6 +415,8 @@
       comic = JSON.parse(text);
       rtl = app.recall('rtl-' + comic.id, comic.rtl ? 'yes' : 'no') === 'yes';
       shapes = {};
+      panels = {};
+      panel = 0;
       page = comic.page;
       findFormat(function () { if (mine === turn && comic) show(comic.page, false, true); });
     });
@@ -396,6 +491,6 @@
   var resized = null;
   window.addEventListener('resize', function () {
     clearTimeout(resized);
-    resized = setTimeout(function () { if (comic) show(page, false, true); }, 250);
+    resized = setTimeout(function () { if (comic) refresh(); }, 250);
   });
 })();

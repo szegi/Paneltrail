@@ -9,7 +9,9 @@ mod access;
 mod http;
 mod network;
 mod pages;
+mod panels;
 mod server;
 mod window;
 
+pub use panels::Guiding;
 pub use window::Window;

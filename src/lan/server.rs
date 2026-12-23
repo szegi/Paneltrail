@@ -4,7 +4,9 @@ use super::access::{Access, Answer, Guesses};
 use super::http::{Reply, Request, device_name};
 use super::network::is_home;
 use super::pages::{Format, Look, Pages, Wish};
+use super::panels::Guiding;
 use crate::archive::next_in_folder;
+use crate::geometry::NormRect;
 use crate::history::History;
 use crate::identity;
 use crate::library::LibrarySettings;
@@ -63,6 +65,7 @@ pub(super) struct Server {
     /// A copy that is kept up to date from both sides.
     history: Mutex<History>,
     incognito: AtomicBool,
+    guiding: Mutex<Guiding>,
     reached: Mutex<Sender<Reached>>,
     /// Draws the window again.
     wake: Box<dyn Fn() + Send + Sync>,
@@ -86,6 +89,7 @@ impl Server {
         homes: &[Ipv4Addr],
         access: Access,
         history: History,
+        guiding: Guiding,
         reached: Sender<Reached>,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Result<Arc<Self>, String> {
@@ -116,6 +120,7 @@ impl Server {
             pages: Pages::default(),
             history: Mutex::new(history),
             incognito: AtomicBool::new(false),
+            guiding: Mutex::new(guiding),
             reached: Mutex::new(reached),
             wake: Box::new(wake),
             devices: Mutex::default(),
@@ -249,8 +254,9 @@ impl Server {
         }
     }
 
-    /// Takes over what was read on this computer.
-    pub(super) fn follow(&self, history: &History, incognito: bool) {
+    /// Takes over what was read on this computer, and its settings.
+    pub(super) fn follow(&self, history: &History, incognito: bool, guiding: &Guiding) {
+        lock(&self.guiding).clone_from(guiding);
         lock(&self.history).clone_from(history);
         self.incognito.store(incognito, Ordering::Relaxed);
     }
@@ -322,6 +328,7 @@ impl Server {
             ["library"] => self.library(request),
             ["cover", id] => self.cover(id),
             ["comic", id] => self.comic(id, request),
+            ["comic", id, page, "stops"] => self.stops(id, page, request),
             ["comic", id, page] => self.page(id, page, request),
             _ => Err("There is nothing here.".into()),
         };
@@ -468,8 +475,23 @@ impl Server {
             _ => Format::WebP,
         };
         let wish = Wish::new(request.number("w"), request.number("h"), look, format);
+        let wish = match part_of(&request.value("part")) {
+            Some(part) => wish.cut_to(part),
+            None => wish,
+        };
         let picture = self.pages.picture(&path, page, wish)?;
         Ok(Reply::new(format.mime(), picture.to_vec()).kept(DAY))
+    }
+
+    /// Where the guided view stops on a page.
+    fn stops(&self, id: &str, page: &str, request: &Request) -> Result<Reply, String> {
+        let (path, _) = self.find(id)?;
+        let page = page.parse().map_err(|_| "There is no such page.")?;
+        let rtl = request.value("rtl") == "yes";
+        let guiding = lock(&self.guiding).clone();
+        let (stops, problem) = self.pages.stops(&path, page, &guiding, rtl)?;
+        let stops: Vec<[f32; 4]> = stops.iter().map(|s| [s.x0, s.y0, s.x1, s.y1]).collect();
+        Ok(Reply::json(&json!({ "stops": stops, "problem": problem })))
     }
 
     fn keep_place(&self, id: &str, page: &str) -> Result<(), String> {
@@ -486,6 +508,17 @@ impl Server {
         let _ = lock(&self.reached).send(reached);
         (self.wake)();
         Ok(())
+    }
+}
+
+/// The part of a page a device asks for, as four numbers from 0 to 1.
+fn part_of(text: &str) -> Option<NormRect> {
+    let numbers: Result<Vec<f32>, _> = text.split(',').map(str::parse).collect();
+    match numbers.ok()?[..] {
+        [x0, y0, x1, y1] if [x0, y0, x1, y1].iter().all(|v| v.is_finite()) => {
+            Some(NormRect::new(x0, y0, x1, y1))
+        }
+        _ => None,
     }
 }
 

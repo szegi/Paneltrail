@@ -19,6 +19,10 @@ impl Drop for Rig {
     }
 }
 
+fn guiding() -> Guiding {
+    Guiding::of(&crate::state::AppSettings::default())
+}
+
 fn write_comic(path: &Path, pages: usize) {
     let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
     let stored =
@@ -54,7 +58,8 @@ impl Rig {
         let (send, reached) = channel();
         let history = History::default();
         let homes = [Ipv4Addr::LOCALHOST];
-        let server = Server::start(&homes, access.clone(), history, send, || {}).unwrap();
+        let server =
+            Server::start(&homes, access.clone(), history, guiding(), send, || {}).unwrap();
         server.share(
             LibrarySettings {
                 folders: vec![shared, private.clone()],
@@ -147,6 +152,15 @@ fn a_comic_is_picked_and_read() {
     let (head, _) = rig.get(&format!("/comic/{id}/9?w=200&h=0"), &cookie);
     assert!(head.starts_with("HTTP/1.1 404"), "{head}");
 
+    // A page of one color is a single stop.
+    let (_, body) = rig.get(&format!("/comic/{id}/1/stops"), &cookie);
+    let found: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(found["stops"], json!([[0.0, 0.0, 1.0, 1.0]]));
+    let part = "part=0.5,0,1,0.5";
+    let (_, body) = rig.get(&format!("/comic/{id}/1?w=1920&h=1080&{part}"), &cookie);
+    let panel = image::load_from_memory(&body).unwrap();
+    assert_eq!((panel.width(), panel.height()), (200, 300));
+
     let (head, _) = rig.post(&format!("/place/{id}"), &cookie, "1");
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     let reached = rig.reached.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -161,7 +175,13 @@ fn strangers_get_nothing() {
     let rig = Rig::new("Strangers");
     let cookie = rig.pair();
     rig.library(&cookie);
-    for path in ["/library", "/cover/1", "/comic/1", "/comic/1/0"] {
+    for path in [
+        "/library",
+        "/cover/1",
+        "/comic/1",
+        "/comic/1/0",
+        "/comic/1/0/stops",
+    ] {
         let (head, _) = rig.get(path, "paneltrail=0000");
         assert!(head.starts_with("HTTP/1.1 401"), "{path}: {head}");
     }
@@ -208,7 +228,7 @@ fn serve_a_library() {
     let (send, reached) = channel();
     let homes = [Ipv4Addr::LOCALHOST];
     let history = History::default();
-    let server = Server::start(&homes, access.clone(), history, send, || {}).unwrap();
+    let server = Server::start(&homes, access.clone(), history, guiding(), send, || {}).unwrap();
     server.share(LibrarySettings {
         folders: vec![folder.into()],
         by_folder: true,

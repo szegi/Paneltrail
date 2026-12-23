@@ -2,13 +2,16 @@
 
 use super::CbzApp;
 use crate::identity::comic_id;
+use crate::lan::Guiding;
 
 impl CbzApp {
     pub(super) fn toggle_devices(&mut self, ctx: &egui::Context) {
         if self.lan.is_open() {
             self.lan.close();
         } else {
-            self.lan.open(ctx, &self.settings.library, &self.history);
+            let guiding = Guiding::of(&self.settings);
+            self.lan
+                .open(ctx, &self.settings.library, &self.history, &guiding);
         }
     }
 
@@ -19,9 +22,10 @@ impl CbzApp {
         if self.take_places() {
             self.save_state();
         }
-        self.lan.follow(&self.history, self.incognito.on);
+        let guiding = Guiding::of(&self.settings);
+        self.lan.follow(&self.history, self.incognito.on, &guiding);
         self.lan
-            .show(ctx, &mut self.settings.library, &self.history);
+            .show(ctx, &mut self.settings.library, &self.history, &guiding);
     }
 
     /// Notes how far comics were read on other devices. One that is open here as well goes to
