@@ -233,10 +233,12 @@ impl CbzApp {
             .0
             .on_hover_text("Comics you read and where you stopped");
         if !self.comic.bookmarks.is_empty() {
-            egui::containers::menu::MenuButton::new("Contents")
-                .ui(ui, |ui| self.draw_contents(ui))
-                .0
-                .on_hover_text("Chapters marked in this comic");
+            let (button, list) = egui::containers::menu::MenuButton::new("Contents")
+                .ui(ui, |ui| self.draw_contents(ui));
+            button.on_hover_text("Chapters marked in this comic");
+            if list.is_none() {
+                self.chrome.contents_placed = false;
+            }
         }
 
         if self.book.pages > 0 {

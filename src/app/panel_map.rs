@@ -62,13 +62,25 @@ impl CbzApp {
     }
 
     /// The chapters marked in the comic; a click goes there.
+    /// The one being read is marked, and in view when the list opens (Komaz 0.3.5).
     pub(super) fn draw_contents(&mut self, ui: &mut egui::Ui) {
         let mut target = None;
+        // A chapter may start on the right page of a spread, which goes by its left one.
+        let starts = self.comic.bookmarks.iter();
+        let starts = starts.map(|(page, _)| self.normalize_page(*page));
+        let current = starts.take_while(|start| *start <= self.book.page).count();
+        // The first pass only measures the list.
+        let place = !self.chrome.contents_placed && !ui.is_sizing_pass();
+        self.chrome.contents_placed |= place;
         egui::ScrollArea::vertical()
             .max_height(400.0)
             .show(ui, |ui| {
-                for (page, name) in &self.comic.bookmarks {
-                    let entry = ui.button(format!("{name}   (page {})", page + 1));
+                for (i, (page, name)) in self.comic.bookmarks.iter().enumerate() {
+                    let label = format!("{name}   (page {})", page + 1);
+                    let entry = ui.add(egui::Button::new(label).selected(i + 1 == current));
+                    if place && i + 1 == current {
+                        entry.scroll_to_me(Some(egui::Align::Center));
+                    }
                     if entry.hovered()
                         && let Some(path) = &self.book.path
                     {
