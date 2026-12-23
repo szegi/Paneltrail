@@ -269,7 +269,7 @@ impl AppState {
 
     /// Loads state from disk, cleaning up `last_file` if resume is disabled or the file is missing.
     pub fn load() -> Self {
-        let mut state: Self = read_json(&Self::path());
+        let mut state: Self = read_or_salvage(&Self::path());
         crate::secrets::fill(&mut state.settings);
         state.settings.sanitize();
         if state.settings.resume_mode == ResumeMode::Off {
@@ -340,7 +340,7 @@ impl AppState {
             let _ = fs::create_dir_all(parent);
         }
         crate::secrets::store(&self.settings);
-        let on_disk: Self = read_json(&path);
+        let on_disk: Self = read_or_salvage(&path);
         self.history.merge(on_disk.history);
         if let Ok(json) = serde_json::to_string_pretty(&self) {
             write_file(&path, &json);
@@ -405,6 +405,24 @@ pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
     }
 }
 
+/// Like [`read_json`], but keeps those parts of a damaged file that can still be read.
+fn read_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(path: &Path) -> T {
+    let Some(text) = read_text(path) else {
+        return T::default();
+    };
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        let kept = crate::salvage::salvage(&text);
+        let then = match kept {
+            Some(_) => "what could still be read is used",
+            None => STARTS_OVER,
+        };
+        put_aside(path, &e.to_string(), then);
+        kept.unwrap_or_default()
+    })
+}
+
+const STARTS_OVER: &str = "it starts over empty";
+
 /// Files that could not be read since the last [`take_damaged`], for the user to see.
 static DAMAGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ANY_DAMAGED: AtomicBool = AtomicBool::new(false);
@@ -416,6 +434,11 @@ static LEFT_ALONE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// in it. Each one gets a name of its own, as `pins.damaged-1765871234.json`, so an earlier one is
 /// never replaced. The user is told through [`take_damaged`].
 pub fn keep_damaged(path: &Path, why: &str) {
+    put_aside(path, why, STARTS_OVER);
+}
+
+/// `then` tells the user what happens without the file.
+fn put_aside(path: &Path, why: &str, then: &str) {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     eprintln!("Cannot read {}: {why}", path.display());
     let kept = damaged_name(path, |p| p.exists())
@@ -427,7 +450,7 @@ pub fn keep_damaged(path: &Path, why: &str) {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned();
-            format!("{name} could not be read and was kept as {aside}; it starts over empty.")
+            format!("{name} could not be read and was kept as {aside}; {then}.")
         }
         None => {
             LEFT_ALONE

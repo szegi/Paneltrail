@@ -51,6 +51,7 @@ mod reel;
 mod retouch;
 mod rewards;
 mod riffle;
+mod salvage;
 mod scale;
 mod secrets;
 mod series;
