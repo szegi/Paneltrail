@@ -2,6 +2,7 @@
 //! much time the rest of a comic needs. Everything stays in a file next to the settings.
 
 use crate::identity::comic_id;
+use crate::loader::Stamp;
 use crate::rewards::{self, Bests, Milestone, News, Run};
 use crate::state::{AppState, write_file};
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike};
@@ -259,6 +260,13 @@ impl Log {
         }
     }
 
+    /// Writes down the time of a visit that is not in the log yet.
+    fn add_times(&mut self, visit: &mut Visit) {
+        for stretch in std::mem::take(&mut visit.unlogged) {
+            self.add_time(&visit.id, &visit.name, &visit.pages, stretch);
+        }
+    }
+
     fn add_page_times(&mut self, id: &str, seconds: f32, pages: usize) {
         let each = seconds / pages.max(1) as f32;
         let keep = |times: &mut Vec<f32>, most: usize| {
@@ -362,6 +370,8 @@ fn span(seconds: f64) -> TimeDelta {
 pub struct Tracker {
     pub log: Log,
     file: Option<PathBuf>,
+    /// The file as it was when `log` was last read from it or written to it.
+    known: Option<Stamp>,
     comic: Option<(PathBuf, String)>,
     visit: Option<Visit>,
     last_tick: f64,
@@ -385,6 +395,7 @@ impl Tracker {
         let mut tracker = Self {
             log: Log::default(),
             file,
+            known: None,
             comic: None,
             visit: None,
             last_tick: 0.0,
@@ -397,6 +408,12 @@ impl Tracker {
 
     fn reload(&mut self) {
         let Some(file) = &self.file else { return };
+        let stamp = Stamp::of(file);
+        // The log of years takes a while to read, and is rarely written by anyone else.
+        if self.known == Some(stamp) {
+            return;
+        }
+        self.known = Some(stamp);
         let Some(text) = crate::state::read_text(file) else {
             return;
         };
@@ -427,6 +444,7 @@ impl Tracker {
                 let _ = std::fs::create_dir_all(folder);
             }
             write_file(file, &json);
+            self.known = Some(Stamp::of(file));
         }
         result
     }
@@ -520,24 +538,22 @@ impl Tracker {
             return;
         };
         if visit.read && !visit.unlogged.is_empty() {
-            let stretches = std::mem::take(&mut visit.unlogged);
-            self.change(|log| {
-                for stretch in stretches {
-                    log.add_time(&visit.id, &visit.name, &visit.pages, stretch);
-                }
-            });
+            self.change(|log| log.add_times(&mut visit));
         }
         self.visit = Some(visit);
     }
 
     pub fn end_visit(&mut self) {
-        self.log_time();
-        if let Some(visit) = self.visit.take()
-            && visit.read
-            && visit.typical
-        {
+        let Some(mut visit) = self.visit.take() else {
+            return;
+        };
+        if visit.read && (visit.typical || !visit.unlogged.is_empty()) {
+            // Both at once: every change writes the whole file.
             self.change(|log| {
-                log.add_page_times(&visit.id, visit.seconds as f32, visit.pages.len());
+                log.add_times(&mut visit);
+                if visit.typical {
+                    log.add_page_times(&visit.id, visit.seconds as f32, visit.pages.len());
+                }
             });
         }
     }
@@ -793,6 +809,21 @@ mod tests {
         assert_eq!(log.streaks(day(7)), (2, 3));
         assert_eq!(log.streaks(day(8)), (2, 3));
         assert_eq!(log.streaks(day(9)), (0, 3));
+    }
+
+    #[test]
+    fn what_another_window_wrote_is_kept() {
+        let name = format!("paneltrail-windows-{}.json", std::process::id());
+        let file = std::env::temp_dir().join(name);
+        let (mut one, mut other) = (
+            Tracker::at(Some(file.clone())),
+            Tracker::at(Some(file.clone())),
+        );
+        one.change(|log| log.finished.insert("a".into()));
+        other.change(|log| log.finished.insert("bb".into()));
+        one.change(|log| log.finished.insert("ccc".into()));
+        let _ = std::fs::remove_file(&file);
+        assert!(one.finished().eq(["a", "bb", "ccc"]));
     }
 
     #[test]
