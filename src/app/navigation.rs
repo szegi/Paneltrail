@@ -12,7 +12,10 @@ use crate::fog;
 use crate::guided;
 use crate::identity;
 use crate::loader::{Opened, PageId};
+use crate::patient;
+use crate::state::ResumeMode;
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 
 /// The widest the strip of the scroll view is drawn, before zooming.
 const SCROLL_WIDTH: f32 = 800.0;
@@ -20,6 +23,47 @@ const SCROLL_WIDTH: f32 = 800.0;
 const MIN_ZOOM: f32 = 0.25;
 
 impl CbzApp {
+    /// Goes on with the comic of the last time if its file is there. A drive that takes long to
+    /// tell does not hold up the window.
+    pub(super) fn look_for_last(&mut self, ctx: &egui::Context, target: (PathBuf, usize)) {
+        let (path, ctx) = (target.0.clone(), ctx.clone());
+        let answer = patient::ask(move || path.is_file(), move || ctx.request_repaint());
+        let soon = answer.recv_timeout(patient::MOMENT);
+        let name = target.0.file_name().unwrap_or_default();
+        let name = name.to_string_lossy().into_owned();
+        self.book.away = Some(target);
+        match soon {
+            Ok(there) => self.resume_last(there),
+            Err(_) => {
+                self.chrome.status = Some(format!("Looking for {name}..."));
+                self.book.looking = Some(answer);
+            }
+        }
+    }
+
+    /// Takes the answer of a slow drive.
+    pub(super) fn hear_of_last(&mut self) {
+        if let Some(Ok(there)) = self.book.looking.as_ref().map(Receiver::try_recv) {
+            self.book.looking = None;
+            self.chrome.status = None;
+            self.resume_last(there);
+        }
+    }
+
+    fn resume_last(&mut self, there: bool) {
+        let Some((path, page)) = self.book.away.take_if(|_| there) else {
+            return;
+        };
+        match self.settings.resume_mode {
+            // Not while the reader is already choosing something else.
+            ResumeMode::Auto if !self.library.is_open() && !self.dialog_open() => {
+                self.open_file_at(path, page);
+            }
+            ResumeMode::Auto | ResumeMode::Prompt => self.book.resume_target = Some((path, page)),
+            ResumeMode::Off => {}
+        }
+    }
+
     pub(super) fn open_file(&mut self, path: PathBuf) {
         identity::meet(&path);
         let page = self.history.page_of(&path);
@@ -60,6 +104,7 @@ impl CbzApp {
         self.aids.thumb_menu.close();
         self.overview.clear();
         self.book.path = None;
+        self.book.looking = None;
         self.book.pages = 0;
         self.book.page = 0;
         self.chrome.status = Some(format!("Loading {}...", path.display()));

@@ -6,7 +6,7 @@ use crate::identity;
 use crate::library::Library;
 use crate::pins;
 use crate::shelf::Shelf;
-use crate::state::{AppSettings, AppState, ResumeMode};
+use crate::state::{AppSettings, AppState};
 use balloon_text::install_lettering_font;
 use groups::{
     Book, Chrome, Direction, Downloads, Effects, GuidedView, Incognito, Overlays, Picking, PinJump,
@@ -128,14 +128,13 @@ impl CbzApp {
     pub fn new(ctx: egui::Context, initial_file: Option<PathBuf>) -> Self {
         install_lettering_font(&ctx);
         let state = AppState::load();
-        let resume_mode = state.settings.resume_mode;
         let cover_on = state.settings.cover_unread;
         let resume_target = state.last_file.map(|path| (path, state.last_page));
 
         let cleanup = &state.settings.cleanup;
         crate::trim::set(cleanup.crop, cleanup.straighten);
         let shelf = Shelf::new(ctx.clone());
-        let analyzer = Analyzer::spawn(ctx);
+        let analyzer = Analyzer::spawn(ctx.clone());
         let mut app = Self {
             chrome: Chrome::default(),
             aids: ReadingAids::default(),
@@ -190,13 +189,8 @@ impl CbzApp {
 
         if let Some(path) = initial_file {
             app.open_file(path);
-        } else if let Some((path, page)) = resume_target {
-            match resume_mode {
-                _ if !path.is_file() => app.book.away = Some((path, page)),
-                ResumeMode::Auto => app.open_file_at(path, page),
-                ResumeMode::Prompt => app.book.resume_target = Some((path, page)),
-                ResumeMode::Off => {}
-            }
+        } else if let Some(target) = resume_target {
+            app.look_for_last(&ctx, target);
         }
         app
     }

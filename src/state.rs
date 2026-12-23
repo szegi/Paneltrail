@@ -284,7 +284,7 @@ impl AppState {
         // Saved before every comic had its own place.
         if state.history.entries.is_empty()
             && let Some(file) = &state.last_file
-            && file.is_file()
+            && is_there(file)
         {
             state.history.visit(file, state.last_page, 0, false);
         }
@@ -355,6 +355,13 @@ impl AppState {
         }
         *written = Some(number);
     }
+}
+
+/// Whether a file is there, without waiting for a drive that does not answer.
+fn is_there(file: &Path) -> bool {
+    let file = file.to_owned();
+    let answer = crate::patient::ask(move || file.is_file(), || ());
+    answer.recv_timeout(crate::patient::MOMENT) == Ok(true)
 }
 
 /// The settings of this window when they were last read or written, to tell its own changes from
