@@ -239,8 +239,16 @@ impl ComicArchive {
 
     /// Straightened and without its borders, if that is wanted.
     pub fn decode_page(&self, index: usize) -> Result<image::DynamicImage, String> {
-        let image = self
-            .page_file(index)?
+        self.decode_file(index, self.page_file(index)?)
+    }
+
+    /// The page `index` from its file.
+    pub(super) fn decode_file(
+        &self,
+        index: usize,
+        file: PageFile,
+    ) -> Result<image::DynamicImage, String> {
+        let image = file
             .decode()
             .map_err(|e| format!("Failed to decode page {}: {e}", index + 1))?;
         Ok(crate::trim::apply(&self.path, index, image))
