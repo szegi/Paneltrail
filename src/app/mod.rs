@@ -212,7 +212,10 @@ impl eframe::App for CbzApp {
         let viewport_rect = ui.max_rect();
         self.chrome.look.update(&ctx, &mut self.settings.comfort);
         if let Some(note) = crate::state::take_damaged() {
-            self.chrome.status = Some(note);
+            self.chrome.notice = Some(match self.chrome.notice.take() {
+                Some(earlier) => format!("{earlier}\n{note}"),
+                None => note,
+            });
         }
         self.follow_cleanup(&ctx);
         self.handle_worker_events(&ctx);
@@ -285,6 +288,7 @@ impl eframe::App for CbzApp {
         self.draw_xray_window(&ctx);
         self.watch_reading(&ctx);
         self.draw_end_note(&ctx);
+        self.draw_notice(&ctx);
         self.arrange_pages(&ctx);
         if self.aids.rest.is_asleep() {
             ctx.set_cursor_icon(egui::CursorIcon::None);

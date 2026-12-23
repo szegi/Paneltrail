@@ -37,6 +37,7 @@ mod lettering;
 mod library;
 mod likeness;
 mod loader;
+mod merge;
 mod models;
 #[cfg(feature = "online")]
 mod online;

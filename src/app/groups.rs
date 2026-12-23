@@ -284,6 +284,8 @@ pub(super) struct Chrome {
     pub(super) hud: bool,
     pub(super) about: bool,
     pub(super) status: Option<String>,
+    /// Something the user has to know, as that settings cannot be saved; shown until it is closed.
+    pub(super) notice: Option<String>,
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -297,6 +299,7 @@ impl Default for Chrome {
             hud: true,
             about: Default::default(),
             status: Default::default(),
+            notice: Default::default(),
             fullscreen_fallback: Default::default(),
             new_title: Default::default(),
             look: Default::default(),

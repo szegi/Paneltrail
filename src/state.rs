@@ -270,9 +270,10 @@ impl AppState {
     /// Loads state from disk, cleaning up `last_file` if resume is disabled. A file that is missing
     /// stays: it may lie on a drive that is not connected now.
     pub fn load() -> Self {
-        let mut state: Self = read_or_salvage(&Self::path());
+        let (mut state, _): (Self, _) = read_or_salvage(&Self::path());
         crate::secrets::fill(&mut state.settings);
         state.settings.sanitize();
+        *known_settings() = Some(state.settings.clone());
         if state.settings.resume_mode == ResumeMode::Off
             && (state.last_file.is_some() || state.last_page != 0)
         {
@@ -291,7 +292,7 @@ impl AppState {
     }
 
     /// Writes `paneltrail_state.json`, creating the `config/` directory if needed. Comics that
-    /// another window added to the file meanwhile are kept.
+    /// another window added to the file meanwhile are kept, and so are settings it changed.
     pub fn save(self) {
         self.write(SAVES.fetch_add(1, Ordering::Relaxed));
     }
@@ -336,13 +337,31 @@ impl AppState {
             let _ = fs::create_dir_all(parent);
         }
         crate::secrets::store(&self.settings);
-        let on_disk: Self = read_or_salvage(&path);
+        let (on_disk, whole): (Self, _) = read_or_salvage(&path);
         self.history.merge(on_disk.history);
-        if let Ok(json) = serde_json::to_string_pretty(&self) {
-            write_file(&path, &json);
+        let ours = self.settings.clone();
+        let mut known = known_settings();
+        if whole
+            && let Some(known) = known.as_ref()
+            && let Some(mut merged) = crate::merge::merge(&ours, known, &on_disk.settings)
+        {
+            merged.sanitize();
+            self.settings = merged;
+        }
+        if let Ok(json) = serde_json::to_string_pretty(&self)
+            && write_file(&path, &json)
+        {
+            *known = Some(ours);
         }
         *written = Some(number);
     }
+}
+
+/// The settings of this window when they were last read or written, to tell its own changes from
+/// those of another window.
+fn known_settings() -> std::sync::MutexGuard<'static, Option<AppSettings>> {
+    static KNOWN: Mutex<Option<AppSettings>> = Mutex::new(None);
+    KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The files of Komaz that Paneltrail goes on with, without their first word.
@@ -401,19 +420,21 @@ pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
     }
 }
 
-/// Like [`read_json`], but keeps those parts of a damaged file that can still be read.
-fn read_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(path: &Path) -> T {
+/// Like [`read_json`], but keeps those parts of a damaged file that can still be read. Also tells
+/// whether there was a file and all of it could be read.
+fn read_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(path: &Path) -> (T, bool) {
     let Some(text) = read_text(path) else {
-        return T::default();
+        return (T::default(), false);
     };
-    serde_json::from_str(&text).unwrap_or_else(|e| {
+    let read = serde_json::from_str(&text).map(|read| (read, true));
+    read.unwrap_or_else(|e| {
         let kept = crate::salvage::salvage(&text);
         let then = match kept {
             Some(_) => "what could still be read is used",
             None => STARTS_OVER,
         };
         put_aside(path, &e.to_string(), then);
-        kept.unwrap_or_default()
+        (kept.unwrap_or_default(), false)
     })
 }
 
@@ -514,12 +535,13 @@ fn tell(note: String) {
     ANY_DAMAGED.store(true, Ordering::Relaxed);
 }
 
-/// Replaces a file in one step, so an interrupted write cannot leave half of it behind.
-pub fn write_file(path: &Path, text: &str) {
+/// Replaces a file in one step, so an interrupted write cannot leave half of it behind. Whether
+/// it was written; if not, the user is told.
+pub fn write_file(path: &Path, text: &str) -> bool {
     let left_alone = LEFT_ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     if left_alone.iter().any(|p| p == path) {
         eprintln!("Not writing {}: it could not be read", path.display());
-        return;
+        return false;
     }
     drop(left_alone);
     // Of its own, so that two windows or threads writing at once do not mix their drafts.
@@ -530,7 +552,9 @@ pub fn write_file(path: &Path, text: &str) {
         eprintln!("Cannot write {}: {e}", path.display());
         let _ = fs::remove_file(&draft);
         tell_unwritten(path, &e);
+        return false;
     }
+    true
 }
 
 #[cfg(test)]

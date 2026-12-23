@@ -11,6 +11,29 @@ use crate::guided;
 use crate::hotkeys::{self, Action};
 
 impl CbzApp {
+    /// A notice over everything, also over an open comic, until it is closed.
+    pub(super) fn draw_notice(&mut self, ctx: &egui::Context) {
+        let Some(notice) = &self.chrome.notice else {
+            return;
+        };
+        let closed = egui::Area::new(egui::Id::unique("notice"))
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 60.0))
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style())
+                    .show(ui, |ui| {
+                        ui.set_max_width((ctx.content_rect().width() - 40.0).clamp(160.0, 560.0));
+                        ui.label(notice);
+                        ui.button("OK").clicked()
+                    })
+                    .inner
+            })
+            .inner;
+        if closed {
+            self.chrome.notice = None;
+        }
+    }
+
     pub(super) fn draw_reading_status(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
         let depth = self.settings.depth_effect && !self.pick.is_on();
         let kind = self.settings.detector;
