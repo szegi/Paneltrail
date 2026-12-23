@@ -9,14 +9,17 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use zip::ZipArchive;
 
+mod cover;
 mod epub;
 mod info;
 mod open;
 mod pdf;
 mod read;
+mod unpacking;
 pub use info::ComicInfo;
 use open::detect_format;
 use read::read_page;
+use unpacking::Unpacking;
 
 const MAX_PREALLOC_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_7Z_RAM_CACHE: u64 = 256 * 1024 * 1024;
@@ -59,7 +62,7 @@ struct ZipPages {
     path: PathBuf,
     /// Readers not in use right now. A thread that finds none opens the file once more, so
     /// pages that need unpacking are not read one after the other.
-    readers: Readers<ZipArchive<File>>,
+    readers: Readers<ZipArchive<BufReader<File>>>,
     /// Set if pages may be read by mapping the file into memory.
     mapped: Option<File>,
     pages: Vec<ZipPage>,
@@ -68,40 +71,42 @@ struct ZipPages {
 #[derive(Clone, Copy)]
 struct ZipPage {
     index: usize,
-    /// Offset and length of a page that was packed without compression.
-    stored: Option<(u64, u64)>,
+    /// It was packed without compression.
+    stored: bool,
 }
 
 impl ZipPages {
     /// The file of a page as it was before packing.
     fn file(&self, page: usize) -> Result<PageFile, String> {
-        let entry = self
+        let &ZipPage { index, stored } = self
             .pages
             .get(page)
             .ok_or_else(|| format!("Page index {page} out of bounds"))?;
-        if let (Some(file), Some((offset, length))) = (&self.mapped, entry.stored)
-            && let Some(map) = map_range(file, offset, length)
-        {
-            return Ok(PageFile::Mapped(map));
-        }
         let mut archive = match self.readers.take() {
             Some(archive) => archive,
             None => {
                 let file =
                     File::open(&self.path).map_err(|e| format!("Failed to open file: {e}"))?;
-                ZipArchive::new(file).map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?
+                ZipArchive::new(BufReader::new(file))
+                    .map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?
             }
         };
-        let bytes = {
+        let file = {
             let mut entry = archive
-                .by_index(entry.index)
+                .by_index(index)
                 .map_err(|e| format!("Failed to read page {}: {e}", page + 1))?;
             let size = entry.size();
-            read_page(&mut entry, size)
-                .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?
+            let mapped = self.mapped.as_ref().filter(|_| stored);
+            let map = mapped.and_then(|file| map_range(file, entry.data_start()?, size));
+            match map {
+                Some(map) => PageFile::Mapped(map),
+                None => read_page(&mut entry, size)
+                    .map(PageFile::Read)
+                    .map_err(|e| format!("Failed to decompress page {}: {e}", page + 1))?,
+            }
         };
         self.readers.give_back(archive);
-        Ok(PageFile::Read(bytes))
+        Ok(file)
     }
 }
 
@@ -185,6 +190,11 @@ impl Deref for PageFile {
 }
 
 fn map_range(file: &File, offset: u64, length: u64) -> Option<memmap2::Mmap> {
+    // A damaged archive may give a place that is not in the file.
+    let end = offset.checked_add(length)?;
+    if end > file.metadata().ok()?.len() {
+        return None;
+    }
     let length = usize::try_from(length).ok()?;
     let mut options = memmap2::MmapOptions::new();
     // SAFETY: the bytes must not change under the decoder. Only files on fixed disks of
@@ -241,6 +251,8 @@ pub struct ComicArchive {
     /// Files of the last pages that took unpacking, because a page is often decoded again for
     /// another size.
     recent: Mutex<VecDeque<(usize, Arc<Vec<u8>>)>>,
+    /// Pages on their way to `recent`.
+    unpacking: Unpacking,
 }
 
 const RECENT_KEPT: usize = 12;
@@ -292,10 +304,10 @@ pub fn page_checksums(path: &Path) -> Option<Vec<(u32, u64)>> {
     if !matches!(detect_format(path), Ok(ArchiveFormat::Zip)) {
         return None;
     }
-    let mut archive = ZipArchive::new(BufReader::new(File::open(path).ok()?)).ok()?;
+    let archive = ZipArchive::new(BufReader::new(File::open(path).ok()?)).ok()?;
     let mut pages = Vec::new();
     for i in 0..archive.len() {
-        let entry = archive.by_index_raw(i).ok()?;
+        let entry = archive.by_index_data(i).ok()?;
         let name = String::from_utf8_lossy(entry.name_raw());
         if !entry.is_dir() && !is_ignored_path(&name) && is_supported_image(&name) {
             pages.push((entry.crc32(), entry.size()));

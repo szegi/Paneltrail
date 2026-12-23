@@ -186,8 +186,8 @@ mod model {
             let side =
                 |v: u32| ((v as f32 * scale / PATCH).round().clamp(4.0, 74.0) * PATCH) as u32;
             let (iw, ih) = (side(w), side(h));
-            let crop = imageops::crop_imm(page, x, y, w, h);
-            let small = imageops::resize(&*crop, iw, ih, FilterType::Triangle);
+            let crop = imageops::crop_imm(page, x, y, w, h).to_image();
+            let small = crate::scale::resize(&crop, iw, ih, FilterType::Triangle);
             let input = channel_planes(&small, IMAGENET_MEAN, IMAGENET_STD);
             let shape = [1, 3, ih as usize, iw as usize];
             let tensor =

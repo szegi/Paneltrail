@@ -29,6 +29,8 @@ pub struct LibrarySettings {
     /// There was only one `folder` up to version 0.3.0.
     #[serde(alias = "folder", deserialize_with = "one_or_many")]
     pub folders: Vec<PathBuf>,
+    /// Those of them that other devices do not get to see.
+    pub private: Vec<PathBuf>,
     pub order: Order,
     /// Height of the covers on screen.
     pub height: f32,
@@ -51,6 +53,7 @@ impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
             folders: Vec::new(),
+            private: Vec::new(),
             order: Order::Name,
             height: 220.0,
             by_folder: false,
@@ -78,6 +81,13 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<PathBuf>
 }
 
 impl LibrarySettings {
+    /// The library as other devices see it.
+    pub fn shared(&self) -> Self {
+        let mut shared = self.clone();
+        shared.folders.retain(|f| !self.private.contains(f));
+        shared
+    }
+
     /// Adds a folder. One inside another is not kept, because it is looked through anyway;
     /// the answer says so if that is the new one.
     pub fn add_folder(&mut self, folder: PathBuf) -> Option<String> {

@@ -77,6 +77,7 @@ impl CbzApp {
                         | Action::Incognito
                         | Action::TogglePinboard
                         | Action::ToggleLibrary
+                        | Action::ToggleDevices
                         | Action::NextColorFilter
                 )
             {
@@ -138,6 +139,7 @@ impl CbzApp {
                 Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
                 Action::ToggleAbout => self.toggle_dialog(Dialog::About),
                 Action::Incognito => self.toggle_incognito(ctx),
+                Action::ToggleDevices => self.toggle_devices(ctx),
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
                     self.toggle_fullscreen(ctx);
                 }
@@ -190,6 +192,7 @@ impl CbzApp {
             Action::Pin => self.ask_for_pin(),
             Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),
+            Action::ToggleDevices => self.toggle_devices(ctx),
             Action::NextComic => self.open_next_comic(),
             Action::TurnPage => self.turn_page(ctx),
             Action::JumpBack => self.jump_back(false),

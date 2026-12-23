@@ -1,5 +1,5 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
-//! Cutting out characters, making cards and clips: the clicks and drags on the page for them.
+//! Cutting out characters, making cards, collecting panels: the clicks and drags on the page for them.
 
 use super::CbzApp;
 use super::drawing::ACCENT;
@@ -8,7 +8,9 @@ use super::session::Extracting;
 use super::tool::PickTool;
 use crate::analysis::PageIndex;
 use crate::cards;
+use crate::clips::Make;
 use crate::geometry::NormRect;
+use crate::hotkeys::Action;
 
 impl CbzApp {
     pub(super) fn toggle_extract(&mut self) {
@@ -55,7 +57,7 @@ impl CbzApp {
         self.studios.reel.start(ctx, job, &self.settings.reel);
     }
 
-    /// Adds the panel under the pointer to the clip on a click, or takes it out again. An area
+    /// Collects the panel under the pointer on a click, or takes it out again. An area
     /// can be dragged out by hand.
     pub(super) fn handle_clip_clicks(
         &mut self,
@@ -135,31 +137,55 @@ impl CbzApp {
                 egui::Color32::BLACK,
             );
         }
-        self.draw_clip_bar(ui.ctx(), response.rect);
+        self.draw_collect_bar(ui.ctx(), response.rect);
     }
 
-    fn draw_clip_bar(&mut self, ctx: &egui::Context, page_area: egui::Rect) {
+    /// What to do with the collected panels. Its buttons turn the pages too, because a click on
+    /// the page picks a panel now.
+    fn draw_collect_bar(&mut self, ctx: &egui::Context, page_area: egui::Rect) {
         let place = page_area.center_top() + egui::vec2(0.0, 8.0);
+        let count = self.comic.picks.clip_picks.len();
+        let mut turn = None;
+        let mut make = None;
         egui::Area::new(egui::Id::unique("clip_bar"))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
             .fixed_pos(place)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.label(if count < crate::clips::MOST_PANELS {
+                        "Click panels in their order, on as many pages as you like. \
+                         Click one again to take it out."
+                    } else {
+                        "No more panels fit in. Click one again to take it out."
+                    });
                     ui.horizontal(|ui| {
-                        let count = self.comic.picks.clip_picks.len();
-                        ui.label("Clip: click panels in their order, on as many pages as you like");
-                        let make = egui::Button::new(format!("Make the clip ({count})"));
-                        if ui.add_enabled(count > 0, make).clicked()
-                            && let Some(comic) = self.book.path.clone()
-                        {
-                            let title = self.comic.title.as_deref();
-                            let name = cards::comic_name(title, &comic);
-                            let picks = self.comic.picks.clip_picks.clone();
-                            self.studios
-                                .clips
-                                .start(ctx, comic, name, picks, self.direction.rtl());
+                        if ui.button("Previous page").clicked() {
+                            turn = Some(Action::PrevPage);
                         }
+                        if ui.button("Next page").clicked() {
+                            turn = Some(Action::NextPage);
+                        }
+                        ui.separator();
+                        let pictures = egui::Button::new(format!("Save as pictures ({count})"));
+                        if ui
+                            .add_enabled(count > 0, pictures)
+                            .on_hover_text(
+                                "All in one picture, on pages with frames, or each in its own",
+                            )
+                            .clicked()
+                        {
+                            make = Some(Make::Pictures);
+                        }
+                        let clip = egui::Button::new(format!("Make a clip ({count})"));
+                        if ui
+                            .add_enabled(count > 0, clip)
+                            .on_hover_text("A video or an animated GIF")
+                            .clicked()
+                        {
+                            make = Some(Make::Clip);
+                        }
+                        ui.separator();
                         if ui
                             .add_enabled(count > 0, egui::Button::new("Clear"))
                             .clicked()
@@ -172,6 +198,17 @@ impl CbzApp {
                     });
                 });
             });
+        if let Some(action) = turn {
+            self.do_action(ctx, action, Self::now(ctx));
+        }
+        if let Some(make) = make
+            && let Some(comic) = self.book.path.clone()
+        {
+            let name = cards::comic_name(self.comic.title.as_deref(), &comic);
+            let picks = self.comic.picks.clip_picks.clone();
+            let rtl = self.direction.rtl();
+            self.studios.clips.start(ctx, make, comic, name, picks, rtl);
+        }
     }
 
     /// Marks what is under the pointer, and makes a card of it on a click or of an area

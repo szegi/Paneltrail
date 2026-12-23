@@ -16,7 +16,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | [Guided view](#guided-view) | [Bird's-eye view](#birds-eye-view) | [X-ray view](#x-ray-view) | [Pinboard](#pinboard) |
 | [Panel map](#panel-map) | [Accordion page slider](#accordion-page-slider) | [Object extraction](#object-extraction) | [Reading history](#opening-files-and-history) |
 | [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | [Settings](#settings) |
-| [Bubble pop](#bubble-pop) | [Reading online](#reading-online-aidoku-sources) | [Clips](#clips) | |
+| [Bubble pop](#bubble-pop) | [Reading online](#reading-online-aidoku-sources) | [Collected panels and clips](#collected-panels-and-clips) | |
 | [Scroll view for webtoons](#scroll-view-for-webtoons) | | [Panel reel](#panel-reel) | |
 | [Reading aloud](#reading-aloud) | | [Page cleanup and coloring](#page-cleanup-and-coloring) | |
 | | | [Color vision filters](#color-vision-filters) | |
@@ -33,7 +33,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
 - **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
-- **Page curl**: turn it on in Settings (*Reading*), and a page curls over like paper when you turn it, with the next page appearing under it. In a spread the back of the leaf carries the next page. It works both ways and for right-to-left comics.
+- **Page curl**: turn it on in Settings (*Reading*), and a page curls over like paper when you turn it, with the next page appearing under it. In a spread the back of the leaf carries the next page. You can also take a page with the mouse and drag it over: the curl follows the pointer, from the upper or the lower corner, and a page let go too early falls back. Zoomed in, a drag moves the page as usual. It works both ways and for right-to-left comics.
 - **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high). Encrypted PDFs are not supported.
 - **Comic EPUB files** open like comic archives too: their pages come in the order the book gives, with its series, number and reading direction, and its table of contents in the Contents menu. EPUB books of text and copy-protected ones are not supported, and Paneltrail says so instead of showing only their pictures.
 - After a jump (slider, bird's-eye view, pinboard, chapters, `Home` or `End`), `Alt + Left` goes back to the page you came from and `Alt + Right` forth again, as in a web browser.
@@ -131,7 +131,7 @@ Press `L` and choose one or more folders: the covers of all comics in them, and 
 
 ![Moving the pointer over covers to see pages from inside the comics](docs/media/leafing.gif)
 
-Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on).
+Move the pointer sideways over a cover to leaf through five pages from inside the comic before you open it (not while the spoiler cover is on). These pages wait until the covers on screen are there.
 
 ![Going on with two comics from the row at the top of the library](docs/media/recent.gif)
 
@@ -150,6 +150,20 @@ Names written in different ways are joined by simple rules, at once and without 
 A small model can find the rest, such as "Asteriks" and "Asterix" or "The Smurfs" and "Les Schtroumpfs" (**Settings → Library**, off at first, 207 MB, downloaded once). It runs on your computer, compares only series with a single comic, and works each name out once. When in doubt it leaves a comic alone.
 
 A large language model can sort the names too (**Settings → Library**, off at first). It gets only the names made from the file names, and only when you press the button. With [Ollama](https://ollama.com) they stay on your computer; Claude, Gemini and other services work with your own key. A model can be wrong, and "Forget its names" takes everything back.
+
+### Reading on other devices
+
+**Other devices...** in the library or on the start screen (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
+
+The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there.
+
+| | TV remote | Touch | Mouse |
+|---|---|---|---|
+| Go on, go back | arrows | tap on the right or left, or swipe | click on the right or left |
+| Menu | OK | tap in the middle | click in the middle |
+| Back to the library | Back | Library in the menu | Library in the menu |
+
+It works only while its window is open, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations are not shown on other devices yet.
 
 ### Reading online (Aidoku sources)
 
@@ -237,11 +251,18 @@ Press `K` and click a speech balloon or a panel, or drag over an area, to get a 
 
 Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card of one object, on a blurred picture of where it was. If a card is open already, the object goes in front of its panel or balloon, and "Add cut-out" in the card window does the same. Click an object on the card to move, resize, flip or remove it.
 
-### Clips
+### Collected panels and clips
 
 ![Clicking three panels and playing the clip made from them](docs/media/clip.gif)
 
-Press `A` (or Effects → Make a clip) and click a few panels in their order, on as many pages as you like. "Make the clip" turns them into an animated GIF or an MP4 video without sound, in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
+Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel. Then choose:
+
+- **Save as pictures** puts up to 48 panels on one picture, as PNG or JPEG: in rows, one below the other or side by side. **Page with frames** offers ten pages with two to nine frames: drag the panels into the frames you want. A panel is never stretched; it is shown whole, or fills its frame and is cut at the edges. If there are more panels than frames, further pages follow, saved together in a new folder. **Separate pictures** saves each panel as a PNG file of its own.
+- **Make a clip** turns up to 24 panels into an animated GIF or an MP4 video.
+
+In the window that opens you can still change the order and take panels out.
+
+Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
 
 ### Panel reel
 
@@ -341,7 +362,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **X-ray View** (click to identify) | `X` |
 | **Extract Objects** (click to cut out) | `E` |
 | **Make a Card** (click a balloon or panel, drag over an area) | `K` |
-| **Make a Clip** (click panels in their order) | `A` |
+| **Collect Panels** (for pictures, a GIF or a video) | `A` |
 | **Next Color Filter** | `C` |
 | **Spoiler Cover** (hide unread panels) | `V` |
 | **Bubble Pop** | `U` |
@@ -351,6 +372,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Pin the Panel or View** | `I` |
 | **Pinboard** | `J` |
 | **Library** | `L` |
+| **Read on Other Devices** | `Ctrl + D` |
 | **Next Comic** in the folder | `N` |
 | **Reading Stats** | `S` |
 | **Incognito** | `Ctrl + N` |
@@ -442,7 +464,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
 - `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
 - `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
-- `src/clips.rs` — Clips of several panels: the window, movement and transitions, and writing GIF and MP4 files.
+- `src/clips/` — Collected panels: the window, pictures (`pictures.rs`, `plan.rs`), pages with frames (`pages.rs`), and clips with their movement, transitions and writing GIF and MP4 files.
 - `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
 - `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
 - `src/library.rs` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.

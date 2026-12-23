@@ -12,7 +12,7 @@ pub(super) enum PickTool {
     Extract,
     /// Cuts a panel for a card.
     Card,
-    /// Chooses panels for a clip.
+    /// Collects panels for pictures or a clip.
     Clip,
 }
 

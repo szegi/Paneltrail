@@ -60,7 +60,7 @@ impl Item {
                     (length as u32).max(1)
                 };
                 let (width, height) = (fit(image.width()), fit(image.height()));
-                let smaller = imageops::resize(&*image, width, height, FilterType::Triangle);
+                let smaller = crate::scale::resize(&image, width, height, FilterType::Triangle);
                 image = std::borrow::Cow::Owned(smaller);
             }
             ctx.load_texture(
@@ -106,7 +106,7 @@ impl Item {
 
     fn rendered(&self) -> RgbaImage {
         let size = self.size();
-        let mut image = imageops::resize(
+        let mut image = crate::scale::resize(
             &self.cutout.image,
             (size.x.round() as u32).max(1),
             (size.y.round() as u32).max(1),

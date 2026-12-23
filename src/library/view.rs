@@ -45,10 +45,13 @@ impl Library {
             self.take_names();
         }
         self.look_for_stack(settings);
-        let items = self.items(&self.listed(history, settings.order), settings);
+        let mut items = self.items(&self.listed(history, settings.order), settings);
+        let choices = self.choices(settings);
         self.draw_bar(ui, settings, comics_in(&items), active, &mut outcome);
         // The bar may have changed what is listed.
-        let items = self.items(&self.listed(history, settings.order), settings);
+        if self.choices(settings) != choices {
+            items = self.items(&self.listed(history, settings.order), settings);
+        }
         self.selected = self.selected.min(items.len().saturating_sub(1));
         if let Some(at) = self.item_to_show(&items) {
             self.selected = at;
@@ -110,6 +113,15 @@ impl Library {
             ui.ctx().request_repaint();
         }
         outcome
+    }
+
+    /// All that can be chosen in the bar and changes what is listed.
+    fn choices(&self, settings: &LibrarySettings) -> impl PartialEq + use<> {
+        (
+            (self.filter.clone(), self.shown, settings.order),
+            (settings.by_folder, self.at.clone()),
+            (settings.stacks, self.stack.clone()),
+        )
     }
 
     /// Backspace goes up a folder or out of a stack; Escape too, or clears the filter, or
@@ -393,6 +405,7 @@ impl Library {
     /// Lets the covers of this frame be made before all others.
     pub(super) fn ask_for_covers(&mut self) {
         let wanted = std::mem::take(&mut self.wanted);
+        self.covers_due = !wanted.is_empty();
         if let Some(covers) = &self.covers {
             covers.change(|queue| queue.visible = wanted);
         }
@@ -475,7 +488,7 @@ impl Library {
     }
 }
 
-/// Close, Online and the library folders, from the right.
+/// Close, Online, other devices and the library folders, from the right.
 fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
     if ui.button("Close").on_hover_text("Esc").clicked() {
         outcome.close = true;
@@ -496,6 +509,18 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
         .clicked()
     {
         outcome.online = true;
+    }
+    if !settings.folders.is_empty()
+        && ui
+            .button("Other devices...")
+            .on_hover_text(format!(
+                "Read these comics on a TV, tablet, phone or e-reader at home, \
+                 in its browser ({})",
+                crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleDevices)
+            ))
+            .clicked()
+    {
+        outcome.devices = true;
     }
     let text = match &settings.folders[..] {
         [] => return,

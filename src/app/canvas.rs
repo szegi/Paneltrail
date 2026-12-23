@@ -169,6 +169,14 @@ impl CbzApp {
             {
                 self.open_library(ui.ctx());
             }
+            if !self.settings.library.folders.is_empty()
+                && ui
+                    .button("Other devices...")
+                    .on_hover_text("Read your comics on a TV, tablet, phone or e-reader at home")
+                    .clicked()
+            {
+                self.toggle_devices(ui.ctx());
+            }
             #[cfg(feature = "online")]
             if ui
                 .button("Online...")
@@ -258,7 +266,10 @@ impl CbzApp {
         } else {
             response.secondary_clicked()
         };
+        let pulls = self.pull_page(ui, response);
         let can_pan = match self.settings.pan_mode {
+            // The page is turned by hand instead.
+            _ if pulls => false,
             _ if self.aids.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if matches!(

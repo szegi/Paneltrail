@@ -547,7 +547,7 @@ mod onnx {
             let scale = COLOR_SIDE / w.min(h) as f32;
             let side = |v: u32| ((v as f32 * scale / 32.0).round().clamp(4.0, 60.0) * 32.0) as u32;
             let (sw, sh) = (side(w), side(h));
-            let small = imageops::resize(&gray, sw, sh, FilterType::Triangle);
+            let small = crate::scale::resize(&gray, sw, sh, FilterType::Triangle);
             // The gray page, and four empty planes for hints.
             let mut values: Vec<f32> = small.iter().map(|v| f32::from(*v) / 255.0).collect();
             values.resize(values.len() * 5, 0.0);
@@ -601,7 +601,7 @@ mod onnx {
         // A black line of one pixel on white paper, of which the small copy has little left.
         let line = |x, _| image::Luma([if x == 201 { 0 } else { 255 }]);
         let gray = GrayImage::from_fn(400, 400, line);
-        let small = imageops::resize(&gray, 100, 100, FilterType::Triangle);
+        let small = crate::scale::resize(&gray, 100, 100, FilterType::Triangle);
         let colors = RgbImage::from_fn(100, 100, |x, y| {
             let light = small.get_pixel(x, y).0[0];
             image::Rgb([light, light / 2, light / 4])

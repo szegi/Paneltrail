@@ -190,6 +190,39 @@ pub struct Line {
     cover: Vec<u8>,
 }
 
+impl Line {
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.height]
+    }
+
+    /// Writes it in one shade of gray, without a strip behind it.
+    pub fn write(&self, picture: &mut RgbaImage, [left, top]: [i64; 2], color: u8) {
+        for (i, &cover) in self.cover.iter().enumerate() {
+            let x = left + i as i64 % i64::from(self.width);
+            let y = top + i as i64 / i64::from(self.width);
+            let inside = x >= 0
+                && y >= 0
+                && x < i64::from(picture.width())
+                && y < i64::from(picture.height());
+            if inside && cover > 0 {
+                mix(
+                    picture.get_pixel_mut(x as u32, y as u32),
+                    color,
+                    f32::from(cover) / 255.0,
+                );
+            }
+        }
+    }
+}
+
+/// Moves a pixel towards a shade of gray.
+fn mix(pixel: &mut image::Rgba<u8>, color: u8, share: f32) {
+    for value in pixel.0.iter_mut().take(3) {
+        let old = f32::from(*value);
+        *value = (old + (f32::from(color) - old) * share).round() as u8;
+    }
+}
+
 /// Share of the card the picture fills at most before the reader zooms.
 const FIT: [f32; 2] = [0.88, 0.80];
 /// Scans get blurry beyond this, so small balloons do not fill the card by themselves.
@@ -259,7 +292,7 @@ pub fn resize(mut picture: RgbaImage, w: u32, h: u32) -> RgbaImage {
             }
         }
     }
-    let mut resized = imageops::resize(&picture, w, h, FilterType::CatmullRom);
+    let mut resized = crate::scale::resize(&picture, w, h, FilterType::CatmullRom);
     if clear {
         for p in resized.pixels_mut() {
             let alpha = u32::from(p.0[3]).max(1);
@@ -295,7 +328,7 @@ pub fn backdrop(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
     );
     let shrink = COARSE / w.max(h) as f32;
     let side = |v: u32| ((v as f32 * shrink).round() as u32).max(2);
-    let small = imageops::resize(&part, side(w), side(h), FilterType::Triangle);
+    let small = crate::scale::resize(&part, side(w), side(h), FilterType::Triangle);
     let mut small = imageops::blur(&small, 2.2);
     for p in small.pixels_mut() {
         for c in 0..3 {
@@ -303,7 +336,7 @@ pub fn backdrop(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
         }
         p.0[3] = 255;
     }
-    imageops::resize(&small, w, h, FilterType::CatmullRom)
+    crate::scale::resize(&small, w, h, FilterType::CatmullRom)
 }
 
 /// Darkens the card softly around `picture`, which will be drawn at `left`, `top`.
@@ -319,8 +352,8 @@ fn cast_shadow(card: &mut RgbaImage, picture: &RgbaImage, left: u32, top: u32) {
     for (x, y, p) in picture.enumerate_pixels() {
         cover.put_pixel(left + x, top + y, image::Luma([p.0[3]]));
     }
-    let small = imageops::resize(&cover, sw, sh, FilterType::Triangle);
-    let soft = imageops::resize(&imageops::blur(&small, 1.6), w, h, FilterType::Triangle);
+    let small = crate::scale::resize(&cover, sw, sh, FilterType::Triangle);
+    let soft = crate::scale::resize(&imageops::blur(&small, 1.6), w, h, FilterType::Triangle);
     for (p, s) in card.pixels_mut().zip(soft.pixels()) {
         let keep = 1.0 - DARKEST * f32::from(s.0[0]) / 255.0;
         for c in 0..3 {
@@ -355,11 +388,7 @@ pub fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32)
     let radius = strip_h as f32 * 0.3;
     let mut mix = |x: i64, y: i64, color: u8, share: f32| {
         if x >= 0 && y >= 0 && x < i64::from(w) && y < i64::from(h) && share > 0.0 {
-            let p = card.get_pixel_mut(x as u32, y as u32);
-            for c in 0..3 {
-                let old = f32::from(p.0[c]);
-                p.0[c] = (old + (f32::from(color) - old) * share).round() as u8;
-            }
+            mix(card.get_pixel_mut(x as u32, y as u32), color, share);
         }
     };
     for y in 0..strip_h {

@@ -220,7 +220,7 @@ fn find_lines(
     let scale = (long * 2.0).clamp(320.0, 960.0) / long;
     let side = |v: u32| (((v as f32 * scale) / 32.0).round() as u32).max(1) * 32;
     let (dw, dh) = (side(w), side(h));
-    let resized = imageops::resize(&bgr(region), dw, dh, FilterType::Triangle);
+    let resized = crate::scale::resize(&bgr(region), dw, dh, FilterType::Triangle);
     let input = Tensor::from_array((
         [1usize, 3, dh as usize, dw as usize],
         channel_planes(&resized, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]).into_boxed_slice(),
@@ -348,7 +348,7 @@ fn read_line(
     }
     let width = (line.width() as f32 * LINE_HEIGHT as f32 / line.height() as f32).ceil() as u32;
     let width = width.clamp(16, LINE_MAX_WIDTH);
-    let resized = imageops::resize(&bgr(line), width, LINE_HEIGHT, FilterType::Triangle);
+    let resized = crate::scale::resize(&bgr(line), width, LINE_HEIGHT, FilterType::Triangle);
     let input = Tensor::from_array((
         [1usize, 3, LINE_HEIGHT as usize, width as usize],
         channel_planes(&resized, [0.5; 3], [0.5; 3]).into_boxed_slice(),

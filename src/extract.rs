@@ -106,7 +106,7 @@ mod segmenter {
     use crate::models;
     use crate::panels::onnx::load;
     use image::RgbaImage;
-    use image::imageops::{self, FilterType};
+    use image::imageops::FilterType;
     use ort::session::Session;
     use ort::value::Tensor;
     use std::collections::HashMap;
@@ -157,7 +157,7 @@ mod segmenter {
                 ((w as f32 * scale).round() as u32).max(1),
                 ((h as f32 * scale).round() as u32).max(1),
             );
-            let resized = imageops::resize(page, sw, sh, FilterType::Triangle);
+            let resized = crate::scale::resize(page, sw, sh, FilterType::Triangle);
             // The encoder normalises and pads itself; it takes HWC RGB in 0..255.
             let mut input = Vec::with_capacity((sw * sh * 3) as usize);
             for p in resized.pixels() {

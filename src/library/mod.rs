@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::SystemTime;
 
+pub mod catalog;
 mod covers;
 mod keys;
 mod scan;
@@ -254,6 +255,8 @@ pub struct Outcome {
     /// Asks for the window for reading online.
     #[cfg_attr(not(feature = "online"), allow(dead_code))]
     pub online: bool,
+    /// Asks for the window for reading on other devices.
+    pub devices: bool,
     /// The comic under the pointer.
     pub pointed: Option<PathBuf>,
     /// Where the covers are.
@@ -312,6 +315,8 @@ pub struct Library {
     begun: Vec<Begun>,
     /// Covers needed in this frame that are not there yet.
     wanted: Vec<Job>,
+    /// Whether covers were missing in the last frame.
+    covers_due: bool,
 }
 
 type Alike = Vec<(String, String)>;
