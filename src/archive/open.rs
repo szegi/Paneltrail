@@ -6,7 +6,7 @@ use super::info::parse_comic_info;
 use super::read::read_page;
 use super::{
     ArchiveBackend, ArchiveFormat, ComicArchive, ComicInfo, EMPTY_FILE, MAX_7Z_RAM_CACHE, Readers,
-    SevenZPages, ZipPage, ZipPages, apart_reader, is_comic_info, is_ignored_path,
+    SevenZPages, Unpacking, ZipPage, ZipPages, apart_reader, is_comic_info, is_ignored_path,
     is_supported_image, may_map,
 };
 use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
@@ -34,23 +34,24 @@ impl ComicArchive {
                 .as_deref()
                 .and_then(|xml| parse_comic_info(xml.as_bytes())),
             recent: Mutex::default(),
+            unpacking: Unpacking::default(),
         })
     }
 
     pub(super) fn open_zip(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| format!("Failed to open file: {e}"))?;
-        let length = file.metadata().map_or(0, |m| m.len());
         let mapped = file.try_clone().ok().filter(|_| may_map(path));
-        let mut archive =
-            ZipArchive::new(file).map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?;
+        let mut archive = ZipArchive::new(BufReader::new(file))
+            .map_err(|e| format!("Failed to read ZIP/CBZ archive: {e}"))?;
 
         let mut entries: Vec<(ZipPage, String)> = Vec::new();
         let mut comic_info_idx: Option<usize> = None;
 
         for i in 0..archive.len() {
-            let entry = archive
-                .by_index(i)
-                .map_err(|e| format!("Failed to inspect archive entry {i}: {e}"))?;
+            let inspect = |e| format!("Failed to inspect archive entry {i}: {e}");
+            // From the list at the end of the file. Looking at the entries themselves would read
+            // a little from all over the file, which takes seconds on a slow disk or network.
+            let entry = archive.by_index_data(i).map_err(inspect)?;
 
             let name = entry.name().map_or_else(
                 |_| String::from_utf8_lossy(entry.name_raw()).into_owned(),
@@ -63,14 +64,13 @@ impl ComicArchive {
             if comic_info_idx.is_none() && is_comic_info(&name) {
                 comic_info_idx = Some(i);
             } else if is_supported_image(&name) {
-                let stored = (entry.compression() == zip::CompressionMethod::Stored
-                    && !entry.encrypted()
+                let stored = entry.compression() == zip::CompressionMethod::Stored
                     && entry.size() > 0
-                    && entry.size() == entry.compressed_size())
-                .then(|| entry.data_start())
-                .flatten()
-                .map(|start| (start, entry.size()))
-                .filter(|(start, size)| start.checked_add(*size).is_some_and(|e| e <= length));
+                    && entry.size() == entry.compressed_size();
+                if entry.encrypted() {
+                    // Says what is wrong with it.
+                    archive.by_index(i).map_err(inspect)?;
+                }
                 entries.push((ZipPage { index: i, stored }, name));
             }
         }
@@ -103,6 +103,7 @@ impl ComicArchive {
             }),
             comic_info,
             recent: Mutex::default(),
+            unpacking: Unpacking::default(),
         })
     }
 
@@ -166,6 +167,7 @@ impl ComicArchive {
                 backend: ArchiveBackend::SevenZCached { pages },
                 comic_info,
                 recent: Mutex::default(),
+                unpacking: Unpacking::default(),
             });
         }
 
@@ -203,6 +205,7 @@ impl ComicArchive {
             },
             comic_info,
             recent: Mutex::default(),
+            unpacking: Unpacking::default(),
         })
     }
 
@@ -249,6 +252,7 @@ impl ComicArchive {
             })),
             comic_info,
             recent: Mutex::default(),
+            unpacking: Unpacking::default(),
         }))
     }
 
@@ -298,6 +302,7 @@ impl ComicArchive {
             },
             comic_info,
             recent: Mutex::default(),
+            unpacking: Unpacking::default(),
         })
     }
 }
@@ -309,6 +314,7 @@ impl ComicArchive {
             backend: ArchiveBackend::Pdf(Box::new(super::pdf::PdfPages::open(path)?)),
             comic_info: None,
             recent: Mutex::default(),
+            unpacking: Unpacking::default(),
         })
     }
 }

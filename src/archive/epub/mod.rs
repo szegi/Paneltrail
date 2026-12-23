@@ -11,6 +11,7 @@ use super::{ComicInfo, ZipPage, is_supported_image};
 use package::Package;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
+use std::io::BufReader;
 use xml::Node;
 use zip::ZipArchive;
 
@@ -35,7 +36,7 @@ pub(super) struct Book {
 
 impl Book {
     /// `None` for an archive that is not an EPUB, or one without a readable list of its pages.
-    pub(super) fn read(archive: &mut ZipArchive<File>) -> Result<Option<Self>, String> {
+    pub(super) fn read(archive: &mut ZipArchive<BufReader<File>>) -> Result<Option<Self>, String> {
         if archive.index_for_name(CONTAINER).is_none() {
             return Ok(None);
         }
@@ -113,12 +114,12 @@ impl Book {
 /// The files of an EPUB by their paths. Capital letters do not count, as some books are
 /// careless about them.
 struct Files<'a> {
-    archive: &'a mut ZipArchive<File>,
+    archive: &'a mut ZipArchive<BufReader<File>>,
     by_path: HashMap<String, usize>,
 }
 
 impl<'a> Files<'a> {
-    fn of(archive: &'a mut ZipArchive<File>) -> Self {
+    fn of(archive: &'a mut ZipArchive<BufReader<File>>) -> Self {
         let mut by_path = HashMap::with_capacity(archive.len());
         for i in 0..archive.len() {
             if let Some(Ok(name)) = archive.name_for_index(i) {
