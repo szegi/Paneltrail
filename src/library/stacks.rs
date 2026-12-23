@@ -9,6 +9,12 @@ use crate::translate::TranslationSettings;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, Receiver};
 
+/// The series whose names are written in different ways.
+pub(super) fn join(comics: &[Comic]) -> HashMap<String, Named> {
+    let names = comics.iter();
+    series::join(names.map(|c| (c.series.as_deref(), c.title.as_str())))
+}
+
 impl Library {
     /// The series of a comic: what tells it from others, and its name if it is known.
     pub(super) fn series_of<'a>(
@@ -39,8 +45,11 @@ impl Library {
     }
 
     pub(super) fn join_names(&mut self) {
-        let names = self.comics.iter();
-        self.joined = series::join(names.map(|c| (c.series.as_deref(), c.title.as_str())));
+        self.take_joined(join(&self.comics));
+    }
+
+    pub(super) fn take_joined(&mut self, joined: HashMap<String, Named>) {
+        self.joined = joined;
         self.changes += 1;
         self.compare_again();
     }

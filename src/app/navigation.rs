@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 /// The widest the strip of the scroll view is drawn, before zooming.
-const SCROLL_WIDTH: f32 = 800.0;
+pub(super) const SCROLL_WIDTH: f32 = 800.0;
 
 const MIN_ZOOM: f32 = 0.25;
 

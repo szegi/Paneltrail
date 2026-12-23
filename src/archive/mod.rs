@@ -1,5 +1,6 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
+use crate::loader::Stamp;
 use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
 use std::collections::VecDeque;
 use std::fs::File;
@@ -14,7 +15,10 @@ mod epub;
 mod info;
 mod open;
 mod pdf;
+mod pdf_detail;
+mod picture;
 mod read;
+mod shared;
 mod unpacking;
 pub use info::ComicInfo;
 use open::detect_format;
@@ -198,6 +202,8 @@ pub struct ComicArchive {
     recent: Mutex<VecDeque<(usize, Arc<Vec<u8>>)>>,
     /// Pages on their way to `recent`.
     unpacking: Unpacking,
+    /// The file as it was when this was opened. Another one may have taken its place since.
+    stamp: Stamp,
 }
 
 const RECENT_KEPT: usize = 12;
@@ -207,12 +213,14 @@ impl ComicArchive {
         if crate::streamed::is_streamed(path) {
             return Self::open_streamed(path);
         }
-        match detect_format(path)? {
+        let stamp = Stamp::of(path);
+        let archive = match detect_format(path)? {
             ArchiveFormat::Zip => Self::open_zip(path),
             ArchiveFormat::SevenZ => Self::open_7z(path),
             ArchiveFormat::Rar => Self::open_rar(path),
             ArchiveFormat::Pdf => Self::open_pdf(path),
-        }
+        }?;
+        Ok(Self { stamp, ..archive })
     }
 
     pub fn page_count(&self) -> usize {

@@ -70,11 +70,19 @@ pub fn code() -> u8 {
 
 /// A page of a comic as it is to be shown.
 pub fn apply(comic: &Path, page: usize, image: DynamicImage) -> DynamicImage {
+    match look_at(comic, page, &image) {
+        Some(trim) => trim.cut(image),
+        None => image,
+    }
+}
+
+/// How a page of a comic is changed to be shown.
+pub fn look_at(comic: &Path, page: usize, image: &DynamicImage) -> Option<Trim> {
     let wanted = code();
     if wanted == 0 {
-        return image;
+        return None;
     }
-    let trim = Trim::find(&image, wanted & 1 != 0, wanted & 2 != 0);
+    let trim = Trim::find(image, wanted & 1 != 0, wanted & 2 != 0);
     let mut known = known();
     // Not if something else is wanted in the meantime.
     if code() == wanted {
@@ -84,11 +92,7 @@ pub fn apply(comic: &Path, page: usize, image: DynamicImage) -> DynamicImage {
             None => known.remove(&id),
         };
     }
-    drop(known);
-    match trim {
-        Some(trim) => trim.cut(image),
-        None => image,
-    }
+    trim
 }
 
 /// A place on the page in the file, measured on the page as it is shown. The same if the page
@@ -130,7 +134,7 @@ impl Trim {
         })
     }
 
-    fn cut(&self, image: DynamicImage) -> DynamicImage {
+    pub fn cut(&self, image: DynamicImage) -> DynamicImage {
         if self.turn == 0.0 {
             let (w, h) = (image.width() as f32, image.height() as f32);
             let (x, y) = ((self.kept.x0 * w) as u32, (self.kept.y0 * h) as u32);

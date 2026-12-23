@@ -296,6 +296,11 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
             }
         }
 
+        // Alt+Space and the like are for the window, not shortcuts of ours (Komaz 0.3.3).
+        if i.modifiers.alt {
+            return actions;
+        }
+
         for kb in KEYBINDS {
             let pressed = kb.keys.iter().any(|&k| {
                 if has_widget_focus
@@ -393,5 +398,41 @@ fn format_key(key: egui::Key, ctrl: bool) -> String {
         format!("{CTRL}+{name}")
     } else {
         name.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pressed(key: egui::Key, modifiers: egui::Modifiers) -> Vec<Action> {
+        let ctx = egui::Context::default();
+        let event = egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let held = egui::Event::ModifiersChanged(modifiers);
+        let input = egui::RawInput {
+            events: vec![held, event],
+            ..Default::default()
+        };
+        let mut actions = Vec::new();
+        let mut output = ctx.run_ui(input, |ui| actions = poll_actions(ui.ctx(), false));
+        // Nothing paints here, which egui checks in debug builds.
+        output.textures_delta.clear();
+        actions
+    }
+
+    #[test]
+    fn alt_is_for_the_window() {
+        use egui::{Key, Modifiers};
+        assert!(pressed(Key::Space, Modifiers::NONE) == [Action::NextPage]);
+        assert!(pressed(Key::Space, Modifiers::ALT).is_empty());
+        assert!(pressed(Key::O, Modifiers::COMMAND) == [Action::Open]);
+        assert!(pressed(Key::O, Modifiers::COMMAND | Modifiers::ALT).is_empty());
+        assert!(pressed(Key::ArrowLeft, Modifiers::ALT) == [Action::JumpBack]);
     }
 }

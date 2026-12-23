@@ -8,19 +8,21 @@ use crate::series::{Asking, Named, Names};
 use covers::{Covers, Job, lock};
 use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
 use listing::Listing;
-use scan::{Found, scan, title_of};
+use ready::Ready;
+use scan::{scan, title_of};
 use settings::names_of;
 pub use settings::{LibrarySettings, Order};
 use shelf::printable;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 pub mod catalog;
 mod covers;
 mod keys;
 mod listing;
+mod ready;
 mod scan;
 mod settings;
 mod shelf;
@@ -50,6 +52,8 @@ const CAPTION_FROM: f32 = 130.0;
 /// Covers kept in graphics memory beyond those on screen.
 const MOST_TEXTURES: usize = 400;
 const UPLOADS_PER_FRAME: usize = 6;
+/// How often comics just proven to be some are added to the list.
+const PROVEN_EVERY: Duration = Duration::from_secs(1);
 /// The pointer has to rest on a cover for a moment before its comic is opened for a look inside.
 const LEAF_AFTER: f64 = 0.12;
 /// Comics whose inside pages are kept.
@@ -285,7 +289,7 @@ pub struct Library {
     /// The folders `comics` are from.
     folders: Vec<PathBuf>,
     comics: Vec<Comic>,
-    scanning: Option<Receiver<Result<Found, String>>>,
+    scanning: Option<Receiver<Result<Ready, String>>>,
     /// Something to know about the folders, such as one that cannot be read.
     pub note: Option<String>,
     error: Option<String>,
@@ -300,6 +304,10 @@ pub struct Library {
     /// How often something changed that decides what is listed, but for the settings and the
     /// history.
     changes: u64,
+    /// When comics that are proven by now were last added to the list, and whether there are
+    /// more of them.
+    proven_shown: Option<Instant>,
+    proven_since: bool,
     /// What was listed last.
     listing: Option<Listing>,
     /// Ids of the comics that were read, as of that listing.
@@ -391,7 +399,7 @@ impl Library {
                 let found = scan(&folders)?;
                 let sized = |comic: &Comic| (comic.path.clone(), comic.size);
                 identity::learn(found.comics.iter().map(sized));
-                Ok(found)
+                Ok(Ready::new(found, &covers::made(&covers::cover_folder())))
             });
             let _ = done.send(found);
             ctx.request_repaint();
@@ -428,23 +436,16 @@ impl Library {
         if let Some(Ok(result)) = self.scanning.as_ref().map(Receiver::try_recv) {
             self.scanning = None;
             match result {
-                Ok(Found { comics, problems }) => {
-                    if !problems.is_empty() {
-                        self.note = Some(problems.join("\n"));
+                Ok(ready) => {
+                    if !ready.problems.is_empty() {
+                        self.note = Some(ready.problems.join("\n"));
                     }
-                    // What may not be a comic comes first: it is not listed before that is known.
-                    let (unsure, sure): (Vec<_>, Vec<_>) = comics.iter().partition(|c| c.unsure);
-                    let job = |c: &&Comic| Job {
-                        id: c.id.clone(),
-                        path: c.path.clone(),
-                        show: false,
-                    };
-                    self.unsure = unsure.iter().map(|c| c.id.clone()).collect();
-                    let rest = unsure.iter().chain(&sure).map(job).collect();
                     let covers = self.covers.get_or_insert_with(|| Covers::spawn(ctx));
-                    covers.change(|queue| queue.rest = rest);
-                    self.comics = comics;
-                    self.join_names();
+                    covers.change(|queue| queue.rest = ready.covers);
+                    self.comics = ready.comics;
+                    self.unsure = ready.unsure;
+                    self.proven.extend(ready.proven);
+                    self.take_joined(ready.joined);
                 }
                 Err(message) => {
                     self.comics.clear();
@@ -453,6 +454,7 @@ impl Library {
                 }
             }
         }
+        self.list_proven(ctx);
         let Some(covers) = &self.covers else { return };
         let mut uploads = 0;
         while uploads < UPLOADS_PER_FRAME {
@@ -471,9 +473,7 @@ impl Library {
                     }
                     // The others are listed either way.
                     let counts = self.unsure.contains(&id);
-                    if self.proven.insert(id) && counts {
-                        self.changes += 1;
-                    }
+                    self.proven_since |= self.proven.insert(id) && counts;
                 }
                 Err(message) => {
                     self.failed.insert(id, message);
@@ -481,6 +481,22 @@ impl Library {
             }
         }
         ctx.request_repaint();
+    }
+
+    /// Lists the comics proven lately. Not each at once: in a large library putting the list
+    /// together takes longer than a frame, and there may be thousands of them.
+    fn list_proven(&mut self, ctx: &egui::Context) {
+        if !self.proven_since {
+            return;
+        }
+        let waited = self.proven_shown.map_or(PROVEN_EVERY, |t| t.elapsed());
+        if let Some(left) = PROVEN_EVERY.checked_sub(waited).filter(|t| !t.is_zero()) {
+            ctx.request_repaint_after(left);
+            return;
+        }
+        self.proven_shown = Some(Instant::now());
+        self.proven_since = false;
+        self.changes += 1;
     }
 
     /// The comics to list, as places in `comics`, and how far each was read.
@@ -915,6 +931,23 @@ mod tests {
                 assert!(places[..i].iter().all(|b| !a.intersects(*b)));
             }
         }
+    }
+
+    #[test]
+    fn proven_comics_are_listed_in_batches() {
+        let mut library = Library {
+            proven_since: true,
+            ..Library::default()
+        };
+        let ctx = egui::Context::default();
+        library.list_proven(&ctx);
+        assert_eq!((library.changes, library.proven_since), (1, false));
+        library.proven_since = true;
+        library.list_proven(&ctx);
+        assert_eq!((library.changes, library.proven_since), (1, true));
+        library.proven_shown = Instant::now().checked_sub(PROVEN_EVERY);
+        library.list_proven(&ctx);
+        assert_eq!((library.changes, library.proven_since), (2, false));
     }
 
     #[test]

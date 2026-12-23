@@ -2,12 +2,14 @@
 //! its folder; it is only read. PANELTRAIL_TEST_SKIP leaves out so many comics, so that a second
 //! run does not find the files of the first in the memory of the system.
 
-use super::covers::{cover, store};
-use super::scan::scan;
+use super::covers::{cover, made, store};
+use super::ready::Ready;
+use super::scan::{Found, scan};
 use super::{Comic, Library, LibrarySettings};
 use crate::archive::ComicArchive;
 use crate::history::History;
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -46,6 +48,73 @@ fn tell(what: &str, mut times: Times) {
         path.file_name().unwrap_or_default().to_string_lossy(),
         times.len()
     );
+}
+
+/// How a file is really packed, by its first bytes: archives of the same name differ a lot.
+fn packing_of(path: &Path) -> Option<&'static str> {
+    let mut start = Vec::new();
+    let file = std::fs::File::open(path).ok()?;
+    file.take(64).read_to_end(&mut start).ok()?;
+    let at = |i: usize| start.get(i).copied().unwrap_or(0);
+    Some(match start.as_slice() {
+        [b'P', b'K', ..] => "zip",
+        [b'7', b'z', ..] => "7z",
+        [b'%', b'P', b'D', b'F', ..] => "pdf",
+        [b'R', b'a', b'r', b'!', 0x1a, 7, 0, ..] if at(10) & 8 != 0 => "rar 4, solid",
+        [b'R', b'a', b'r', b'!', 0x1a, 7, 0, ..] => "rar 4",
+        [b'R', b'a', b'r', b'!', 0x1a, 7, 1, 0, ..] => {
+            // The checksum, then the size, kind and flags of the block, the size of what is
+            // extra if there is any, and the flags of the archive.
+            let flags = if at(14) & 1 == 0 { at(15) } else { at(16) };
+            if flags & 4 != 0 {
+                "rar 5, solid"
+            } else {
+                "rar 5"
+            }
+        }
+        _ => "something else",
+    })
+}
+
+/// Covers by the way the comics are packed. A median of all of them hides the few slow ones.
+#[test]
+#[ignore = "measures speed, needs PANELTRAIL_TEST_LIBRARY"]
+fn covers_by_packing() {
+    const LOOKED_AT: usize = 3000;
+    let root = PathBuf::from(std::env::var("PANELTRAIL_TEST_LIBRARY").unwrap());
+    let skip = std::env::var("PANELTRAIL_TEST_SKIP").map_or(0, |n| n.parse().unwrap());
+    let comics = scan(&[root]).unwrap().comics;
+    let step = (comics.len() / LOOKED_AT).max(1);
+    let mut kinds: BTreeMap<&str, Vec<(PathBuf, u64)>> = BTreeMap::new();
+    let mut looked_at = 0;
+    for comic in comics.into_iter().skip(skip).step_by(step) {
+        if let Some(kind) = packing_of(&comic.path) {
+            kinds
+                .entry(kind)
+                .or_default()
+                .push((comic.path, comic.size));
+            looked_at += 1;
+        }
+    }
+    for (kind, comics) in kinds {
+        let megabytes = |sizes: u64| sizes as f64 / 1e6;
+        let all: u64 = comics.iter().map(|c| c.1).sum();
+        println!(
+            "{kind}: {} of {looked_at} looked at, {:.0} MB each",
+            comics.len(),
+            megabytes(all) / comics.len() as f64
+        );
+        let step = (comics.len() / (SAMPLES * 4)).max(1);
+        let sample = comics.into_iter().step_by(step).take(SAMPLES * 4);
+        let (mut usual, mut odd) = (Times::new(), Times::new());
+        for (path, _) in sample {
+            let early = !kind.starts_with("rar") || ComicArchive::starts_with_its_cover(&path);
+            let times = if early { &mut usual } else { &mut odd };
+            time(times, &path, || ComicArchive::cover_file(&path));
+        }
+        tell("page for the cover", usual);
+        tell("the same, first page not known by its name", odd);
+    }
 }
 
 /// What a cover takes besides getting the page.
@@ -144,6 +213,39 @@ fn speed_of_the_list(comics: Vec<Comic>) {
             "list of {items} (stacks {stacks}, folders {by_folder}): {first:.1?}, again {again:.1?}"
         );
     }
+}
+
+/// Opening a library whose covers are all there: looking for each cover by itself, as opposed to
+/// listing their folder once. Stand-ins in a folder of their own take the place of the covers.
+#[test]
+#[ignore = "measures speed, needs PANELTRAIL_TEST_LIBRARY"]
+fn opening_with_all_covers() {
+    let root = PathBuf::from(std::env::var("PANELTRAIL_TEST_LIBRARY").unwrap());
+    let comics = scan(&[root]).unwrap().comics;
+    let folder = std::env::temp_dir().join(format!("paneltrail-covers-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let files: Vec<_> = comics
+        .iter()
+        .map(|c| folder.join(format!("{}.jpg", c.id)))
+        .collect();
+    for file in &files {
+        std::fs::write(file, b"cover").unwrap();
+    }
+    for _ in 0..3 {
+        let start = Instant::now();
+        let there = files.iter().filter(|file| file.is_file()).count();
+        println!("looking for {there} covers: {:.1?}", start.elapsed());
+        let start = Instant::now();
+        let made = made(&folder);
+        println!("listing {} covers: {:.1?}", made.len(), start.elapsed());
+        let comics = comics.clone();
+        let start = Instant::now();
+        let problems = Vec::new();
+        let ready = Ready::new(Found { comics, problems }, &made);
+        println!("all else before the window: {:.1?}", start.elapsed());
+        assert!(ready.covers.is_empty());
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

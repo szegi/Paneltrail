@@ -7,8 +7,53 @@ use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer
 use image::{DynamicImage, ImageBuffer, Pixel, imageops};
 use std::cell::RefCell;
 
-/// The room for a page in pixels of the screen; a page without it is wanted in full size.
-pub type Fit = Option<[u32; 2]>;
+/// The size a page is wanted in. Rooms are in pixels of the screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fit {
+    /// Just as large as fits the room.
+    Room([u32; 2]),
+    /// In full size, for places that show it at several sizes. A page that can be drawn at any
+    /// size, as those of a PDF, is to be sharp in this room too.
+    Full(Option<[u32; 2]>),
+}
+
+impl Fit {
+    pub const FULL: Self = Self::Full(None);
+
+    /// The same room, but nothing of the page is given up for it.
+    pub fn in_full(self) -> Self {
+        match self {
+            Self::Room(room) => Self::Full(Some(room)),
+            full => full,
+        }
+    }
+
+    /// How many times larger a picture of this size would have to be.
+    pub fn enlargement(self, size: [usize; 2]) -> f32 {
+        match self {
+            Self::Room(room) => scale(size, room),
+            Self::Full(Some(room)) => scale(size, room).max(1.0),
+            Self::Full(None) => 1.0,
+        }
+    }
+}
+
+/// How many times larger the page could be than the picture made of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reserve {
+    /// Up to its full size: 1 if the picture has it, less if it was drawn even larger.
+    pub full: f32,
+    /// Up to the largest size that shows more of it. More than `full` for a page of a PDF only.
+    pub most: f32,
+}
+
+impl Reserve {
+    /// All the detail there is.
+    pub const NONE: Self = Self {
+        full: 1.0,
+        most: 1.0,
+    };
+}
 
 /// Smaller pictures are not worth making again for every change of the window.
 const LEAST: f32 = 256.0;
@@ -17,15 +62,14 @@ const TOLERANCE: f32 = 0.02;
 
 pub struct Picture {
     pub image: egui::ColorImage,
-    /// It has all the detail there is, or as much as the graphics card takes.
-    pub whole: bool,
+    pub reserve: Reserve,
 }
 
 /// Room for a page of any shape in an area of the window, `zoom` times enlarged.
 pub fn room(area: egui::Vec2, zoom: f32, pixels_per_point: f32) -> Fit {
     let size = area * zoom * pixels_per_point;
     let side = |length: f32| length.round().max(LEAST) as u32;
-    Some([side(size.x), side(size.y)])
+    Fit::Room([side(size.x), side(size.y)])
 }
 
 /// How much smaller a picture has to become.
@@ -34,14 +78,17 @@ fn scale(size: [usize; 2], room: [u32; 2]) -> f32 {
     by(size[0], room[0]).min(by(size[1], room[1]))
 }
 
-/// Whether a picture of this size is the one to draw in the room.
-pub fn fits(size: [usize; 2], whole: bool, fit: Fit) -> bool {
-    let Some(room) = fit else { return whole };
-    let scale = scale(size, room);
-    if whole {
-        scale >= 1.0 - TOLERANCE
-    } else {
-        (scale - 1.0).abs() <= TOLERANCE
+/// Whether a picture this many times larger would look any better.
+pub fn is_larger(scale: f32) -> bool {
+    scale > 1.0 + TOLERANCE
+}
+
+/// Whether a picture of this size is the one to draw.
+pub fn fits(size: [usize; 2], reserve: Reserve, fit: Fit) -> bool {
+    let wanted = fit.enlargement(size).min(reserve.most);
+    match fit {
+        Fit::Room(_) => !is_larger(wanted) && wanted >= 1.0 - TOLERANCE,
+        Fit::Full(_) => !is_larger(reserve.full) && !is_larger(wanted),
     }
 }
 
@@ -50,7 +97,10 @@ pub fn picture(image: DynamicImage, fit: Fit, most: usize) -> Picture {
     let size = [image.width() as usize, image.height() as usize];
     let limit = most.max(1) as u32;
     let limited = scale(size, [limit; 2]).min(1.0);
-    let wanted = fit.map_or(1.0, |room| scale(size, room));
+    let wanted = match fit {
+        Fit::Room(room) => scale(size, room),
+        Fit::Full(_) => 1.0,
+    };
     let whole = wanted >= limited * (1.0 - TOLERANCE);
     let scale = if whole { limited } else { wanted };
     let image = if scale < 1.0 {
@@ -58,9 +108,13 @@ pub fn picture(image: DynamicImage, fit: Fit, most: usize) -> Picture {
     } else {
         image
     };
+    let left = limited / scale;
     Picture {
         image: to_color_image(image),
-        whole,
+        reserve: Reserve {
+            full: left,
+            most: left,
+        },
     }
 }
 
@@ -257,26 +311,60 @@ mod tests {
     #[test]
     fn pages_come_in_the_size_they_are_drawn_at() {
         let room = room(egui::vec2(800.0, 600.0), 1.0, 1.5);
-        assert_eq!(room, Some([1200, 900]));
+        assert_eq!(room, Fit::Room([1200, 900]));
         let page = picture(gray(2000, 3000), room, 8192);
-        assert_eq!((page.image.size, page.whole), ([600, 900], false));
+        assert_eq!(page.image.size, [600, 900]);
+        assert!((page.reserve.full - 10.0 / 3.0).abs() < 0.01);
         assert_eq!(page.image.pixels[777], egui::Color32::from_gray(90));
-        assert!(fits(page.image.size, page.whole, room));
-        assert!(!fits(page.image.size, page.whole, None));
-        assert!(!fits(page.image.size, page.whole, Some([1200, 1800])));
-        assert!(!fits([2000, 3000], true, room));
+        assert!(fits(page.image.size, page.reserve, room));
+        assert!(!fits(page.image.size, page.reserve, Fit::FULL));
+        assert!(!fits(page.image.size, page.reserve, room.in_full()));
+        let larger = Fit::Room([1200, 1800]);
+        assert!(!fits(page.image.size, page.reserve, larger));
+        assert!(!fits([2000, 3000], Reserve::NONE, room));
+        assert!(fits([2000, 3000], Reserve::NONE, room.in_full()));
         // Nothing is made larger.
         let page = picture(gray(400, 500), room, 8192);
-        assert_eq!((page.image.size, page.whole), ([400, 500], true));
-        assert!(fits([400, 500], true, room) && fits([400, 500], true, None));
+        assert_eq!(page.image.size, [400, 500]);
+        assert_eq!(page.reserve, Reserve::NONE);
+        for fit in [room, room.in_full(), Fit::FULL] {
+            assert!(fits([400, 500], Reserve::NONE, fit));
+        }
+    }
+
+    #[test]
+    fn a_page_that_can_be_drawn_larger_is_wanted_larger() {
+        let reserve = Reserve {
+            full: 1.0,
+            most: 3.0,
+        };
+        let size = [1600, 2400];
+        let (small, large) = ([1000, 1500], [3200, 4800]);
+        assert!(fits(size, reserve, Fit::FULL));
+        assert!(fits(size, reserve, Fit::Full(Some(small))));
+        assert!(!fits(size, reserve, Fit::Room(small)));
+        assert!(!fits(size, reserve, Fit::Room(large)));
+        assert!(!fits(size, reserve, Fit::Full(Some(large))));
+        // Drawn twice as large it stays where it is shown at several sizes, and only there.
+        let reserve = Reserve {
+            full: 0.5,
+            most: 1.5,
+        };
+        for fit in [Fit::FULL, Fit::Full(Some(small)), Fit::Full(Some(large))] {
+            assert!(fits(large.map(|side| side as usize), reserve, fit));
+        }
+        assert!(!fits([3200, 4800], reserve, Fit::Room(small)));
+        // It cannot get any larger.
+        assert!(fits([3200, 4800], Reserve::NONE, Fit::Room([9000, 9000])));
     }
 
     #[test]
     fn no_page_is_too_large_for_the_graphics_card() {
-        for fit in [None, Some([4000, 90_000])] {
+        for fit in [Fit::FULL, Fit::Room([4000, 90_000])] {
             let strip = picture(gray(80, 20_000), fit, 8192);
-            assert_eq!((strip.image.size, strip.whole), ([33, 8192], true));
-            assert!(fits(strip.image.size, strip.whole, fit));
+            assert_eq!(strip.image.size, [33, 8192]);
+            assert_eq!(strip.reserve, Reserve::NONE);
+            assert!(fits(strip.image.size, strip.reserve, fit));
         }
     }
 
@@ -342,7 +430,7 @@ mod tests {
                     let made = picture(gray(width, height), fit, 4096);
                     let size = made.image.size;
                     assert!(
-                        fits(size, made.whole, fit),
+                        fits(size, made.reserve, fit),
                         "{width}x{height} {fit:?} {size:?}"
                     );
                 }

@@ -199,7 +199,7 @@ fn use_page(page: &RgbaImage) {
     let all = vec![true; page.pixels().len()];
     step(&|| drop(crate::extract::cut_out(page, &all)));
     step(&|| drop(crate::trim::trimmed(page.clone().into())));
-    for fit in [None, Some([256, 256])] {
+    for fit in [crate::scale::Fit::FULL, crate::scale::Fit::Room([256, 256])] {
         step(&|| drop(crate::scale::picture(page.clone().into(), fit, 4096)));
     }
 }

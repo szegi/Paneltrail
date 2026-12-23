@@ -156,16 +156,19 @@ impl Retoucher {
                     let opened = guarded(|| ComicArchive::open(&id.comic));
                     archive = opened.ok().map(|archive| (id.comic.clone(), archive));
                 }
-                let result = match &archive {
-                    Some((_, archive)) => {
-                        let most = ctx.input(|i| i.max_texture_side);
-                        guarded(|| {
-                            let page = retouched(archive, &id, job, &mut models)?;
-                            Ok(page.map(|page| scale::picture(page.into(), None, most)))
-                        })
-                    }
-                    None => Err("The comic could not be opened again".into()),
-                };
+                let result =
+                    match &archive {
+                        Some((_, archive)) => {
+                            let most = ctx.input(|i| i.max_texture_side);
+                            guarded(|| {
+                                let page = retouched(archive, &id, job, &mut models)?;
+                                Ok(page.map(|page| {
+                                    scale::picture(page.into(), scale::Fit::FULL, most)
+                                }))
+                            })
+                        }
+                        None => Err("The comic could not be opened again".into()),
+                    };
                 if tx.send((id, job, result)).is_err() {
                     return;
                 }
@@ -210,7 +213,8 @@ fn retouched(
     {
         return Ok(Some(page.into_rgb8()));
     }
-    let page = archive.decode_page(id.page)?.into_rgb8();
+    // The reader decodes the same page to show it until this is done.
+    let page = archive.shared_page(id.page)?.to_rgb8();
     let Some(page) = work_on(page, job, models)? else {
         return Ok(None);
     };

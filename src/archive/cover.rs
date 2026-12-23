@@ -27,6 +27,19 @@ impl ComicArchive {
             ArchiveFormat::Pdf => Self::open(path)?.page_file(0),
         }
     }
+
+    /// Whether the first page in a RAR file is surely the first one of the comic.
+    #[cfg(test)]
+    pub fn starts_with_its_cover(path: &Path) -> bool {
+        let Ok(listing) = unrar::Archive::new(path).open_for_listing() else {
+            return false;
+        };
+        let names = listing.flatten().filter(|entry| entry.is_file());
+        let mut names = names.map(|entry| entry.filename.to_string_lossy().into_owned());
+        names
+            .find(|n| is_page(n))
+            .is_some_and(|n| starts_a_comic(&n))
+    }
 }
 
 fn is_page(name: &str) -> bool {
@@ -154,12 +167,17 @@ mod tests {
 
     /// A RAR file with nothing packed smaller. What follows the last page may be broken.
     fn rar(files: &[(&str, Vec<u8>)], broken_end: bool) -> Vec<u8> {
+        rar_marked(0, files, broken_end)
+    }
+
+    /// The same with these flags for the whole archive.
+    fn rar_marked(flags: u8, files: &[(&str, Vec<u8>)], broken_end: bool) -> Vec<u8> {
         let block = |rest: &[u8]| {
             let sum = checksum(rest) as u16;
             [&sum.to_le_bytes()[..], rest].concat()
         };
         let mut all = b"Rar!\x1a\x07\x00".to_vec();
-        all.extend(block(&[0x73, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]));
+        all.extend(block(&[0x73, flags, 0, 13, 0, 0, 0, 0, 0, 0, 0]));
         for (name, bytes) in files {
             let size = (bytes.len() as u32).to_le_bytes();
             let mut head = vec![0x74, 0, 0x80];
@@ -208,6 +226,38 @@ mod tests {
         assert_eq!(cover(&path), png(3));
         let opened = ComicArchive::open(&path).unwrap();
         assert_eq!(opened.page_file(0).unwrap().to_vec(), png(3));
+    }
+
+    #[test]
+    fn a_solid_rar_is_listed_without_unpacking_it() {
+        const SOLID: u8 = 8;
+        let folder = Folder::new("rar-solid");
+        let path = folder.0.join("a.cbr");
+        let pages = [("2.png", png(2)), ("1.png", png(1)), ("10.png", png(3))];
+        let mut bytes = rar_marked(SOLID, &pages, false);
+        // Unpacking this page fails, which must not matter to the list of pages.
+        let damaged = png(2);
+        let at = bytes.windows(damaged.len()).position(|w| w == damaged);
+        bytes[at.unwrap() + 20] ^= 0xff;
+        std::fs::write(&path, bytes).unwrap();
+        let comic = ComicArchive::open(&path).unwrap();
+        assert_eq!(comic.page_count(), 3);
+    }
+
+    #[test]
+    fn the_comic_info_of_a_rar_is_read_wherever_it_is() {
+        let folder = Folder::new("rar-info");
+        let info = b"<ComicInfo><Series>Saga</Series></ComicInfo>".to_vec();
+        for flags in [0, 8] {
+            let path = folder.0.join(format!("{flags}.cbr"));
+            let files = [("1.png", png(1)), ("ComicInfo.xml", info.clone())];
+            std::fs::write(&path, rar_marked(flags, &files, false)).unwrap();
+            let comic = ComicArchive::open(&path).unwrap();
+            assert_eq!(comic.page_count(), 1);
+            let title = comic.comic_info().and_then(|info| info.header_label());
+            assert!(title.is_some_and(|title| title.contains("Saga")));
+            assert_eq!(comic.page_file(0).unwrap().to_vec(), png(1));
+        }
     }
 
     #[test]
