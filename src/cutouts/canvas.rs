@@ -49,6 +49,7 @@ pub(super) struct ItemClicks {
     pub(super) drag_out: bool,
     pub(super) message: Option<String>,
     pub(super) card: bool,
+    pub(super) go_to: bool,
     pub(super) remove: bool,
 }
 
@@ -144,6 +145,14 @@ fn draw_item_buttons(
     }
     if ui.small_button("Card").on_hover_text(card_hint).clicked() {
         clicks.card = true;
+    }
+    if item.source.is_some()
+        && ui
+            .small_button("Go to")
+            .on_hover_text(format!("Open the page it is from: {}", item.citation))
+            .clicked()
+    {
+        clicks.go_to = true;
     }
     if ui.small_button("x").on_hover_text("Remove").clicked() {
         clicks.remove = true;

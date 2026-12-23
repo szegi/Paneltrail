@@ -4,6 +4,7 @@
 use super::CbzApp;
 use super::drawing::ACCENT;
 use super::drawing::to_page;
+use super::groups::Studios;
 use super::session::Extracting;
 use super::tool::PickTool;
 use crate::analysis::PageIndex;
@@ -67,6 +68,9 @@ impl CbzApp {
         drawn: &[(usize, egui::Rect)],
         can_pan: bool,
     ) {
+        let Some(comic) = self.book.path.clone() else {
+            return;
+        };
         let mut picked = None;
         if let Some(pos) = response.hover_pos()
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
@@ -81,11 +85,10 @@ impl CbzApp {
                 .get(&(page, self.settings.detector));
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
             // What was picked already goes first, so that a drawn area can be taken out too.
-            let known = self.comic.picks.clip_picks.iter().rev();
-            let known = known
-                .filter(|(p, pick)| *p == page && pick.rect().contains_point(x, y))
-                .map(|(_, pick)| *pick)
-                .next();
+            let known = (self.studios.collected.of(&comic))
+                .filter(|(_, p, pick)| *p == page && pick.rect().contains_point(x, y))
+                .map(|(_, _, pick)| pick)
+                .last();
             let found = known.unwrap_or_else(|| cards::Pick::at(&[], panels, x, y));
             painter.rect_stroke(
                 found.rect().on_screen(page_rect),
@@ -105,23 +108,13 @@ impl CbzApp {
             let area = NormRect::new(x0, y0, x1, y1).clamped();
             picked = Some((page, cards::Pick::Area(area)));
         }
-        if let Some(pick) = picked {
-            match self
-                .comic
-                .picks
-                .clip_picks
-                .iter()
-                .position(|known| *known == pick)
-            {
-                Some(at) => drop(self.comic.picks.clip_picks.remove(at)),
-                None if self.comic.picks.clip_picks.len() < crate::clips::MOST_PANELS => {
-                    self.comic.picks.clip_picks.push(pick);
-                }
-                None => {}
-            }
+        if let Some((page, pick)) = picked {
+            let title = self.comic.title.as_deref();
+            let name = || cards::comic_name(title, &comic);
+            self.studios.collected.toggle(&comic, name, page, pick);
         }
-        for (i, (page, pick)) in self.comic.picks.clip_picks.iter().enumerate() {
-            let Some((_, page_rect)) = drawn.iter().find(|(p, _)| p == page) else {
+        for (i, page, pick) in self.studios.collected.of(&comic) {
+            let Some((_, page_rect)) = drawn.iter().find(|(p, _)| *p == page) else {
                 continue;
             };
             let rect = pick.rect().on_screen(*page_rect);
@@ -144,7 +137,8 @@ impl CbzApp {
     /// the page picks a panel now.
     fn draw_collect_bar(&mut self, ctx: &egui::Context, page_area: egui::Rect) {
         let place = page_area.center_top() + egui::vec2(0.0, 8.0);
-        let count = self.comic.picks.clip_picks.len();
+        let count = self.studios.collected.len();
+        let comics = self.studios.collected.comics();
         let mut turn = None;
         let mut make = None;
         egui::Area::new(egui::Id::unique("clip_bar"))
@@ -154,11 +148,14 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.label(if count < crate::clips::MOST_PANELS {
-                        "Click panels in their order, on as many pages as you like. \
+                        "Click panels in their order, on any pages and in any comics. \
                          Click one again to take it out."
                     } else {
                         "No more panels fit in. Click one again to take it out."
                     });
+                    if comics > 1 {
+                        ui.label(format!("{count} panels from {comics} comics so far."));
+                    }
                     ui.horizontal(|ui| {
                         if ui.button("Previous page").clicked() {
                             turn = Some(Action::PrevPage);
@@ -188,9 +185,10 @@ impl CbzApp {
                         ui.separator();
                         if ui
                             .add_enabled(count > 0, egui::Button::new("Clear"))
+                            .on_hover_text("Take all panels out, also those of other comics")
                             .clicked()
                         {
-                            self.comic.picks.clip_picks.clear();
+                            self.studios.collected.clear();
                         }
                         if ui.button("Close").on_hover_text("Esc").clicked() {
                             self.pick.tool = PickTool::None;
@@ -201,13 +199,12 @@ impl CbzApp {
         if let Some(action) = turn {
             self.do_action(ctx, action, Self::now(ctx));
         }
-        if let Some(make) = make
-            && let Some(comic) = self.book.path.clone()
-        {
-            let name = cards::comic_name(self.comic.title.as_deref(), &comic);
-            let picks = self.comic.picks.clip_picks.clone();
+        if let Some(make) = make {
             let rtl = self.direction.rtl();
-            self.studios.clips.start(ctx, make, comic, name, picks, rtl);
+            let Studios {
+                clips, collected, ..
+            } = &mut self.studios;
+            clips.start(ctx, make, collected, rtl);
         }
     }
 
@@ -341,8 +338,11 @@ impl CbzApp {
             y: (pos.y - page_rect.min.y) / page_rect.height(),
             include,
         };
+        let Some(comic) = self.book.path.clone() else {
+            return;
+        };
         let refine = !include || ui.input(|i| i.modifiers.shift);
-        let (prompts, replace) = match self.studios.cutouts.last_on_page(page) {
+        let (prompts, replace) = match self.studios.cutouts.last_on_page(&comic, page) {
             Some(last) if refine => {
                 let mut prompts = last.prompts.clone();
                 prompts.push(prompt);

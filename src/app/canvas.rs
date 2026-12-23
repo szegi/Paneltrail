@@ -398,10 +398,15 @@ impl CbzApp {
         }
         if self.pick.tool == PickTool::Extract {
             self.handle_extract_clicks(ui, response, drawn, can_pan);
+            let comic = self
+                .book
+                .path
+                .as_deref()
+                .unwrap_or(std::path::Path::new(""));
             for &(page, page_rect) in drawn {
                 self.studios
                     .cutouts
-                    .draw_on_page(ui.ctx(), painter, page, page_rect);
+                    .draw_on_page(ui.ctx(), painter, comic, page, page_rect);
             }
             if let Some(Extracting { spot, .. }) = self.comic.picks.extract_pending {
                 painter.circle_filled(spot, 6.0, ACCENT);
