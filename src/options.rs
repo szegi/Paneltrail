@@ -156,8 +156,8 @@ pub const ENTRIES: &[Entry] = &[
         Item::PageCurl,
         Tab::Reading,
         "Pages",
-        "page curl paper turn animation physical book transition \
-         zawijanie kartki papier przewracanie animacja przejście",
+        "page curl paper turn drag pull animation physical book transition \
+         zawijanie kartki papier przewracanie przeciąganie animacja przejście",
     ),
     entry(
         Item::MiddleZoom,
