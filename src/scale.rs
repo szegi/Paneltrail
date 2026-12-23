@@ -2,8 +2,9 @@
 //! one the graphics card makes smaller, and takes far less graphics memory. The idea is from Komaz 0.2.1
 //! (https://github.com/foxdie987/komaz).
 
-use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
-use image::DynamicImage;
+use fast_image_resize::images::ImageRef;
+use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+use image::{DynamicImage, ImageBuffer, Pixel, imageops};
 use std::cell::RefCell;
 
 /// The room for a page in pixels of the screen; a page without it is wanted in full size.
@@ -63,11 +64,55 @@ pub fn picture(image: DynamicImage, fit: Fit, most: usize) -> Picture {
     }
 }
 
+thread_local! {
+    // Keeps its working memory from page to page.
+    static RESIZER: RefCell<Resizer> = RefCell::new(Resizer::new());
+}
+
+/// Does what `imageops::resize` does, several times faster.
+pub fn resize<P: Pixel<Subpixel = u8> + 'static>(
+    picture: &ImageBuffer<P, Vec<u8>>,
+    width: u32,
+    height: u32,
+    filter: imageops::FilterType,
+) -> ImageBuffer<P, Vec<u8>> {
+    fast_resize(picture, width, height, filter)
+        .unwrap_or_else(|| imageops::resize(picture, width, height, filter))
+}
+
+/// Nothing when the fast way does not know the filter or the kind of picture.
+fn fast_resize<P: Pixel<Subpixel = u8> + 'static>(
+    picture: &ImageBuffer<P, Vec<u8>>,
+    width: u32,
+    height: u32,
+    filter: imageops::FilterType,
+) -> Option<ImageBuffer<P, Vec<u8>>> {
+    let filter = match filter {
+        imageops::FilterType::Triangle => FilterType::Bilinear,
+        imageops::FilterType::CatmullRom => FilterType::CatmullRom,
+        imageops::FilterType::Lanczos3 => FilterType::Lanczos3,
+        _ => return None,
+    };
+    let pixels = match P::CHANNEL_COUNT {
+        1 => PixelType::U8,
+        3 => PixelType::U8x3,
+        4 => PixelType::U8x4,
+        _ => return None,
+    };
+    let (w, h) = picture.dimensions();
+    let from = ImageRef::new(w, h, picture.as_raw(), pixels).ok()?;
+    let mut to = fast_image_resize::images::Image::new(width, height, pixels);
+    // Transparency is a channel like the others, as in `imageops`.
+    let options = ResizeOptions::new()
+        .resize_alg(ResizeAlg::Convolution(filter))
+        .use_alpha(false);
+    RESIZER
+        .with_borrow_mut(|resizer| resizer.resize(&from, &mut to, &options))
+        .ok()?;
+    ImageBuffer::from_raw(width, height, to.into_vec())
+}
+
 fn smaller(image: DynamicImage, scale: f32, limit: u32) -> DynamicImage {
-    thread_local! {
-        // Keeps its working memory from page to page.
-        static RESIZER: RefCell<Resizer> = RefCell::new(Resizer::new());
-    }
     let image = match image {
         DynamicImage::ImageRgb8(_) | DynamicImage::ImageLuma8(_) => image,
         other => DynamicImage::ImageRgba8(other.into_rgba8()),
@@ -79,7 +124,7 @@ fn smaller(image: DynamicImage, scale: f32, limit: u32) -> DynamicImage {
     let done = RESIZER.with_borrow_mut(|resizer| resizer.resize(&image, &mut small, &options));
     match done {
         Ok(()) => small,
-        Err(_) => image.resize_exact(width, height, image::imageops::FilterType::Triangle),
+        Err(_) => image.resize_exact(width, height, imageops::FilterType::Triangle),
     }
 }
 
@@ -147,6 +192,27 @@ mod tests {
             let strip = picture(gray(80, 20_000), fit, 8192);
             assert_eq!((strip.image.size, strip.whole), ([33, 8192], true));
             assert!(fits(strip.image.size, strip.whole, fit));
+        }
+    }
+
+    #[test]
+    fn the_fast_way_gives_the_same_pictures() {
+        use imageops::FilterType::{CatmullRom, Lanczos3, Triangle};
+        let page = image::RgbaImage::from_fn(211, 307, |x, y| {
+            let ink = if (x / 9 + y / 14) % 3 == 0 { 30 } else { 235 };
+            image::Rgba([ink, (x + 20) as u8, (y / 2) as u8, 255 - (x / 2) as u8])
+        });
+        let gray = imageops::grayscale(&page);
+        let alike = |a: &[u8], b: &[u8]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= 4)
+        };
+        for filter in [Triangle, CatmullRom, Lanczos3] {
+            for (w, h) in [(64, 64), (100, 146), (211, 307), (500, 731), (1, 1)] {
+                let fast = fast_resize(&page, w, h, filter).unwrap();
+                assert!(alike(&fast, &imageops::resize(&page, w, h, filter)));
+                let fast = fast_resize(&gray, w, h, filter).unwrap();
+                assert!(alike(&fast, &imageops::resize(&gray, w, h, filter)));
+            }
         }
     }
 

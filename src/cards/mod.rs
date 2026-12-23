@@ -259,7 +259,7 @@ pub fn resize(mut picture: RgbaImage, w: u32, h: u32) -> RgbaImage {
             }
         }
     }
-    let mut resized = imageops::resize(&picture, w, h, FilterType::CatmullRom);
+    let mut resized = crate::scale::resize(&picture, w, h, FilterType::CatmullRom);
     if clear {
         for p in resized.pixels_mut() {
             let alpha = u32::from(p.0[3]).max(1);
@@ -295,7 +295,7 @@ pub fn backdrop(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
     );
     let shrink = COARSE / w.max(h) as f32;
     let side = |v: u32| ((v as f32 * shrink).round() as u32).max(2);
-    let small = imageops::resize(&part, side(w), side(h), FilterType::Triangle);
+    let small = crate::scale::resize(&part, side(w), side(h), FilterType::Triangle);
     let mut small = imageops::blur(&small, 2.2);
     for p in small.pixels_mut() {
         for c in 0..3 {
@@ -303,7 +303,7 @@ pub fn backdrop(picture: &RgbaImage, w: u32, h: u32) -> RgbaImage {
         }
         p.0[3] = 255;
     }
-    imageops::resize(&small, w, h, FilterType::CatmullRom)
+    crate::scale::resize(&small, w, h, FilterType::CatmullRom)
 }
 
 /// Darkens the card softly around `picture`, which will be drawn at `left`, `top`.
@@ -319,8 +319,8 @@ fn cast_shadow(card: &mut RgbaImage, picture: &RgbaImage, left: u32, top: u32) {
     for (x, y, p) in picture.enumerate_pixels() {
         cover.put_pixel(left + x, top + y, image::Luma([p.0[3]]));
     }
-    let small = imageops::resize(&cover, sw, sh, FilterType::Triangle);
-    let soft = imageops::resize(&imageops::blur(&small, 1.6), w, h, FilterType::Triangle);
+    let small = crate::scale::resize(&cover, sw, sh, FilterType::Triangle);
+    let soft = crate::scale::resize(&imageops::blur(&small, 1.6), w, h, FilterType::Triangle);
     for (p, s) in card.pixels_mut().zip(soft.pixels()) {
         let keep = 1.0 - DARKEST * f32::from(s.0[0]) / 255.0;
         for c in 0..3 {

@@ -242,7 +242,7 @@ pub(crate) fn prepare(
     let resized = if (width, height) == page.dimensions() {
         page.clone()
     } else {
-        image::imageops::resize(page, width, height, FilterType::Triangle)
+        crate::scale::resize(page, width, height, FilterType::Triangle)
     };
     let rgb = image::DynamicImage::ImageRgba8(resized).into_rgb8();
     let mut bytes = Vec::new();
