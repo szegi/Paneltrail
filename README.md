@@ -370,7 +370,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 
 ### Opening files and history
 
-- Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order. Uncompressed pages are read straight from the memory-mapped archive on built-in Windows disks.
+- Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
@@ -435,7 +435,7 @@ Get the file for your system from the [latest release](https://github.com/szegi/
 - **Linux (64-bit, about as new as Ubuntu 24.04)**, `linux-x64.tar.gz`: extract it and run `./paneltrail`. A very small system, such as Ubuntu in WSL, may first need `sudo apt install libgomp1 libxkbcommon-x11-0 zenity`. Settings stay in that folder, or go to `~/.local/share/paneltrail` if you may not write there.
 - **Macs with Apple silicon (macOS 14 or newer)**, `macos-arm64.zip`: move `Paneltrail.app` to your Applications. It is not signed by Apple, so macOS blocks it at first: choose "Open Anyway" in System Settings under Privacy & Security. Settings are kept in `~/Library/Application Support/Paneltrail`. Use `Cmd` where this page says `Ctrl`.
 
-Linux and macOS are new and have hardly been tried on real computers. Tilting a tablet for the depth effect and reading straight from the memory-mapped archive work on Windows only, and on a Mac a comic cannot be opened with "Open With" yet. For Intel Macs, [build it from source](#building-from-source) without ONNX Runtime.
+Linux and macOS are new and have hardly been tried on real computers. Tilting a tablet for the depth effect works on Windows only, and on a Mac a comic cannot be opened with "Open With" yet. For Intel Macs, [build it from source](#building-from-source) without ONNX Runtime.
 
 **Coming from Komaz?** Put `paneltrail.exe` in the same folder as `komaz.exe`. At its first start it copies your settings, reading history and stats, and it goes on using the `models` folder and the pins, covers and translations in `config`. The old program keeps working.
 
@@ -491,7 +491,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.
-- `src/archive.rs` — Archive readers (memory-mapped for uncompressed ZIP/CBZ), natural page sorting, `ComicInfo.xml`, and image decoding.
+- `src/archive.rs` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
 - `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
 - `src/analysis.rs` — Background worker for panel detection, translation and model downloads.
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
