@@ -393,6 +393,7 @@ impl Library {
     /// Lets the covers of this frame be made before all others.
     pub(super) fn ask_for_covers(&mut self) {
         let wanted = std::mem::take(&mut self.wanted);
+        self.covers_due = !wanted.is_empty();
         if let Some(covers) = &self.covers {
             covers.change(|queue| queue.visible = wanted);
         }

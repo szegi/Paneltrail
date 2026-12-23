@@ -131,7 +131,7 @@ pub(super) fn cover(
     }
     let page = image::load_from_memory(&ComicArchive::cover_file(comic)?)
         .map_err(|e| format!("The first page cannot be shown: {e}"))?;
-    let cover = page.thumbnail(COVER_PIXELS * 2, COVER_PIXELS).into_rgb8();
+    let cover = crate::scale::smaller_than(page, [COVER_PIXELS * 2, COVER_PIXELS]).into_rgb8();
     // Without the file it is made again next time.
     let _ = store(&cover, file);
     let cover = show.then(|| image::DynamicImage::from(cover).into_rgba8());
@@ -151,4 +151,59 @@ pub(super) fn store(
     drop(out);
     std::fs::rename(&draft, file)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Instant;
+
+    /// How fast covers are made of comics that were not read since the computer started:
+    /// `PANELTRAIL_TEST_LIBRARY=path/to/comics cargo test --release cover_speed -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn cover_speed() {
+        const EACH: usize = 60;
+        const WAYS: [(usize, bool); 5] = [(3, false), (1, true), (2, true), (3, true), (6, true)];
+        let Some(folder) = std::env::var_os("PANELTRAIL_TEST_LIBRARY") else {
+            return;
+        };
+        let comics = super::super::scan::scan(&[folder.into()]).unwrap().comics;
+        // Spread over the library, and none of them twice, as the system keeps what it read.
+        let step = (comics.len() / (EACH * WAYS.len())).max(1);
+        let paths: Vec<PathBuf> = comics.into_iter().step_by(step).map(|c| c.path).collect();
+        for (at, (threads, alone)) in WAYS.into_iter().enumerate() {
+            let paths: Vec<&PathBuf> = paths.iter().skip(at).step_by(WAYS.len()).collect();
+            let (next, failed) = (AtomicUsize::new(0), AtomicUsize::new(0));
+            let began = Instant::now();
+            std::thread::scope(|scope| {
+                for _ in 0..threads {
+                    scope.spawn(|| {
+                        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+                            let file = if alone {
+                                ComicArchive::cover_file(path)
+                            } else {
+                                ComicArchive::open(path).and_then(|comic| comic.page_file(0))
+                            };
+                            if file.is_err() {
+                                failed.fetch_add(1, Ordering::Relaxed);
+                            }
+                        }
+                    });
+                }
+            });
+            let each = began.elapsed().as_secs_f64() * 1000.0 / paths.len().max(1) as f64;
+            let way = if alone {
+                "the cover alone"
+            } else {
+                "opening the comic"
+            };
+            println!(
+                "{threads} at once, {way}: {each:.0} ms for each of {}, {} failed",
+                paths.len(),
+                failed.into_inner()
+            );
+        }
+    }
 }

@@ -163,6 +163,9 @@ impl Library {
             {
                 self.leaves.push_back(known);
             }
+        } else if self.covers_due {
+            // The disk has enough to do: the next cover that is there asks for a new frame.
+            return false;
         } else if now - since >= LEAF_AFTER {
             let leaves = crate::thumbs::Leaves::spawn(ctx, path, COVER_PIXELS);
             self.leaves.push_back((id.clone(), leaves));
