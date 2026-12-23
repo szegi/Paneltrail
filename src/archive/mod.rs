@@ -400,9 +400,22 @@ pub(crate) fn samples() -> Vec<(String, Vec<u8>)> {
         .push_archive_entries(entries.collect(), readers.collect())
         .unwrap();
     solid.finish().unwrap();
-    ["stored.cbz", "packed.cbz", "apart.cb7", "solid.cb7"]
-        .map(|name| (name.to_owned(), std::fs::read(path(name)).unwrap()))
-        .into()
+    tests::pack(
+        &path("book.epub"),
+        zip::CompressionMethod::Deflated,
+        &epub::tests::manga(),
+    );
+    std::fs::write(path("one.pdf"), pdf::tests::one_page_pdf()).unwrap();
+    [
+        "stored.cbz",
+        "packed.cbz",
+        "apart.cb7",
+        "solid.cb7",
+        "book.epub",
+        "one.pdf",
+    ]
+    .map(|name| (name.to_owned(), std::fs::read(path(name)).unwrap()))
+    .into()
 }
 
 #[cfg(test)]

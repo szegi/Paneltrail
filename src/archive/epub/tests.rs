@@ -33,7 +33,7 @@ fn shades(comic: &ComicArchive) -> Vec<u8> {
 }
 
 /// A manga whose picture names say nothing about the order of its pages.
-fn manga() -> Files {
+pub(in crate::archive) fn manga() -> Files {
     let package = r##"<package xmlns:dc="http://purl.org/dc/elements/1.1/">
       <metadata>
         <dc:title>The Long &amp; Winding Road</dc:title>

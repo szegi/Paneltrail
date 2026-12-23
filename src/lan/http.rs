@@ -252,4 +252,56 @@ mod tests {
         assert_eq!(request.value("none"), "");
         assert_eq!(request.key(), Some("12ab"));
     }
+
+    /// Whatever is sent, reading it and asking about it does not panic.
+    #[test]
+    fn noise_is_not_a_request_that_breaks_anything() {
+        let pieces: [&[u8]; 18] = [
+            b"GET ",
+            b"POST ",
+            b"/",
+            b"?",
+            b"&",
+            b"=",
+            b"%",
+            b"%f",
+            b"%zz",
+            b"%ff",
+            b":",
+            b";",
+            b"\r\n",
+            b"\n",
+            b" ",
+            b"\xff\xfe",
+            b"\0",
+            b"paneltrail=",
+        ];
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut roll = |sides: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % sides as u64) as usize
+        };
+        for _ in 0..5_000 {
+            let mut text = Vec::new();
+            for _ in 0..roll(60) {
+                text.extend_from_slice(pieces[roll(pieces.len())]);
+            }
+            text.extend_from_slice(b"\r\n\r\n");
+            let mut reader = BufReader::new(text.as_slice());
+            let Ok(Some(request)) = Request::read(&mut reader) else {
+                continue;
+            };
+            for name in ["", "a", "b", "at", "part"] {
+                request.value(name);
+                request.number(name);
+                request.folder(name);
+            }
+            request.key();
+            request.is_from_our_page();
+            request.is_for("1.2.3.4:5");
+            let _ = request.body(&mut reader);
+        }
+    }
 }
