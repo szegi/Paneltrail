@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use zip::ZipArchive;
 
+mod ahead;
 mod cover;
 mod epub;
 mod info;
