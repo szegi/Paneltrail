@@ -7,6 +7,9 @@ use crate::state::{AppState, ResumeMode};
 impl CbzApp {
     /// Counts the pages on screen and the time spent on them.
     pub(super) fn watch_reading(&mut self, ctx: &egui::Context) {
+        if self.effects.curl.is_held() {
+            return;
+        }
         let pages = self.visible_pages();
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let readable = focused
@@ -48,6 +51,9 @@ impl CbzApp {
     /// Writes the reading place a moment after a page turn, so it survives a crash.
     pub(super) fn save_place(&mut self, ctx: &egui::Context) {
         const DELAY: f64 = 1.5;
+        if self.effects.curl.is_held() {
+            return;
+        }
         if self.book.path.is_none() || self.book.page == self.book.saved_place.0 {
             self.book.saved_place.1 = None;
             return;

@@ -1,5 +1,5 @@
 //! A page turned as paper: it is rolled around a cylinder that goes from its outer edge to the
-//! spine, starting at the lower corner. The picture is cut into strips along the cylinder, so
+//! spine, starting at a corner: the lower one, unless it is pulled by the upper one. The picture is cut into strips along the cylinder, so
 //! plain textured triangles are enough and nothing has to be asked of the graphics card.
 
 use crate::guided::ease;
@@ -45,6 +45,25 @@ pub fn lifted(t: f32, onwards: bool) -> f32 {
     if onwards { ease(t) } else { 1.0 - ease(t) }
 }
 
+/// How far the sheet in `area` has to be turned for its outer edge to be at `x`, looked at on
+/// the height `y`.
+pub fn lifted_to(area: Rect, hinge: f32, mirrored: bool, from_top: bool, x: f32, y: f32) -> f32 {
+    let outer = if mirrored { area.left() } else { area.right() };
+    let edge = pos2(outer, y.clamp(area.top(), area.bottom()));
+    let goal = if mirrored { -x } else { x };
+    let (mut less, mut more) = (0.0, 1.0);
+    for _ in 0..20 {
+        let middle = f32::midpoint(less, more);
+        let fold = Fold::new(area, hinge, mirrored, from_top, middle);
+        if fold.bend(fold.unmirrored(edge)).0.x > goal {
+            less = middle;
+        } else {
+            more = middle;
+        }
+    }
+    f32::midpoint(less, more)
+}
+
 /// What is turned: pages that lie next to each other and move as one sheet.
 pub struct Sheet<'a> {
     pub front: &'a [Picture],
@@ -54,6 +73,8 @@ pub struct Sheet<'a> {
     pub hinge: f32,
     /// The sheet lies to the left of the hinge, as in comics read from right to left.
     pub mirrored: bool,
+    /// The upper corner comes up first instead of the lower one.
+    pub from_top: bool,
 }
 
 impl Sheet<'_> {
@@ -66,7 +87,7 @@ impl Sheet<'_> {
         else {
             return;
         };
-        let fold = Fold::new(area, self.hinge, self.mirrored, lifted);
+        let fold = Fold::new(area, self.hinge, self.mirrored, self.from_top, lifted);
 
         self.draw_shadow_ahead(painter, area, &fold);
         for picture in self.front {
@@ -195,7 +216,7 @@ struct Fold {
 }
 
 impl Fold {
-    fn new(area: Rect, hinge: f32, mirrored: bool, lifted: f32) -> Self {
+    fn new(area: Rect, hinge: f32, mirrored: bool, from_top: bool, lifted: f32) -> Self {
         let (hinge, outer) = if mirrored {
             (-hinge, -area.left())
         } else {
@@ -203,10 +224,11 @@ impl Fold {
         };
         let (width, height) = ((outer - hinge).max(1.0), area.height().max(1.0));
         let left = 1.0 - lifted.clamp(0.0, 1.0);
-        // It begins right at the lower corner and ends upright on the hinge.
+        // It begins right at the corner and ends upright on the hinge.
         let from_hinge = (width + LEAN * height / 2.0) * left;
         // Never so slanted that the paper would come off the hinge.
         let slope = (LEAN * left).min(1.8 * from_hinge / height);
+        let slope = if from_top { -slope } else { slope };
         let across = vec2(1.0, slope).normalized();
         Self {
             across,
@@ -349,10 +371,10 @@ mod tests {
 
     #[test]
     fn a_page_lies_flat_before_and_is_turned_over_after() {
-        for mirrored in [false, true] {
+        for (mirrored, from_top) in [(false, false), (true, false), (false, true), (true, true)] {
             let hinge = if mirrored { 900.0 } else { 500.0 };
             let bend = |lifted, p| {
-                let fold = Fold::new(PAGE, hinge, mirrored, lifted);
+                let fold = Fold::new(PAGE, hinge, mirrored, from_top, lifted);
                 fold.mirrored(fold.bend(fold.unmirrored(p)).0)
             };
             for p in corners(PAGE) {
@@ -365,13 +387,39 @@ mod tests {
 
     #[test]
     fn the_lower_corner_comes_up_first_and_the_hinge_holds() {
-        let fold = Fold::new(PAGE, 500.0, false, 0.1);
+        let fold = Fold::new(PAGE, 500.0, false, false, 0.1);
         assert!(fold.past(PAGE.right_bottom()) > 0.0);
         assert!(fold.past(PAGE.right_top()) < 0.0);
-        for i in 0..=100 {
-            let fold = Fold::new(PAGE, 500.0, false, i as f32 / 100.0);
+        let fold = Fold::new(PAGE, 500.0, false, true, 0.1);
+        assert!(fold.past(PAGE.right_bottom()) < 0.0);
+        assert!(fold.past(PAGE.right_top()) > 0.0);
+        for i in 0..=200 {
+            let fold = Fold::new(PAGE, 500.0, false, i % 2 == 0, (i / 2) as f32 / 100.0);
             for p in [PAGE.left_top(), PAGE.left_bottom()] {
-                assert!(near(fold.bend(p).0, p), "off the hinge at {i}%");
+                assert!(near(fold.bend(p).0, p), "off the hinge at step {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_edge_follows_the_pointer() {
+        for (mirrored, from_top) in [(false, false), (true, false), (false, true), (true, true)] {
+            let hinge = if mirrored { 900.0 } else { 500.0 };
+            // Pulled by the half that the corner is in.
+            for y in [320.0, if from_top { 30.0 } else { 610.0 }] {
+                let mut last = 0.0;
+                for i in 1..40 {
+                    // From the outer edge to where it lies when the page is turned over.
+                    let way = 800.0 * i as f32 / 40.0;
+                    let x = if mirrored { 500.0 + way } else { 900.0 - way };
+                    let lifted = lifted_to(PAGE, hinge, mirrored, from_top, x, y);
+                    let fold = Fold::new(PAGE, hinge, mirrored, from_top, lifted);
+                    let outer = if mirrored { 500.0 } else { 900.0 };
+                    let edge = fold.mirrored(fold.bend(fold.unmirrored(pos2(outer, y))).0);
+                    assert!((edge.x - x).abs() < 1.0, "{edge:?} instead of {x}");
+                    assert!(lifted >= last, "backwards at {x}");
+                    last = lifted;
+                }
             }
         }
     }
@@ -379,7 +427,7 @@ mod tests {
     #[test]
     fn the_strips_make_up_the_whole_page() {
         for lifted in [0.0, 0.3, 0.7, 1.0] {
-            let fold = Fold::new(PAGE, 500.0, false, lifted);
+            let fold = Fold::new(PAGE, 500.0, false, false, lifted);
             let bands = [(f32::NEG_INFINITY, 0.0)]
                 .into_iter()
                 .chain(fold.bands(0.0))

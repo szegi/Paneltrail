@@ -258,7 +258,10 @@ impl CbzApp {
         } else {
             response.secondary_clicked()
         };
+        let pulls = self.pull_page(ui, response);
         let can_pan = match self.settings.pan_mode {
+            // The page is turned by hand instead.
+            _ if pulls => false,
             _ if self.aids.thumb_menu.is_open() => false,
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if matches!(
