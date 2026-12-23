@@ -4,6 +4,11 @@
 //! Set PANELTRAIL_TEST_CHAOS to a folder with copies of real comics to damage those too; the
 //! damaged ones are written to the temporary folder.
 
+mod folders;
+mod racing;
+mod saved;
+mod xml;
+
 use crate::archive::{ComicArchive, page_checksums};
 use crate::geometry::NormRect;
 use image::{Rgba, RgbaImage};

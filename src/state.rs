@@ -298,6 +298,14 @@ impl AppState {
         state
     }
 
+    /// Reads a state file as [`load`](Self::load) does, without what that changes elsewhere.
+    #[cfg(test)]
+    pub(crate) fn read_at(path: &Path) -> Self {
+        let (mut state, _): (Self, _) = read_or_salvage(path);
+        state.settings.sanitize();
+        state
+    }
+
     /// Writes `paneltrail_state.json`, creating the `config/` directory if needed. Comics that
     /// another window added to the file meanwhile are kept, and so are settings it changed.
     pub fn save(self) {

@@ -364,6 +364,12 @@ fn is_supported_image(name: &str) -> bool {
     )
 }
 
+/// The files of a small EPUB manga, unpacked, for changing them before they are packed.
+#[cfg(test)]
+pub(crate) fn epub_files() -> Vec<(String, Vec<u8>)> {
+    epub::tests::manga()
+}
+
 /// Small comics of each kind that can be made here, for trying out what damage does to them.
 #[cfg(test)]
 pub(crate) fn samples() -> Vec<(String, Vec<u8>)> {
