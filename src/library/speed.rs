@@ -2,9 +2,11 @@
 //! its folder; it is only read. PANELTRAIL_TEST_SKIP leaves out so many comics, so that a second
 //! run does not find the files of the first in the memory of the system.
 
-use super::covers::cover;
+use super::covers::{cover, store};
 use super::scan::scan;
+use super::{Comic, Library, LibrarySettings};
 use crate::archive::ComicArchive;
+use crate::history::History;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -46,6 +48,33 @@ fn tell(what: &str, mut times: Times) {
     );
 }
 
+/// What a cover takes besides getting the page.
+fn parts_of_covers(paths: &[PathBuf], file: &Path) {
+    let (mut find, mut decode) = (Times::new(), Times::new());
+    let (mut shrink, mut save) = (Times::new(), Times::new());
+    for path in paths {
+        let page = time(&mut find, path, || ComicArchive::cover_file(path));
+        let page = page.and_then(|page| {
+            time(&mut decode, path, || {
+                image::load_from_memory(&page).map_err(|e| e.to_string())
+            })
+        });
+        let Some(page) = page else { continue };
+        let small = time(&mut shrink, path, || {
+            let room = [super::COVER_PIXELS * 2, super::COVER_PIXELS];
+            Ok(crate::scale::smaller_than(page, room).into_rgb8())
+        });
+        time(&mut save, path, || {
+            let _ = std::fs::remove_file(file);
+            store(&small.unwrap_or_default(), file).map_err(|e| e.to_string())
+        });
+    }
+    tell("cover, its page", find);
+    tell("cover, decoding", decode);
+    tell("cover, making it small", shrink);
+    tell("cover, saving", save);
+}
+
 /// Opening a comic and going through its first pages, as a reader does.
 fn read(paths: &[PathBuf]) {
     let (mut open, mut first, mut turn) = (Times::new(), Times::new(), Times::new());
@@ -72,6 +101,34 @@ fn read(paths: &[PathBuf]) {
     tell("file of a page far away", jump);
 }
 
+/// What the window does with the list: once after a scan, and in every frame.
+fn speed_of_the_list(comics: Vec<Comic>) {
+    let mut library = Library {
+        comics,
+        ..Library::default()
+    };
+    let start = Instant::now();
+    library.join_names();
+    println!("joining the names of series: {:.1?}", start.elapsed());
+    let history = History::default();
+    for (stacks, by_folder) in [(false, false), (true, false), (true, true)] {
+        let settings = LibrarySettings {
+            stacks,
+            by_folder,
+            ..LibrarySettings::default()
+        };
+        let start = Instant::now();
+        let items = library.listing(&history, &settings).len();
+        let first = start.elapsed();
+        let start = Instant::now();
+        library.listing(&history, &settings);
+        let again = start.elapsed();
+        println!(
+            "list of {items} (stacks {stacks}, folders {by_folder}): {first:.1?}, again {again:.1?}"
+        );
+    }
+}
+
 #[test]
 #[ignore = "measures speed, needs PANELTRAIL_TEST_LIBRARY"]
 fn speed_of_a_library() {
@@ -88,13 +145,7 @@ fn speed_of_a_library() {
             start.elapsed()
         );
     }
-    let start = Instant::now();
-    let known = comics.iter().filter(|c| c.path.metadata().is_ok()).count();
-    println!(
-        "asking for the size of {known} files: {:.0?}",
-        start.elapsed()
-    );
-
+    speed_of_the_list(comics.clone());
     let mut kinds: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     for comic in comics {
         let kind = comic.path.extension().unwrap_or_default();
@@ -105,7 +156,7 @@ fn speed_of_a_library() {
     for (kind, paths) in kinds {
         println!("{kind}: {} comics", paths.len());
         // From all over the library, and no comic twice.
-        let step = (paths.len() / (SAMPLES * 2 + 1)).max(1);
+        let step = (paths.len() / (SAMPLES * 3 + 1)).max(1);
         let mut paths = paths.into_iter().skip(skip).step_by(step);
         let mut covers = Times::new();
         for path in paths.by_ref().take(SAMPLES) {
@@ -113,6 +164,7 @@ fn speed_of_a_library() {
             time(&mut covers, &path, || cover(&path, &nowhere, true));
         }
         tell("cover", covers);
+        parts_of_covers(&paths.by_ref().take(SAMPLES).collect::<Vec<_>>(), &nowhere);
         read(&paths.take(SAMPLES).collect::<Vec<_>>());
     }
     let _ = std::fs::remove_file(&nowhere);
