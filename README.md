@@ -16,7 +16,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | [Guided view](#guided-view) | [Bird's-eye view](#birds-eye-view) | [X-ray view](#x-ray-view) | [Pinboard](#pinboard) |
 | [Panel map](#panel-map) | [Accordion page slider](#accordion-page-slider) | [Object extraction](#object-extraction) | [Reading history](#opening-files-and-history) |
 | [Spoiler cover](#spoiler-cover) | [Next comic and chapters](#opening-files-and-history) | [Social-media cards](#social-media-cards) | [Settings](#settings) |
-| [Bubble pop](#bubble-pop) | [Reading online](#reading-online-aidoku-sources) | [Clips](#clips) | |
+| [Bubble pop](#bubble-pop) | [Reading online](#reading-online-aidoku-sources) | [Collected panels and clips](#collected-panels-and-clips) | |
 | [Scroll view for webtoons](#scroll-view-for-webtoons) | | [Panel reel](#panel-reel) | |
 | [Reading aloud](#reading-aloud) | | [Page cleanup and coloring](#page-cleanup-and-coloring) | |
 | | | [Color vision filters](#color-vision-filters) | |
@@ -237,11 +237,18 @@ Press `K` and click a speech balloon or a panel, or drag over an area, to get a 
 
 Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card of one object, on a blurred picture of where it was. If a card is open already, the object goes in front of its panel or balloon, and "Add cut-out" in the card window does the same. Click an object on the card to move, resize, flip or remove it.
 
-### Clips
+### Collected panels and clips
 
 ![Clicking three panels and playing the clip made from them](docs/media/clip.gif)
 
-Press `A` (or Effects → Make a clip) and click a few panels in their order, on as many pages as you like. "Make the clip" turns them into an animated GIF or an MP4 video without sound, in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
+Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel. Then choose:
+
+- **Save as pictures** puts up to 48 panels on one picture, as PNG or JPEG: in rows, one below the other or side by side. **Page with frames** offers ten pages with two to nine frames: drag the panels into the frames you want. A panel is never stretched; it is shown whole, or fills its frame and is cut at the edges. If there are more panels than frames, further pages follow, saved together in a new folder. **Separate pictures** saves each panel as a PNG file of its own.
+- **Make a clip** turns up to 24 panels into an animated GIF or an MP4 video.
+
+In the window that opens you can still change the order and take panels out.
+
+Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or move along wide panels, the next panel slides in, fades in or comes at once, and an optional line says where it is from. Windows writes the video itself; on Linux and macOS that needs `ffmpeg`. Clips are never posted anywhere.
 
 ### Panel reel
 
@@ -341,7 +348,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **X-ray View** (click to identify) | `X` |
 | **Extract Objects** (click to cut out) | `E` |
 | **Make a Card** (click a balloon or panel, drag over an area) | `K` |
-| **Make a Clip** (click panels in their order) | `A` |
+| **Collect Panels** (for pictures, a GIF or a video) | `A` |
 | **Next Color Filter** | `C` |
 | **Spoiler Cover** (hide unread panels) | `V` |
 | **Bubble Pop** | `U` |
@@ -442,7 +449,7 @@ cargo run --release -- /path/to/comic.cbz
 - `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
 - `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
 - `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
-- `src/clips.rs` — Clips of several panels: the window, movement and transitions, and writing GIF and MP4 files.
+- `src/clips/` — Collected panels: the window, pictures (`pictures.rs`, `plan.rs`), pages with frames (`pages.rs`), and clips with their movement, transitions and writing GIF and MP4 files.
 - `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
 - `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
 - `src/library.rs` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.

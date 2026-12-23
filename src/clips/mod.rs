@@ -1,5 +1,5 @@
-//! Clips to share: a few panels one after the other, as an animated GIF or as a video. Every
-//! panel stands on a blurred copy of itself. Videos are written by Windows itself, and by
+//! Collected panels to share: one after the other as an animated GIF or a video, or as still
+//! pictures. In a clip every panel stands on a blurred copy of itself. Videos are written by Windows itself, and by
 //! `ffmpeg` on other systems.
 
 use crate::cards::{self, Format};
@@ -12,8 +12,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
 
+mod pages;
+mod pictures;
+mod plan;
 mod studio;
-pub use studio::Studio;
+mod studio_pictures;
+pub use pictures::PictureSettings;
+pub use studio::{Make, Studio};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kind {
@@ -78,6 +83,8 @@ pub struct ClipSettings {
     pub seconds: f32,
     /// Write the comic and the pages on the clip.
     pub citation: bool,
+    /// For the panels as still pictures, which have the citation in common with the clip.
+    pub pictures: PictureSettings,
 }
 
 impl Default for ClipSettings {
@@ -89,6 +96,7 @@ impl Default for ClipSettings {
             change: Change::Slide,
             seconds: 2.5,
             citation: true,
+            pictures: PictureSettings::default(),
         }
     }
 }
@@ -123,7 +131,9 @@ const ZOOM: f32 = 1.06;
 /// Longer side of the preview in pixels.
 const PREVIEW: f32 = 720.0;
 /// More would make very large files.
-pub const MOST_PANELS: usize = 24;
+const MOST_IN_CLIP: usize = 24;
+/// How many panels can be collected; all of them are in memory in full size.
+pub const MOST_PANELS: usize = 48;
 
 /// Left, top and size of a picture on the clip.
 type Place = [f32; 4];

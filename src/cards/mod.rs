@@ -190,6 +190,39 @@ pub struct Line {
     cover: Vec<u8>,
 }
 
+impl Line {
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.height]
+    }
+
+    /// Writes it in one shade of gray, without a strip behind it.
+    pub fn write(&self, picture: &mut RgbaImage, [left, top]: [i64; 2], color: u8) {
+        for (i, &cover) in self.cover.iter().enumerate() {
+            let x = left + i as i64 % i64::from(self.width);
+            let y = top + i as i64 / i64::from(self.width);
+            let inside = x >= 0
+                && y >= 0
+                && x < i64::from(picture.width())
+                && y < i64::from(picture.height());
+            if inside && cover > 0 {
+                mix(
+                    picture.get_pixel_mut(x as u32, y as u32),
+                    color,
+                    f32::from(cover) / 255.0,
+                );
+            }
+        }
+    }
+}
+
+/// Moves a pixel towards a shade of gray.
+fn mix(pixel: &mut image::Rgba<u8>, color: u8, share: f32) {
+    for value in pixel.0.iter_mut().take(3) {
+        let old = f32::from(*value);
+        *value = (old + (f32::from(color) - old) * share).round() as u8;
+    }
+}
+
 /// Share of the card the picture fills at most before the reader zooms.
 const FIT: [f32; 2] = [0.88, 0.80];
 /// Scans get blurry beyond this, so small balloons do not fill the card by themselves.
@@ -355,11 +388,7 @@ pub fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32)
     let radius = strip_h as f32 * 0.3;
     let mut mix = |x: i64, y: i64, color: u8, share: f32| {
         if x >= 0 && y >= 0 && x < i64::from(w) && y < i64::from(h) && share > 0.0 {
-            let p = card.get_pixel_mut(x as u32, y as u32);
-            for c in 0..3 {
-                let old = f32::from(p.0[c]);
-                p.0[c] = (old + (f32::from(color) - old) * share).round() as u8;
-            }
+            mix(card.get_pixel_mut(x as u32, y as u32), color, share);
         }
     };
     for y in 0..strip_h {
