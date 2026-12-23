@@ -78,7 +78,7 @@ impl ComicArchive {
     pub fn shared_page(&self, index: usize) -> Result<Arc<DynamicImage>, String> {
         let key = Key {
             comic: self.path.clone(),
-            stamp: Stamp::of(&self.path),
+            stamp: self.stamp,
             page: index,
             trim: crate::trim::code(),
         };
@@ -161,6 +161,24 @@ mod tests {
         std::fs::copy(&other, &path).unwrap();
         let after = ComicArchive::open(&path).unwrap().shared_page(0).unwrap();
         assert!(!Arc::ptr_eq(&before, &after));
+    }
+
+    /// The analysis may still have the old comic open when the reader has the new one.
+    #[cfg(unix)]
+    #[test]
+    fn pages_of_a_replaced_comic_are_not_taken_for_those_of_the_new_one() {
+        let folder = Folder::new("shared-replaced");
+        let path = comic(&folder, "d.cbz", 2);
+        let old = ComicArchive::open(&path).unwrap();
+        let other = folder.0.join("new.cbz");
+        let files: Vec<_> = (1..=5)
+            .map(|n| (format!("{n}.png"), png(n + 100)))
+            .collect();
+        pack(&other, Stored, &files);
+        std::fs::rename(&other, &path).unwrap();
+        let _ = old.shared_page(0);
+        let new = ComicArchive::open(&path).unwrap();
+        assert_eq!(*new.shared_page(0).unwrap(), new.decode_page(0).unwrap());
     }
 
     #[test]

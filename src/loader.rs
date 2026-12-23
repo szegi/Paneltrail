@@ -5,7 +5,7 @@
 
 use crate::archive::{ComicArchive, ComicInfo, next_in_folder};
 use crate::identity;
-use crate::scale::{self, Fit, Picture};
+use crate::scale::{Fit, Picture};
 use std::collections::{HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -33,7 +33,7 @@ pub struct Wish {
 }
 
 /// Tells whether a file was changed since.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Stamp(Option<(u64, SystemTime)>);
 
 impl Stamp {
@@ -280,9 +280,7 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
             }
             Job::Page(Wish { id, fit }, archive) => {
                 let most = ctx.input(|i| i.max_texture_side);
-                // The analysis may want the same page; zooming wants it again in another size.
-                let page = || archive.shared_page(id.page).map(Arc::unwrap_or_clone);
-                let picture = guarded(|| Ok(scale::picture(page()?, fit, most)));
+                let picture = guarded(|| archive.picture(id.page, fit, most));
                 Some(Event::Page(id, picture))
             }
         };
@@ -315,7 +313,7 @@ mod tests {
 
     fn wish(comic: &str, page: usize) -> Wish {
         let id = id(comic, page);
-        Wish { id, fit: None }
+        Wish { id, fit: Fit::FULL }
     }
 
     /// Two small comics in a folder of their own.

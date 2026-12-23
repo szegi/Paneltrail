@@ -3,6 +3,7 @@
 //! `cargo test --release reading_speed -- --ignored --nocapture`
 
 use crate::archive::ComicArchive;
+use crate::scale::Fit;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -49,7 +50,7 @@ fn reading_speed() {
         .collect();
     comics.sort();
     // A screen of 1920 by 1080 pixels, and a page as the graphics card takes it.
-    let room = Some([1920, 1080]);
+    let room = Fit::Room([1920, 1080]);
     let most = 8192;
     let mut kinds: std::collections::BTreeMap<String, Steps> = Default::default();
     for path in &comics {
@@ -74,7 +75,7 @@ fn reading_speed() {
             };
             steps.decode.push(start.elapsed());
             let start = Instant::now();
-            drop(crate::scale::picture(image.clone(), None, most));
+            drop(crate::scale::picture(image.clone(), Fit::FULL, most));
             steps.whole.push(start.elapsed());
             let start = Instant::now();
             drop(crate::scale::picture(image.clone(), room, most));

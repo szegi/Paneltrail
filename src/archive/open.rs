@@ -10,6 +10,7 @@ use super::{
     SevenZPages, Unpacking, ZipPages, apart_reader, is_comic_info, is_ignored_path,
     is_supported_image,
 };
+use crate::loader::Stamp;
 use sevenz_rust2::{Archive as SevenZIndex, ArchiveReader as SevenZReader, Password};
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -36,6 +37,7 @@ impl ComicArchive {
                 .and_then(|xml| parse_comic_info(xml.as_bytes())),
             recent: Mutex::default(),
             unpacking: Unpacking::default(),
+            stamp: Stamp::of(path),
         })
     }
 
@@ -100,6 +102,7 @@ impl ComicArchive {
             comic_info,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),
+            stamp: Stamp::default(),
         })
     }
 
@@ -164,6 +167,7 @@ impl ComicArchive {
                 comic_info,
                 recent: Mutex::default(),
                 unpacking: Unpacking::default(),
+                stamp: Stamp::default(),
             });
         }
 
@@ -202,6 +206,7 @@ impl ComicArchive {
             comic_info,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),
+            stamp: Stamp::default(),
         })
     }
 
@@ -249,6 +254,7 @@ impl ComicArchive {
             comic_info,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),
+            stamp: Stamp::default(),
         }))
     }
 
@@ -302,6 +308,7 @@ impl ComicArchive {
             comic_info,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),
+            stamp: Stamp::default(),
         })
     }
 }
@@ -314,6 +321,7 @@ impl ComicArchive {
             comic_info: None,
             recent: Mutex::default(),
             unpacking: Unpacking::default(),
+            stamp: Stamp::default(),
         })
     }
 }
