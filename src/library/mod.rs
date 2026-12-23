@@ -369,9 +369,12 @@ impl Library {
         let (done, scanning) = mpsc::channel();
         let (folders, ctx) = (folders.to_owned(), ctx.clone());
         std::thread::spawn(move || {
-            let found = scan(&folders);
-            let comics = found.iter().flat_map(|found| &found.comics);
-            identity::learn(comics.map(|comic| (comic.path.clone(), comic.size)));
+            let found = crate::loader::guarded(|| {
+                let found = scan(&folders)?;
+                let sized = |comic: &Comic| (comic.path.clone(), comic.size);
+                identity::learn(found.comics.iter().map(sized));
+                Ok(found)
+            });
             let _ = done.send(found);
             ctx.request_repaint();
         });

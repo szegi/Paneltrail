@@ -6,6 +6,7 @@
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
 use crate::lettering::Balloon;
+use crate::loader::guarded;
 use crate::panels::{DetectorKind, PanelDetectors};
 use crate::translate::{PageTranslation, TranslationCache, TranslationSettings};
 use image::RgbaImage;
@@ -368,7 +369,11 @@ impl Analyzer {
                     });
                 }
                 if let Some(cmd) = next_command(&mut pending, page.load(Ordering::Relaxed)) {
-                    worker.handle(cmd);
+                    // The thread has to outlive a page that something cannot cope with.
+                    let _ = guarded(|| {
+                        worker.handle(cmd);
+                        Ok(())
+                    });
                 }
             }
         });

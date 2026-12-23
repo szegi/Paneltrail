@@ -73,10 +73,12 @@ impl Thumbs {
                     if stop.load(Ordering::Relaxed) {
                         break;
                     }
-                    let thumb = image::load_from_memory(&bytes)
-                        .ok()
-                        .map(|page| crate::trim::apply(&comic, index, page))
-                        .map(|page| make(&page.to_rgba8(), total));
+                    let thumb = crate::loader::guarded(|| {
+                        let page = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+                        let page = crate::trim::apply(&comic, index, page);
+                        Ok(make(&page.to_rgba8(), total))
+                    });
+                    let thumb = thumb.ok();
                     if ready.send((index, thumb)).is_err() {
                         break;
                     }
@@ -169,7 +171,7 @@ impl Leaves {
     }
 }
 
-fn make(page: &RgbaImage, total: usize) -> Thumb {
+pub(crate) fn make(page: &RgbaImage, total: usize) -> Thumb {
     let (width, height) = (page.width().max(1) as f32, page.height().max(1) as f32);
     let share = ALL_PIXELS / total.max(1) as f32;
     let wanted = (share * height / width)

@@ -8,6 +8,8 @@ mod app;
 mod appearance;
 mod archive;
 mod cards;
+#[cfg(test)]
+mod chaos;
 mod clips;
 mod colorfilter;
 mod comfort;
@@ -29,6 +31,7 @@ mod history;
 mod hotkeys;
 mod http;
 mod identity;
+mod jpeg;
 mod lan;
 mod lettering;
 mod library;

@@ -138,19 +138,8 @@ pub(super) fn cover(
     Ok(cover.map(|cover| crate::cutouts::to_color_image(&cover)))
 }
 
-pub(super) fn store(
-    cover: &image::RgbImage,
-    file: &Path,
-) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let draft = file.with_extension("tmp");
-    let mut out = std::fs::File::create(&draft)?;
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88).encode_image(cover)?;
-    drop(out);
-    std::fs::rename(&draft, file)?;
-    Ok(())
+pub(super) fn store(cover: &image::RgbImage, file: &Path) -> Result<(), String> {
+    crate::jpeg::keep(cover, file, 88)
 }
 
 #[cfg(test)]
