@@ -118,6 +118,7 @@ mod tests {
             reached: 3,
             hidden: false,
             marked: false,
+            part: 0.0,
         });
         assert!(!Arc::ptr_eq(&newest, &library.listing(&history, &settings)));
     }

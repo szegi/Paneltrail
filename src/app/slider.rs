@@ -5,6 +5,7 @@ use super::CbzApp;
 use super::drawing::ACCENT;
 use super::groups::SpreadMode;
 use crate::accordion;
+use crate::hotkeys::{self, Action};
 
 /// Height at the bottom of the window that the floating page slider reacts to and covers.
 pub(super) const SLIDER_OVERLAY_ZONE: f32 = 60.0;
@@ -19,7 +20,7 @@ impl CbzApp {
                     .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
             });
 
-        if hover_bottom || self.slider.dragging {
+        if hover_bottom || self.slider.dragging || self.slider.typed.is_some() {
             egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
                 .order(egui::Order::Foreground)
                 .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
@@ -55,7 +56,7 @@ impl CbzApp {
                 self.draw_plain_slider(ui, width)
             };
             let page_label = match self.spread_mode {
-                SpreadMode::Double if self.book.page + 1 < self.book.pages => {
+                SpreadMode::Double if self.visible_pages().len() == 2 => {
                     format!(
                         "{}-{} / {}",
                         self.book.page + 1,
@@ -65,7 +66,7 @@ impl CbzApp {
                 }
                 _ => format!("{} / {}", self.book.page + 1, self.book.pages),
             };
-            ui.label(page_label);
+            self.draw_page_number(ui, page_label);
             if let Some(text) = time_left {
                 ui.weak(text)
                     .on_hover_text("At your current pace. Stats has the details.");
@@ -76,6 +77,48 @@ impl CbzApp {
             dragged
         })
         .inner
+    }
+
+    /// The page and how many there are. A click makes it a field to type a page into.
+    fn draw_page_number(&mut self, ui: &mut egui::Ui, label: String) {
+        let Some(typed) = &mut self.slider.typed else {
+            let button = ui.add(egui::Button::new(label).frame(false));
+            let hint = format!(
+                "Click to type a page ({})",
+                hotkeys::primary_label(Action::GoToPage)
+            );
+            if button.on_hover_text(hint).clicked() {
+                self.slider.typed = Some(String::new());
+            }
+            return;
+        };
+        let id = egui::Id::unique("page_number");
+        let field = egui::TextEdit::singleline(typed)
+            .id(id)
+            .hint_text((self.book.page + 1).to_string())
+            .desired_width(44.0);
+        let field = ui.add(field);
+        ui.label(format!("/ {}", self.book.pages));
+        typed.retain(|c| c.is_ascii_digit());
+        let (enter, escape) = ui.input(|i| {
+            let pressed = |key| i.key_pressed(key);
+            (pressed(egui::Key::Enter), pressed(egui::Key::Escape))
+        });
+        if enter && let Some(page) = page_typed(typed, self.book.pages) {
+            self.slider.typed = None;
+            self.jump_to_page(page);
+        } else if enter || escape || field.lost_focus() {
+            self.slider.typed = None;
+        } else if !field.has_focus() {
+            field.request_focus();
+        }
+    }
+
+    /// Lets the reader type the page to go to.
+    pub(super) fn ask_for_page(&mut self) {
+        if self.book.pages > 0 {
+            self.slider.typed = Some(String::new());
+        }
     }
 
     fn draw_plain_slider(&mut self, ui: &mut egui::Ui, width: f32) -> bool {
@@ -307,8 +350,31 @@ impl CbzApp {
     }
 }
 
+/// The page meant by a number that was typed, counted from 1. Too large a one is the last page.
+fn page_typed(typed: &str, total: usize) -> Option<usize> {
+    if typed.is_empty() {
+        return None;
+    }
+    let page = typed.parse::<usize>().unwrap_or(usize::MAX);
+    Some(page.clamp(1, total.max(1)) - 1)
+}
+
 /// The page so many steps from `page`, within the comic.
 fn stepped(page: usize, steps: isize, total: usize) -> usize {
     page.saturating_add_signed(steps)
         .min(total.saturating_sub(1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page_typed;
+
+    #[test]
+    fn a_typed_page_is_within_the_comic() {
+        assert_eq!(page_typed("7", 20), Some(6));
+        assert_eq!(page_typed("0", 20), Some(0));
+        assert_eq!(page_typed("99", 20), Some(19));
+        assert_eq!(page_typed("99999999999999999999999", 20), Some(19));
+        assert_eq!(page_typed("", 20), None);
+    }
 }

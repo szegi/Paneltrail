@@ -6,7 +6,7 @@ use super::arrival::Start;
 #[cfg(feature = "online")]
 use super::dialogs::Dialog;
 use super::drawing::ACCENT;
-use super::drawing::to_page;
+use super::drawing::{draw_tool_hint, to_page};
 use super::groups::SpreadMode;
 use super::session::Extracting;
 use super::tool::PickTool;
@@ -56,6 +56,10 @@ impl CbzApp {
             pan,
         };
         let mut drawn = Drawn::default();
+        // A click beside an open menu only closes it, as one on the introduction does.
+        let introducing = self.is_introducing();
+        let only_closes =
+            egui::Popup::is_any_open(ui.ctx()) || introducing || self.aids.just_introduced;
         if self.settings.depth_effect {
             // Clicks that cut something out have to hit what they point at.
             let hold = self.pick.is_on() || self.dialog_open();
@@ -63,7 +67,7 @@ impl CbzApp {
         }
 
         let read_clicked = self.read_aloud_clicked(ui, &response);
-        let pop_clicked = read_clicked || self.pop_clicked(ui, &response);
+        let pop_clicked = read_clicked || only_closes || self.pop_clicked(ui, &response);
         if self.guide.on {
             self.draw_guided_page(ui, &canvas, &response, &pointer, pop_clicked, &mut drawn);
         } else {
@@ -111,6 +115,17 @@ impl CbzApp {
         let content = self.let_go_of_pan(ui, &canvas, &response, &drawn);
         self.handle_wheel(ui, rect, content.unwrap_or(rect));
         self.draw_reading_status(ui, rect);
+        // In the guided view and under the cover, a right click goes back.
+        let asked = pointer.back_clicked
+            && !self.guide.on
+            && !self.covering()
+            && !self.pick.is_on()
+            && !self.dialog_open()
+            && !introducing;
+        self.draw_page_menu(&response, asked, &drawn);
+        if introducing {
+            self.draw_introduction(ui, rect);
+        }
         // Draw hover-only left/right navigation arrows on top of the canvas.
         if !click_zones {
             let still = !response.dragged() && !self.dialog_open() && !self.aids.rest.is_asleep();
@@ -154,6 +169,20 @@ impl CbzApp {
                 && self.settings.resume_mode != ResumeMode::Off
                 && let Some((path, page)) = self.book.resume_target.clone()
             {
+                // Read to the end: what comes after it is known once its folder was looked at.
+                let finished = page > 0 && self.history.start_of(&path) == 0;
+                let next = self.shelf.following(&path).filter(|_| finished);
+                if let Some(next) = next.map(std::path::Path::to_owned) {
+                    let name = next.file_stem().unwrap_or_default().to_string_lossy();
+                    let button = egui::RichText::new(format!("Next: {name}")).size(15.0);
+                    let button = egui::Button::new(button).min_size(egui::vec2(0.0, 34.0));
+                    ui.add_space(16.0);
+                    let button = ui.add(button).on_hover_text(next.display().to_string());
+                    if button.clicked() {
+                        self.approach(next, Start::PlaceOrAgain, None);
+                        return;
+                    }
+                }
                 let name = path
                     .file_name()
                     .and_then(|n| n.to_str())
@@ -298,7 +327,8 @@ impl CbzApp {
             }
             _ if self.comic.picks.wiping.is_some() => false,
             _ if self.can_wipe() => ctrl_held,
-            PanMode::CtrlDrag => ctrl_held,
+            // There is nothing else a drag could mean on a page larger than the window.
+            PanMode::CtrlDrag => ctrl_held || self.camera.beyond.is_some() || self.in_strip(),
             PanMode::Drag => true,
         };
         if response.drag_started() && !can_pan && !self.aids.thumb_menu.is_open() && self.can_wipe()
@@ -324,6 +354,7 @@ impl CbzApp {
                 self.reset_view();
             } else {
                 self.camera.zoom = MIDDLE_ZOOM;
+                self.camera.spot = true;
                 self.camera.bring_to_middle(at, rect);
             }
         }
@@ -431,17 +462,7 @@ impl CbzApp {
             let hint = self.pick.extract_error.clone().unwrap_or_else(|| {
                 "Extract: click an object · Shift+click adds to it · right-click removes a part · Esc to stop".into()
             });
-            painter.text(
-                rect.center_top() + egui::vec2(0.0, 14.0),
-                egui::Align2::CENTER_TOP,
-                hint,
-                egui::FontId::proportional(14.0),
-                if self.pick.extract_error.is_some() {
-                    egui::Color32::LIGHT_RED
-                } else {
-                    ACCENT
-                },
-            );
+            draw_tool_hint(painter, rect, &hint, self.pick.extract_error.is_some());
         }
     }
 
@@ -477,6 +498,9 @@ impl CbzApp {
                 rect.center() + (now.center() - rect.center() - pan) * grown + self.camera.pan;
             egui::Rect::from_center_size(center, now.size() * grown)
         });
+        self.camera.beyond = content
+            .filter(|c| c.width() > rect.width() + 1.0 || c.height() > rect.height() + 1.0)
+            .map(|c| c.translate(-rect.min.to_vec2()));
         if self.camera.panning && !response.dragged() {
             self.camera.panning = false;
             if self.settings.comfort.smooth

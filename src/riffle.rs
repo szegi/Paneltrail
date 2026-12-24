@@ -167,7 +167,8 @@ impl Riffle {
         held.run += seconds;
         let next = |page: usize| match held.way {
             Way::Onwards => Some(page + step).filter(|next| *next < total),
-            Way::Back => page.checked_sub(step),
+            // The cover may stand alone before the first pair.
+            Way::Back => (page > 0).then(|| page.saturating_sub(step)),
         };
         let mut at = page;
         let mut left = seconds;

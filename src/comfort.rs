@@ -34,6 +34,16 @@ pub struct Comfort {
     pub riffle: bool,
     /// A page that is turned curls over like paper.
     pub page_curl: bool,
+    /// The cover does not lie beside the second page where two pages are shown.
+    pub cover_alone: bool,
+    /// Pages are as wide as the window, and scrolled where they are higher.
+    pub fit_width: bool,
+    /// The next page is as close as this one.
+    pub keep_zoom: bool,
+    /// The introduction over the first comic was seen.
+    pub introduced: bool,
+    /// The reader was told of a better model for finding panels.
+    pub detector_offered: bool,
     /// How large the interface is drawn, 1 being the usual size.
     pub ui_scale: f32,
     /// White on black with thick outlines for the interface.
@@ -53,6 +63,11 @@ impl Default for Comfort {
             middle_zoom: true,
             riffle: true,
             page_curl: false,
+            cover_alone: true,
+            fit_width: false,
+            keep_zoom: true,
+            introduced: false,
+            detector_offered: false,
             ui_scale: 1.0,
             high_contrast_ui: false,
         }

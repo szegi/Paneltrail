@@ -3,7 +3,7 @@
 
 use super::CbzApp;
 use super::drawing::ACCENT;
-use super::drawing::to_page;
+use super::drawing::{draw_tool_hint, to_page};
 use super::groups::Studios;
 use super::session::Extracting;
 use super::tool::PickTool;
@@ -267,17 +267,8 @@ impl CbzApp {
             .find_map(|(page, _)| self.comic.analysis.balloon_boxes.get(page)?.as_ref().err());
         let error = self.comic.card_error.as_ref().or(failed).cloned();
         let hint = "Card: click a balloon or a panel · drag over an area · Esc to stop";
-        painter.text(
-            response.rect.center_top() + egui::vec2(0.0, 14.0),
-            egui::Align2::CENTER_TOP,
-            error.as_deref().unwrap_or(hint),
-            egui::FontId::proportional(14.0),
-            if error.is_some() {
-                egui::Color32::LIGHT_RED
-            } else {
-                ACCENT
-            },
-        );
+        let text = error.as_deref().unwrap_or(hint);
+        draw_tool_hint(painter, response.rect, text, error.is_some());
     }
 
     /// Follows a drag over the page; returns the area once the button is let go.

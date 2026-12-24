@@ -14,7 +14,7 @@ use groups::{
     Studios, ViewMove, ZoomPan,
 };
 use session::ComicSession;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 mod arrival;
@@ -27,12 +27,14 @@ mod cover;
 mod devices;
 mod dialogs;
 mod drawing;
+mod first_steps;
 mod groups;
 mod guided_view;
 mod input;
 mod navigation;
 mod page_curl;
 mod page_layout;
+mod page_menu;
 mod panel_map;
 mod pinboard;
 mod read_aloud;
@@ -91,8 +93,11 @@ pub struct CbzApp {
     aids: ReadingAids,
     /// Quarter turns of pages, until the program is closed.
     turned: HashMap<PathBuf, HashMap<usize, u8>>,
+    /// Pages at which the reader moved the pairs on, until the program is closed.
+    pairs_moved: HashMap<PathBuf, BTreeSet<usize>>,
     /// Where the pages are drawn.
     page_area: egui::Vec2,
+    page_menu: page_menu::PageMenu,
     pins: pins::Pinboard,
     /// Views that can move to windows of their own.
     windows: SideWindows,
@@ -170,7 +175,9 @@ impl CbzApp {
             open_overview: false,
             accordion: Accordion::default(),
             turned: HashMap::new(),
+            pairs_moved: HashMap::new(),
             page_area: egui::Vec2::ZERO,
+            page_menu: Default::default(),
             pins: pins::Pinboard::default(),
             comic: ComicSession::default(),
             analyzer,
@@ -221,6 +228,7 @@ impl eframe::App for CbzApp {
         self.handle_worker_events(&ctx);
         self.retouch_pages(&ctx);
         self.handle_analysis_events(&ctx);
+        self.pair_pages();
         self.handle_input(&ctx);
         self.request_analysis();
         self.save_place(&ctx);
@@ -292,6 +300,7 @@ impl eframe::App for CbzApp {
         self.draw_xray_window(&ctx);
         self.watch_reading(&ctx);
         self.draw_end_note(&ctx);
+        self.offer_detector(&ctx);
         self.draw_notice(&ctx);
         self.arrange_pages(&ctx);
         if self.aids.rest.is_asleep() {

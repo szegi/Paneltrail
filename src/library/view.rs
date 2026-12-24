@@ -237,8 +237,16 @@ impl Library {
             ui.horizontal_wrapped(|ui| {
                 self.draw_bar_choices(ui, settings, active);
                 self.draw_count(ui, listed);
+                // Where there is no room beside the count, the buttons go below, not over it.
+                let id = egui::Id::unique("library_buttons_width");
+                let width: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+                if ui.available_width() < width {
+                    ui.end_row();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     draw_bar_buttons(ui, settings, outcome);
+                    let width = ui.min_rect().width();
+                    ui.data_mut(|d| d.insert_temp(id, width));
                 });
             });
             if let Some(note) = &self.note {
@@ -259,7 +267,7 @@ impl Library {
     ) {
         let field = egui::TextEdit::singleline(&mut self.filter)
             .hint_text("Filter by name or folder")
-            .desired_width(240.0);
+            .desired_width(170.0);
         let field = ui.add_enabled(!settings.folders.is_empty(), field);
         if field.changed() {
             self.selected = 0;

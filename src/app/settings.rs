@@ -465,6 +465,29 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 "Moving and zooming a page slows down softly",
             );
         }
+        Item::Pairs => {
+            ui.checkbox(
+                &mut comfort.cover_alone,
+                "With two pages side by side, the cover stands alone",
+            );
+            note(
+                ui,
+                &format!(
+                    "Pages as wide as two always do. {} moves the pairs by one page.",
+                    hotkeys::primary_label(Action::MovePairs)
+                ),
+            );
+        }
+        Item::Fit => {
+            ui.checkbox(
+                &mut comfort.fit_width,
+                "Fit pages to the width of the window",
+            );
+            ui.checkbox(
+                &mut comfort.keep_zoom,
+                "The next page is zoomed in as much as this one",
+            );
+        }
         Item::EdgeStop => {
             ui.checkbox(
                 &mut comfort.edge_stop,

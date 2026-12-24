@@ -33,6 +33,23 @@ pub(super) fn fit_size(image_size: egui::Vec2, viewport: egui::Vec2) -> egui::Ve
     image_size * scale
 }
 
+/// What a picture tool does or why it failed, along the upper edge of the page. The art under it
+/// may be of any color, so it has a ground of its own.
+pub(super) fn draw_tool_hint(painter: &egui::Painter, rect: egui::Rect, text: &str, failed: bool) {
+    let color = if failed {
+        egui::Color32::LIGHT_RED
+    } else {
+        ACCENT
+    };
+    let font = egui::FontId::proportional(14.0);
+    let galley = painter.layout(text.to_owned(), font, color, rect.width() - 40.0);
+    let size = galley.size() + egui::vec2(20.0, 10.0);
+    let top = rect.center_top() + egui::vec2(0.0, 8.0);
+    let place = egui::Align2::CENTER_TOP.anchor_size(top, size);
+    painter.rect_filled(place, 4.0, egui::Color32::from_black_alpha(215));
+    painter.galley(place.min + egui::vec2(10.0, 5.0), galley, color);
+}
+
 /// Darkens everything in `area` outside `keep`, spotlighting the current panel.
 pub(super) fn dim_outside(painter: &egui::Painter, area: egui::Rect, keep: egui::Rect) {
     let color = if area.width() > 600.0 {

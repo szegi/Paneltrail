@@ -43,6 +43,7 @@ mod models;
 mod online;
 mod options;
 mod overview;
+mod pairs;
 mod panels;
 mod parallax;
 mod patient;

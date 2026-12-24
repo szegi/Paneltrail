@@ -53,20 +53,25 @@ impl CbzApp {
 
     /// Writes the reading place a moment after a page turn, so it survives a crash.
     pub(super) fn save_place(&mut self, ctx: &egui::Context) {
+        /// While a strip is scrolled the place changes all the time.
+        const DELAY_IN_PAGE: f64 = 4.0;
         const DELAY: f64 = 1.5;
         if self.effects.curl.is_held() {
             return;
         }
-        if self.book.path.is_none() || self.book.page == self.book.saved_place.0 {
+        let same_page = self.book.page == self.book.saved_place.0;
+        let moved = (self.part_of_page() - self.book.saved_part).abs() > 0.01;
+        if self.book.path.is_none() || (same_page && !moved) {
             self.book.saved_place.1 = None;
             return;
         }
         let now = Self::now(ctx);
         let since = *self.book.saved_place.1.get_or_insert(now);
-        if now - since >= DELAY {
+        let delay = if same_page { DELAY_IN_PAGE } else { DELAY };
+        if now - since >= delay {
             self.save_state();
         } else {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(DELAY));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(delay));
         }
     }
 
@@ -109,12 +114,14 @@ impl CbzApp {
     }
 
     pub(super) fn state_to_save(&mut self) -> AppState {
+        self.book.saved_part = self.part_of_page();
         if let Some(file) = &self.book.path {
             let hidden = self.incognito.comic;
             self.history
                 .visit(file, self.book.page, self.book.pages, hidden);
             self.history
                 .set_reached(file, self.comic.progress.reached());
+            self.history.set_part(file, self.book.saved_part);
         }
         self.book.saved_place = (self.book.page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {

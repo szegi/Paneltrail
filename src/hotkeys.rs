@@ -8,6 +8,9 @@ pub enum Action {
     FirstPage,
     LastPage,
     ToggleSpread,
+    /// Moves the pairs of pages by one.
+    MovePairs,
+    ToggleFit,
     ToggleRtl,
     ToggleHud,
     ToggleFullscreen,
@@ -34,6 +37,7 @@ pub enum Action {
     ToggleDevices,
     NextComic,
     TurnPage,
+    GoToPage,
     JumpBack,
     JumpOnwards,
     Escape,
@@ -75,7 +79,19 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleSpread,
         keys: &[egui::Key::D],
         ctrl: false,
-        description: "Toggle 1-Page / 2-Page spread",
+        description: "One page, two pages side by side, or all pages in one strip to scroll",
+    },
+    Keybind {
+        action: Action::MovePairs,
+        keys: &[egui::Key::Y],
+        ctrl: false,
+        description: "Two pages: move the pairs by one page, where the wrong pages lie side by side",
+    },
+    Keybind {
+        action: Action::ToggleFit,
+        keys: &[egui::Key::Q],
+        ctrl: false,
+        description: "Fit pages to the width of the window, or whole into it",
     },
     Keybind {
         action: Action::ToggleRtl,
@@ -186,6 +202,12 @@ pub const KEYBINDS: &[Keybind] = &[
         description: "Open the next comic in the folder",
     },
     Keybind {
+        action: Action::GoToPage,
+        keys: &[egui::Key::G],
+        ctrl: true,
+        description: "Go to a page by its number",
+    },
+    Keybind {
         action: Action::TurnPage,
         keys: &[egui::Key::R],
         ctrl: false,
@@ -261,61 +283,75 @@ pub const ALT: &str = if cfg!(target_os = "macos") {
     "Alt"
 };
 
-/// Polls all triggered actions for the current frame, including RTL-aware arrow keys.
+/// What a key does with these modifiers. A focused slider or field keeps the keys that move in
+/// it, as in Komaz 0.3.3.
+fn action_of(
+    key: egui::Key,
+    held: egui::Modifiers,
+    rtl_mode: bool,
+    has_widget_focus: bool,
+) -> Option<Action> {
+    use egui::Key;
+    let right = match key {
+        Key::ArrowLeft => Some(false),
+        Key::ArrowRight => Some(true),
+        _ => None,
+    };
+    if let Some(right) = right {
+        if held.alt && !held.command {
+            return Some(if right {
+                Action::JumpOnwards
+            } else {
+                Action::JumpBack
+            });
+        }
+        // With Shift they riffle (app/riffle.rs).
+        if held.command || held.alt || held.shift || has_widget_focus {
+            return None;
+        }
+        // They change places where a comic is read from right to left.
+        return Some(if right == rtl_mode {
+            Action::PrevPage
+        } else {
+            Action::NextPage
+        });
+    }
+    // Alt+Space and the like are for the window, not shortcuts of ours (Komaz 0.3.3).
+    let kept = matches!(key, Key::Space | Key::Backspace | Key::Home | Key::End);
+    if held.alt || (kept && has_widget_focus) {
+        return None;
+    }
+    let mut keybinds = KEYBINDS.iter();
+    let found = keybinds.find(|kb| kb.ctrl == held.command && kb.keys.contains(&key));
+    found.map(|kb| kb.action)
+}
+
+/// The actions asked for in this frame, in the order their keys were pressed.
 pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
     let has_widget_focus = ctx.memory(|m| m.focused().is_some());
 
     ctx.input(|i| {
         let mut actions = Vec::new();
-
         // As in a web browser, also with the side buttons of a mouse.
-        let alt = i.modifiers.alt && !i.modifiers.command;
-        let side = |button| i.pointer.button_pressed(button);
-        if (alt && i.key_pressed(egui::Key::ArrowLeft)) || side(egui::PointerButton::Extra1) {
+        if i.pointer.button_pressed(egui::PointerButton::Extra1) {
             actions.push(Action::JumpBack);
         }
-        if (alt && i.key_pressed(egui::Key::ArrowRight)) || side(egui::PointerButton::Extra2) {
+        if i.pointer.button_pressed(egui::PointerButton::Extra2) {
             actions.push(Action::JumpOnwards);
         }
-        // Arrow keys flip direction in Manga RTL mode. With Shift they riffle (app/riffle.rs).
-        // A focused slider or field keeps them, as in Komaz 0.3.3.
-        if !i.modifiers.command && !i.modifiers.alt && !i.modifiers.shift && !has_widget_focus {
-            if i.key_pressed(egui::Key::ArrowRight) {
-                actions.push(if rtl_mode {
-                    Action::PrevPage
-                } else {
-                    Action::NextPage
-                });
-            }
-            if i.key_pressed(egui::Key::ArrowLeft) {
-                actions.push(if rtl_mode {
-                    Action::NextPage
-                } else {
-                    Action::PrevPage
-                });
-            }
-        }
-
-        // Alt+Space and the like are for the window, not shortcuts of ours (Komaz 0.3.3).
-        if i.modifiers.alt {
-            return actions;
-        }
-
-        for kb in KEYBINDS {
-            let pressed = kb.keys.iter().any(|&k| {
-                if has_widget_focus
-                    && matches!(
-                        k,
-                        egui::Key::Space | egui::Key::Backspace | egui::Key::Home | egui::Key::End
-                    )
-                {
-                    return false;
-                }
-                i.key_pressed(k)
-            });
-
-            if i.modifiers.command == kb.ctrl && pressed && !actions.contains(&kb.action) {
-                actions.push(kb.action);
+        for event in &i.events {
+            // With the modifiers that were held then: a key and Ctrl may both be let go again
+            // before the frame ends.
+            if let egui::Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } = event
+                && let Some(action) = action_of(*key, *modifiers, rtl_mode, has_widget_focus)
+                && !actions.contains(&action)
+            {
+                actions.push(action);
             }
         }
         actions
@@ -365,6 +401,18 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
         "Riffle through the pages; they stop for a moment at chapters, pins and spreads",
     ));
     rows.push((
+        "PageDown / PageUp".to_string(),
+        "Next / Previous page, in any view; a window further in the scroll view",
+    ));
+    rows.push((
+        "Up / Down".to_string(),
+        "Scroll a page that is larger than the window, or the strip of the scroll view",
+    ));
+    rows.push((
+        "Right-click".to_string(),
+        "Menu for the page: pin, card, save as a picture, turn",
+    ));
+    rows.push((
         "Scroll".to_string(),
         "Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)",
     ));
@@ -382,7 +430,10 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
     } else {
         "Mouse Drag".to_string()
     };
-    rows.push((pan_key, "Pan"));
+    rows.push((
+        pan_key,
+        "Move the page; one larger than the window also with a plain drag",
+    ));
     rows
 }
 
@@ -427,6 +478,32 @@ mod tests {
     }
 
     #[test]
+    fn a_shortcut_counts_even_if_its_keys_are_let_go_at_once() {
+        let ctx = egui::Context::default();
+        let key = |pressed, modifiers| egui::Event::Key {
+            key: egui::Key::D,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+        let ctrl = egui::Modifiers::COMMAND;
+        let input = egui::RawInput {
+            events: vec![
+                egui::Event::ModifiersChanged(ctrl),
+                key(true, ctrl),
+                key(false, ctrl),
+                egui::Event::ModifiersChanged(egui::Modifiers::NONE),
+            ],
+            ..Default::default()
+        };
+        let mut actions = Vec::new();
+        let mut output = ctx.run_ui(input, |ui| actions = poll_actions(ui.ctx(), false));
+        output.textures_delta.clear();
+        assert!(actions == [Action::ToggleDevices]);
+    }
+
+    #[test]
     fn alt_is_for_the_window() {
         use egui::{Key, Modifiers};
         assert!(pressed(Key::Space, Modifiers::NONE) == [Action::NextPage]);
@@ -434,5 +511,7 @@ mod tests {
         assert!(pressed(Key::O, Modifiers::COMMAND) == [Action::Open]);
         assert!(pressed(Key::O, Modifiers::COMMAND | Modifiers::ALT).is_empty());
         assert!(pressed(Key::ArrowLeft, Modifiers::ALT) == [Action::JumpBack]);
+        assert!(pressed(Key::ArrowLeft, Modifiers::NONE) == [Action::PrevPage]);
+        assert!(pressed(Key::ArrowLeft, Modifiers::SHIFT).is_empty());
     }
 }

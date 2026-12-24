@@ -113,9 +113,35 @@ pub(super) struct ZoomPan {
     pub(super) glide_on: Option<(Generation, usize, bool, u8)>,
     /// The page is being dragged along.
     pub(super) panning: bool,
+    /// Which end of the page to show, once its size is known.
+    pub(super) align: Option<Edge>,
+    /// Where the pages of the last frame come to rest, if they are larger than the window.
+    pub(super) beyond: Option<egui::Rect>,
+    /// Zoomed in for a look at one spot, which ends with the page.
+    pub(super) spot: bool,
+}
+
+/// The end of a page where reading starts, and where it stops.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Edge {
+    Start,
+    End,
 }
 
 impl ZoomPan {
+    /// Shows the end of the page that was asked for, if it is larger than the window.
+    pub(super) fn settle_at_edge(&mut self, content: egui::Vec2, room: egui::Vec2, rtl: bool) {
+        let Some(edge) = self.align.take() else {
+            return;
+        };
+        let mut pan = (content - room).max(egui::Vec2::ZERO) * 0.5;
+        if rtl {
+            pan.x = -pan.x;
+        }
+        self.pan = if edge == Edge::Start { pan } else { -pan };
+        self.glide.jump(self.zoom, self.pan);
+    }
+
     /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
     /// the edges of the page allow.
     pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
@@ -132,6 +158,9 @@ impl Default for ZoomPan {
             glide: Default::default(),
             glide_on: Default::default(),
             panning: Default::default(),
+            align: Default::default(),
+            beyond: Default::default(),
+            spot: Default::default(),
         }
     }
 }
@@ -261,6 +290,8 @@ pub(super) struct Book {
     pub(super) arrival: Option<Arrival>,
     /// The page last written to disk, and when the reader moved on from it.
     pub(super) saved_place: (usize, Option<f64>),
+    /// How far down that page the window started, in the scroll view.
+    pub(super) saved_part: f32,
 }
 
 /// Reading without showing it in the history, the library or the stats. It ends with the
@@ -279,6 +310,8 @@ pub(super) struct ReadingAids {
     pub(super) rest: comfort::Rest,
     pub(super) thumb_menu: comfort::ThumbMenu,
     pub(super) bar_height: f32,
+    /// The introduction was closed in this frame: the click for it turns no page.
+    pub(super) just_introduced: bool,
 }
 
 impl Default for ReadingAids {
@@ -288,6 +321,7 @@ impl Default for ReadingAids {
             rest: Default::default(),
             thumb_menu: Default::default(),
             bar_height: 30.0,
+            just_introduced: false,
         }
     }
 }
@@ -328,6 +362,8 @@ pub(super) struct ScrollView {
     /// In the scroll view: how far below the top of the current page the window starts, in
     /// points as drawn.
     pub(super) offset: f32,
+    /// How far down the page to go, from 0 to 1, once its height is known.
+    pub(super) part: Option<f32>,
     /// Pages the scroll view drew last.
     pub(super) shown: Vec<usize>,
     /// Height of the reading area at the last frame, for scrolling by keys.
@@ -347,6 +383,7 @@ impl ScrollView {
     /// view was turned on by the comic stays, as the next comic decides that.
     pub(super) fn forget_comic(&mut self) {
         self.offset = 0.0;
+        self.part = None;
         self.shown.clear();
         self.guesses.clear();
     }
@@ -356,6 +393,7 @@ impl Default for ScrollView {
     fn default() -> Self {
         Self {
             offset: Default::default(),
+            part: Default::default(),
             shown: Default::default(),
             view_height: 600.0,
             from_comic: Default::default(),
@@ -376,12 +414,15 @@ pub(super) struct SliderHold {
     /// The page chosen with the wheel over the slider, and where the pointer was.
     pub(super) wheeled: Option<(f32, egui::Pos2)>,
     pub(super) wheeled_part: f32,
+    /// The number of a page to go to, as far as it is typed.
+    pub(super) typed: Option<String>,
 }
 
 impl SliderHold {
     /// Another comic is opened: where the slider was taken hold of means nothing for it.
     pub(super) fn forget_comic(&mut self) {
         self.slid_from = None;
+        self.typed = None;
         self.wheeled = None;
     }
 }
@@ -481,6 +522,28 @@ mod tests {
         pick.forget_comic();
         assert_eq!(pick.tool, PickTool::Extract);
         assert!(pick.area_start.is_none() && pick.extract_error.is_none());
+    }
+
+    #[test]
+    fn a_page_larger_than_the_window_is_seen_from_its_start() {
+        let mut camera = ZoomPan {
+            align: Some(Edge::Start),
+            ..ZoomPan::default()
+        };
+        let (content, room) = (egui::vec2(1200.0, 1500.0), egui::vec2(1000.0, 700.0));
+        camera.settle_at_edge(content, room, false);
+        // Moved right and down, so that the left upper corner shows.
+        assert_eq!(camera.pan, egui::vec2(100.0, 400.0));
+        assert_eq!(camera.glide.pan(), camera.pan);
+        camera.pan = egui::vec2(3.0, 4.0);
+        camera.settle_at_edge(content, room, false);
+        assert_eq!(camera.pan, egui::vec2(3.0, 4.0), "only once");
+        camera.align = Some(Edge::Start);
+        camera.settle_at_edge(content, room, true);
+        assert_eq!(camera.pan, egui::vec2(-100.0, 400.0));
+        camera.align = Some(Edge::End);
+        camera.settle_at_edge(egui::vec2(500.0, 1500.0), room, false);
+        assert_eq!(camera.pan, egui::vec2(0.0, -400.0));
     }
 
     #[test]

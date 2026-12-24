@@ -8,10 +8,11 @@ use super::cover::RegionsCut;
 use super::xray_view::XrayPopup;
 use crate::fog;
 use crate::geometry::NormRect;
+use crate::pairs::Pairs;
 use crate::panels::DetectorKind;
 use crate::pop;
 use crate::translate::PageTranslation;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 /// The open comic.
@@ -19,6 +20,11 @@ use std::path::PathBuf;
 pub(super) struct ComicSession {
     pub(super) textures: HashMap<usize, egui::TextureHandle>,
     pub(super) page_errors: HashMap<usize, String>,
+    /// Which pages lie side by side, by the pages known to be `wide`.
+    pub(super) pairs: Pairs,
+    pub(super) wide: BTreeSet<usize>,
+    /// The shape of every page was looked at.
+    pub(super) shapes_known: bool,
     /// Chapters marked in the comic's own description.
     pub(super) bookmarks: Vec<(usize, String)>,
     /// Series and number from the comic itself, where it has them.

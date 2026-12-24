@@ -178,6 +178,25 @@ impl PageFile {
         };
         decoded.map_err(|e| e.to_string())
     }
+
+    /// The page as a file of its own: the bytes and the ending of its name. A page of a PDF
+    /// becomes a PNG.
+    pub fn into_picture(self) -> Result<(Vec<u8>, &'static str), String> {
+        let bytes = match self {
+            Self::Read(bytes) => bytes,
+            Self::Kept(bytes) => bytes.to_vec(),
+            Self::ToDraw(..) => {
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                self.decode()?
+                    .write_to(&mut bytes, image::ImageFormat::Png)
+                    .map_err(|e| e.to_string())?;
+                bytes.into_inner()
+            }
+        };
+        let format = image::guess_format(&bytes).map_err(|e| e.to_string())?;
+        let ending = format.extensions_str().first().copied().unwrap_or("png");
+        Ok((bytes, ending))
+    }
 }
 
 #[cfg(test)]

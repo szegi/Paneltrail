@@ -490,8 +490,20 @@ impl CbzApp {
             return scale::room(area, zoom, pixels_per_point).in_full();
         }
         let mut area = self.page_area;
-        if self.spread_mode == SpreadMode::Double && page + 1 - page % 2 < self.book.pages {
-            area.x = (area.x - SPREAD_GAP) * 0.5;
+        if self.settings.comfort.fit_width && !self.guide.on {
+            // The page may be of any height.
+            area.y = f32::MAX.sqrt();
+        }
+        if self.spread_mode == SpreadMode::Double {
+            let pairs = &self.comic.pairs;
+            let first = if page == self.book.page {
+                page
+            } else {
+                pairs.start_of(page)
+            };
+            if pairs.pages_at(first, self.book.pages) == 2 {
+                area.x = (area.x - SPREAD_GAP) * 0.5;
+            }
         }
         if self.quarters(page) % 2 == 1 {
             area = area.yx();

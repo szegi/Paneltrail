@@ -28,6 +28,14 @@ pub struct Entry {
     /// lately.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub marked: bool,
+    /// How far down the page reading stopped, from 0 to 1: pages of webtoons may be many
+    /// windows high.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub part: f32,
+}
+
+fn is_zero(part: &f32) -> bool {
+    *part == 0.0
 }
 
 impl Entry {
@@ -69,6 +77,7 @@ impl History {
                 reached,
                 hidden,
                 marked: false,
+                part: 0.0,
             },
         );
         self.entries.truncate(MOST_COMICS);
@@ -113,6 +122,7 @@ impl History {
                 reached: ALL_PAGES,
                 hidden: false,
                 marked: true,
+                part: 0.0,
             });
         }
         self.entries.truncate(MOST_COMICS);
@@ -185,6 +195,26 @@ impl History {
         entry
             .filter(|e| e.page.saturating_add(2) < e.total_pages)
             .map_or(0, |e| e.page)
+    }
+
+    pub fn set_part(&mut self, path: &Path, part: f32) {
+        let id = comic_id(path);
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
+            entry.part = part;
+        }
+    }
+
+    /// How far down its page reading stopped, from 0 to 1.
+    pub fn part_of(&self, path: &Path) -> f32 {
+        let id = comic_id(path);
+        let entry = self.entries.iter().find(|e| e.id == id);
+        let part = entry.map_or(0.0, |e| e.part);
+        // The file may have been changed by hand.
+        if part.is_finite() {
+            part.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     /// The page reading stopped at; the first one for a comic not read before.
@@ -279,6 +309,20 @@ mod tests {
         assert_eq!(names, ["one.cbz", "two.cbz"]);
         assert_eq!(own.page_of(Path::new("a/one.cbz")), 2);
         assert_eq!(own.reached_of(Path::new("a/one.cbz")), 9);
+    }
+
+    #[test]
+    fn the_place_in_a_long_page_is_kept() {
+        let path = Path::new("a/strip.cbz");
+        let mut history = History::default();
+        history.visit(path, 2, 5, false);
+        history.set_part(path, 0.625);
+        let saved = serde_json::to_string(&history).unwrap();
+        let mut history: History = serde_json::from_str(&saved).unwrap();
+        assert_eq!(history.part_of(path), 0.625);
+        history.set_part(path, f32::NAN);
+        assert_eq!(history.part_of(path), 0.0);
+        assert_eq!(history.part_of(Path::new("a/other.cbz")), 0.0);
     }
 
     #[test]

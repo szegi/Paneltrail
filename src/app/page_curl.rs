@@ -159,11 +159,15 @@ impl CbzApp {
     fn take_page(&mut self, onwards: bool, from_top: bool, hold: Hold) {
         let left = self.book.page;
         let page = if onwards {
-            self.normalize_page(left + self.step_size())
+            self.page_after()
         } else {
-            left.saturating_sub(self.step_size())
+            self.page_before()
         };
-        let end = (page + self.step_size()).min(self.book.pages);
+        let count = match self.spread_mode {
+            SpreadMode::Double => self.comic.pairs.pages_at(page, self.book.pages),
+            _ => 1,
+        };
+        let end = (page + count).min(self.book.pages);
         let loaded = (page..end).all(|page| self.comic.textures.contains_key(&page));
         let shown = self.effects.curl.shown.iter().any(|p| p.page == left);
         if page == left || !loaded || !shown {
