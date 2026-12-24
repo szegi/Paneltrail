@@ -247,6 +247,8 @@ pub(super) struct Book {
     pub(super) page: usize,
     /// The comic being opened and the page to start at.
     pub(super) opening: Option<(PathBuf, usize)>,
+    /// The comic that did not open just now, to go on after it.
+    pub(super) failed: Option<PathBuf>,
     pub(super) resume_target: Option<(PathBuf, usize)>,
     /// What would be resumed, but is not there now, as when its drive is not connected. It is
     /// kept for the next start unless another comic is opened.

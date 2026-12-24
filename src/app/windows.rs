@@ -74,6 +74,14 @@ impl CbzApp {
         if !outcome.unread.is_empty() {
             self.mark_unread(ui.ctx(), &outcome.unread);
         }
+        if !outcome.read.is_empty() {
+            self.mark_read(ui.ctx(), outcome.read);
+        }
+        if let Some(path) = &outcome.show_file
+            && let Err(message) = crate::cutouts::show_in_folder(path)
+        {
+            self.chrome.notice = Some(message);
+        }
         #[cfg(feature = "online")]
         if outcome.online {
             self.open_dialog(Dialog::Online);
@@ -115,7 +123,7 @@ impl CbzApp {
                 });
                 ui.add_space(4.0);
                 ui.label(
-                    "A lightweight, native comic reader (CBZ / CBR / CB7) built with Rust and egui.",
+                    "A lightweight, native comic reader (CBZ, CBR, CB7, PDF and EPUB) built with Rust and egui.",
                 );
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {

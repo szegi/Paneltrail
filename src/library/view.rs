@@ -1,6 +1,7 @@
 //! The library window: its bar, the row of begun comics, the path of folders and the empty sheet.
 
 use super::covers::Covers;
+use super::details::Details;
 use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
@@ -24,6 +25,7 @@ impl Library {
     ) -> Outcome {
         let mut outcome = Outcome::default();
         self.frame += 1;
+        self.draw_details(ui, active, history);
         self.compare_names(ui.ctx(), settings);
         match &mut self.leafing {
             Some((_, _, here)) if *here && leaf => *here = false,
@@ -105,6 +107,10 @@ impl Library {
             active,
             &mut outcome,
         );
+        if let Some((id, path)) = outcome.details.take() {
+            self.details = Some(Details::of(ui.ctx(), id, path));
+            ui.ctx().request_repaint();
+        }
         if let Some(folder) = go {
             self.go_to(folder);
             ui.ctx().request_repaint();
@@ -385,12 +391,13 @@ impl Library {
             if response.clicked() && active && !self.menu_open {
                 outcome.open = Some(comic.path.clone());
             }
-            self.offer_unread(&response, std::slice::from_ref(&comic.id), active, outcome);
+            let file = (comic.id.clone(), comic.path.clone());
+            self.offer_menu(&response, &file, active, outcome);
             response.on_hover_ui(|ui| {
                 ui.set_max_width(420.0);
                 ui.strong(printable(ui.ctx(), &comic.title));
                 ui.label(comic.path.display().to_string());
-                ui.weak(super::unread::HINT);
+                ui.weak(super::menu::HINT);
             });
         }
         self.begun = begun;

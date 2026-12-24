@@ -99,6 +99,7 @@ impl CbzApp {
         self.aids.thumb_menu.close();
         self.overview.clear();
         self.book.path = None;
+        self.book.failed = None;
         self.book.pages = 0;
         self.book.page = 0;
         self.chrome.status = Some(format!("Loading {}...", path.display()));

@@ -126,13 +126,29 @@ impl CbzApp {
         ui.vertical_centered(|ui| {
             ui.add_space((rect.height() * 0.42).max(20.0));
             let msg = self.chrome.status.clone().unwrap_or_else(|| {
-                format!("Drop a comic archive (.cbz, .cbr, .cb7) here or press {CTRL}+O to open")
+                format!(
+                    "Drop a comic (.cbz, .cbr, .cb7, .pdf, .epub) here or press {CTRL}+O to open"
+                )
             });
             ui.label(
                 egui::RichText::new(msg)
                     .size(18.0)
                     .color(egui::Color32::LIGHT_GRAY),
             );
+
+            if self.book.failed.is_some()
+                && let Some((path, _)) = &self.comic.next_comic
+            {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                let next = format!(
+                    "Next: {name} ({})",
+                    hotkeys::primary_label(Action::NextComic)
+                );
+                ui.add_space(12.0);
+                if ui.button(egui::RichText::new(next).size(15.0)).clicked() {
+                    self.open_next_comic();
+                }
+            }
 
             if self.chrome.status.is_none()
                 && self.settings.resume_mode != ResumeMode::Off
@@ -186,7 +202,7 @@ impl CbzApp {
             {
                 self.open_dialog(Dialog::Online);
             }
-            if self.history.listed().next().is_some() {
+            if self.history.recent().next().is_some() {
                 ui.add_space(20.0);
                 ui.label(egui::RichText::new("Recently read").color(egui::Color32::GRAY));
                 // As wide as the longest name, so the list as a whole is centred.

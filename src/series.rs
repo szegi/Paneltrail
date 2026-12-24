@@ -1,6 +1,7 @@
 //! Which series a comic belongs to: from its file name, or as a language model sorted the names.
 
 mod compare;
+pub mod order;
 
 use crate::library::fold;
 use crate::state::AppState;

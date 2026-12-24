@@ -158,6 +158,12 @@ impl Library {
         };
         if let Some(open) = &self.stack {
             items.retain(|item| key_of(item).is_some_and(|(key, _)| key == open));
+            if settings.order == Order::Name {
+                items.sort_by_cached_key(|item| match item {
+                    Item::Comic { index, .. } => Some(self.issue_of(*index)),
+                    _ => None,
+                });
+            }
             return items;
         }
         if !settings.stacks || searching {
@@ -195,6 +201,12 @@ impl Library {
         }
         // Equal titles without a number are no series.
         stacks.retain(|_, stack| stack.comics.len() > 1 && !stack.name.is_empty());
+        if settings.order == Order::Name {
+            // The first issue lies on top.
+            for stack in stacks.values_mut() {
+                (stack.comics).sort_by_cached_key(|index| self.issue_of(*index));
+            }
+        }
         let mut sheet: Vec<Item> = Vec::new();
         let mut laid: HashSet<&str> = HashSet::new();
         for item in &items {
@@ -216,6 +228,11 @@ impl Library {
             sheet.sort_by(|a, b| natord::compare_ignore_case(self.name_of(a), self.name_of(b)));
         }
         sheet
+    }
+
+    fn issue_of(&self, index: usize) -> series::order::Issue {
+        let comic = &self.comics[index];
+        series::order::issue_of(&comic.title, comic.series.as_deref())
     }
 
     fn name_of<'a>(&'a self, item: &'a Item) -> &'a str {

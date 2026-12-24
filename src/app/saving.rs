@@ -5,6 +5,7 @@ use super::CbzApp;
 use crate::fog;
 use crate::identity::comic_id;
 use crate::state::{AppState, ResumeMode};
+use std::path::PathBuf;
 
 impl CbzApp {
     /// Counts the pages on screen and the time spent on them.
@@ -89,6 +90,19 @@ impl CbzApp {
         self.save_state();
     }
 
+    /// Counts comics as read to the end. The open comic goes to its last page: its place would
+    /// be saved again otherwise.
+    pub(super) fn mark_read(&mut self, ctx: &egui::Context, comics: Vec<(String, PathBuf)>) {
+        let here = self.book.path.as_deref().map(comic_id);
+        if here.is_some_and(|here| comics.iter().any(|(id, _)| *id == here)) {
+            self.jump_to_page(self.book.pages.saturating_sub(1));
+        }
+        self.history.mark_read(comics);
+        self.comic.next_comic = None;
+        self.library.look_for_begun(ctx, &self.history);
+        self.save_state();
+    }
+
     /// Saves in the background, so that writing the file does not hold up the window.
     pub(super) fn save_state(&mut self) {
         self.state_to_save().save_later();
@@ -107,7 +121,7 @@ impl CbzApp {
             (None, 0)
         } else if self.book.path.is_some() && self.incognito.comic {
             // The next start goes on with the comic read before it.
-            let shown = self.history.listed().next();
+            let shown = self.history.recent().next();
             shown.map_or((None, 0), |(_, e)| (Some(e.path.clone()), e.page))
         } else if let Some(ref file) = self.book.path {
             (Some(file.clone()), self.book.page)

@@ -2,11 +2,14 @@
 
 use crate::identity::comic_id;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-/// Older comics drop off the end of the list.
-const MOST_COMICS: usize = 200;
+/// Older comics drop off the end of the list. It is far more than anyone reads: a comic that
+/// drops off counts as unread, and its place is lost.
+const MOST_COMICS: usize = 50_000;
+/// How far a comic marked as read counts as opened when its number of pages is not known.
+const ALL_PAGES: usize = u32::MAX as usize;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -21,6 +24,10 @@ pub struct Entry {
     /// Last read incognito: the place is kept, but the comic is not shown as read.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    /// Marked as read in the library instead of opened here, so it is no part of what was read
+    /// lately.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub marked: bool,
 }
 
 impl Entry {
@@ -61,6 +68,7 @@ impl History {
                 total_pages,
                 reached,
                 hidden,
+                marked: false,
             },
         );
         self.entries.truncate(MOST_COMICS);
@@ -70,6 +78,44 @@ impl History {
     /// left out.
     pub fn listed(&self) -> impl Iterator<Item = (usize, &Entry)> {
         self.entries.iter().enumerate().filter(|(_, e)| !e.hidden)
+    }
+
+    /// The comics opened here, the last one first, with their places in `entries`.
+    pub fn recent(&self) -> impl Iterator<Item = (usize, &Entry)> {
+        self.listed().filter(|(_, e)| !e.marked)
+    }
+
+    /// Counts comics as read to the end, given by their ids and files. One read before keeps
+    /// its place in the list; the others are added at its end.
+    pub fn mark_read(&mut self, comics: Vec<(String, PathBuf)>) {
+        let mut comics: HashMap<String, PathBuf> = comics.into_iter().collect();
+        for entry in &mut self.entries {
+            if comics.remove(&entry.id).is_none() {
+                continue;
+            }
+            self.visited.insert(entry.id.clone());
+            // What was read incognito still does not show as read lately.
+            entry.marked |= entry.hidden;
+            entry.hidden = false;
+            if entry.total_pages > 0 {
+                entry.page = entry.total_pages - 1;
+                entry.reached = entry.reached.max(entry.page);
+            }
+        }
+        for (id, path) in comics {
+            self.visited.insert(id.clone());
+            self.entries.push(Entry {
+                path,
+                id,
+                // As if at the end of the shortest comic: its pages were never counted.
+                page: 0,
+                total_pages: 1,
+                reached: ALL_PAGES,
+                hidden: false,
+                marked: true,
+            });
+        }
+        self.entries.truncate(MOST_COMICS);
     }
 
     /// Takes a comic off the list.
@@ -83,6 +129,7 @@ impl History {
     /// Takes comics off the list by their ids. Returns where their
     /// files were.
     pub fn forget_comics(&mut self, ids: &[String]) -> Vec<PathBuf> {
+        let ids: HashSet<&String> = ids.iter().collect();
         let gone = self.entries.extract_if(.., |e| ids.contains(&e.id));
         let (ids, paths): (Vec<_>, Vec<_>) = gone.map(|e| (e.id, e.path)).unzip();
         self.forgotten.extend(ids);
@@ -93,12 +140,15 @@ impl History {
     /// go below its own, and the furthest page reached is kept. A comic not read in this window
     /// is hidden or shown as the other one left it.
     pub fn merge(&mut self, other: History) {
+        let own = self.entries.iter().enumerate();
+        let places: HashMap<String, usize> = own.map(|(i, e)| (e.id.clone(), i)).collect();
         for entry in other.entries {
             if self.forgotten.contains(&entry.id) {
                 continue;
             }
-            match self.entries.iter_mut().find(|e| e.id == entry.id) {
-                Some(own) => {
+            match places.get(&entry.id) {
+                Some(&place) => {
+                    let own = &mut self.entries[place];
                     own.reached = own.reached.max(entry.reached);
                     if !self.visited.contains(&entry.id) {
                         own.hidden = entry.hidden;
@@ -180,6 +230,38 @@ mod tests {
         history.visit(Path::new("a/two.cbz"), 7, 30, false);
         // Moved to another folder.
         assert_eq!(history.page_of(Path::new("b/two.cbz")), 7);
+    }
+
+    #[test]
+    fn a_long_history_keeps_every_place() {
+        let mut history = History::default();
+        for n in 0..1000 {
+            history.visit(Path::new(&format!("a/{n}.cbz")), 7, 20, false);
+        }
+        let on_disk = history.clone();
+        history.merge(on_disk);
+        assert_eq!(history.entries.len(), 1000);
+        assert_eq!(history.page_of(Path::new("a/0.cbz")), 7);
+    }
+
+    #[test]
+    fn comics_marked_as_read_are_finished_but_not_read_lately() {
+        let (one, two) = (Path::new("a/one.cbz"), Path::new("a/two.cbz"));
+        let mut history = History::default();
+        history.visit(one, 4, 20, false);
+        let read = [one, two].map(|path| (comic_id(path), path.to_owned()));
+        history.mark_read(read.to_vec());
+        assert_eq!(history.page_of(one), 19);
+        assert_eq!((history.start_of(one), history.start_of(two)), (0, 0));
+        assert_eq!(history.listed().count(), 2);
+        let recent: Vec<String> = history.recent().map(|(_, e)| e.name()).collect();
+        assert_eq!(recent, ["one.cbz"]);
+        // Its pages are no spoilers any more.
+        assert!(history.reached_of(two) > 1000);
+        // Opened after all.
+        history.visit(two, 3, 30, false);
+        assert_eq!(history.recent().count(), 2);
+        assert_eq!(history.page_of(two), 3);
     }
 
     #[test]

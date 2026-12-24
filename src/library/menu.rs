@@ -1,25 +1,50 @@
-//! The menu on a cover, a folder or a stack that marks its comics as unread.
+//! The menu on a cover, a folder or a stack: marks its comics as read or unread, shows the file
+//! and tells about the comic.
 
 use super::{Item, Library, Outcome, progress};
 use crate::history::History;
 use std::collections::HashSet;
+use std::path::PathBuf;
 
-pub(super) const HINT: &str = "Right-click to mark as unread";
-const ABOUT: &str = "Forgets where you stopped and takes it off the history. \
-                     The reading stats stay as they are";
+pub(super) const HINT: &str = "Right-click to mark as read or unread, and more";
+const ABOUT_UNREAD: &str = "Forgets where you stopped and takes it off the history. \
+                            The reading stats stay as they are";
+const ABOUT_READ: &str = "As if you had read it to the end. The reading stats stay as they are";
 
-/// Ids of the comics that show as read.
-pub(super) fn read_in(history: &History) -> HashSet<String> {
-    let entries = history.listed().map(|(_, entry)| entry);
-    entries
-        .filter(|e| progress(e.page, e.reached, e.total_pages).is_some())
-        .map(|e| e.id.clone())
-        .collect()
+/// Ids of the comics that show as read, and of those of them that were read to the end.
+pub(super) fn read_in(history: &History) -> (HashSet<String>, HashSet<String>) {
+    let (mut read, mut finished) = (HashSet::new(), HashSet::new());
+    for (_, entry) in history.listed() {
+        let Some(part) = progress(entry.page, entry.reached, entry.total_pages) else {
+            continue;
+        };
+        read.insert(entry.id.clone());
+        if part >= 1.0 {
+            finished.insert(entry.id.clone());
+        }
+    }
+    (read, finished)
+}
+
+/// Marks many comics at once, so it takes a second click. Says whether it was clicked.
+fn marks_all(ui: &mut egui::Ui, name: &str, comics: usize, about: &str) -> bool {
+    let mut sure = false;
+    ui.add_enabled_ui(comics > 0, |ui| {
+        ui.menu_button(name, |ui| {
+            let noun = if comics == 1 { "comic" } else { "comics" };
+            let yes = ui.button(format!("Yes, {comics} {noun}"));
+            sure = yes.on_hover_text(about).clicked();
+            if sure {
+                ui.close();
+            }
+        });
+    });
+    sure
 }
 
 impl Library {
     /// The menu for what lies on the sheet.
-    pub(super) fn offer_unread_of(
+    pub(super) fn offer_menu_of(
         &self,
         response: &egui::Response,
         item: &Item,
@@ -33,48 +58,68 @@ impl Library {
         let comics = match item {
             Item::Folder(folder) => &folder.comics[..],
             Item::Stack(stack) => &stack.comics[..],
-            Item::Comic { index, .. } => std::slice::from_ref(index),
+            Item::Comic { index, path, .. } => {
+                let comic = (self.comics[*index].id.clone(), path.clone());
+                self.offer_menu(response, &comic, active, outcome);
+                return;
+            }
         };
-        let ids = comics.iter().map(|&index| self.comics[index].id.clone());
-        let read: Vec<String> = ids.filter(|id| self.read.contains(id)).collect();
-        if matches!(item, Item::Comic { .. }) {
-            self.offer_unread(response, &read, active, outcome);
-            return;
-        }
         if !active {
             return;
         }
+        let comics = || comics.iter().map(|&index| &self.comics[index]);
+        let read = comics().filter(|c| self.read.contains(&c.id));
+        let unfinished = comics().filter(|c| !self.finished.contains(&c.id));
         response.context_menu(|ui| {
-            ui.add_enabled_ui(!read.is_empty(), |ui| {
-                // Many places are lost at once, so it takes a second click.
-                ui.menu_button("Mark all as unread", |ui| {
-                    let noun = if read.len() == 1 { "comic" } else { "comics" };
-                    let sure = ui.button(format!("Yes, {} {noun}", read.len()));
-                    if sure.on_hover_text(ABOUT).clicked() {
-                        outcome.unread.clone_from(&read);
-                        ui.close();
-                    }
-                });
-            });
+            let count = read.clone().count();
+            if marks_all(ui, "Mark all as unread", count, ABOUT_UNREAD) {
+                outcome.unread = read.map(|c| c.id.clone()).collect();
+                ui.close();
+            }
+            let count = unfinished.clone().count();
+            if marks_all(ui, "Mark all as read", count, ABOUT_READ) {
+                outcome.read = unfinished.map(|c| (c.id.clone(), c.path.clone())).collect();
+                ui.close();
+            }
         });
     }
 
-    /// The menu for one comic, whose id is in `read` if it was read.
-    pub(super) fn offer_unread(
+    /// The menu for one comic, given by its id and file.
+    pub(super) fn offer_menu(
         &self,
         response: &egui::Response,
-        read: &[String],
+        comic: &(String, PathBuf),
         active: bool,
         outcome: &mut Outcome,
     ) {
         if !active {
             return;
         }
+        let (id, path) = comic;
         response.context_menu(|ui| {
-            let mark = ui.add_enabled(!read.is_empty(), egui::Button::new("Mark as unread"));
-            if mark.on_hover_text(ABOUT).clicked() {
-                outcome.unread = read.to_vec();
-                ui.close();
+            let mut choice = |enabled: bool, name: &str, about: &str| {
+                let button = ui.add_enabled(enabled, egui::Button::new(name));
+                let clicked = button.on_hover_text(about).clicked();
+                if clicked {
+                    ui.close();
+                }
+                clicked
+            };
+            if choice(self.read.contains(id), "Mark as unread", ABOUT_UNREAD) {
+                outcome.unread = vec![id.clone()];
+            }
+            if choice(!self.finished.contains(id), "Mark as read", ABOUT_READ) {
+                outcome.read = vec![comic.clone()];
+            }
+            if choice(true, "Show in folder", "Shows the file where it lies") {
+                outcome.show_file = Some(path.clone());
+            }
+            if choice(
+                true,
+                "About this comic...",
+                "Pages, size and what is written in it",
+            ) {
+                outcome.details = Some(comic.clone());
             }
         });
     }
@@ -187,6 +232,22 @@ mod tests {
         window.history.forget_comics(&outcome.unread);
         window.frame(Vec::new());
         assert!(window.library.read.is_empty());
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn a_comic_is_marked_as_read_without_opening_it() {
+        let (mut window, folder) = window("read-one", &["Thorgal.cbz"]);
+        let cover = window.first();
+        window.click(cover, PointerButton::Secondary);
+        // Below the entry for marking as unread, which is off for this comic.
+        let entry = cover + egui::vec2(20.0, 36.0);
+        let outcome = window.click(entry, PointerButton::Primary);
+        assert_eq!(outcome.open, None);
+        assert_eq!(outcome.read.len(), 1);
+        window.history.mark_read(outcome.read);
+        window.frame(Vec::new());
+        assert_eq!(window.library.finished.len(), 1);
         let _ = std::fs::remove_dir_all(folder);
     }
 

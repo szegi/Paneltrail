@@ -588,7 +588,10 @@ impl CbzApp {
                         .is_some_and(|(p, _)| **p == *path)
                     {
                         self.book.opening = None;
-                        self.chrome.status = Some(message);
+                        let name = path.file_name().unwrap_or(path.as_os_str());
+                        let name = name.to_string_lossy();
+                        self.chrome.status = Some(format!("Cannot open {name}\n{message}"));
+                        self.book.failed = Some(path.to_path_buf());
                         // Not the name of the comic that was open before.
                         ctx.send_viewport_cmd(egui::ViewportCommand::Title("Paneltrail".into()));
                     }
@@ -616,7 +619,7 @@ impl CbzApp {
             )));
         }
         if self.comic.next_comic.is_none()
-            && let Some(path) = &self.book.path
+            && let Some(path) = self.book.path.as_ref().or(self.book.failed.as_ref())
             && let Some(next) = self.shelf.following(path)
         {
             self.comic.next_comic = Some((next.to_owned(), self.history.start_of(next)));

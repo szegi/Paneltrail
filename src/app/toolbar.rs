@@ -220,12 +220,12 @@ impl CbzApp {
                     clicks.push(Click::Key(Action::Incognito));
                 }
                 ui.separator();
-                if self.history.listed().next().is_none() {
+                if self.history.recent().next().is_none() {
                     ui.label("Comics you read will be listed here.");
                 }
                 let picked = egui::ScrollArea::vertical()
                     .max_height(400.0)
-                    .show(ui, |ui| self.draw_history(ui, usize::MAX));
+                    .show(ui, |ui| self.draw_history(ui, MOST_LISTED));
                 if picked.inner {
                     ui.close();
                 }
@@ -511,6 +511,9 @@ fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         clicks.push(Click::Key(Action::ToggleAbout));
     }
 }
+
+/// Comics in the history menu. Those read earlier are found in the library.
+const MOST_LISTED: usize = 200;
 
 /// What incognito does, for the hints.
 const INCOGNITO: &str = "What you read stays out of the history, the library's row of begun \

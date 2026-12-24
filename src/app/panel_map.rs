@@ -22,7 +22,7 @@ impl CbzApp {
     pub(super) fn draw_history(&mut self, ui: &mut egui::Ui, most: usize) -> bool {
         let mut open = None;
         let mut forget = None;
-        for (i, entry) in self.history.listed().take(most) {
+        for (i, entry) in self.history.recent().take(most) {
             ui.horizontal(|ui| {
                 let is_open = self.book.path.as_ref() == Some(&entry.path);
                 if ui

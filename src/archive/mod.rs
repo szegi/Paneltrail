@@ -280,21 +280,6 @@ pub fn is_supported_archive(path: &Path) -> bool {
         })
 }
 
-/// The comic after this one in its folder, with numbers in their natural order.
-pub fn next_in_folder(path: &Path) -> Option<PathBuf> {
-    let key = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase());
-    let name = key(path)?;
-    std::fs::read_dir(path.parent()?)
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|p| is_supported_archive(p))
-        .filter_map(|p| Some((key(&p)?, p)))
-        .filter(|(other, _)| natord::compare(other, &name).is_gt())
-        .min_by(|a, b| natord::compare(&a.0, &b.0))
-        .map(|(_, p)| p)
-}
-
 fn is_ignored_path(name: &str) -> bool {
     name.starts_with("__MACOSX/") || name.starts_with("__MACOSX\\")
 }
@@ -521,21 +506,6 @@ mod tests {
         };
         let kept = zip.readers.0.lock().unwrap().len();
         assert!((1..=READERS_KEPT).contains(&kept));
-    }
-
-    #[test]
-    fn the_next_comic_follows_in_natural_order() {
-        let folder = Folder::new("next");
-        for name in ["Saga 2.cbz", "saga 10.cbr", "Saga 1.cbz", "Saga 3.txt"] {
-            std::fs::write(folder.0.join(name), "").unwrap();
-        }
-        let next = |name: &str| {
-            let path = next_in_folder(&folder.0.join(name))?;
-            Some(path.file_name()?.to_string_lossy().into_owned())
-        };
-        assert_eq!(next("Saga 1.cbz").as_deref(), Some("Saga 2.cbz"));
-        assert_eq!(next("Saga 2.cbz").as_deref(), Some("saga 10.cbr"));
-        assert_eq!(next("saga 10.cbr"), None);
     }
 
     #[test]
