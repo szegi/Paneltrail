@@ -120,6 +120,9 @@ pub struct Pinboard {
     place: Option<Place>,
     /// The pins of all comics, if the board shows them instead.
     others: Option<others::Others>,
+    /// What is looked for among them, and whether the comics pinned last come first.
+    find: String,
+    newest_first: bool,
     /// In the order of the pages.
     pins: Vec<Pin>,
     pictures: HashMap<u64, Result<egui::TextureHandle, String>>,
@@ -144,6 +147,8 @@ impl Default for Pinboard {
             folder: PathBuf::new(),
             place: None,
             others: None,
+            find: String::new(),
+            newest_first: false,
             pins: Vec::new(),
             pictures: HashMap::new(),
             asked: HashSet::new(),

@@ -132,6 +132,20 @@ impl CbzApp {
         }
     }
 
+    /// The panels of the pages on screen are known, and each page is one.
+    fn is_without_panels(&self) -> bool {
+        let pages = self.visible_pages();
+        let detector = self.settings.detector;
+        let one = |page: &usize| {
+            let panels = self.comic.analysis.panels.get(&(*page, detector));
+            panels.is_some_and(|panels| match panels {
+                Ok(panels) => panels.len() < 2 && panels.iter().all(|panel| panel.area() > 0.6),
+                Err(_) => true,
+            })
+        };
+        !pages.is_empty() && pages.iter().all(one)
+    }
+
     /// What to do with the collected panels. Its buttons turn the pages too, because a click on
     /// the page picks a panel now.
     pub(super) fn draw_collect_bar(&mut self, ui: &mut egui::Ui) {
@@ -147,6 +161,12 @@ impl CbzApp {
             } else {
                 "No more panels fit in. Click one again to take it out."
             });
+            if self.is_without_panels() {
+                ui.colored_label(
+                    ACCENT,
+                    "No separate panels were found on this page: drag over the one you want.",
+                );
+            }
             if comics > 1 {
                 ui.label(format!("{count} panels from {comics} comics so far."));
             }
@@ -180,7 +200,11 @@ impl CbzApp {
                     .on_hover_text("Take all panels out, also those of other comics")
                     .clicked()
                 {
-                    self.studios.collected.clear();
+                    self.studios.cleared = std::mem::take(&mut self.studios.collected);
+                }
+                let cleared = self.studios.cleared.len();
+                if count == 0 && cleared > 0 && ui.button(format!("Put {cleared} back")).clicked() {
+                    self.studios.collected = std::mem::take(&mut self.studios.cleared);
                 }
                 if ui.button("Close").on_hover_text("Esc").clicked() {
                     self.pick.tool = PickTool::None;

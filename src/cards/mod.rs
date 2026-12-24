@@ -524,6 +524,16 @@ fn file_name(citation: &str, format: Format) -> String {
     format!("{} {shape}.png", plain_name(citation))
 }
 
+/// Whether a studio's window is to be closed, at the end of its frame. Esc does not close it
+/// while something is written, nor when it ends the typing of a text.
+pub fn asks_to_close(ui: &egui::Ui, typing: &mut bool, writing: bool) -> bool {
+    let typed = std::mem::replace(typing, ui.ctx().text_edit_focused());
+    ui.input(|i| {
+        let escape = i.key_pressed(egui::Key::Escape) && !typed && !writing;
+        i.viewport().close_requested() || escape
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::cut::pixels;

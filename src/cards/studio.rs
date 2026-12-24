@@ -49,6 +49,9 @@ pub struct Studio {
     pub(super) active: Option<u64>,
     preview: Option<Preview>,
     message: Option<String>,
+    typing: bool,
+    /// Names cards were saved under, so that the next one of a page gets another.
+    saved: Vec<String>,
 }
 
 impl Studio {
@@ -62,6 +65,7 @@ impl Studio {
             balloon: source.balloon.is_some(),
             source: Some(source),
             citation,
+            saved: std::mem::take(&mut self.saved),
             ..Self::default()
         };
     }
@@ -132,7 +136,7 @@ impl Studio {
                 .with_inner_size([980.0, 680.0]),
             |ui, _| {
                 self.ui(ui, settings, cutouts);
-                ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
+                super::asks_to_close(ui, &mut self.typing, false)
             },
         );
         if closed {
@@ -467,10 +471,11 @@ impl Studio {
         } else {
             &self.citation
         };
+        let name = unused_name(&file_name(name, settings.format), &self.saved);
         let Some(path) = rfd::FileDialog::new()
             .add_filter("PNG image", &["png"])
             .add_filter("JPEG image", &["jpg", "jpeg"])
-            .set_file_name(file_name(name, settings.format))
+            .set_file_name(&name)
             .save_file()
         else {
             return;
@@ -486,7 +491,10 @@ impl Studio {
             return;
         };
         self.message = Some(match write_card(&card, &path) {
-            Ok(()) => format!("Saved {}", path.display()),
+            Ok(()) => {
+                self.saved.push(name);
+                format!("Saved {}", path.display())
+            }
             Err(e) => format!("Could not save {}: {e}", path.display()),
         });
     }
@@ -507,4 +515,27 @@ fn write_card(card: &RgbaImage, path: &Path) -> Result<(), String> {
             .map_err(|e| e.to_string());
     }
     card.save(path).map_err(|e| e.to_string())
+}
+
+/// A name with a number behind it, if cards were saved under it before: "Saga p4 (2).png".
+fn unused_name(name: &str, used: &[String]) -> String {
+    let (stem, ending) = name.rsplit_once('.').unwrap_or((name, "png"));
+    let numbered = (2..).map(|number| format!("{stem} ({number}).{ending}"));
+    let mut names = std::iter::once(name.to_owned()).chain(numbered);
+    names.find(|name| !used.contains(name)).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unused_name;
+
+    #[test]
+    fn a_second_card_of_a_page_gets_a_number() {
+        let mut used = Vec::new();
+        for expected in ["a p4.png", "a p4 (2).png", "a p4 (3).png"] {
+            let name = unused_name("a p4.png", &used);
+            assert_eq!(name, expected);
+            used.push(name);
+        }
+    }
 }

@@ -188,12 +188,14 @@ impl CbzApp {
             return;
         }
         let (comic, page, id) = (spot.comic.clone(), spot.page(), spot.id.clone());
+        self.book.spot_from = self.book.path.clone().map(|path| (path, self.book.page));
         self.book.spot = Some(spot);
         self.approach(comic, Start::Page(page), Some(id));
     }
 
     /// Shows where in the comic just opened the reader wanted to go.
     pub(super) fn arrive_at_spot(&mut self) {
+        let from = self.book.spot_from.take();
         let Some(spot) = self.book.spot.take() else {
             return;
         };
@@ -203,6 +205,7 @@ impl CbzApp {
             self.jump_to_parts(spot.page(), &spot.parts);
             // There is no page to go back to in this comic.
             self.pin_jump.left_for = None;
+            self.pin_jump.left_comic = from;
         }
     }
 
@@ -225,6 +228,7 @@ impl CbzApp {
         &mut self,
         painter: &egui::Painter,
         drawn: &[(usize, egui::Rect)],
+        canvas: egui::Rect,
         now: f64,
     ) {
         const SHOWN_SECONDS: f64 = 1.6;
@@ -239,7 +243,9 @@ impl CbzApp {
         if drawn.is_empty() {
             return;
         }
+        let first = since.is_none();
         let left = *since.get_or_insert(now) + SHOWN_SECONDS - now;
+        let mut around = egui::Rect::NOTHING;
         let color = ACCENT.gamma_multiply((left / FADE_SECONDS).clamp(0.0, 1.0) as f32);
         let mut there = false;
         for (part, area) in parts.iter().zip(areas) {
@@ -250,6 +256,7 @@ impl CbzApp {
             // A frame around the whole page would say nothing.
             if area.area() < 0.9 {
                 let place = area.on_screen(*page_rect);
+                around = around.union(place);
                 let stroke = egui::Stroke::new(5.0, color);
                 painter.rect_stroke(place, 3.0, stroke, egui::StrokeKind::Outside);
             }
@@ -259,18 +266,88 @@ impl CbzApp {
         } else {
             painter.ctx().request_repaint();
         }
+        if first && around.is_positive() && !canvas.contains_rect(around) {
+            self.bring_into_view(around, canvas);
+        }
+    }
+
+    /// Moves the page or the strip until `area`, which lies on it, is in the middle, or as far
+    /// as the page goes.
+    fn bring_into_view(&mut self, area: egui::Rect, canvas: egui::Rect) {
+        let mut way = canvas.center() - area.center();
+        if area.height() > canvas.height() {
+            // It is read from its top.
+            way.y = canvas.top() - area.top();
+        }
+        if self.in_strip() {
+            self.scroll_by(-way.y, self.scroll_width(canvas));
+        } else {
+            self.camera.pan += way;
+            self.camera.smaller = true;
+            self.camera.glide.jump(self.camera.zoom, self.camera.pan);
+        }
+    }
+
+    /// Where the board can take the reader back to.
+    fn way_back(&self) -> Option<String> {
+        let page = self
+            .pin_jump
+            .left_for
+            .filter(|page| *page != self.book.page);
+        if let Some(page) = page {
+            return Some(format!("Back to page {}", page + 1));
+        }
+        let (comic, page) = self.pin_jump.left_comic.as_ref()?;
+        let name: String = crate::cards::comic_name(None, comic)
+            .chars()
+            .take(40)
+            .collect();
+        Some(format!("Back to {name}, page {}", page + 1))
+    }
+
+    /// Goes back to where a pin was chosen. Says whether there was a way back.
+    pub(super) fn go_back_from_pin(&mut self) -> bool {
+        let left = self.pin_jump.left_for.take();
+        if let Some(page) = left.filter(|page| *page != self.book.page) {
+            self.turn_to_page(page);
+        } else if let Some((comic, page)) = self.pin_jump.left_comic.take() {
+            self.library.close();
+            self.approach(comic, Start::Page(page), None);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Pins a whole page or a part of it, given as it is in the file.
+    pub(super) fn pin_part(&mut self, ctx: &egui::Context, page: usize, area: NormRect) {
+        if self.covering() && !self.comic.progress.opened(page) {
+            self.say_briefly(ctx, "This page is still covered");
+            return;
+        }
+        let texture = self.comic.textures.get(&page);
+        let Some(texture) = texture.or_else(|| self.overview.picture(page)) else {
+            return;
+        };
+        let size = texture.size_vec2();
+        let shape = area.width() * size.x / (area.height() * size.y).max(1.0);
+        self.pins.add(ctx, vec![pins::Part { page, area }], shape);
     }
 
     pub(super) fn draw_pins(&mut self, ctx: &egui::Context) {
         let mut board = std::mem::take(&mut self.pins);
-        let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
+        let filter = |painter: &egui::Painter, area| {
+            self.filter_colors(painter, area);
+            self.dim(painter, area);
+        };
+        let back = self.way_back();
         let top = if self.chrome.hud { 34.0 } else { 0.0 };
         board.look_for_others(ctx, &self.history);
         board.show_popup(ctx, top, &filter);
         let choice = board.show(
             ctx,
             self.book.pages > 0 && !self.overview.is_open(),
-            self.pin_jump.left_for,
+            back.as_deref(),
             &filter,
         );
         self.pins = board;
@@ -291,13 +368,18 @@ impl CbzApp {
         let mut window = std::mem::replace(&mut self.windows.pins, nothing);
         let mut board = std::mem::take(&mut self.pins);
         let mut place = self.settings.windows.pins;
+        let back = self.way_back();
         let can_add = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let shown = window.show(ctx, &mut place, true, |ui| {
             let typing = board.typing_outside();
-            let filter = |painter: &egui::Painter, area| self.filter_colors(painter, area);
-            let choice = board.show_outside(ui, can_add, self.pin_jump.left_for, &filter);
+            let filter = |painter: &egui::Painter, area| {
+                self.filter_colors(painter, area);
+                self.dim(painter, area);
+            };
+            let choice = board.show_outside(ui, can_add, back.as_deref(), &filter);
             let pressed = |key| ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::J);
+            let typing = typing || ui.memory(|m| m.focused().is_some());
             (choice, close && !typing && !board.typing_outside())
         });
         self.pins = board;
@@ -327,9 +409,7 @@ impl CbzApp {
             Some(pins::Choice::Open(spot)) => self.go_to_spot(ctx, spot),
             Some(pins::Choice::Add) => self.ask_for_pin(),
             Some(pins::Choice::Back) => {
-                if let Some(page) = self.pin_jump.left_for.take() {
-                    self.turn_to_page(page);
-                }
+                self.go_back_from_pin();
             }
             None => {}
         }

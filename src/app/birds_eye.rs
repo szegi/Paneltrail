@@ -3,6 +3,7 @@
 
 use super::CbzApp;
 use super::tool::PickTool;
+use crate::geometry::NormRect;
 use crate::hotkeys::Action;
 
 impl CbzApp {
@@ -51,7 +52,8 @@ impl CbzApp {
         let mut sheet = std::mem::take(&mut self.overview);
         let mut place = self.settings.windows.overview;
         let outcome = window.show(ctx, &mut place, true, |ui| {
-            let pressed = |key| ui.input(|i| i.key_pressed(key));
+            let menu_open = egui::Popup::is_any_open(ui.ctx());
+            let pressed = |key| !menu_open && ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::B);
             if self.book.pages == 0 {
                 ui.centered_and_justified(|ui| ui.label("No comic is open."));
@@ -71,7 +73,14 @@ impl CbzApp {
                     sheet.step(pages, rows);
                 }
             }
+            if pressed(egui::Key::Home) {
+                sheet.pick(0);
+            }
+            if pressed(egui::Key::End) {
+                sheet.pick(self.book.pages - 1);
+            }
             let enter = pressed(egui::Key::Enter).then(|| sheet.cursor());
+            let pin = pressed(egui::Key::I);
             let (area, mut outcome) = sheet.show(
                 ui,
                 self.book.pages,
@@ -80,7 +89,19 @@ impl CbzApp {
                 &self.comic.textures,
                 true,
             );
-            self.filter_colors(&ui.painter_at(area), area);
+            let painter = ui.painter_at(area);
+            self.filter_colors(&painter, area);
+            self.dim(&painter, area);
+            // Both take the pictures from the sheet.
+            std::mem::swap(&mut self.overview, &mut sheet);
+            if pin {
+                self.pin_part(ui.ctx(), self.overview.cursor(), NormRect::FULL);
+            }
+            if let Some((response, asked)) = &outcome.menu {
+                self.page_menu.spot = None;
+                self.draw_page_menu(response, *asked);
+            }
+            std::mem::swap(&mut self.overview, &mut sheet);
             outcome.open = outcome.open.or(enter);
             if !ui.input(|i| i.pointer.has_pointer()) {
                 // The page picked with the keys does not count while nobody is here.
@@ -138,6 +159,7 @@ impl CbzApp {
                 Action::NextPage | Action::ReadOn => self.overview.step(1, 0),
                 Action::PrevPage => self.overview.step(-1, 0),
                 Action::FirstPage => self.overview.pick(0),
+                Action::Pin => self.pin_part(ctx, self.overview.cursor(), NormRect::FULL),
                 Action::LastPage => self.overview.pick(self.book.pages.saturating_sub(1)),
                 _ => {}
             }
@@ -173,6 +195,7 @@ impl CbzApp {
         self.dim(&painter, area);
         self.draw_color_filter_name(&painter, area, now);
         if let Some((sheet, asked)) = &outcome.menu {
+            self.page_menu.spot = None;
             self.draw_page_menu(sheet, *asked);
         }
         if outcome.switch {

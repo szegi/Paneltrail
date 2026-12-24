@@ -88,6 +88,8 @@ a:focus, button:focus, input:focus { outline: 0.25rem solid #ffaa28; outline-off
   background: #1f1d1b;
   border-radius: 0.4rem;
   transform: translateX(-50%);
+  /* A tap goes to the page behind it, for the menu. */
+  pointer-events: none;
 }
 #menu, #end { position: absolute; left: 0; right: 0; bottom: 0; background: #1f1d1b; padding: 1rem; }
 .tv #menu, .tv #end { padding: 1.2rem 4vw 5vh; }

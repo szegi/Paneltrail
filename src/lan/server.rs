@@ -38,6 +38,7 @@ pub struct Reached {
     pub pages: usize,
     /// Read while this computer was incognito.
     pub hidden: bool,
+    pub at: Instant,
 }
 
 struct Device {
@@ -503,6 +504,7 @@ impl Server {
             path,
             pages,
             hidden: self.incognito.load(Ordering::Relaxed),
+            at: Instant::now(),
         };
         lock(&self.history).visit(&reached.path, reached.page, pages, reached.hidden);
         let _ = lock(&self.reached).send(reached);

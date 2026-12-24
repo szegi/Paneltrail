@@ -18,6 +18,12 @@
   var panel = 0;
   var panels = {};
   var warned = false;
+  // The reader chose how pages are shown since this comic was opened.
+  var chosen = false;
+  // Where a large page is scrolled to, as a part of it, while the screen changes.
+  var stay = null;
+  // When the reader last did something here.
+  var active = Date.now();
   // Loaded pictures by their address, and the shape of pages: width by height.
   var pictures = {};
   var shapes = {};
@@ -119,10 +125,16 @@
       if (mine !== turn || !comic) return;
       if (!images[0]) return failed(n, function () { show(n, atEnd, keep); });
       note('');
+      // Slices of a strip would be too narrow to read.
+      if (mode === 'page' && !chosen && shapes[n] < 0.5 && shapes[n] * window.innerHeight < window.innerWidth * 0.6) {
+        mode = 'wide';
+        return show(n, atEnd, keep);
+      }
       var moved = page !== n;
       page = n;
       onScreen = images[1] && isPair(n) ? 2 : 1;
       layOut(images.slice(0, onScreen), atEnd);
+      tellOfMenu();
       if (moved && !keep) savePlace(700);
       drawMenu();
       forget();
@@ -171,6 +183,7 @@
         panel = at;
         onScreen = 1;
         layOut([image]);
+        tellOfMenu();
         if (moved && !keep) savePlace(700);
         drawMenu();
         getReady(n, at, stops);
@@ -216,7 +229,8 @@
       sheet.appendChild(image);
     });
     scrolling += 1;
-    stage.scrollTop = atEnd ? stage.scrollHeight : 0;
+    stage.scrollTop = atEnd ? stage.scrollHeight : stay !== null ? stay * stage.scrollHeight : 0;
+    stay = null;
   }
 
   var scrolling = 0;
@@ -275,8 +289,41 @@
     note(text);
     setTimeout(function () { if (get('note').textContent === text) note(''); }, 6000);
   }
+  /* Nothing on a page says that there is a menu, so it is said once on each device. */
+  function tellOfMenu() {
+    if (app.recall('told', '')) return;
+    app.keep('told', 'yes');
+    hint(app.isTv ? 'Press OK for the menu' : 'Tap the middle of the page for the menu');
+  }
+  /* The comic may have been read on somewhere else since. Goes there, or else calls `done`. */
+  function catchUp(done) {
+    active = Date.now();
+    if (!comic || saving) return done();
+    var mine = turn;
+    var id = comic.id;
+    app.ask('GET', '/comic/' + id, null, function (status, text) {
+      if (mine !== turn || !comic || comic.id !== id) return;
+      if (status !== 200) return done();
+      var there = JSON.parse(text).page;
+      // The first page is where a finished comic begins again.
+      if (!there || there === comic.page || (there >= page && there < page + onScreen)) return done();
+      comic.page = there;
+      closeEnd();
+      panel = 0;
+      show(there, false, true);
+      setTimeout(function () { hint('You read on to page ' + (there + 1) + ' on another device'); }, 500);
+    });
+  }
+  /* Calls `act`, but looks first where the comic is now if nothing was done here for a while. */
+  function afterRest(act) {
+    var rested = Date.now() - active > 60000;
+    active = Date.now();
+    if (rested) catchUp(act); else act();
+  }
+
   /* Shows the same place again, after the view or the screen changed. */
   function refresh() {
+    stay = mode === 'wide' && stage.scrollHeight ? stage.scrollTop / stage.scrollHeight : null;
     if (mode === 'panels' && panels[page]) showPanel(page, panel, true);
     else show(page, false, true);
   }
@@ -297,6 +344,7 @@
     clearTimeout(saving && saving.timer);
     var id = comic.id;
     var last = page + onScreen >= comic.pages ? comic.pages - 1 : page;
+    comic.page = last;
     saving = {
       send: function () {
         clearTimeout(saving.timer);
@@ -308,7 +356,9 @@
   }
   function saveNow() { if (saving) saving.send(); }
   window.addEventListener('pagehide', saveNow);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) saveNow(); else catchUp(function () {});
+  });
 
   // ---- The menu and the end ----
 
@@ -340,7 +390,7 @@
       return function () { show(Math.max(0, Math.min(page + by, comic.pages - 1))); };
     };
     var view = function (name) {
-      return function () { mode = name; app.keep('mode', name); panel = 0; refresh(); };
+      return function () { mode = name; chosen = true; app.keep('mode', name); panel = 0; refresh(); };
     };
     add('Go on reading', closeMenu);
     add('Library', function () { app.back(); });
@@ -418,6 +468,10 @@
       panels = {};
       panel = 0;
       page = comic.page;
+      chosen = false;
+      stay = null;
+      active = Date.now();
+      mode = app.recall('mode', app.isTv ? 'panels' : 'page');
       findFormat(function () { if (mine === turn && comic) show(comic.page, false, true); });
     });
   };
@@ -449,10 +503,10 @@
     }
     if (!comic) return false;
     switch (code) {
-      case 39: (rtl ? backward : forward)(); break;
-      case 37: (rtl ? forward : backward)(); break;
-      case 40: case 32: case 34: forward(); break;
-      case 38: case 33: backward(); break;
+      case 39: afterRest(rtl ? backward : forward); break;
+      case 37: afterRest(rtl ? forward : backward); break;
+      case 40: case 32: case 34: afterRest(forward); break;
+      case 38: case 33: afterRest(backward); break;
       // Fast forward and rewind, and the channel keys: whole pages.
       case 417: case 427: nextPage(); break;
       case 412: case 428: previousPage(); break;
@@ -470,8 +524,7 @@
     if (isMenuOpen()) return closeMenu();
     var at = event.clientX / window.innerWidth;
     if (at > 0.35 && at < 0.65) openMenu();
-    else if ((at >= 0.65) !== rtl) forward();
-    else backward();
+    else afterRest((at >= 0.65) !== rtl ? forward : backward);
   });
   var finger = null;
   stage.addEventListener('touchstart', function (event) {
@@ -485,7 +538,7 @@
     finger = null;
     if (Math.abs(x) < 50 || Math.abs(x) < Math.abs(y) * 1.5) return;
     // The page is pulled away towards the finger.
-    if ((x < 0) !== rtl) nextPage(); else previousPage();
+    afterRest((x < 0) !== rtl ? nextPage : function () { previousPage(); });
   });
 
   var resized = null;

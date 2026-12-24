@@ -32,9 +32,11 @@ impl Library {
         }
         self.may_leaf = leaf;
         self.take_results(ui.ctx());
+        let was_open = self.menu_open;
         self.menu_open = egui::Popup::is_any_open(ui.ctx());
-        // Keys such as Esc are for the menu while one is open.
-        let keys_here = active && !self.menu_open;
+        // Keys such as Esc are for the menu while one is open. A menu of the toolbar has closed
+        // by now with the same press.
+        let keys_here = active && !self.menu_open && !was_open;
         let pressed =
             |key| keys_here && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
         // Taken before the filter field sees them.
@@ -507,7 +509,8 @@ impl Library {
         outcome: &mut Outcome,
     ) {
         let text = if settings.folders.is_empty() {
-            "Choose the folders with your comics. Comics in the folders inside them are listed too."
+            "Choose the folders with your comics, or drop one here. Comics in the folders inside \
+             them are listed too."
         } else if let Some(error) = &self.error {
             error
         } else if self.scanning.is_some() {

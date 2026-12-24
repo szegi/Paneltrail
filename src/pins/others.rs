@@ -3,6 +3,7 @@
 use super::board::{caption_of, lay_out};
 use super::{Pin, Pinboard, Place, SHAPES, Spot};
 use crate::history::History;
+use crate::library::fold;
 use crate::{cards, identity, patient, streamed};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -53,6 +54,22 @@ impl Pinboard {
         }
     }
 
+    /// A field that looks through the notes and the names, and the order of the comics.
+    pub(super) fn draw_search(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let field = egui::TextEdit::singleline(&mut self.find)
+                .hint_text("Find in notes and names")
+                .desired_width(240.0);
+            ui.add(field);
+            if !self.find.is_empty() && ui.button("Clear").clicked() {
+                self.find.clear();
+            }
+            ui.checkbox(&mut self.newest_first, "Newest first")
+                .on_hover_text("The comics with the latest pins at the top, and those pins first");
+        });
+        ui.add_space(4.0);
+    }
+
     /// Draws the pins of all comics. Gives the place the reader wants to go to.
     pub(super) fn draw_others(
         &mut self,
@@ -72,15 +89,19 @@ impl Pinboard {
                  screen."
             ));
         }
+        let shown = chosen_of(&groups, &self.find, self.newest_first);
+        if shown.is_empty() && !groups.is_empty() {
+            ui.weak("No pin has that in its note, and no comic in its name.");
+        }
         let mut chosen = None;
-        for group in &groups {
+        for (group, pins) in shown {
             ui.horizontal(|ui| {
                 ui.strong(&group.name);
                 if !group.there {
                     ui.weak("Its file is not there now.");
                 }
             });
-            let pin = self.draw_group(ui, group, width, filter);
+            let pin = self.draw_group(ui, group, &pins, width, filter);
             chosen = chosen.or(pin.map(|pin| Spot {
                 comic: group.place.comic.clone(),
                 id: group.id.clone(),
@@ -94,16 +115,17 @@ impl Pinboard {
     fn draw_group<'a>(
         &mut self,
         ui: &mut egui::Ui,
-        group: &'a Group,
+        group: &Group,
+        pins: &[&'a Pin],
         width: f32,
         filter: &dyn Fn(&egui::Painter, egui::Rect),
     ) -> Option<&'a Pin> {
         let shape = |pin: &Pin| pin.shape.clamp(*SHAPES.start(), *SHAPES.end());
-        let shapes: Vec<f32> = group.pins.iter().map(shape).collect();
+        let shapes: Vec<f32> = pins.iter().map(|pin| shape(pin)).collect();
         let (frames, height) = lay_out(&shapes, width);
         let (area, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
         let mut chosen = None;
-        for (pin, frame) in group.pins.iter().zip(frames) {
+        for (pin, frame) in pins.iter().copied().zip(frames) {
             let frame = frame.translate(area.min.to_vec2());
             let whole = frame.union(caption_of(frame));
             if !ui.is_rect_visible(whole) {
@@ -134,6 +156,33 @@ impl Pinboard {
         }
         chosen
     }
+}
+
+/// The comics with the pins to show: those whose note has the words, or all of a comic whose
+/// name has them.
+fn chosen_of<'a>(
+    groups: &'a [Group],
+    find: &str,
+    newest_first: bool,
+) -> Vec<(&'a Group, Vec<&'a Pin>)> {
+    let words = fold(find);
+    let has = |text: &str| words.is_empty() || fold(text).contains(&words);
+    let mut shown: Vec<_> = (groups.iter())
+        .map(|group| {
+            let whole = has(&group.name);
+            let pins = group.pins.iter().filter(|pin| whole || has(&pin.note));
+            (group, pins.collect::<Vec<_>>())
+        })
+        .filter(|(_, pins)| !pins.is_empty())
+        .collect();
+    if newest_first {
+        // A pin is numbered by the time at which it was made.
+        for (_, pins) in &mut shown {
+            pins.sort_by_key(|pin| std::cmp::Reverse(pin.id));
+        }
+        shown.sort_by_key(|(_, pins)| std::cmp::Reverse(pins[0].id));
+    }
+    shown
 }
 
 /// Reads the pins of every comic whose file is known. Those read incognito are not shown.
@@ -190,6 +239,43 @@ mod tests {
     use super::*;
     use crate::geometry::NormRect;
     use crate::pins::Part;
+
+    #[test]
+    fn pins_are_found_by_their_notes_and_the_newest_comics_lead() {
+        let pin = |id: u64, note: &str| Pin {
+            id,
+            parts: vec![Part {
+                page: 0,
+                area: NormRect::FULL,
+            }],
+            shape: 1.0,
+            note: note.into(),
+        };
+        let group = |name: &str, pins: Vec<Pin>| Group {
+            place: Place {
+                comic: PathBuf::new(),
+                folder: PathBuf::new(),
+            },
+            id: name.into(),
+            name: name.into(),
+            there: true,
+            pins,
+        };
+        let groups = [
+            group("Asterix", vec![pin(5, "Zażółć"), pin(9, "")]),
+            group("Thorgal", vec![pin(7, "a fight"), pin(12, "")]),
+        ];
+        let ids = |find: &str, newest: bool| -> Vec<u64> {
+            let shown = chosen_of(&groups, find, newest);
+            let pins = shown.into_iter().flat_map(|(_, pins)| pins);
+            pins.map(|pin| pin.id).collect()
+        };
+        assert_eq!(ids("", false), [5, 9, 7, 12]);
+        assert_eq!(ids("", true), [12, 7, 9, 5]);
+        assert_eq!(ids("zazolc", false), [5]);
+        assert_eq!(ids("thorgal", false), [7, 12]);
+        assert!(ids("nothing", false).is_empty());
+    }
 
     #[test]
     fn pins_of_all_comics_are_found() {

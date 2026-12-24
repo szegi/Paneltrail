@@ -124,12 +124,12 @@ impl Pinboard {
         }
     }
 
-    /// The board itself. `back` is the page the reader left for a pin.
+    /// The board itself. `back` names the place the reader left for a pin.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         can_add: bool,
-        back: Option<usize>,
+        back: Option<&str>,
         filter: &dyn Fn(&egui::Painter, egui::Rect),
     ) -> Option<Choice> {
         if !self.open {
@@ -160,7 +160,7 @@ impl Pinboard {
         &mut self,
         ui: &mut egui::Ui,
         can_add: bool,
-        back: Option<usize>,
+        back: Option<&str>,
         filter: &dyn Fn(&egui::Painter, egui::Rect),
     ) -> Option<Choice> {
         let margin = egui::Frame::new().inner_margin(10.0);
@@ -178,7 +178,7 @@ impl Pinboard {
         width: f32,
         height: f32,
         can_add: bool,
-        back: Option<usize>,
+        back: Option<&str>,
         filter: &dyn Fn(&egui::Painter, egui::Rect),
     ) -> Option<Choice> {
         let mut choice = None;
@@ -208,8 +208,8 @@ impl Pinboard {
             if can_add && ui.button("Pin this view").clicked() {
                 choice = Some(Choice::Add);
             }
-            if let Some(page) = back
-                && ui.button(format!("Back to page {}", page + 1)).clicked()
+            if let Some(back) = back
+                && ui.button(back).clicked()
             {
                 choice = Some(Choice::Back);
             }
@@ -243,6 +243,7 @@ impl Pinboard {
                 // Leaves room for the scroll bar.
                 let room = (width - 14.0).max(0.0);
                 if self.others.is_some() {
+                    self.draw_search(ui);
                     if let Some(spot) = self.draw_others(ui, room, filter) {
                         choice = Some(Choice::Open(spot));
                     }

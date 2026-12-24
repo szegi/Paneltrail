@@ -17,11 +17,18 @@ pub(super) struct Comic {
     pub(super) name: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub(super) struct Picked {
     pub(super) comic: Arc<Comic>,
     pub(super) page: usize,
     pub(super) pick: Pick,
+}
+
+/// What was changed in the window for collected panels.
+#[derive(Default)]
+pub struct Reordered {
+    pub(super) order: Vec<Picked>,
+    pub(super) removed: Vec<Picked>,
 }
 
 /// In the order in which they were clicked. Stays when another comic is opened.
@@ -33,8 +40,17 @@ impl Collection {
         self.0.len()
     }
 
-    pub fn clear(&mut self) {
-        self.0.clear();
+    /// Takes over the order from the window for collected panels, and what was removed there.
+    /// Panels it does not know, collected since, stay at the end.
+    pub fn follow(&mut self, change: &Reordered) {
+        let mut rest = std::mem::take(&mut self.0);
+        for panel in &change.order {
+            if let Some(at) = rest.iter().position(|known| known == panel) {
+                self.0.push(rest.remove(at));
+            }
+        }
+        rest.retain(|panel| !change.removed.contains(panel));
+        self.0.extend(rest);
     }
 
     /// How many comics the panels are from.
@@ -97,5 +113,22 @@ mod tests {
         assert_eq!(all.len(), MOST_PANELS);
         all.toggle(one, || unreachable!(), 3, whole);
         assert_eq!(all.len(), MOST_PANELS - 1);
+    }
+
+    #[test]
+    fn the_order_of_the_window_is_taken_over() {
+        let mut all = Collection::default();
+        let comic = Path::new("one.cbz");
+        let whole = Pick::Panel(NormRect::FULL);
+        for page in 1..=4 {
+            all.toggle(comic, || "One".into(), page, whole);
+        }
+        let known = all.0[..3].to_vec();
+        all.follow(&Reordered {
+            order: vec![known[2].clone(), known[0].clone()],
+            removed: vec![known[1].clone()],
+        });
+        let pages: Vec<usize> = all.of(comic).map(|(_, page, _)| page).collect();
+        assert_eq!(pages, [3, 1, 4], "the fourth was collected since");
     }
 }

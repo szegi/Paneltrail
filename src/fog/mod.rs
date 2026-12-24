@@ -158,6 +158,12 @@ impl Progress {
         }
     }
 
+    /// How many panels of a page were uncovered by themselves, if not all of them are clear.
+    pub fn uncovered(&self, page: usize) -> usize {
+        let read = self.read.get(&page).copied().unwrap_or(0);
+        if page < self.reached { 0 } else { read }
+    }
+
     /// Whether the reader has been on a page.
     pub fn opened(&self, page: usize) -> bool {
         page <= self.reached || self.read.contains_key(&page)

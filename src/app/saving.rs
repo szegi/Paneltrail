@@ -122,6 +122,8 @@ impl CbzApp {
             self.history
                 .set_reached(file, self.comic.progress.reached());
             self.history.set_part(file, self.book.saved_part);
+            let uncovered = self.comic.progress.uncovered(self.book.page);
+            self.history.set_panels(file, uncovered);
             let view = self.view_now();
             self.history.set_view(file, view);
         }

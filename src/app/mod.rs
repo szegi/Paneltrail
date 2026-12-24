@@ -252,6 +252,9 @@ impl eframe::App for CbzApp {
         self.studios
             .clips
             .show_window(&ctx, &mut self.settings.clip);
+        if let Some(change) = self.studios.clips.take_change() {
+            self.studios.collected.follow(&change);
+        }
         let spot = self.studios.clips.go_to.take();
         if let Some(spot) = spot.or_else(|| self.studios.cutouts.go_to.take()) {
             self.go_to_spot(&ctx, spot);

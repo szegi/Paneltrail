@@ -2,6 +2,7 @@
 //! much time the rest of a comic needs. Everything stays in a file next to the settings.
 
 use crate::identity::comic_id;
+use crate::lan::Reached;
 use crate::loader::Stamp;
 use crate::rewards::{self, Bests, Milestone, News, Run};
 use crate::state::{AppState, write_file};
@@ -389,6 +390,24 @@ struct Visit {
 }
 
 impl Visit {
+    /// One page read on another device.
+    fn elsewhere(place: &Reached) -> Self {
+        let name = place.path.file_name().unwrap_or_default();
+        Self {
+            id: comic_id(&place.path),
+            path: place.path.clone(),
+            name: name.to_string_lossy().into_owned(),
+            pages: vec![place.page],
+            total: place.pages,
+            seconds: 0.0,
+            unlogged: Vec::new(),
+            read: true,
+            by_panel: false,
+            translated: false,
+            typical: false,
+        }
+    }
+
     /// Adds reading time that ended at `to`.
     fn add_time(&mut self, seconds: f64, to: NaiveDateTime) {
         if seconds <= 0.0 {
@@ -418,6 +437,8 @@ pub struct Tracker {
     known: Option<Stamp>,
     comic: Option<(PathBuf, String)>,
     visit: Option<Visit>,
+    /// The page a device was on last, which counts once it was looked at for a moment.
+    elsewhere: Option<Reached>,
     last_tick: f64,
     last_input: f64,
     counting: bool,
@@ -451,6 +472,7 @@ impl Tracker {
             known: None,
             comic: None,
             visit: None,
+            elsewhere: None,
             last_tick: 0.0,
             last_input: 0.0,
             counting: false,
@@ -501,6 +523,44 @@ impl Tracker {
             self.known = Some(Stamp::of(file));
         }
         result
+    }
+
+    /// Counts what was read on another device: its pages and finished comics, but not the time,
+    /// as nobody can tell there whether the reader went away.
+    pub fn read_elsewhere(&mut self, place: &Reached, today: NaiveDate) {
+        if place.hidden {
+            self.elsewhere = None;
+            return;
+        }
+        let same = |last: &Reached| last.path == place.path && last.page == place.page;
+        if self.elsewhere.as_ref().is_some_and(same) {
+            return;
+        }
+        let is_last = |place: &Reached| place.page + 1 >= place.pages;
+        // A device tells of the first page only by turning it.
+        let known = |last: &Reached| last.path == place.path;
+        let begins = place.page == 1 && !self.elsewhere.as_ref().is_some_and(known);
+        let first = begins.then(|| Reached {
+            page: 0,
+            ..place.clone()
+        });
+        let before = self.elsewhere.replace(place.clone()).filter(|last| {
+            let looked = place.at.saturating_duration_since(last.at);
+            !is_last(last) && looked.as_secs_f64() >= MIN_PAGE_SECONDS
+        });
+        // Nothing comes after the last page that could tell how long it was looked at.
+        let read = before
+            .into_iter()
+            .chain(first)
+            .chain(is_last(place).then(|| place.clone()));
+        let visits: Vec<Visit> = read.map(|place| Visit::elsewhere(&place)).collect();
+        if !visits.is_empty() {
+            self.change(|log| {
+                for visit in &visits {
+                    log.read_pages(visit, today);
+                }
+            });
+        }
     }
 
     /// To be called on every frame, with the running time in seconds and the time of day.
@@ -650,6 +710,45 @@ mod tests {
             by_panel: false,
             translated: false,
         })
+    }
+
+    #[test]
+    fn pages_read_on_another_device_count() {
+        let mut tracker = Tracker::in_memory(Log::default());
+        let start = std::time::Instant::now();
+        let turn = |tracker: &mut Tracker, page, second, hidden| {
+            let place = Reached {
+                path: "elsewhere.cbz".into(),
+                page,
+                pages: 4,
+                hidden,
+                at: start + std::time::Duration::from_secs(second),
+            };
+            tracker.read_elsewhere(&place, day(1));
+            tracker.log.days.get(&day(1)).copied().unwrap_or_default()
+        };
+        assert_eq!(turn(&mut tracker, 0, 0, false).pages, 0, "just opened");
+        assert_eq!(turn(&mut tracker, 1, 10, false).pages, 1);
+        assert_eq!(turn(&mut tracker, 2, 11, false).pages, 1, "leafed past");
+        assert_eq!(turn(&mut tracker, 2, 20, false).pages, 1, "the same page");
+        let day = turn(&mut tracker, 3, 30, false);
+        assert_eq!((day.pages, day.issues), (3, 1), "read to its end");
+        assert_eq!(turn(&mut tracker, 0, 40, true).pages, 3, "incognito");
+        assert_eq!(turn(&mut tracker, 1, 50, false).pages, 3);
+    }
+
+    #[test]
+    fn the_first_page_counts_when_a_device_turns_it() {
+        let mut tracker = Tracker::in_memory(Log::default());
+        let place = Reached {
+            path: "elsewhere.cbz".into(),
+            page: 1,
+            pages: 2,
+            hidden: false,
+            at: std::time::Instant::now(),
+        };
+        tracker.read_elsewhere(&place, day(1));
+        assert_eq!(tracker.log.days[&day(1)].pages, 2);
     }
 
     /// Shows pages for the given seconds each, with a frame every second and a key press per page.

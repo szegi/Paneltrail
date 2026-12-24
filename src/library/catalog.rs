@@ -5,6 +5,7 @@ use super::covers::{cover, cover_folder};
 use super::{Comic, Item, Library, LibrarySettings, Order, Shown, onwards, scan};
 use crate::history::History;
 use crate::identity;
+use crate::series::order::next_in_folder;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -51,6 +52,7 @@ pub struct Begun {
     pub id: String,
     pub title: String,
     pub page: usize,
+    /// None for the next issue of a series, which was not opened yet.
     pub pages: usize,
 }
 
@@ -206,7 +208,10 @@ impl Catalog {
 
     /// Only comics from the shared folders: others must not even be named.
     fn begun(&self, history: &History) -> Vec<Begun> {
-        let begun = onwards::begun(history, |path| self.at_path(path).is_some(), |_| None);
+        let shared = |path: &Path| self.at_path(path).is_some();
+        let begun = onwards::begun(history, shared, |path| {
+            next_in_folder(path).filter(|next| shared(next))
+        });
         let begun = begun.into_iter().map(|comic| Begun {
             id: comic.id,
             title: comic.title,

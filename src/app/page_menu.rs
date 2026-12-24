@@ -2,6 +2,7 @@
 
 use super::CbzApp;
 use crate::archive::ComicArchive;
+use crate::geometry::NormRect;
 use crate::hotkeys::{self, Action};
 use crate::patient;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -13,6 +14,8 @@ type PictureFile = Result<(Vec<u8>, &'static str), String>;
 pub(super) struct PageMenu {
     /// The page that was clicked.
     page: usize,
+    /// Where on that page, from 0 to 1, while the menu is open. A turned page has none.
+    pub(super) spot: Option<(f32, f32)>,
     /// The page that is taken out of the comic to be saved.
     saving: Option<(usize, Receiver<PictureFile>)>,
     /// The same, to be copied.
@@ -25,6 +28,9 @@ enum Choice {
     Key(Action),
     Save,
     Copy,
+    CopyPanel,
+    PinPanel,
+    PinPage,
     Turn,
     Read,
     ShowFile,
@@ -40,7 +46,8 @@ impl CbzApp {
         }
         let page = self.page_menu.page;
         // What is about the view, not the page, has no place in the bird's-eye view.
-        let reading = !self.overview.is_open();
+        let own_window = response.ctx.viewport_id() != egui::ViewportId::ROOT;
+        let reading = !self.overview.is_open() && !own_window;
         let key = |name: &str, action| {
             let label = format!("{name} ({})", hotkeys::primary_label(action));
             (label, Choice::Key(action))
@@ -51,10 +58,20 @@ impl CbzApp {
         ]];
         let rotate = ("Rotate the page by 90°".to_owned(), Choice::Turn);
         if !reading {
-            groups.insert(0, vec![("Read this page".to_owned(), Choice::Read), rotate]);
+            let pin = ("Pin this page".to_owned(), Choice::PinPage);
+            groups.insert(
+                0,
+                vec![("Read this page".to_owned(), Choice::Read), pin, rotate],
+            );
         } else {
             groups[0].push(key("Make a card...", Action::ToggleCard));
+            if self.page_menu.spot.is_some() {
+                groups[0].insert(0, ("Copy this panel".to_owned(), Choice::CopyPanel));
+            }
             groups[0].insert(0, key("Pin what is on screen", Action::Pin));
+            if self.page_menu.spot.is_some() {
+                groups[0].insert(0, ("Pin this panel".to_owned(), Choice::PinPanel));
+            }
             let turn = format!(
                 "Rotate the page by 90° ({})",
                 hotkeys::primary_label(Action::TurnPage)
@@ -77,8 +94,9 @@ impl CbzApp {
             ("Show in folder".to_owned(), Choice::ShowFile),
             ("About this comic...".to_owned(), Choice::About),
         ]);
+        let panel = self.clicked_panel();
         let mut chosen = None;
-        egui::Popup::menu(response)
+        let menu = egui::Popup::menu(response)
             .open_memory(asked.map(|_| egui::SetOpenCommand::Bool(true)))
             .at_pointer_fixed()
             .show(|ui| {
@@ -88,24 +106,41 @@ impl CbzApp {
                         ui.separator();
                     }
                     for (label, choice) in group {
-                        if ui.button(label).clicked() {
+                        let of_panel = matches!(choice, Choice::PinPanel | Choice::CopyPanel);
+                        let button = egui::Button::new(label);
+                        if ui
+                            .add_enabled(!of_panel || panel.is_some(), button)
+                            .clicked()
+                        {
                             chosen = Some(choice);
                         }
                     }
                 }
             });
+        if menu.is_none() || chosen.is_some() {
+            self.page_menu.spot = None;
+        }
         let ctx = &response.ctx;
         match chosen {
             Some(Choice::Key(action)) => self.do_action(ctx, action, Self::now(ctx)),
             Some(Choice::Save) => self.take_page_out(ctx, page),
-            Some(Choice::Copy) => self.copy_page(ctx, page),
+            Some(Choice::Copy) => self.copy_page(ctx, page, None),
+            Some(Choice::CopyPanel) => self.copy_page(ctx, page, panel),
+            Some(Choice::PinPanel) => {
+                let area = panel.unwrap_or(NormRect::FULL);
+                self.pin_part(ctx, page, area);
+            }
+            Some(Choice::PinPage) => self.pin_part(ctx, page, NormRect::FULL),
             Some(Choice::Turn) if reading => self.turn_this_page(page),
             Some(Choice::Turn) => {
                 self.turn_this_page(page);
                 // The sheet shows pages as they are in the file.
-                self.leave_overview(page);
+                self.turn_to_page(page);
             }
-            Some(Choice::Read) => self.leave_overview(page),
+            Some(Choice::Read) => {
+                self.library.close();
+                self.turn_to_page(page);
+            }
             Some(Choice::ShowFile) => {
                 if let Some(path) = self.book.path.clone() {
                     self.show_file(&path);
@@ -120,7 +155,19 @@ impl CbzApp {
             None => {}
         }
         self.finish_copy(ctx);
-        self.save_page();
+        self.save_page(ctx);
+    }
+
+    /// The panel that was clicked, as it is in the file, unless it is the whole page. Its page
+    /// may still be looked through.
+    fn clicked_panel(&self) -> Option<NormRect> {
+        let (x, y) = self.page_menu.spot?;
+        let page = self.page_menu.page;
+        let panels = &self.comic.analysis.panels;
+        let panels = panels.get(&(page, self.settings.detector))?.as_ref().ok()?;
+        let panel = crate::cards::Pick::at(&[], panels, x, y).rect();
+        let comic = self.book.path.as_ref()?;
+        (panel.area() < 0.9).then(|| crate::trim::in_file(comic, page, panel))
     }
 
     /// Shows a comic's file in its folder.
@@ -130,15 +177,19 @@ impl CbzApp {
         }
     }
 
-    /// Puts a page on the clipboard, as it is in the comic.
-    fn copy_page(&mut self, ctx: &egui::Context, page: usize) {
+    /// Puts a page or a part of it on the clipboard, in the size it has in the comic.
+    fn copy_page(&mut self, ctx: &egui::Context, page: usize, part: Option<NormRect>) {
         let Some(path) = self.book.path.clone() else {
             return;
         };
-        let ctx = ctx.clone();
+        let (ctx, quarters) = (ctx.clone(), self.quarters(page));
         let take = move || {
             crate::loader::guarded(|| {
                 let picture = ComicArchive::open(&path)?.page_file(page)?.decode()?;
+                let picture = match part {
+                    Some(part) => cut(&picture, part),
+                    None => turned(picture, quarters),
+                };
                 Ok(crate::cutouts::to_color_image(&picture.into_rgba8()))
             })
         };
@@ -169,16 +220,27 @@ impl CbzApp {
         let Some(path) = self.book.path.clone() else {
             return;
         };
-        let ctx = ctx.clone();
+        let (ctx, quarters) = (ctx.clone(), self.quarters(page));
         let take = move || {
-            crate::loader::guarded(|| ComicArchive::open(&path)?.page_file(page)?.into_picture())
+            crate::loader::guarded(|| {
+                let file = ComicArchive::open(&path)?.page_file(page)?;
+                if quarters == 0 {
+                    return file.into_picture();
+                }
+                // It is saved as the reader turned it.
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                turned(file.decode()?, quarters)
+                    .write_to(&mut bytes, image::ImageFormat::Png)
+                    .map_err(|e| e.to_string())?;
+                Ok((bytes.into_inner(), "png"))
+            })
         };
         let answer = patient::ask(take, move || ctx.request_repaint());
         self.page_menu.saving = Some((page, answer));
     }
 
     /// Asks where to put the page once it is there.
-    fn save_page(&mut self) {
+    fn save_page(&mut self, ctx: &egui::Context) {
         let Some((page, answer)) = &self.page_menu.saving else {
             return;
         };
@@ -195,22 +257,51 @@ impl CbzApp {
                 .set_file_name(format!("{comic} - page {}.{ending}", page + 1))
                 .add_filter("Picture", &[ending])
                 .save_file();
-            let Some(place) = place else { return Ok(()) };
+            let Some(place) = place else { return Ok(None) };
             let place = crate::cards::with_ending(place, &[ending, "png", "jpg", "jpeg", "webp"])?;
             // Another ending asks for another kind of picture.
             let asked = image::ImageFormat::from_path(&place).ok();
             if asked != image::guess_format(&bytes).ok() {
                 let picture = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
                 // JPEG has no transparent parts.
-                return image::DynamicImage::ImageRgb8(picture.into_rgb8())
+                image::DynamicImage::ImageRgb8(picture.into_rgb8())
                     .save(&place)
-                    .map_err(|e| format!("Could not save {}: {e}", place.display()));
+                    .map_err(|e| format!("Could not save {}: {e}", place.display()))?;
+            } else {
+                std::fs::write(&place, bytes)
+                    .map_err(|e| format!("Could not save {}: {e}", place.display()))?;
             }
-            std::fs::write(&place, bytes)
-                .map_err(|e| format!("Could not save {}: {e}", place.display()))
+            Ok(Some(place))
         });
-        if let Err(message) = saved {
-            self.chrome.notice = Some(message);
+        match saved {
+            Ok(Some(place)) => {
+                let name = place.file_name().unwrap_or_default().to_string_lossy();
+                self.say_briefly(ctx, format!("Saved {name}"));
+            }
+            Ok(None) => {}
+            Err(message) => self.chrome.notice = Some(message),
         }
     }
+}
+
+/// A picture turned by so many quarters, clockwise.
+fn turned(picture: image::DynamicImage, quarters: u8) -> image::DynamicImage {
+    match quarters % 4 {
+        1 => picture.rotate90(),
+        2 => picture.rotate180(),
+        3 => picture.rotate270(),
+        _ => picture,
+    }
+}
+
+fn cut(picture: &image::DynamicImage, part: NormRect) -> image::DynamicImage {
+    let (w, h) = (picture.width() as f32, picture.height() as f32);
+    let part = part.clamped();
+    let size = |share: f32, whole: f32| ((share * whole).round() as u32).max(1);
+    picture.crop_imm(
+        (part.x0 * w) as u32,
+        (part.y0 * h) as u32,
+        size(part.width(), w),
+        size(part.height(), h),
+    )
 }

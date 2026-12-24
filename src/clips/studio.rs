@@ -1,7 +1,7 @@
 //! The window for collected panels: their order, the preview of the film and saving it as a
 //! video or a GIF. Saving them as pictures is in `studio_pictures`.
 
-use super::collection::{Collection, Comic};
+use super::collection::{Collection, Comic, Picked, Reordered};
 use super::pages::Slots;
 use super::panels::{Cut, Panel, Panels, cut_panels};
 use super::studio_pictures::{Dragged, SheetPreview};
@@ -59,12 +59,29 @@ pub struct Studio {
     pub(super) export: Option<Export>,
     pub(super) written: Option<PathBuf>,
     pub(super) message: Option<String>,
+    /// The order was changed or a panel removed, which the collection does not know yet.
+    changed: Option<Reordered>,
+    /// What was made of the panels when the window was closed or opened again.
+    kept: Option<Kept>,
+    /// A picture for the clipboard, being made.
+    pub(super) copying: Option<Receiver<Option<egui::ColorImage>>>,
+    /// A text was being typed in the last frame: Esc only ends that.
+    typing: bool,
+}
+
+/// Work in the window that comes back with the same panels.
+struct Kept {
+    panels: Vec<Picked>,
+    citation: Option<String>,
+    slots: Slots,
 }
 
 impl Studio {
     /// Opens the window with the picked panels, which are cut out in the background.
     pub fn start(&mut self, ctx: &egui::Context, make: Make, panels: &Collection, rtl: bool) {
         let picks = panels.0.clone();
+        let kept = self.keep().filter(|kept| kept.panels == picks);
+        let citation = kept.as_ref().and_then(|kept| kept.citation.clone());
         let (tx, rx) = mpsc::channel();
         let repaint = ctx.clone();
         std::thread::spawn(move || {
@@ -77,9 +94,28 @@ impl Studio {
             make,
             loading: Some(rx),
             rtl,
+            citation,
+            kept,
             ..Self::default()
         };
         ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+    }
+
+    /// What to bring back when the same panels are shown again.
+    fn keep(&mut self) -> Option<Kept> {
+        if self.panels.is_empty() {
+            return self.kept.take();
+        }
+        Some(Kept {
+            panels: self.panels.picks(),
+            citation: self.citation.take(),
+            slots: self.slots.clone(),
+        })
+    }
+
+    /// What was changed about the collected panels since the last call.
+    pub fn take_change(&mut self) -> Option<Reordered> {
+        self.changed.take()
     }
 
     fn viewport() -> egui::ViewportId {
@@ -98,12 +134,17 @@ impl Studio {
                 .with_inner_size([900.0, 760.0]),
             |ui, _| {
                 self.ui(ui, settings);
-                ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
+                crate::cards::asks_to_close(ui, &mut self.typing, self.export.is_some())
             },
         );
         if closed {
             // This also stops what is being written.
-            *self = Self::default();
+            *self = Self {
+                kept: self.keep(),
+                changed: self.changed.take(),
+                go_to: self.go_to.take(),
+                ..Self::default()
+            };
         }
     }
 
@@ -114,10 +155,26 @@ impl Studio {
                 Ok(cut) => {
                     let panels = cut.panels.into_iter().map(|cut| Panel::new(ctx, cut));
                     self.panels = Panels::new(panels.collect());
-                    self.slots = Slots::in_order(self.panels.len());
+                    let kept = self.kept.take();
+                    let kept = kept.filter(|kept| kept.panels == self.panels.picks());
+                    self.slots =
+                        kept.map_or_else(|| Slots::in_order(self.panels.len()), |kept| kept.slots);
                     self.message = cut.problem;
                 }
                 Err(message) => self.message = Some(message),
+            }
+        }
+        match self.copying.as_ref().map(Receiver::try_recv) {
+            None | Some(Err(mpsc::TryRecvError::Empty)) => {}
+            Some(answer) => {
+                self.copying = None;
+                self.message = Some(match answer {
+                    Ok(Some(picture)) => {
+                        ctx.copy_image(picture);
+                        "Copied.".into()
+                    }
+                    _ => "The picture could not be made.".into(),
+                });
             }
         }
         if let Some(result) = self.export.as_ref().and_then(|e| e.result.try_recv().ok()) {
@@ -161,12 +218,18 @@ impl Studio {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.label("Make:");
+                let before = self.make;
                 ui.selectable_value(&mut self.make, Make::Pictures, "Pictures")
                     .on_hover_text(
                         "All panels in one picture, on pages with frames, or each in its own",
                     );
                 ui.selectable_value(&mut self.make, Make::Clip, "Clip")
                     .on_hover_text("A video or GIF that shows one panel after the other");
+                if self.make != before && self.export.is_none() {
+                    // That was about the other one.
+                    self.message = None;
+                    self.written = None;
+                }
             });
             match self.make {
                 Make::Pictures => self.draw_picture_choices(ui, &mut settings.pictures),
@@ -239,11 +302,20 @@ impl Studio {
 
     fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut settings.citation, "Citation:")
-                .on_hover_text("Write the comic and the pages on it");
+            // Pictures of their own are the bare panels.
+            let has_line = self.make == Make::Clip
+                || settings.pictures.arrangement != super::pictures::Arrangement::Files;
+            ui.add_enabled(
+                has_line,
+                egui::Checkbox::new(&mut settings.citation, "Citation:"),
+            )
+            .on_hover_text("Write the comic and the pages on it");
             let mut text = self.citation.clone().unwrap_or_else(|| self.own_citation());
             let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
-            if ui.add_enabled(settings.citation, edit).changed() {
+            if ui
+                .add_enabled(settings.citation && has_line, edit)
+                .changed()
+            {
                 self.citation = Some(text);
             }
             ui.separator();
@@ -270,12 +342,21 @@ impl Studio {
                         Make::Clip => self.save(ui.ctx(), settings),
                     }
                 }
+                if self.make == Make::Pictures && ready {
+                    self.draw_copy(ui, settings);
+                }
                 if let Some(path) = &self.written
                     && ui
                         .button("Open")
                         .on_hover_text("With the app for such files")
                         .clicked()
                     && let Err(message) = open_path(path)
+                {
+                    self.message = Some(message);
+                }
+                if let Some(path) = &self.written
+                    && ui.button("Show in folder").clicked()
+                    && let Err(message) = crate::cutouts::show_in_folder(path)
                 {
                     self.message = Some(message);
                 }
@@ -352,11 +433,15 @@ impl Studio {
         match order {
             Some(Order::Swap(a, b)) => self.panels.swap(a, b),
             Some(Order::Remove(i)) => {
+                let removed = self.panels.iter().nth(i).map(|panel| panel.picked());
+                let change = self.changed.get_or_insert_default();
+                change.removed.extend(removed);
                 self.panels.remove(i);
                 self.slots.remove(i);
             }
             None => return,
         }
+        self.changed.get_or_insert_default().order = self.panels.picks();
         self.preview = None;
         self.sheet = None;
     }

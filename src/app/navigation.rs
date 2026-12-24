@@ -86,10 +86,16 @@ impl CbzApp {
             (PageId { comic, page }, left)
         });
         let (textures, known) = self.shelf.open(&path, stamp, left);
+        let mut progress = fog::Progress::new(self.history.reached_of(&path));
+        if let Some((page, panels)) = self.history.uncovered_of(&path) {
+            // Covered again from there, perhaps after it was once read further.
+            progress = fog::Progress::new(page);
+            progress.note(page, panels);
+        }
         // Everything that belongs to the comic starts afresh.
         self.comic = ComicSession {
             textures,
-            progress: fog::Progress::new(self.history.reached_of(&path)),
+            progress,
             ..ComicSession::default()
         };
         self.accordion = Accordion::default();
@@ -121,6 +127,8 @@ impl CbzApp {
         if self.incognito.on && (self.book.path.is_some() || self.book.opening.is_some()) {
             self.incognito.comic = true;
             self.save_state();
+        } else if !self.incognito.on && self.incognito.comic && self.book.path.is_some() {
+            self.say_briefly(ctx, "This comic stays incognito until you open it again");
         }
         if self.library.is_open() {
             // Its row of begun comics is made when it opens.
@@ -254,6 +262,8 @@ impl CbzApp {
         let target = self.normalize_page(page);
         self.comic.past_the_end = false;
         if target != self.book.page {
+            // It asks about the page before.
+            self.pins.close_popup();
             self.book.page = target;
             self.see_new_page();
             self.guide.restart_at_first_stop();
@@ -290,6 +300,9 @@ impl CbzApp {
         } else {
             self.aids.jumps.back(here)
         };
+        if spot.is_none() && !onwards && self.go_back_from_pin() {
+            return;
+        }
         let Some(spot) = spot else { return };
         self.go_to_page(spot.page);
         if let Some(panel) = spot.panel.filter(|_| self.guide.on) {

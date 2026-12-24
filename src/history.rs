@@ -54,6 +54,13 @@ pub struct Entry {
     /// How it was shown when it was read last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<View>,
+    /// How many panels of that page were uncovered under the spoiler cover.
+    #[serde(default, skip_serializing_if = "is_none")]
+    pub panels: usize,
+}
+
+fn is_none(panels: &usize) -> bool {
+    *panels == 0
 }
 
 fn is_zero(part: &f32) -> bool {
@@ -103,6 +110,7 @@ impl History {
                 marked: false,
                 part: 0.0,
                 view,
+                panels: 0,
             },
         );
         self.entries.truncate(MOST_COMICS);
@@ -149,6 +157,7 @@ impl History {
                 marked: true,
                 part: 0.0,
                 view: None,
+                panels: 0,
             });
         }
         self.entries.truncate(MOST_COMICS);
@@ -221,6 +230,20 @@ impl History {
         entry
             .filter(|e| e.page.saturating_add(2) < e.total_pages)
             .map_or(0, |e| e.page)
+    }
+
+    pub fn set_panels(&mut self, path: &Path, panels: usize) {
+        let id = comic_id(path);
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
+            entry.panels = panels;
+        }
+    }
+
+    /// The page a comic was left at, and how many of its panels were uncovered.
+    pub fn uncovered_of(&self, path: &Path) -> Option<(usize, usize)> {
+        let id = comic_id(path);
+        let entry = self.entries.iter().find(|e| e.id == id)?;
+        (entry.panels > 0).then_some((entry.page, entry.panels))
     }
 
     pub fn set_view(&mut self, path: &Path, view: View) {
