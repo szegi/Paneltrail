@@ -184,7 +184,9 @@ impl Pinboard {
         let mut choice = None;
         ui.horizontal_wrapped(|ui| {
             let mut all = self.others.is_some();
-            ui.selectable_value(&mut all, false, "This comic");
+            ui.add_enabled_ui(self.place.is_some(), |ui| {
+                ui.selectable_value(&mut all, false, "This comic");
+            });
             ui.selectable_value(&mut all, true, "All comics")
                 .on_hover_text("The pins of every comic, to go to the comic they are from");
             if all != self.others.is_some() {

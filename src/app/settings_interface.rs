@@ -7,15 +7,31 @@ use crate::state::AppSettings;
 pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
     let comfort = &mut settings.comfort;
     match item {
+        Item::Background => background_option(ui, comfort),
         Item::InterfaceSize => {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Interface size:");
-                ui.add(
-                    egui::Slider::new(&mut comfort.ui_scale, crate::appearance::SCALES)
+                // The slider would run away from under the pointer if the interface grew while
+                // it is dragged.
+                let held = ui.scope_id().with("interface_size_held");
+                let waiting: Option<f32> = ui.data(|d| d.get_temp(held));
+                let mut size = waiting.unwrap_or(comfort.ui_scale);
+                let slider = ui.add(
+                    egui::Slider::new(&mut size, crate::appearance::SCALES)
                         .step_by(0.05)
-                        .custom_formatter(|size, _| format!("{:.0}%", size * 100.0)),
+                        .custom_formatter(|size, _| format!("{:.0}%", size * 100.0))
+                        .custom_parser(|text| {
+                            let number = text.trim().trim_end_matches('%').trim();
+                            Some(number.parse::<f64>().ok()? / 100.0)
+                        }),
                 );
-                if ui.small_button("100%").clicked() {
+                if slider.is_pointer_button_down_on() || slider.dragged() {
+                    ui.data_mut(|d| d.insert_temp(held, size));
+                } else {
+                    ui.data_mut(|d| d.remove::<f32>(held));
+                    comfort.ui_scale = size;
+                }
+                if ui.small_button("Reset").clicked() {
                     comfort.ui_scale = 1.0;
                 }
             });
@@ -35,4 +51,26 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
         }
         _ => {}
     }
+}
+
+/// Colors that are chosen with one click.
+const BACKGROUNDS: [(&str, [u8; 3]); 5] = [
+    ("Dark gray", crate::comfort::USUAL_BACKGROUND),
+    ("Black", [0; 3]),
+    ("Gray", [96; 3]),
+    ("Paper", [236, 226, 204]),
+    ("White", [255; 3]),
+];
+
+/// The color around the page: one of a few, or any other.
+fn background_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+    ui.horizontal_wrapped(|ui| {
+        for (name, color) in BACKGROUNDS {
+            ui.radio_value(&mut comfort.background, color, name);
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.color_edit_button_srgb(&mut comfort.background);
+        ui.label("Another color");
+    });
 }

@@ -4,7 +4,6 @@
 
 use super::CbzApp;
 use super::canvas::{Canvas, Drawn};
-use super::drawing::CANVAS_COLOR;
 use super::groups::SpreadMode;
 use crate::analysis::Generation;
 use crate::curl::{self, Picture, Sheet};
@@ -400,7 +399,7 @@ impl Spread<'_> {
         } else {
             side.max.x = hinge;
         }
-        canvas.painter.rect_filled(side, 0.0, CANVAS_COLOR);
+        canvas.painter.rect_filled(side, 0.0, canvas.background);
         old.draw(canvas.painter);
 
         // Two pages of different size: the leaf becomes the other one on its way.
@@ -429,7 +428,9 @@ fn draw_loose(canvas: &Canvas, early: &[Picture], late: &[Picture], bend: Bend) 
         from_top,
     } = bend;
     if !onwards {
-        canvas.painter.rect_filled(canvas.rect, 0.0, CANVAS_COLOR);
+        canvas
+            .painter
+            .rect_filled(canvas.rect, 0.0, canvas.background);
         for picture in late {
             picture.draw(canvas.painter);
         }

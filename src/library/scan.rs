@@ -64,7 +64,8 @@ pub(super) fn scan(roots: &[PathBuf]) -> Result<Found, String> {
             let id = comic_id_of(&path, &name, data.len());
             if let Some(&at) = place.get(&id) {
                 comics[at].copies.push((path, within.clone()));
-                comics[at].key += &format!(" {within_key}");
+                // Found by either of its names.
+                comics[at].key += &format!(" {} {within_key}", fold(&title_of(&name)));
                 continue;
             }
             place.insert(id.clone(), comics.len());

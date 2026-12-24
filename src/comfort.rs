@@ -48,6 +48,19 @@ pub struct Comfort {
     pub ui_scale: f32,
     /// White on black with thick outlines for the interface.
     pub high_contrast_ui: bool,
+    /// The color around the page: red, green and blue.
+    pub background: [u8; 3],
+}
+
+/// Around the page, unless another color is chosen.
+pub const USUAL_BACKGROUND: [u8; 3] = [20; 3];
+
+impl Comfort {
+    /// The color around the page being read.
+    pub fn background(&self) -> egui::Color32 {
+        let [red, green, blue] = self.background;
+        egui::Color32::from_rgb(red, green, blue)
+    }
 }
 
 impl Default for Comfort {
@@ -70,6 +83,7 @@ impl Default for Comfort {
             detector_offered: false,
             ui_scale: 1.0,
             high_contrast_ui: false,
+            background: USUAL_BACKGROUND,
         }
     }
 }

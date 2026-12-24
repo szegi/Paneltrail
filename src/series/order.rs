@@ -120,6 +120,15 @@ struct Neighbour {
 /// The comic to read after this one: the next issue of its series in the folder, or after the
 /// last one the next comic by name, with numbers in their natural order.
 pub fn next_in_folder(path: &Path) -> Option<PathBuf> {
+    beside(path, true)
+}
+
+/// The comic to read before this one, found the same way.
+pub fn previous_in_folder(path: &Path) -> Option<PathBuf> {
+    beside(path, false)
+}
+
+fn beside(path: &Path, onwards: bool) -> Option<PathBuf> {
     let files = std::fs::read_dir(path.parent()?).ok()?.flatten();
     let files = files.map(|entry| entry.path());
     let files: Vec<PathBuf> = files.filter(|p| is_supported_archive(p)).collect();
@@ -161,9 +170,11 @@ pub fn next_in_folder(path: &Path) -> Option<PathBuf> {
             issue: issue_of("", None),
         },
     };
-    let by_name = |a: &Neighbour, b: &Neighbour| natord::compare(&a.name, &b.name);
+    // Backwards, everything is the other way around.
+    let way = |order: Ordering| if onwards { order } else { order.reverse() };
+    let by_name = |a: &Neighbour, b: &Neighbour| way(natord::compare(&a.name, &b.name));
     let by_issue = |a: &Neighbour, b: &Neighbour| -> Ordering {
-        a.issue.cmp(&b.issue).then_with(|| by_name(a, b))
+        way(a.issue.cmp(&b.issue)).then_with(|| by_name(a, b))
     };
     let same = |other: &&Neighbour| here.series.is_some() && other.series == here.series;
     let mut later: Vec<&Neighbour> = comics.iter().filter(same).collect();
@@ -183,13 +194,32 @@ mod tests {
     use super::*;
 
     fn next_of(folder: &str, files: &[&str], from: &str) -> Option<String> {
+        beside_of(folder, files, from, next_in_folder)
+    }
+
+    #[test]
+    fn the_previous_comic_is_the_one_that_this_one_follows() {
+        let files = ["Hood 2.cbz", "Hood 10.cbz", "Hood 1.cbz", "Abc.cbz"];
+        let before = |from| beside_of("previous", &files, from, previous_in_folder);
+        assert_eq!(before("Hood 10.cbz").as_deref(), Some("Hood 2.cbz"));
+        assert_eq!(before("Hood 2.cbz").as_deref(), Some("Hood 1.cbz"));
+        assert_eq!(before("Hood 1.cbz").as_deref(), Some("Abc.cbz"));
+        assert_eq!(before("Abc.cbz"), None);
+    }
+
+    fn beside_of(
+        folder: &str,
+        files: &[&str],
+        from: &str,
+        find: fn(&Path) -> Option<PathBuf>,
+    ) -> Option<String> {
         let name = format!("paneltrail-order-{folder}-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
         std::fs::create_dir_all(&folder).unwrap();
         for file in files {
             std::fs::write(folder.join(file), "").unwrap();
         }
-        let next = next_in_folder(&folder.join(from));
+        let next = find(&folder.join(from));
         std::fs::remove_dir_all(&folder).unwrap();
         Some(next?.file_name()?.to_string_lossy().into_owned())
     }

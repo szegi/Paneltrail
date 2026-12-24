@@ -11,8 +11,39 @@ use crate::guided;
 use crate::hotkeys::{self, Action};
 
 impl CbzApp {
+    /// Says for a moment that something was done.
+    pub(super) fn say_briefly(&mut self, ctx: &egui::Context, text: impl Into<String>) {
+        const SECONDS: f64 = 1.5;
+        self.chrome.toast = Some((text.into(), Self::now(ctx) + SECONDS));
+        ctx.request_repaint();
+    }
+
+    fn draw_toast(&mut self, ctx: &egui::Context) {
+        let Some((text, until)) = &self.chrome.toast else {
+            return;
+        };
+        let left = until - Self::now(ctx);
+        if left <= 0.0 {
+            self.chrome.toast = None;
+            return;
+        }
+        egui::Area::new(egui::Id::unique("toast"))
+            .order(egui::Order::Tooltip)
+            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -80.0))
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(text).size(15.0).strong()).extend(),
+                    );
+                });
+            });
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+    }
+
     /// A notice over everything, also over an open comic, until it is closed.
     pub(super) fn draw_notice(&mut self, ctx: &egui::Context) {
+        self.draw_toast(ctx);
         let Some(notice) = &self.chrome.notice else {
             return;
         };
@@ -331,30 +362,35 @@ impl CbzApp {
         {
             return;
         }
-        let mut open = false;
+        let (mut open, mut library) = (false, false);
         egui::Area::new(egui::Id::unique("end_of_comic"))
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -70.0))
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let Some((path, _)) = &self.comic.next_comic else {
-                            ui.label("This is the last page.");
-                            return;
-                        };
-                        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                    ui.set_max_width((ctx.content_rect().width() - 40.0).max(160.0));
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("This is the last page.");
-                        open = ui
-                            .button(format!(
-                                "Next: {name} ({})",
-                                hotkeys::primary_label(Action::NextComic)
-                            ))
-                            .clicked();
+                        if let Some((path, _)) = &self.comic.next_comic {
+                            const MOST_LETTERS: usize = 45;
+                            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                            let mut name: String = name.into_owned();
+                            if let Some((end, _)) = name.char_indices().nth(MOST_LETTERS) {
+                                name.truncate(end);
+                                name.push('…');
+                            }
+                            let key = hotkeys::primary_label(Action::NextComic);
+                            open = ui.button(format!("Next: {name} ({key})")).clicked();
+                        }
+                        let key = hotkeys::primary_label(Action::ToggleLibrary);
+                        library = ui.button(format!("Library ({key})")).clicked();
                     });
                 });
             });
         if open {
             self.open_next_comic();
+        } else if library {
+            self.open_library(ctx);
         }
     }
 

@@ -14,10 +14,11 @@ use crate::guided;
 use crate::loader::{Opened, PageId, Stamp};
 use crate::pairs::{Pairs, is_wide};
 use crate::patient;
+use crate::series::order;
 use crate::state::ResumeMode;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// The widest the strip of the scroll view is drawn, before zooming.
 pub(super) const SCROLL_WIDTH: f32 = 800.0;
@@ -531,6 +532,7 @@ impl CbzApp {
             return;
         }
         self.camera.zoom = (self.camera.zoom * scaled).clamp(MIN_ZOOM, 5.0);
+        self.camera.smaller |= scaled < 1.0;
     }
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {
@@ -607,6 +609,68 @@ impl CbzApp {
     pub(super) fn open_next_comic(&mut self) {
         if let Some((path, page)) = self.comic.next_comic.clone() {
             self.approach(path, Start::Page(page), None);
+        } else {
+            self.look_beside(true);
+        }
+    }
+
+    /// Looks for the next or the previous comic in the folder, to open it.
+    pub(super) fn look_beside(&mut self, onwards: bool) {
+        let Some(path) = self.book.path.clone().or_else(|| self.book.failed.clone()) else {
+            return;
+        };
+        let (from, ctx) = (path.clone(), self.waker.clone());
+        let look = move || {
+            if onwards {
+                order::next_in_folder(&from)
+            } else {
+                order::previous_in_folder(&from)
+            }
+        };
+        let answer = patient::ask(look, move || ctx.request_repaint());
+        self.book.beside = Some((path, onwards, answer));
+    }
+
+    /// Opens the comic that was looked for, once its folder answered.
+    pub(super) fn open_beside(&mut self) {
+        let Some((from, onwards, answer)) = &self.book.beside else {
+            return;
+        };
+        let found = match answer.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            found => found.ok().flatten(),
+        };
+        // Another comic may have been opened meanwhile.
+        let here = self.book.path.as_ref().or(self.book.failed.as_ref()) == Some(from);
+        let onwards = *onwards;
+        self.book.beside = None;
+        match found {
+            _ if !here => {}
+            Some(path) => self.approach(path, Start::PlaceOrAgain, None),
+            None => {
+                let (place, side) = if onwards {
+                    ("last", "after")
+                } else {
+                    ("first", "before")
+                };
+                self.chrome.notice = Some(format!(
+                    "This is the {place} comic in its folder: there is none {side} it."
+                ));
+            }
+        }
+    }
+
+    /// Goes down a page that is higher than the window before it turns it.
+    pub(super) fn read_on(&mut self, now: f64) {
+        /// How much of the window a press goes on.
+        const PART: f32 = 0.85;
+        let whole = !self.guide.on && !self.covering() && !self.in_strip();
+        let below = self.camera.beyond.filter(|_| whole);
+        let below = below.map_or(0.0, |content| content.bottom() - self.page_area.y);
+        if below > 1.0 {
+            self.camera.pan.y -= below.min(PART * self.page_area.y);
+        } else {
+            self.forward(now);
         }
     }
 

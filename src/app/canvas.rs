@@ -20,6 +20,11 @@ const MIDDLE_ZOOM: f32 = 2.0;
 impl CbzApp {
     pub(super) fn draw_canvas(&mut self, ui: &mut egui::Ui) {
         self.page_area = ui.max_rect().size();
+        self.open_beside();
+        if !self.library.is_open() {
+            // Here Esc is looked after with the other keys.
+            self.library.draw_details(ui, false, &self.history);
+        }
         if self.library.is_open() {
             self.draw_library(ui);
             return;
@@ -54,6 +59,7 @@ impl CbzApp {
             now,
             zoom,
             pan,
+            background: self.settings.comfort.background(),
         };
         let mut drawn = Drawn::default();
         // A click beside an open menu only closes it, as one on the introduction does.
@@ -116,13 +122,19 @@ impl CbzApp {
         self.handle_wheel(ui, rect, content.unwrap_or(rect));
         self.draw_reading_status(ui, rect);
         // In the guided view and under the cover, a right click goes back.
+        let pages = drawn.plain.iter().chain(&drawn.turned);
+        let at = response.interact_pointer_pos();
+        let under = pages
+            .clone()
+            .find(|(_, place)| at.is_some_and(|at| place.contains(at)));
         let asked = pointer.back_clicked
             && !self.guide.on
             && !self.covering()
             && !self.pick.is_on()
             && !self.dialog_open()
             && !introducing;
-        self.draw_page_menu(&response, asked, &drawn);
+        let asked = asked.then(|| under.map_or(self.book.page, |(page, _)| *page));
+        self.draw_page_menu(&response, asked);
         if introducing {
             self.draw_introduction(ui, rect);
         }
@@ -138,6 +150,11 @@ impl CbzApp {
     fn draw_start_screen(&mut self, ui: &mut egui::Ui) {
         self.open_overview = false;
         let rect = ui.max_rect();
+        // For the large button, unless another one was reached with Tab.
+        let enter = !self.dialog_open()
+            && !self.settings_ui.open
+            && ui.memory(|m| m.focused().is_none())
+            && ui.input(|i| i.key_pressed(egui::Key::Enter));
         ui.vertical_centered(|ui| {
             ui.add_space((rect.height() * 0.42).max(20.0));
             let msg = self.chrome.status.clone().unwrap_or_else(|| {
@@ -190,8 +207,12 @@ impl CbzApp {
 
                 ui.add_space(16.0);
                 let btn = egui::Button::new(
-                    egui::RichText::new(format!("Continue reading: {name} (Page {})", page + 1))
-                        .size(15.0),
+                    egui::RichText::new(if finished {
+                        format!("Read again: {name}")
+                    } else {
+                        format!("Continue reading: {name} (Page {})", page + 1)
+                    })
+                    .size(15.0),
                 )
                 .min_size(egui::vec2(0.0, 34.0));
 
@@ -199,11 +220,17 @@ impl CbzApp {
                     .add(btn)
                     .on_hover_text(path.display().to_string())
                     .clicked()
+                    || enter
                 {
+                    let page = if finished { 0 } else { page };
                     self.approach(path, Start::Page(page), None);
                 }
             }
             ui.add_space(12.0);
+            let open = format!("Open a comic... ({})", hotkeys::primary_label(Action::Open));
+            if ui.button(open).clicked() {
+                self.pick_file();
+            }
             let library = format!(
                 "Library ({})",
                 hotkeys::primary_label(Action::ToggleLibrary)
@@ -265,6 +292,9 @@ impl CbzApp {
             return false;
         }
         let rect = ui.max_rect();
+        // Legible whatever the color around the page is.
+        ui.painter()
+            .rect_filled(rect, 0.0, super::drawing::CANVAS_COLOR);
         ui.vertical_centered(|ui| {
             ui.add_space((rect.height() * 0.42).max(20.0));
             for &idx in &failed {
@@ -435,6 +465,10 @@ impl CbzApp {
                 let area = NormRect::new(x0, y0, x1, y1);
                 self.start_xray(page, crate::xray::Target::Area(area));
             }
+            if self.comic.picks.xray_popup.is_none() {
+                let hint = "X-ray: click a panel or an object · drag over an area · Esc to stop";
+                draw_tool_hint(painter, rect, hint, false);
+            }
         }
         self.draw_xray(ui, painter, drawn);
         if self.pick.tool == PickTool::Card {
@@ -562,6 +596,8 @@ pub(super) struct Canvas<'a> {
     pub(super) now: f64,
     pub(super) zoom: f32,
     pub(super) pan: egui::Vec2,
+    /// The color around the pages.
+    pub(super) background: egui::Color32,
 }
 
 /// What the pointer did on the page in this frame.
@@ -607,11 +643,15 @@ fn draw_turned_note(painter: &egui::Painter, rect: egui::Rect) {
 }
 
 pub(super) fn draw_loading(painter: &egui::Painter, rect: egui::Rect) {
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        "Loading page...",
-        egui::FontId::proportional(16.0),
+    let font = egui::FontId::proportional(16.0);
+    let galley = painter.layout_no_wrap("Loading page...".into(), font, egui::Color32::GRAY);
+    // Legible on any color around the page.
+    let size = galley.size() + egui::vec2(20.0, 10.0);
+    let place = egui::Align2::CENTER_CENTER.anchor_size(rect.center(), size);
+    painter.rect_filled(place, 4.0, super::drawing::CANVAS_COLOR);
+    painter.galley(
+        place.min + egui::vec2(10.0, 5.0),
+        galley,
         egui::Color32::GRAY,
     );
 }

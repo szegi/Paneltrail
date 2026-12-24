@@ -325,11 +325,12 @@ impl Library {
             }
         }
         self.bring_selected_into_view(ui, sheet, origin);
-        if let Some(folder) = go {
+        let (folder, stack) = std::mem::take(&mut outcome.enter);
+        if let Some(folder) = go.or(folder) {
             self.go_to(folder);
             ui.ctx().request_repaint();
         }
-        if let Some(key) = spread {
+        if let Some(key) = spread.or(stack) {
             self.open_stack(key);
             ui.ctx().request_repaint();
         }
@@ -407,14 +408,20 @@ pub(super) fn without_middle(letters: &[char], keep: usize) -> String {
     format!("{}…{}", start.trim_end(), end.trim_start())
 }
 
-/// Without the signs that the font does not have, which would show as boxes.
+/// Without the signs that the font does not have, which would show as boxes. A name of nothing
+/// else keeps them: boxes say more than nothing.
 pub(super) fn printable(ctx: &egui::Context, name: &str) -> String {
     let font = FontId::proportional(12.0);
-    ctx.fonts_mut(|fonts| {
+    let known: String = ctx.fonts_mut(|fonts| {
         name.chars()
             .filter(|c| fonts.has_glyph(&font, *c))
             .collect()
-    })
+    });
+    if known.trim().is_empty() {
+        name.to_owned()
+    } else {
+        known
+    }
 }
 
 /// The comics on the sheet and in its folders, each counted once.

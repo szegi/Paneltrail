@@ -4,7 +4,7 @@
 use super::{Item, Library, Outcome, progress};
 use crate::history::History;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub(super) const HINT: &str = "Right-click to mark as read or unread, and more";
 const ABOUT_UNREAD: &str = "Forgets where you stopped and takes it off the history. \
@@ -55,9 +55,9 @@ impl Library {
         if !response.secondary_clicked() && !response.context_menu_opened() {
             return;
         }
-        let comics = match item {
-            Item::Folder(folder) => &folder.comics[..],
-            Item::Stack(stack) => &stack.comics[..],
+        let (comics, enter) = match item {
+            Item::Folder(folder) => (&folder.comics[..], (Some(folder.path.clone()), None)),
+            Item::Stack(stack) => (&stack.comics[..], (None, Some(stack.key.clone()))),
             Item::Comic { index, path, .. } => {
                 let comic = (self.comics[*index].id.clone(), path.clone());
                 self.offer_menu(response, &comic, active, outcome);
@@ -70,7 +70,29 @@ impl Library {
         let comics = || comics.iter().map(|&index| &self.comics[index]);
         let read = comics().filter(|c| self.read.contains(&c.id));
         let unfinished = comics().filter(|c| !self.finished.contains(&c.id));
+        // A folder is shown itself, a stack by its first comic.
+        let first = comics().next().map(|comic| comic.path.clone());
+        let place = match (first, &enter.0) {
+            (Some(first), Some(folder)) => {
+                let mut above = first.ancestors();
+                above
+                    .find(|path| path.ends_with(folder))
+                    .map(Path::to_owned)
+            }
+            (first, _) => first,
+        };
         response.context_menu(|ui| {
+            if ui.button("Open").clicked() {
+                outcome.enter = enter;
+                ui.close();
+            }
+            if let Some(place) = place
+                && ui.button("Show in folder").clicked()
+            {
+                outcome.show_file = Some(place);
+                ui.close();
+            }
+            ui.separator();
             let count = read.clone().count();
             if marks_all(ui, "Mark all as unread", count, ABOUT_UNREAD) {
                 outcome.unread = read.map(|c| c.id.clone()).collect();
@@ -105,7 +127,14 @@ impl Library {
                 }
                 clicked
             };
-            if choice(self.read.contains(id), "Mark as unread", ABOUT_UNREAD) {
+            if choice(true, "Open", "Where you stopped") {
+                outcome.open = Some(path.clone());
+            }
+            let begun = self.read.contains(id);
+            if choice(begun, "Read from the first page", "Opens it at the start") {
+                outcome.restart = Some(path.clone());
+            }
+            if choice(begun, "Mark as unread", ABOUT_UNREAD) {
                 outcome.unread = vec![id.clone()];
             }
             if choice(!self.finished.contains(id), "Mark as read", ABOUT_READ) {
@@ -131,6 +160,9 @@ mod tests {
     use crate::history::History;
     use egui::{Event, Modifiers, PointerButton, Pos2, pos2};
     use std::path::{Path, PathBuf};
+
+    /// The height of an entry of a menu.
+    const ENTRY: f32 = 22.0;
 
     /// A library window with a mouse.
     struct Window {
@@ -225,7 +257,8 @@ mod tests {
         let cover = window.first();
         window.click(cover, PointerButton::Secondary);
         assert!(egui::Popup::is_any_open(&window.ctx));
-        let entry = cover + egui::vec2(20.0, 14.0);
+        // Below those for opening it.
+        let entry = cover + egui::vec2(20.0, 14.0 + 2.0 * ENTRY);
         let outcome = window.click(entry, PointerButton::Primary);
         assert_eq!(outcome.unread, [window.library.comics[0].id.clone()]);
         assert_eq!(outcome.open, None);
@@ -241,13 +274,26 @@ mod tests {
         let cover = window.first();
         window.click(cover, PointerButton::Secondary);
         // Below the entry for marking as unread, which is off for this comic.
-        let entry = cover + egui::vec2(20.0, 36.0);
+        let entry = cover + egui::vec2(20.0, 14.0 + 3.0 * ENTRY);
         let outcome = window.click(entry, PointerButton::Primary);
         assert_eq!(outcome.open, None);
         assert_eq!(outcome.read.len(), 1);
         window.history.mark_read(outcome.read);
         window.frame(Vec::new());
         assert_eq!(window.library.finished.len(), 1);
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn a_begun_comic_can_be_read_from_its_first_page() {
+        let (mut window, folder) = window("read-again", &["Thorgal.cbz"]);
+        read(&mut window, &folder.join("Thorgal.cbz"), 7);
+        let cover = window.first();
+        window.click(cover, PointerButton::Secondary);
+        let entry = cover + egui::vec2(20.0, 14.0 + ENTRY);
+        let outcome = window.click(entry, PointerButton::Primary);
+        assert_eq!(outcome.restart, Some(folder.join("Thorgal.cbz")));
+        assert_eq!(outcome.open, None);
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -274,7 +320,8 @@ mod tests {
         read(&mut window, &folder.join(files[2]), 4);
         let cover = window.first();
         window.click(cover, PointerButton::Secondary);
-        let entry = cover + egui::vec2(20.0, 14.0);
+        // Below those for opening it and its folder, and the line under them.
+        let entry = cover + egui::vec2(20.0, 24.0 + 2.0 * ENTRY);
         let outcome = window.click(entry, PointerButton::Primary);
         assert!(outcome.unread.is_empty(), "not before it is confirmed");
         // The second menu opens to the right of the first.

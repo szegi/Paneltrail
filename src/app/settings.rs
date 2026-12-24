@@ -256,9 +256,14 @@ impl CbzApp {
                 egui::Panel::bottom("settings_buttons").show(ui, |ui| {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Reset Defaults").clicked() {
-                            self.settings = AppSettings::default();
-                        }
+                        ui.menu_button("Reset Defaults", |ui| {
+                            ui.label("Every option goes back to what it was at first.");
+                            ui.weak("The folders of the library and your API keys stay.");
+                            if ui.button("Yes, reset all options").clicked() {
+                                self.settings.reset();
+                                ui.close();
+                            }
+                        });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let close =
                                 format!("Close ({})", hotkeys::primary_label(Action::Escape));
@@ -319,7 +324,7 @@ impl CbzApp {
             .resizable(false)
             .show_separator_line(false)
             .exact_size(width)
-            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(20)))
+            .frame(egui::Frame::NONE.fill(self.settings.comfort.background()))
             .show(ui, |_| {});
     }
 
@@ -404,7 +409,7 @@ fn plain_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
         Item::Resume | Item::Navigation | Item::Zoom | Item::Pan => {
             movement_option(ui, settings, item);
         }
-        Item::InterfaceSize | Item::HighContrast => {
+        Item::InterfaceSize | Item::HighContrast | Item::Background => {
             super::settings_interface::interface_option(ui, settings, item);
         }
         _ => comfort_option(ui, settings, item),

@@ -224,6 +224,14 @@ impl Pinboard {
         self.open = true;
     }
 
+    /// Turns to the pins of all comics, as there are no others while no comic is open.
+    pub fn show_all(&mut self) {
+        if self.place.is_none() {
+            self.folder = AppState::path().with_file_name("pins");
+        }
+        self.others = Some(others::Others::Wanted);
+    }
+
     /// Puts the board away. Anything removed is gone for good then.
     pub fn close(&mut self) {
         self.keep_note();

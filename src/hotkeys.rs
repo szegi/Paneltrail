@@ -4,6 +4,8 @@
 pub enum Action {
     Open,
     NextPage,
+    /// Down the page first, if it is higher than the window.
+    ReadOn,
     PrevPage,
     FirstPage,
     LastPage,
@@ -36,6 +38,11 @@ pub enum Action {
     ToggleLibrary,
     ToggleDevices,
     NextComic,
+    /// With Shift, unlike the others.
+    PreviousComic,
+    ZoomIn,
+    ZoomOut,
+    WholePage,
     TurnPage,
     GoToPage,
     JumpBack,
@@ -52,10 +59,10 @@ pub struct Keybind {
 
 pub const KEYBINDS: &[Keybind] = &[
     Keybind {
-        action: Action::NextPage,
+        action: Action::ReadOn,
         keys: &[egui::Key::Space],
         ctrl: false,
-        description: "Next page",
+        description: "Next page, or further down a page higher than the window",
     },
     Keybind {
         action: Action::PrevPage,
@@ -92,6 +99,24 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::Q],
         ctrl: false,
         description: "Fit pages to the width of the window, or whole into it",
+    },
+    Keybind {
+        action: Action::ZoomIn,
+        keys: &[egui::Key::Plus, egui::Key::Equals],
+        ctrl: false,
+        description: "Zoom in on the page",
+    },
+    Keybind {
+        action: Action::ZoomOut,
+        keys: &[egui::Key::Minus],
+        ctrl: false,
+        description: "Zoom out",
+    },
+    Keybind {
+        action: Action::WholePage,
+        keys: &[egui::Key::Num0],
+        ctrl: false,
+        description: "Back to the usual size and place of the page",
     },
     Keybind {
         action: Action::ToggleRtl,
@@ -211,7 +236,7 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::TurnPage,
         keys: &[egui::Key::R],
         ctrl: false,
-        description: "Turn the page by 90° until Paneltrail is closed; the file stays as it is",
+        description: "Rotate the page by 90° until Paneltrail is closed; the file stays as it is",
     },
     Keybind {
         action: Action::ToggleReading,
@@ -321,6 +346,9 @@ fn action_of(
     if held.alt || (kept && has_widget_focus) {
         return None;
     }
+    if key == Key::N && held.shift && !held.command {
+        return Some(Action::PreviousComic);
+    }
     let mut keybinds = KEYBINDS.iter();
     let found = keybinds.find(|kb| kb.ctrl == held.command && kb.keys.contains(&key));
     found.map(|kb| kb.action)
@@ -360,6 +388,9 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
 
 /// Returns the primary key label for a given action (e.g., "Ctrl+O", "F", "Esc") for toolbar buttons.
 pub fn primary_label(action: Action) -> String {
+    if action == Action::PreviousComic {
+        return "Shift+N".into();
+    }
     let Some(kb) = KEYBINDS.iter().find(|kb| kb.action == action) else {
         return String::new();
     };
@@ -386,6 +417,10 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
         rows.push((keys, kb.description));
     }
 
+    rows.push((
+        primary_label(Action::PreviousComic),
+        "Open the previous comic in the folder",
+    ));
     rows.push((
         format!("{ALT}+Left / {ALT}+Right"),
         "Back to the page you jumped from, and forth again",
@@ -443,6 +478,9 @@ fn format_key(key: egui::Key, ctrl: bool) -> String {
         egui::Key::ArrowLeft => "Left",
         egui::Key::ArrowRight => "Right",
         egui::Key::Comma => ",",
+        egui::Key::Plus => "+",
+        egui::Key::Equals => "=",
+        egui::Key::Minus => "-",
         _ => key.name(),
     };
     if ctrl {
@@ -478,6 +516,14 @@ mod tests {
     }
 
     #[test]
+    fn shift_goes_back_to_the_previous_comic() {
+        let shift = egui::Modifiers::SHIFT;
+        assert!(pressed(egui::Key::N, shift) == [Action::PreviousComic]);
+        assert!(pressed(egui::Key::N, egui::Modifiers::NONE) == [Action::NextComic]);
+        assert!(pressed(egui::Key::N, egui::Modifiers::COMMAND) == [Action::Incognito]);
+    }
+
+    #[test]
     fn a_shortcut_counts_even_if_its_keys_are_let_go_at_once() {
         let ctx = egui::Context::default();
         let key = |pressed, modifiers| egui::Event::Key {
@@ -506,7 +552,7 @@ mod tests {
     #[test]
     fn alt_is_for_the_window() {
         use egui::{Key, Modifiers};
-        assert!(pressed(Key::Space, Modifiers::NONE) == [Action::NextPage]);
+        assert!(pressed(Key::Space, Modifiers::NONE) == [Action::ReadOn]);
         assert!(pressed(Key::Space, Modifiers::ALT).is_empty());
         assert!(pressed(Key::O, Modifiers::COMMAND) == [Action::Open]);
         assert!(pressed(Key::O, Modifiers::COMMAND | Modifiers::ALT).is_empty());

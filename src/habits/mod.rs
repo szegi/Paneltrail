@@ -125,7 +125,8 @@ impl Window {
             .anchor(Align2::CENTER_TOP, vec2(0.0, TOP_GAP))
             .show(ctx, |ui| {
                 ui.set_width(width);
-                egui::ScrollArea::vertical()
+                egui::ScrollArea::both()
+                    .max_width((screen.width() - 40.0).max(200.0))
                     .max_height((screen.height() - 120.0).max(150.0))
                     .show(ui, |ui| {
                         ui.set_width(width);

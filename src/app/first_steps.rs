@@ -29,8 +29,8 @@ impl CbzApp {
             i.pointer.any_click() || i.events.iter().any(key)
         });
         if acted {
-            self.settings.comfort.introduced = cfg!(feature = "onnx");
-            self.aids.just_introduced = cfg!(feature = "onnx");
+            self.settings.comfort.introduced = true;
+            self.aids.just_introduced = true;
             self.save_state();
             ctx.request_repaint();
         }
@@ -164,7 +164,7 @@ impl CbzApp {
                 });
             });
         if answered {
-            self.settings.comfort.detector_offered = cfg!(feature = "onnx");
+            self.settings.comfort.detector_offered = true;
             self.guide.pending_stop = Some(super::groups::StopTarget::First);
             self.save_state();
         }

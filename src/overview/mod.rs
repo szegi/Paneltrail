@@ -35,7 +35,6 @@ const FOOTER: f32 = 76.0;
 const COLORS_HEIGHT: f32 = 18.0;
 const PANELS_HEIGHT: f32 = 16.0;
 const BACKGROUND: Color32 = Color32::from_gray(58);
-const READER_BACKGROUND: Color32 = Color32::from_gray(20);
 const EMPTY_PAGE: Color32 = Color32::from_gray(80);
 const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
 pub const MARK: Color32 = Color32::from_rgb(90, 200, 255);
@@ -71,6 +70,8 @@ pub struct Outcome {
     pub pointed: Option<usize>,
     /// Move to a window of its own, or back.
     pub switch: bool,
+    /// The sheet, and the page on it that a menu was asked for.
+    pub menu: Option<(egui::Response, Option<usize>)>,
 }
 
 /// Pages that stand out, for the page slider.
@@ -140,6 +141,8 @@ impl Scene<'_> {
 #[derive(Default)]
 pub struct Overview {
     open: bool,
+    /// The color around a page being read.
+    pub around_page: Color32,
     /// Zooming in on the page to read before going back to it.
     leaving: Option<usize>,
     camera: Option<Camera>,
@@ -341,7 +344,9 @@ impl Overview {
         // As dark as around a page being read when close to one, so that nothing flashes.
         let near = scene.reading(&self.small, self.cursor).height;
         let distance = (camera.height / near - 1.0) / 0.6;
-        let color = READER_BACKGROUND.lerp_to_gamma(BACKGROUND, distance.clamp(0.0, 1.0));
+        let color = self
+            .around_page
+            .lerp_to_gamma(BACKGROUND, distance.clamp(0.0, 1.0));
         painter.set(background, egui::Shape::rect_filled(window, 0.0, color));
 
         let marked = self.marked_edges();
@@ -381,10 +386,13 @@ impl Overview {
                 StrokeKind::Outside,
             );
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            if response.clicked() {
+            // A click beside an open menu only closes it.
+            if response.clicked() && !egui::Popup::is_any_open(ui.ctx()) {
                 outcome.open = Some(page);
             }
         }
+        let asked = hovered.filter(|_| response.secondary_clicked());
+        outcome.menu = Some((response.clone(), asked));
         if let Some(page) = hovered.filter(|_| !response.dragged() && tile < PREVIEW_BELOW) {
             response.on_hover_ui_at_pointer(|ui| self.describe(ui, page));
         }

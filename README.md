@@ -28,8 +28,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
-- Zoom with `Ctrl + Mouse Wheel`. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
-- Right-click a page to pin it, make a card, save it as a picture, turn it by 90° or go to another page. In the guided view a right click goes back one panel, as before.
+- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- Right-click a page to pin it, make a card, copy it or save it as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
 - The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray.
@@ -143,7 +143,7 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
-Right-click a cover (or hold a finger on it) for its menu. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
+Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
 
 **Mark as unread**: a comic loses its line and its place in the row of begun comics.
 
@@ -320,7 +320,7 @@ Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or mo
 
 ![The panel reel window, then the saved video: the whole page first, then from panel to panel](docs/media/reel.gif)
 
-Effects → **Make a panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
+Tools → **Panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
 
@@ -382,21 +382,24 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
+Under **Look**, **Around the page**, choose the color beside the page: dark gray, black, gray, paper, white, or any other.
+
 **Interface size and contrast**: the interface is made larger and back, then the high-contrast interface is turned on.
 
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
 Under **Look**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
-In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it.
+In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
 
 ### Opening files and history
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order.
+- The **...** beside a comic in the History menu and on the start screen opens it at its first page, shows its file or tells about it. A folder dropped on the window is added to the library.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
-- `N` goes on to the next comic in the folder. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
+- `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
 **History and the next comic**: a comic opened from the History menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
 
@@ -411,7 +414,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | Action | Shortcut / Input |
 | :--- | :--- |
 | **Open File** | `Ctrl + O` or Drag & Drop onto window |
-| **Next Page** | `Space`, `Right Arrow` (LTR), or `Left Arrow` (RTL) |
+| **Next Page** | `Space` (goes down a high page first), `Right Arrow` (LTR), or `Left Arrow` (RTL) |
 | **Previous Page** | `Backspace`, `Left Arrow` (LTR), or `Right Arrow` (RTL) |
 | **First / Last Page** | `Home` / `End` |
 | **1 page, 2 pages or Scroll** | `D` |
@@ -436,7 +439,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Pinboard** | `J` |
 | **Library** | `L` |
 | **Read on Other Devices** | `Ctrl + D` |
-| **Next Comic** in the folder | `N` |
+| **Next / Previous Comic** in the folder | `N` / `Shift + N` |
 | **Reading Stats** | `S` |
 | **Incognito** | `Ctrl + N` |
 | **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
@@ -448,7 +451,8 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Toggle HUD** | `H` |
 | **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
 | **Next / Previous Page or Panel** | `Mouse Wheel` (a zoomed-in page scrolls to its edge first) |
-| **Zoom In / Out** | `Ctrl + Mouse Wheel` |
+| **Zoom In / Out** | `+` / `-`, or `Ctrl + Mouse Wheel` |
+| **Usual Size of the Page** | `0` |
 | **Scroll a Large Page or the Strip** | `Up` / `Down` |
 | **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
 | **Menu of the Page** | Right click (not in the guided view) |
