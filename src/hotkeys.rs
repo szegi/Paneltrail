@@ -159,7 +159,7 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleCard,
         keys: &[egui::Key::K],
         ctrl: false,
-        description: "Make a card: click a balloon or panel, or drag over an area, for a 16:9 or 9:16 picture",
+        description: "Make a card: click a balloon or panel, or drag over an area, for a 16:9, 1:1 or 9:16 picture",
     },
     Keybind {
         action: Action::ToggleClip,

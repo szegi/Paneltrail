@@ -596,6 +596,7 @@ impl CbzApp {
         // Back to the very place in a long page, if this is where reading stopped.
         let stopped_here = page == self.history.page_of(&path);
         let part = stopped_here.then(|| self.history.part_of(&path));
+        self.studios.collected.moved(&path);
         self.book.path = Some(path);
         self.see_new_page();
         self.scroll.part = part;

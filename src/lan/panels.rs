@@ -104,7 +104,21 @@ impl Finder {
                 }
             }
         };
-        let stops = arranged(&found, guiding, rtl);
+        let stops = match crate::cuts::on(comic, page) {
+            Some(panels) => {
+                let found = Found {
+                    panels,
+                    ..found.clone()
+                };
+                // What was cut by hand is not joined again.
+                let guiding = Guiding {
+                    regroup: false,
+                    ..guiding.clone()
+                };
+                arranged(&found, &guiding, rtl)
+            }
+            None => arranged(&found, guiding, rtl),
+        };
         Ok((stops, found.problem))
     }
 }

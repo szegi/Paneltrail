@@ -24,6 +24,7 @@ mod birds_eye;
 mod bubble_pop;
 mod canvas;
 mod cover;
+mod cutting;
 mod devices;
 mod dialogs;
 mod drawing;
@@ -203,6 +204,7 @@ impl CbzApp {
             read.iter().map(|e| e.path.clone()).collect(),
         );
 
+        app.load_collected();
         if let Some(path) = initial_file {
             // Until that one is open, the last one is still the one to go on with.
             app.book.away = resume_target;
@@ -278,13 +280,17 @@ impl eframe::App for CbzApp {
                 .show(ui, |ui| self.draw_panel_map(ui));
         }
 
-        if self.pick.tool == tool::PickTool::Clip
-            && self.book.pages > 0
-            && !self.library.is_open()
-            && !self.overview.is_open()
-        {
+        if self.book.pages > 0 && !self.library.is_open() && !self.overview.is_open() {
             // Above the page, not over it.
-            egui::Panel::top("collect_bar").show(ui, |ui| self.draw_collect_bar(ui));
+            match self.pick.tool {
+                tool::PickTool::Clip => {
+                    egui::Panel::top("collect_bar").show(ui, |ui| self.draw_collect_bar(ui));
+                }
+                tool::PickTool::Cut => {
+                    egui::Panel::top("cutting_bar").show(ui, |ui| self.draw_cutting_bar(ui));
+                }
+                _ => {}
+            }
         }
 
         self.make_room_for_settings(ui);
@@ -327,6 +333,7 @@ impl eframe::App for CbzApp {
         self.draw_end_note(&ctx);
         self.offer_detector(&ctx);
         self.draw_notice(&ctx);
+        self.keep_collected();
         self.arrange_pages(&ctx);
         if self.aids.rest.is_asleep() {
             ctx.set_cursor_icon(egui::CursorIcon::None);
@@ -346,6 +353,7 @@ impl eframe::App for CbzApp {
         self.pins.set_outside(false);
         self.pins.close();
         self.reading.end_visit();
+        self.keep_collected();
         // At once: the program ends right after this.
         self.state_to_save().save();
     }

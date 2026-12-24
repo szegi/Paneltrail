@@ -1,5 +1,5 @@
 //! Social-media cards: a panel or a speech balloon, cleanly cropped, on a blurred copy of its
-//! surroundings, in 16:9 or 9:16 and with an optional line saying where it is from. Cut-out
+//! surroundings, in 16:9, 1:1 or 9:16 and with an optional line saying where it is from. Cut-out
 //! objects can stand in front of it, or on a card of their own.
 
 use crate::cutouts::Item;
@@ -19,15 +19,17 @@ mod studio;
 pub enum Format {
     #[default]
     Wide,
+    Square,
     Tall,
 }
 
 impl Format {
-    const ALL: [Self; 2] = [Self::Wide, Self::Tall];
+    const ALL: [Self; 3] = [Self::Wide, Self::Square, Self::Tall];
 
     pub fn size(self) -> [u32; 2] {
         match self {
             Self::Wide => [1920, 1080],
+            Self::Square => [1080, 1080],
             Self::Tall => [1080, 1920],
         }
     }
@@ -35,6 +37,7 @@ impl Format {
     fn label(self) -> &'static str {
         match self {
             Self::Wide => "16:9",
+            Self::Square => "1:1",
             Self::Tall => "9:16",
         }
     }
@@ -42,6 +45,7 @@ impl Format {
     fn description(self) -> &'static str {
         match self {
             Self::Wide => "1920 × 1080, for thumbnails and posts",
+            Self::Square => "1080 × 1080, for feeds and profile pictures",
             Self::Tall => "1080 × 1920, for stories, reels and shorts",
         }
     }
@@ -65,7 +69,7 @@ impl Default for CardSettings {
 }
 
 /// What the reader picked on a page.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Pick {
     Balloon {
         balloon: NormRect,
@@ -375,7 +379,7 @@ pub fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32)
         i64::from(line.height) + 2 * pad_y,
     );
     let (left, top) = match format {
-        Format::Wide => (
+        Format::Wide | Format::Square => (
             i64::from(w) - strip_w - px(32.0),
             i64::from(h) - strip_h - px(28.0),
         ),
@@ -747,6 +751,7 @@ mod tests {
             file_name(&plain, Format::Tall),
             "Some Comic 03 p12 9x16.png"
         );
+        assert!(file_name(&plain, Format::Square).ends_with("p12 1x1.png"));
         let titled = citation(Some("Who? #3"), path, 0);
         assert_eq!(titled, "Who? #3 · p. 1");
         assert_eq!(file_name(&titled, Format::Wide), "Who  #3 p1 16x9.png");

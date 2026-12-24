@@ -34,7 +34,7 @@ impl Board {
         if self.card_open {
             "Add it to the open card"
         } else {
-            "Make a 16:9 or 9:16 card with it, on a blurred picture of where it is from"
+            "Make a 16:9, 1:1 or 9:16 card with it, on a blurred picture of where it is from"
         }
     }
 

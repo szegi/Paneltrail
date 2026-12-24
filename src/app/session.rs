@@ -55,6 +55,8 @@ pub(super) struct ComicSession {
 pub(super) struct PageAnalysis {
     pub(super) panels: HashMap<(usize, DetectorKind), Result<Vec<NormRect>, String>>,
     pub(super) panels_requested: HashSet<(usize, DetectorKind)>,
+    /// Pages whose panels were cut by hand.
+    pub(super) by_hand: HashSet<usize>,
     /// Depth of the pages around the reader and when it was found.
     pub(super) depths: HashMap<(usize, DetectorKind), Result<(egui::TextureHandle, f64), String>>,
     /// The page whose depth is being measured.

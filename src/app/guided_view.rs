@@ -83,7 +83,11 @@ impl CbzApp {
             return Some(vec![NormRect::FULL]);
         };
         let stops = guided::stops(panels, self.direction.rtl());
-        if !self.settings.guided_pacing.has_overview() || !self.settings.regroup_panels {
+        // What was cut by hand is not joined again.
+        if !self.settings.guided_pacing.has_overview()
+            || !self.settings.regroup_panels
+            || self.comic.analysis.by_hand.contains(&page)
+        {
             return Some(stops);
         }
         // Needs the page's shape, so it has to be loaded.

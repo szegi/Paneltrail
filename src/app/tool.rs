@@ -14,6 +14,8 @@ pub(super) enum PickTool {
     Card,
     /// Collects panels for pictures or a clip.
     Clip,
+    /// Cuts panels apart that were taken for one.
+    Cut,
 }
 
 impl PickTool {
