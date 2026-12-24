@@ -288,6 +288,8 @@ impl AppState {
             state.last_page = 0;
             state.clone().save();
         }
+        // Who has read here before knows how.
+        state.settings.comfort.introduced |= !state.history.entries.is_empty();
         // Saved before every comic had its own place.
         if state.history.entries.is_empty()
             && let Some(file) = &state.last_file

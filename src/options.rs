@@ -50,6 +50,8 @@ impl Tab {
 pub enum Item {
     Resume,
     Navigation,
+    Pairs,
+    Fit,
     Zoom,
     Pan,
     Glide,
@@ -116,6 +118,20 @@ pub const ENTRIES: &[Entry] = &[
         "Pages",
         "page navigation turn click zones arrow buttons next previous \
          strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia",
+    ),
+    entry(
+        Item::Pairs,
+        Tab::Reading,
+        "Pages",
+        "two pages spread side by side cover alone pairs double \
+         dwie strony obok siebie rozkładówka okładka osobno pary",
+    ),
+    entry(
+        Item::Fit,
+        Tab::Reading,
+        "Pages",
+        "fit width window whole page keep remember zoom \
+         dopasuj dopasowanie szerokość okna cała strona zapamiętaj powiększenie",
     ),
     entry(
         Item::Zoom,

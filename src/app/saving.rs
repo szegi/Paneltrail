@@ -5,6 +5,7 @@ use super::CbzApp;
 use crate::fog;
 use crate::identity::comic_id;
 use crate::state::{AppState, ResumeMode};
+use std::path::PathBuf;
 
 impl CbzApp {
     /// Counts the pages on screen and the time spent on them.
@@ -52,20 +53,25 @@ impl CbzApp {
 
     /// Writes the reading place a moment after a page turn, so it survives a crash.
     pub(super) fn save_place(&mut self, ctx: &egui::Context) {
+        /// While a strip is scrolled the place changes all the time.
+        const DELAY_IN_PAGE: f64 = 4.0;
         const DELAY: f64 = 1.5;
         if self.effects.curl.is_held() {
             return;
         }
-        if self.book.path.is_none() || self.book.page == self.book.saved_place.0 {
+        let same_page = self.book.page == self.book.saved_place.0;
+        let moved = (self.part_of_page() - self.book.saved_part).abs() > 0.01;
+        if self.book.path.is_none() || (same_page && !moved) {
             self.book.saved_place.1 = None;
             return;
         }
         let now = Self::now(ctx);
         let since = *self.book.saved_place.1.get_or_insert(now);
-        if now - since >= DELAY {
+        let delay = if same_page { DELAY_IN_PAGE } else { DELAY };
+        if now - since >= delay {
             self.save_state();
         } else {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(DELAY));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(delay));
         }
     }
 
@@ -89,25 +95,40 @@ impl CbzApp {
         self.save_state();
     }
 
+    /// Counts comics as read to the end. The open comic goes to its last page: its place would
+    /// be saved again otherwise.
+    pub(super) fn mark_read(&mut self, ctx: &egui::Context, comics: Vec<(String, PathBuf)>) {
+        let here = self.book.path.as_deref().map(comic_id);
+        if here.is_some_and(|here| comics.iter().any(|(id, _)| *id == here)) {
+            self.jump_to_page(self.book.pages.saturating_sub(1));
+        }
+        self.history.mark_read(comics);
+        self.comic.next_comic = None;
+        self.library.look_for_begun(ctx, &self.history);
+        self.save_state();
+    }
+
     /// Saves in the background, so that writing the file does not hold up the window.
     pub(super) fn save_state(&mut self) {
         self.state_to_save().save_later();
     }
 
     pub(super) fn state_to_save(&mut self) -> AppState {
+        self.book.saved_part = self.part_of_page();
         if let Some(file) = &self.book.path {
             let hidden = self.incognito.comic;
             self.history
                 .visit(file, self.book.page, self.book.pages, hidden);
             self.history
                 .set_reached(file, self.comic.progress.reached());
+            self.history.set_part(file, self.book.saved_part);
         }
         self.book.saved_place = (self.book.page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {
             (None, 0)
         } else if self.book.path.is_some() && self.incognito.comic {
             // The next start goes on with the comic read before it.
-            let shown = self.history.listed().next();
+            let shown = self.history.recent().next();
             shown.map_or((None, 0), |(_, e)| (Some(e.path.clone()), e.page))
         } else if let Some(ref file) = self.book.path {
             (Some(file.clone()), self.book.page)

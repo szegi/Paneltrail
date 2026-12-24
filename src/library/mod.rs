@@ -9,7 +9,8 @@ use covers::{Covers, Job, lock};
 use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
 use listing::Listing;
 use ready::Ready;
-use scan::{scan, title_of};
+use scan::scan;
+pub use scan::title_of;
 use settings::names_of;
 pub use settings::{LibrarySettings, Order};
 use shelf::printable;
@@ -20,8 +21,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 pub mod catalog;
 mod covers;
+mod details;
 mod keys;
 mod listing;
+mod menu;
 mod ready;
 mod scan;
 mod settings;
@@ -37,7 +40,6 @@ pub fn comics_in(folder: PathBuf) -> Vec<PathBuf> {
 #[cfg(test)]
 mod speed;
 mod stacks;
-mod unread;
 mod view;
 
 /// Height of a stored cover in pixels.
@@ -270,6 +272,12 @@ pub struct Outcome {
     pub add_folders: bool,
     /// Comics to show as unread again, by their ids.
     pub unread: Vec<String>,
+    /// Comics to show as read to the end, by their ids and files.
+    pub read: Vec<(String, PathBuf)>,
+    /// A file to show in the folder it lies in.
+    pub show_file: Option<PathBuf>,
+    /// The comic to tell about; see [`details`].
+    details: Option<(String, PathBuf)>,
     /// Takes this folder out of the library; its files stay.
     pub remove_folder: Option<PathBuf>,
     /// Asks for the window for reading online.
@@ -312,6 +320,10 @@ pub struct Library {
     listing: Option<Listing>,
     /// Ids of the comics that were read, as of that listing.
     read: HashSet<String>,
+    /// Those of them that were read to the end.
+    finished: HashSet<String>,
+    /// The window about a comic, while it is open.
+    details: Option<details::Details>,
     /// Whether a menu was open when this frame began: a click then only closes it.
     menu_open: bool,
     /// Whether pages from inside a comic may be shown.

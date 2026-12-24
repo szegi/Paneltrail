@@ -1,6 +1,7 @@
 //! The library window: its bar, the row of begun comics, the path of folders and the empty sheet.
 
 use super::covers::Covers;
+use super::details::Details;
 use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
@@ -24,6 +25,7 @@ impl Library {
     ) -> Outcome {
         let mut outcome = Outcome::default();
         self.frame += 1;
+        self.draw_details(ui, active, history);
         self.compare_names(ui.ctx(), settings);
         match &mut self.leafing {
             Some((_, _, here)) if *here && leaf => *here = false,
@@ -105,6 +107,10 @@ impl Library {
             active,
             &mut outcome,
         );
+        if let Some((id, path)) = outcome.details.take() {
+            self.details = Some(Details::of(ui.ctx(), id, path));
+            ui.ctx().request_repaint();
+        }
         if let Some(folder) = go {
             self.go_to(folder);
             ui.ctx().request_repaint();
@@ -231,8 +237,16 @@ impl Library {
             ui.horizontal_wrapped(|ui| {
                 self.draw_bar_choices(ui, settings, active);
                 self.draw_count(ui, listed);
+                // Where there is no room beside the count, the buttons go below, not over it.
+                let id = egui::Id::unique("library_buttons_width");
+                let width: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+                if ui.available_width() < width {
+                    ui.end_row();
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     draw_bar_buttons(ui, settings, outcome);
+                    let width = ui.min_rect().width();
+                    ui.data_mut(|d| d.insert_temp(id, width));
                 });
             });
             if let Some(note) = &self.note {
@@ -253,7 +267,7 @@ impl Library {
     ) {
         let field = egui::TextEdit::singleline(&mut self.filter)
             .hint_text("Filter by name or folder")
-            .desired_width(240.0);
+            .desired_width(170.0);
         let field = ui.add_enabled(!settings.folders.is_empty(), field);
         if field.changed() {
             self.selected = 0;
@@ -385,12 +399,13 @@ impl Library {
             if response.clicked() && active && !self.menu_open {
                 outcome.open = Some(comic.path.clone());
             }
-            self.offer_unread(&response, std::slice::from_ref(&comic.id), active, outcome);
+            let file = (comic.id.clone(), comic.path.clone());
+            self.offer_menu(&response, &file, active, outcome);
             response.on_hover_ui(|ui| {
                 ui.set_max_width(420.0);
                 ui.strong(printable(ui.ctx(), &comic.title));
                 ui.label(comic.path.display().to_string());
-                ui.weak(super::unread::HINT);
+                ui.weak(super::menu::HINT);
             });
         }
         self.begun = begun;

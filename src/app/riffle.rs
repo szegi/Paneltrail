@@ -45,6 +45,7 @@ impl CbzApp {
         });
         match way {
             Some(way) if self.may_riffle() => self.riffle.press(way, Hand::Key, Self::now(ctx)),
+            Some(_) => self.page_keys(ctx),
             _ if self.riffle.hand() == Some(Hand::Key) => {
                 if let Some(Release::Tap(_, way)) = self.riffle.release() {
                     match way {
@@ -54,6 +55,23 @@ impl CbzApp {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Where pages do not go by, the same keys go on or back as every other key does, at each
+    /// press.
+    fn page_keys(&mut self, ctx: &egui::Context) {
+        let rtl = self.direction.rtl();
+        let steps = ctx.input(|i| {
+            let count = |key| i.num_presses(key) as i32;
+            let pages = count(egui::Key::PageDown) - count(egui::Key::PageUp);
+            let sides = count(egui::Key::ArrowRight) - count(egui::Key::ArrowLeft);
+            pages + if rtl { -sides } else { sides }
+        });
+        match steps {
+            1.. => self.forward(Self::now(ctx)),
+            0 => {}
+            _ => self.backward(Self::now(ctx)),
         }
     }
 

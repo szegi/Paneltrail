@@ -4,7 +4,7 @@
 use super::CbzApp;
 use super::arrival::Start;
 use super::groups::PinJump;
-use super::groups::{SpreadMode, StopTarget};
+use super::groups::{Edge, SpreadMode, StopTarget};
 use super::session::ComicSession;
 use super::strip::{self, Place};
 use crate::accordion::Accordion;
@@ -12,8 +12,10 @@ use crate::comfort;
 use crate::fog;
 use crate::guided;
 use crate::loader::{Opened, PageId, Stamp};
+use crate::pairs::{Pairs, is_wide};
 use crate::patient;
 use crate::state::ResumeMode;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -99,6 +101,7 @@ impl CbzApp {
         self.aids.thumb_menu.close();
         self.overview.clear();
         self.book.path = None;
+        self.book.failed = None;
         self.book.pages = 0;
         self.book.page = 0;
         self.chrome.status = Some(format!("Loading {}...", path.display()));
@@ -150,8 +153,63 @@ impl CbzApp {
         let clamped = page.min(self.book.pages - 1);
         match self.spread_mode {
             SpreadMode::Single | SpreadMode::Scroll => clamped,
-            SpreadMode::Double => (clamped / 2) * 2,
+            SpreadMode::Double => self.comic.pairs.start_of(clamped),
         }
+    }
+
+    /// How many pages are on screen, outside the scroll view.
+    fn pages_side_by_side(&self) -> usize {
+        match self.spread_mode {
+            SpreadMode::Single | SpreadMode::Scroll => 1,
+            SpreadMode::Double => (self.comic.pairs).pages_at(self.book.page, self.book.pages),
+        }
+    }
+
+    /// Works out which pages lie side by side as their shapes become known. The page on screen
+    /// stays where it is.
+    pub(super) fn pair_pages(&mut self) {
+        if self.spread_mode != SpreadMode::Double {
+            return;
+        }
+        let comic = &mut self.comic;
+        for (page, texture) in &comic.textures {
+            let size = texture.size_vec2();
+            if is_wide(size.x, size.y) {
+                comic.wide.insert(*page);
+            }
+        }
+        if !comic.shapes_known
+            && let Some(shapes) = self.overview.shapes(self.book.pages)
+        {
+            let wide = shapes.filter(|(_, shape)| is_wide(*shape, 1.0));
+            comic.wide.extend(wide.map(|(page, _)| page));
+            comic.shapes_known = true;
+        }
+        let none = BTreeSet::new();
+        let path = self.book.path.as_ref();
+        let moved = path.and_then(|path| self.pairs_moved.get(path));
+        let cover_alone = self.settings.comfort.cover_alone;
+        comic.pairs = Pairs::new(&comic.wide, moved.unwrap_or(&none), cover_alone);
+    }
+
+    /// Moves the pairs by one page from the page on screen on, or back if that was done here.
+    pub(super) fn move_pairs(&mut self) {
+        let Some(path) = &self.book.path else { return };
+        if self.spread_mode != SpreadMode::Double || self.guide.on {
+            return;
+        }
+        let page = self.book.page;
+        let two = self.pages_side_by_side() == 2;
+        let moved = self.pairs_moved.entry(path.clone()).or_default();
+        if !moved.remove(&page) {
+            if !two && page > 0 {
+                // It stands alone for its width, or is the last one.
+                return;
+            }
+            moved.insert(page);
+        }
+        self.pair_pages();
+        self.reset_view();
     }
 
     /// Whether the pages are read as one strip to scroll: the scroll view, outside the guided
@@ -171,11 +229,7 @@ impl CbzApp {
             }
             return pages;
         }
-        let mut pages = vec![self.book.page];
-        if self.spread_mode == SpreadMode::Double && self.book.page + 1 < self.book.pages {
-            pages.push(self.book.page + 1);
-        }
-        pages
+        (self.book.page..self.book.page + self.pages_side_by_side()).collect()
     }
 
     pub(super) fn toggle_spread_mode(&mut self) {
@@ -187,8 +241,10 @@ impl CbzApp {
         // Chosen by the reader: it stays for the comics after this one too.
         self.scroll.from_comic = false;
         self.scroll.shown.clear();
+        self.pair_pages();
         self.book.page = self.normalize_page(self.book.page);
-        self.reset_view();
+        self.see_new_page();
+        self.camera.zoom = 1.0;
     }
 
     pub(super) fn go_to_page(&mut self, page: usize) {
@@ -199,7 +255,7 @@ impl CbzApp {
         self.comic.past_the_end = false;
         if target != self.book.page {
             self.book.page = target;
-            self.reset_view();
+            self.see_new_page();
             self.guide.restart_at_first_stop();
             self.view.whole_page();
         }
@@ -249,9 +305,9 @@ impl CbzApp {
 
     /// Turns the page under the pointer, or else the current one.
     pub(super) fn turn_page(&mut self, ctx: &egui::Context) {
-        let Some(comic) = self.book.path.clone().filter(|_| self.book.pages > 0) else {
+        if self.book.pages == 0 {
             return;
-        };
+        }
         let mut page = self.book.page;
         let pages = self.visible_pages();
         if let (&[first, second], Some(at)) = (&pages[..], ctx.input(|i| i.pointer.hover_pos())) {
@@ -262,6 +318,14 @@ impl CbzApp {
                 first
             };
         }
+        self.turn_this_page(page);
+    }
+
+    /// Turns a page of the open comic by 90 degrees.
+    pub(super) fn turn_this_page(&mut self, page: usize) {
+        let Some(comic) = self.book.path.clone() else {
+            return;
+        };
         let quarters = self
             .turned
             .entry(comic)
@@ -301,15 +365,28 @@ impl CbzApp {
 
     pub(super) fn next_page(&mut self) {
         let page = self.book.page;
-        self.go_to_page(page.saturating_add(self.step_size()));
+        self.go_to_page(self.page_after());
         self.curl_from(page);
         self.comic.past_the_end = self.book.pages > 0 && self.book.page == page;
     }
 
     pub(super) fn prev_page(&mut self) {
         let page = self.book.page;
-        self.go_to_page(page.saturating_sub(self.step_size()));
+        self.go_to_page(self.page_before());
+        if self.book.page != page && self.camera.align.is_some() {
+            // Going back one comes to the end of the page before.
+            self.camera.align = Some(Edge::End);
+        }
         self.curl_from(page);
+    }
+
+    /// Where turning on and back leads.
+    pub(super) fn page_after(&self) -> usize {
+        self.normalize_page(self.book.page + self.pages_side_by_side())
+    }
+
+    pub(super) fn page_before(&self) -> usize {
+        self.normalize_page(self.book.page.saturating_sub(1))
     }
 
     pub(super) fn can_navigate_sides(&self) -> (bool, bool) {
@@ -325,7 +402,7 @@ impl CbzApp {
         let can_prev =
             self.book.page > 0 || (on_page && self.guide.place.previous(pacing, &stops).is_some());
         let can_next = covered
-            || self.book.page + self.step_size() < self.book.pages
+            || self.book.page + self.pages_side_by_side() < self.book.pages
             || (on_page && self.guide.place.next(pacing, &stops).is_some());
         if self.direction.rtl() {
             (can_next, can_prev)
@@ -350,10 +427,34 @@ impl CbzApp {
         }
     }
 
+    /// Back to the usual zoom. A strip stays where it is.
     pub(super) fn reset_view(&mut self) {
+        if self.in_strip() {
+            self.scroll.part = Some(self.part_of_page());
+        }
         self.camera.zoom = 1.0;
         self.camera.pan = egui::Vec2::ZERO;
+        self.camera.spot = false;
+        self.camera.align = Some(Edge::Start);
+    }
+
+    /// Another page is there: it is seen from its beginning, as close as the last one if the
+    /// reader wants to keep that.
+    fn see_new_page(&mut self) {
+        let keep = self.settings.comfort.keep_zoom && !self.guide.on && !self.camera.spot;
+        let zoom = self.camera.zoom;
+        self.reset_view();
         self.scroll.offset = 0.0;
+        self.scroll.part = None;
+        if keep || self.spread_mode == SpreadMode::Scroll {
+            self.camera.zoom = zoom;
+        }
+    }
+
+    /// Fits the pages to the width of the window, or whole into it.
+    pub(super) fn toggle_fit(&mut self) {
+        self.settings.comfort.fit_width = !self.settings.comfort.fit_width;
+        self.reset_view();
     }
 
     /// The height a page takes in the scroll view at this width. A page not loaded yet is
@@ -393,6 +494,7 @@ impl CbzApp {
             self.spread_mode = SpreadMode::Scroll;
             self.scroll.from_comic = true;
             self.scroll.offset = 0.0;
+            self.camera.zoom = 1.0;
         }
     }
 
@@ -446,6 +548,19 @@ impl CbzApp {
         self.set_fullscreen(ctx, next);
     }
 
+    /// How far down the current page the window starts, from 0 to 1, in the scroll view.
+    pub(super) fn part_of_page(&self) -> f32 {
+        if let Some(part) = self.scroll.part {
+            return part;
+        }
+        if !self.in_strip() {
+            return 0.0;
+        }
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area);
+        let height = self.scroll_height(self.book.page, self.scroll_width(area));
+        (self.scroll.offset / height.max(1.0)).clamp(0.0, 1.0)
+    }
+
     /// The archive of the comic in `opening` is open.
     pub(super) fn show_opened(&mut self, comic: Opened) {
         let Some((path, page)) = self.book.opening.take() else {
@@ -473,7 +588,13 @@ impl CbzApp {
             .title
             .clone()
             .or_else(|| Some(path.file_name()?.to_string_lossy().into_owned()));
+        // Back to the very place in a long page, if this is where reading stopped.
+        let stopped_here = page == self.history.page_of(&path);
+        let part = stopped_here.then(|| self.history.part_of(&path));
         self.book.path = Some(path);
+        self.see_new_page();
+        self.scroll.part = part;
+        self.pair_pages();
         self.book.resume_target = None;
         self.book.away = None;
         self.book.pages = comic.total_pages;

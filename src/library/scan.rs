@@ -15,7 +15,7 @@ pub(super) struct Found {
 }
 
 /// File names often have dots or underscores for spaces.
-pub(super) fn title_of(name: &str) -> String {
+pub fn title_of(name: &str) -> String {
     let stem = Path::new(name).file_stem().unwrap_or_default();
     let stem = stem.to_string_lossy();
     if stem.contains(' ') {

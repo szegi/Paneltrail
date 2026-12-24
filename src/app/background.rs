@@ -490,8 +490,20 @@ impl CbzApp {
             return scale::room(area, zoom, pixels_per_point).in_full();
         }
         let mut area = self.page_area;
-        if self.spread_mode == SpreadMode::Double && page + 1 - page % 2 < self.book.pages {
-            area.x = (area.x - SPREAD_GAP) * 0.5;
+        if self.settings.comfort.fit_width && !self.guide.on {
+            // The page may be of any height.
+            area.y = f32::MAX.sqrt();
+        }
+        if self.spread_mode == SpreadMode::Double {
+            let pairs = &self.comic.pairs;
+            let first = if page == self.book.page {
+                page
+            } else {
+                pairs.start_of(page)
+            };
+            if pairs.pages_at(first, self.book.pages) == 2 {
+                area.x = (area.x - SPREAD_GAP) * 0.5;
+            }
         }
         if self.quarters(page) % 2 == 1 {
             area = area.yx();
@@ -588,7 +600,10 @@ impl CbzApp {
                         .is_some_and(|(p, _)| **p == *path)
                     {
                         self.book.opening = None;
-                        self.chrome.status = Some(message);
+                        let name = path.file_name().unwrap_or(path.as_os_str());
+                        let name = name.to_string_lossy();
+                        self.chrome.status = Some(format!("Cannot open {name}\n{message}"));
+                        self.book.failed = Some(path.to_path_buf());
                         // Not the name of the comic that was open before.
                         ctx.send_viewport_cmd(egui::ViewportCommand::Title("Paneltrail".into()));
                     }
@@ -616,7 +631,7 @@ impl CbzApp {
             )));
         }
         if self.comic.next_comic.is_none()
-            && let Some(path) = &self.book.path
+            && let Some(path) = self.book.path.as_ref().or(self.book.failed.as_ref())
             && let Some(next) = self.shelf.following(path)
         {
             self.comic.next_comic = Some((next.to_owned(), self.history.start_of(next)));

@@ -143,7 +143,11 @@ impl Catalog {
             Some(_) => Order::Name,
             None => self.settings.order,
         };
-        let items = library.items(&library.listed(history, order), &self.settings);
+        let settings = LibrarySettings {
+            order,
+            ..self.settings.clone()
+        };
+        let items = library.items(&library.listed(history, order), &settings);
         let entries = items.iter().skip(place.from).take(Self::PART);
         let entries = entries.map(|item| self.entry(item)).collect();
         let top = place.at.as_os_str().is_empty() && place.stack.is_none();

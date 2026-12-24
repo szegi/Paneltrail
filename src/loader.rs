@@ -3,9 +3,10 @@
 //! Decodes pages in the background, the most wanted ones first. The app keeps handing over the
 //! list of all pages it would like to have, so a jump never waits behind older requests.
 
-use crate::archive::{ComicArchive, ComicInfo, next_in_folder};
+use crate::archive::{ComicArchive, ComicInfo};
 use crate::identity;
 use crate::scale::{Fit, Picture};
+use crate::series::order::next_in_folder;
 use std::collections::{HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -274,7 +275,12 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
                         // Not tried again until the app asks for it.
                         state.wanted.retain(|wish| wish.id.comic != path);
                         state.urgent = state.urgent.min(state.wanted.len());
-                        Some(Event::OpenError(path, message))
+                        drop(state);
+                        let failed = Event::OpenError(path.clone(), message);
+                        shared.lock().finished.push_back(failed);
+                        ctx.request_repaint();
+                        // The reader may want to pass it over.
+                        next_in_folder(&path).map(|next| Event::Following(path, next))
                     }
                 }
             }

@@ -294,7 +294,7 @@ impl Library {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
             let clicked = response.clicked() && active && !self.menu_open;
-            self.offer_unread_of(&response, item, active, outcome);
+            self.offer_menu_of(&response, item, active, outcome);
             match item {
                 Item::Folder(folder) => {
                     if clicked {
@@ -438,6 +438,7 @@ fn describe_folder(ui: &mut egui::Ui, folder: &Folder) {
     let comics = folder.comics.len();
     let noun = if comics == 1 { "comic" } else { "comics" };
     ui.label(format!("{comics} {noun}, {} finished", folder.finished));
+    ui.weak(super::menu::HINT);
 }
 
 fn describe_stack(ui: &mut egui::Ui, stack: &Stack) {
@@ -450,9 +451,7 @@ fn describe_stack(ui: &mut egui::Ui, stack: &Stack) {
         stack.started,
         stack.read * 100.0
     ));
-    if stack.read > 0.0 {
-        ui.weak(super::unread::HINT);
-    }
+    ui.weak(super::menu::HINT);
 }
 
 fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Option<&String>) {
@@ -475,7 +474,5 @@ fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Op
     if let Some(failure) = failure {
         ui.label(failure);
     }
-    if progress.is_some() {
-        ui.weak(super::unread::HINT);
-    }
+    ui.weak(super::menu::HINT);
 }

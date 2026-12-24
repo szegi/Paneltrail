@@ -10,6 +10,7 @@ use crate::hotkeys::{self, Action};
 
 impl CbzApp {
     pub(super) fn handle_input(&mut self, ctx: &egui::Context) {
+        self.aids.just_introduced = false;
         // Drag-and-drop a CBZ anywhere onto the window.
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         if let Some(path) = dropped
@@ -20,11 +21,15 @@ impl CbzApp {
             self.open_file(path);
         }
 
-        if self.pins.typing() {
-            // Keys are letters of a note.
+        if self.pins.typing() || self.slider.typed.is_some() {
+            // Keys are letters of a note, or a page to go to.
             return;
         }
-        let actions = hotkeys::poll_actions(ctx, self.direction.rtl());
+        // A key does what it is for as well.
+        if self.is_introducing() {
+            self.close_introduction(ctx);
+        }
+        let mut actions = hotkeys::poll_actions(ctx, self.direction.rtl());
 
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
@@ -40,8 +45,20 @@ impl CbzApp {
             return;
         }
 
+        if self.overview.is_leaving() && !actions.is_empty() {
+            // The key is for the page that is coming.
+            self.overview.close();
+        }
         if self.overview.is_open() {
+            // What is pressed after the key that closes it is for the page too.
+            let closes = |a: &Action| matches!(a, Action::Escape | Action::ToggleOverview);
+            let rest = actions.iter().position(closes).map(|at| at + 1);
+            let rest = actions.split_off(rest.unwrap_or(actions.len()));
             self.handle_overview_keys(ctx, &actions);
+            if !rest.is_empty() {
+                self.overview.close();
+                actions = rest;
+            }
         } else if self.settings.bubble_pop
             && self.book.pages > 0
             && !self.pick.is_on()
@@ -60,6 +77,7 @@ impl CbzApp {
         if !in_overview {
             self.riffle_keys(ctx);
             self.riffle_on(ctx);
+            self.scroll_keys(ctx);
         }
         let now = Self::now(ctx);
         for action in actions {
@@ -148,7 +166,27 @@ impl CbzApp {
         }
     }
 
+    /// Whether a comic is open, or about to be. What is done to its pages waits for one.
+    pub(super) fn has_comic(&self) -> bool {
+        self.book.pages > 0 || self.book.opening.is_some()
+    }
+
     pub(super) fn do_action(&mut self, ctx: &egui::Context, action: Action, now: f64) {
+        let needs_comic = matches!(
+            action,
+            Action::ToggleGuided
+                | Action::TogglePanelMap
+                | Action::ToggleTranslation
+                | Action::ToggleXray
+                | Action::ToggleExtract
+                | Action::ToggleCard
+                | Action::ToggleClip
+                | Action::ToggleReadAloud
+                | Action::ToggleOverview
+        );
+        if needs_comic && !self.has_comic() {
+            return;
+        }
         match action {
             Action::Open => self.pick_file(),
             Action::NextPage => self.forward(now),
@@ -179,6 +217,8 @@ impl CbzApp {
             Action::ToggleDepth => {
                 self.settings.depth_effect = !self.settings.depth_effect;
             }
+            Action::MovePairs => self.move_pairs(),
+            Action::ToggleFit => self.toggle_fit(),
             Action::ToggleRtl => {
                 self.direction.toggle();
             }
@@ -195,10 +235,41 @@ impl CbzApp {
             Action::ToggleDevices => self.toggle_devices(ctx),
             Action::NextComic => self.open_next_comic(),
             Action::TurnPage => self.turn_page(ctx),
+            Action::GoToPage => self.ask_for_page(),
             Action::JumpBack => self.jump_back(false),
             Action::JumpOnwards => self.jump_back(true),
             Action::Escape => self.escape(ctx),
         }
+    }
+
+    /// The arrows up and down scroll the strip, and a page that is larger than the window.
+    fn scroll_keys(&mut self, ctx: &egui::Context) {
+        /// How much of the window a press goes on.
+        const PART: f32 = 0.15;
+        if self.book.pages == 0 || ctx.memory(|m| m.focused().is_some()) {
+            return;
+        }
+        let steps = ctx.input(|i| {
+            let none = i.modifiers.is_none();
+            let count = |key| i.num_presses(key) as f32;
+            none.then(|| count(egui::Key::ArrowDown) - count(egui::Key::ArrowUp))
+        });
+        let by = steps.unwrap_or(0.0) * PART * self.page_area.y;
+        if by == 0.0 {
+            return;
+        }
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area);
+        if self.in_strip() {
+            self.scroll_by(by, self.scroll_width(area));
+        } else if let Some(content) = self.camera.beyond {
+            let room = if by > 0.0 {
+                content.bottom() - area.bottom()
+            } else {
+                area.top() - content.top()
+            };
+            self.camera.pan.y -= by.signum() * by.abs().min(room.max(0.0));
+        }
+        ctx.request_repaint();
     }
 
     /// Esc puts away the last thing that came up, one at a time.

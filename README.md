@@ -26,9 +26,11 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Two-page spread, turning pages with a click, and switching to right-to-left](docs/media/pages.gif)
 
-- One page or a two-page spread (`D`), left to right or right to left for manga (`M`).
+- One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
-- Zoom with `Ctrl + Mouse Wheel`, drag to pan. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- Zoom with `Ctrl + Mouse Wheel`. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- Right-click a page to pin it, make a card, save it as a picture, turn it by 90° or go to another page. In the guided view a right click goes back one panel, as before.
+- Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -139,7 +141,7 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
 
-Right-click a cover (or hold a finger on it) and choose **Mark as unread** to forget that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack this covers all comics in it, after one more click. The reading stats keep what they counted.
+Right-click a cover (or hold a finger on it) for its menu. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
 
 **Mark as unread**: a comic loses its line and its place in the row of begun comics.
 
@@ -215,7 +217,7 @@ Builds without the `online` feature, such as the one for the Microsoft Store (`c
 
 ![Switching from one page to two and to Scroll, then scrolling over a page boundary](docs/media/scroll.gif)
 
-Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and goes back to one page for the next comic that is not.
+Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and goes back to one page for the next comic that is not. Paneltrail remembers the place inside a long page too, not only its number.
 
 ### Bird's-eye view
 
@@ -283,7 +285,7 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Collected panels and clips
 
-Press `A` (or click **Collect** in the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
+Press `A` (or choose **Collect** in the **Tools** menu of the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
 The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from.
 
@@ -392,7 +394,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
-- `N` goes on to the next comic in the folder. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
+- `N` goes on to the next comic in the folder. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
 **History and the next comic**: a comic opened from the History menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
 
@@ -411,6 +413,9 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Previous Page** | `Backspace`, `Left Arrow` (LTR), or `Right Arrow` (RTL) |
 | **First / Last Page** | `Home` / `End` |
 | **1 page, 2 pages or Scroll** | `D` |
+| **Move the Pairs by One Page** (2 pages) | `Y` |
+| **Fit to Width / Whole Page** | `Q` |
+| **Go to Page** | `Ctrl + G`, or click the page counter |
 | **Toggle LTR / RTL Direction** | `M` |
 | **Toggle Guided View** | `G` |
 | **Show / Hide Panel Map** | `P` |
@@ -442,7 +447,9 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
 | **Next / Previous Page or Panel** | `Mouse Wheel` (a zoomed-in page scrolls to its edge first) |
 | **Zoom In / Out** | `Ctrl + Mouse Wheel` |
-| **Pan** | Click and Drag |
+| **Scroll a Large Page or the Strip** | `Up` / `Down` |
+| **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
+| **Menu of the Page** | Right click (not in the guided view) |
 | **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
 
 ## Download

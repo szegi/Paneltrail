@@ -220,12 +220,12 @@ impl CbzApp {
                     clicks.push(Click::Key(Action::Incognito));
                 }
                 ui.separator();
-                if self.history.listed().next().is_none() {
+                if self.history.recent().next().is_none() {
                     ui.label("Comics you read will be listed here.");
                 }
                 let picked = egui::ScrollArea::vertical()
                     .max_height(400.0)
-                    .show(ui, |ui| self.draw_history(ui, usize::MAX));
+                    .show(ui, |ui| self.draw_history(ui, MOST_LISTED));
                 if picked.inner {
                     ui.close();
                 }
@@ -274,6 +274,7 @@ impl CbzApp {
 
     /// How the pages are shown: spread, reading direction, guided view, overview and panel map.
     fn draw_view_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+        let comic = self.has_comic();
         let spread_label = match self.spread_mode {
             SpreadMode::Single => "1 Page",
             SpreadMode::Double => "2 Pages",
@@ -304,7 +305,8 @@ impl CbzApp {
         }
 
         if ui
-            .selectable_label(self.guide.on, "Guided")
+            .add_enabled(comic, egui::Button::selectable(self.guide.on, "Guided"))
+            .on_disabled_hover_text(NO_COMIC)
             .on_hover_text(format!(
                 "Panel-by-panel guided view ({})",
                 hotkeys::primary_label(Action::ToggleGuided)
@@ -314,10 +316,14 @@ impl CbzApp {
             clicks.push(Click::Key(Action::ToggleGuided));
         }
         if ui
-            .selectable_label(
-                self.overview.is_open() || self.windows.overview.is_open(),
-                "Overview",
+            .add_enabled(
+                comic,
+                egui::Button::selectable(
+                    self.overview.is_open() || self.windows.overview.is_open(),
+                    "Overview",
+                ),
             )
+            .on_disabled_hover_text(NO_COMIC)
             .on_hover_text(format!(
                 "Bird's-eye view of all pages ({})",
                 hotkeys::primary_label(Action::ToggleOverview)
@@ -328,7 +334,11 @@ impl CbzApp {
             clicks.push(Click::Overview);
         }
         if ui
-            .selectable_label(self.overlays.panel_map, "Panels")
+            .add_enabled(
+                comic,
+                egui::Button::selectable(self.overlays.panel_map, "Panels"),
+            )
+            .on_disabled_hover_text(NO_COMIC)
             .on_hover_text(format!(
                 "Panel map: see the panels and click one to jump to it ({})",
                 hotkeys::primary_label(Action::TogglePanelMap)
@@ -341,8 +351,13 @@ impl CbzApp {
 
     /// Translation, the picture tools and the effects.
     fn draw_tool_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+        let comic = self.has_comic();
         if ui
-            .selectable_label(self.overlays.translation, "Translate")
+            .add_enabled(
+                comic,
+                egui::Button::selectable(self.overlays.translation, "Translate"),
+            )
+            .on_disabled_hover_text(NO_COMIC)
             .on_hover_text(format!(
                 "Overlay a translation of every balloon ({})",
                 hotkeys::primary_label(Action::ToggleTranslation)
@@ -360,57 +375,7 @@ impl CbzApp {
         {
             clicks.push(Click::Retranslate);
         }
-        if ui
-            .selectable_label(self.pick.tool == PickTool::Extract, "Extract")
-            .on_hover_text(format!(
-                "Click objects to cut them out and collect them in the cut-outs window ({})",
-                hotkeys::primary_label(Action::ToggleExtract)
-            ))
-            .clicked()
-        {
-            clicks.push(Click::Key(Action::ToggleExtract));
-        }
-        if !self.studios.cutouts.items.is_empty()
-            && ui
-                .selectable_label(
-                    self.studios.cutouts.open,
-                    format!("Cut-outs ({})", self.studios.cutouts.items.len()),
-                )
-                .on_hover_text("Show the cut-outs window")
-                .clicked()
-        {
-            clicks.push(Click::Cutouts);
-        }
-        if ui
-            .selectable_label(self.pick.tool == PickTool::Card, "Card")
-            .on_hover_text(format!(
-                "Click a balloon or panel, or drag over an area, to make a 16:9 or 9:16 picture for social media ({})",
-                hotkeys::primary_label(Action::ToggleCard)
-            ))
-            .clicked()
-        {
-            clicks.push(Click::Key(Action::ToggleCard));
-        }
-        if ui
-            .selectable_label(self.pick.tool == PickTool::Clip, "Collect")
-            .on_hover_text(format!(
-                "Click panels on several pages and save them as pictures, a GIF or a video ({})",
-                hotkeys::primary_label(Action::ToggleClip)
-            ))
-            .clicked()
-        {
-            clicks.push(Click::Key(Action::ToggleClip));
-        }
-        if ui
-            .selectable_label(self.pick.tool == PickTool::Xray, "X-ray")
-            .on_hover_text(format!(
-                "Click anything in the picture, or drag over an area, to learn what it is ({})",
-                hotkeys::primary_label(Action::ToggleXray)
-            ))
-            .clicked()
-        {
-            clicks.push(Click::Key(Action::ToggleXray));
-        }
+        self.draw_picture_tools(ui, clicks);
         lasting_menu(egui::Button::new("Effects"))
             .ui(ui, |ui| self.draw_effects_menu(ui))
             .0
@@ -420,6 +385,68 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleDepth),
                 hotkeys::primary_label(Action::NextColorFilter)
             ));
+    }
+
+    /// The tools that clicks on the page go to, in a menu named after the one that is on.
+    fn draw_picture_tools(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+        let tools = [
+            (
+                PickTool::Extract,
+                "Extract",
+                Action::ToggleExtract,
+                "Click objects to cut them out and collect them in the cut-outs window",
+            ),
+            (
+                PickTool::Card,
+                "Card",
+                Action::ToggleCard,
+                "Click a balloon or panel, or drag over an area, to make a 16:9 or 9:16 picture for social media",
+            ),
+            (
+                PickTool::Clip,
+                "Collect",
+                Action::ToggleClip,
+                "Click panels on several pages and save them as pictures, a GIF or a video",
+            ),
+            (
+                PickTool::Xray,
+                "X-ray",
+                Action::ToggleXray,
+                "Click anything in the picture, or drag over an area, to learn what it is",
+            ),
+        ];
+        let on = tools.iter().find(|(tool, ..)| *tool == self.pick.tool);
+        let name = on.map_or("Tools", |(_, name, ..)| name);
+        let button = egui::Button::new(name).selected(on.is_some());
+        let cutouts = &self.studios.cutouts;
+        // The cut-outs and what else was made can be looked at without a comic too.
+        let enabled = self.has_comic() || !cutouts.items.is_empty();
+        ui.add_enabled_ui(enabled, |ui| {
+            egui::containers::menu::MenuButton::from_button(button)
+                .ui(ui, |ui| {
+                    for (tool, name, action, about) in tools {
+                        let label = format!("{name} ({})", hotkeys::primary_label(action));
+                        let entry = egui::Button::selectable(self.pick.tool == tool, label);
+                        let entry = ui.add_enabled(self.has_comic(), entry);
+                        if entry.on_hover_text(about).clicked() {
+                            clicks.push(Click::Key(action));
+                        }
+                    }
+                    if !cutouts.items.is_empty() {
+                        ui.separator();
+                        let label = format!("Cut-outs ({})", cutouts.items.len());
+                        let entry = ui.selectable_label(cutouts.open, label);
+                        if entry.on_hover_text("Show the cut-outs window").clicked() {
+                            clicks.push(Click::Cutouts);
+                        }
+                    }
+                })
+                .0
+                .on_hover_text(
+                    "Cut out objects, make cards and clips, or ask what is in the picture",
+                )
+                .on_disabled_hover_text(NO_COMIC);
+        });
     }
 
     /// Zoom out, reset, zoom in.
@@ -448,6 +475,16 @@ impl CbzApp {
             .clicked()
         {
             clicks.push(Click::Zoom(1.25));
+        }
+        if ui
+            .selectable_label(self.settings.comfort.fit_width, "Width")
+            .on_hover_text(format!(
+                "Fit pages to the width of the window ({})",
+                hotkeys::primary_label(Action::ToggleFit)
+            ))
+            .clicked()
+        {
+            clicks.push(Click::Key(Action::ToggleFit));
         }
     }
 }
@@ -511,6 +548,12 @@ fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         clicks.push(Click::Key(Action::ToggleAbout));
     }
 }
+
+/// Why a button about the pages is off.
+const NO_COMIC: &str = "Open a comic first";
+
+/// Comics in the history menu. Those read earlier are found in the library.
+const MOST_LISTED: usize = 200;
 
 /// What incognito does, for the hints.
 const INCOGNITO: &str = "What you read stays out of the history, the library's row of begun \

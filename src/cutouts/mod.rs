@@ -374,6 +374,32 @@ pub fn save_temp(image: &RgbaImage, name: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Shows a file in the folder it lies in. On Linux the folder opens without choosing the file.
+pub fn show_in_folder(path: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Explorer reads the quotes itself, only around the path.
+        let choose = format!("/select,\"{}\"", path.display());
+        std::process::Command::new("explorer")
+            .raw_arg(choose)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not show {}: {e}", path.display()))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("-R")
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not show {}: {e}", path.display()))
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    open_path(path.parent().unwrap_or(path))
+}
+
 /// Opens a file with the system's default app for it.
 pub fn open_path(path: &Path) -> Result<(), String> {
     #[cfg(windows)]

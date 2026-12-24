@@ -195,6 +195,18 @@ impl Overview {
         Some(landmarks(&pages))
     }
 
+    /// The width of every page by its height, once all of them were looked at.
+    pub fn shapes(&self, total: usize) -> Option<impl Iterator<Item = (usize, f32)>> {
+        let all = !self.small.is_empty() && self.small.len() + self.failed.len() >= total;
+        let shapes = self.small.iter();
+        all.then(|| shapes.map(|(page, small)| (*page, small.texture.aspect_ratio())))
+    }
+
+    /// Whether it is closing, zooming in on the page it was left for.
+    pub fn is_leaving(&self) -> bool {
+        self.open && self.leaving.is_some()
+    }
+
     /// The small picture of a page, once it is made.
     pub fn picture(&self, page: usize) -> Option<&TextureHandle> {
         self.small.get(&page).map(|small| &small.texture)

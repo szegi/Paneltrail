@@ -2,6 +2,7 @@
 //! X-ray: asking about what is in the picture, and showing the answer.
 
 use super::CbzApp;
+use super::dialogs::Dialog;
 use super::drawing::ACCENT;
 use super::settings_models::model_picker;
 use super::tool::PickTool;
@@ -19,6 +20,8 @@ pub(super) struct XrayPopup {
 
 enum XrayChoice {
     Retry,
+    /// To the choice of the model.
+    Settings,
     /// Move the answer to a window of its own, or back.
     Switch,
 }
@@ -161,6 +164,12 @@ impl CbzApp {
                     self.start_xray(page, target);
                 }
             }
+            XrayChoice::Settings => {
+                self.open_dialog(Dialog::Settings);
+                self.settings_ui.tab = crate::options::Tab::Tools;
+                // What stands above it there is about other tools.
+                self.settings_ui.search = "x-ray".into();
+            }
             XrayChoice::Switch => {
                 self.settings.windows.xray.own = !self.settings.windows.xray.own;
                 self.windows.xray.close();
@@ -300,6 +309,13 @@ impl CbzApp {
     }
 }
 
+/// Whether a request failed because there is no server at the other end.
+fn no_answer(message: &str) -> bool {
+    let message = message.to_lowercase();
+    let signs = ["refused", "os error 10061", "os error 111", "os error 61"];
+    signs.iter().any(|sign| message.contains(sign))
+}
+
 /// The answer about something in the picture. `own` is whether it has a window to itself.
 fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<XrayChoice> {
     let mut choice = None;
@@ -311,10 +327,23 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
             });
         }
         Some(Err(message)) => {
-            ui.colored_label(egui::Color32::LIGHT_RED, message);
-            if ui.small_button("Retry").clicked() {
-                choice = Some(XrayChoice::Retry);
+            if no_answer(message) {
+                ui.label(
+                    "X-ray asks a model that can see pictures, and none answers. Start Ollama \
+                     with one, or choose an online model in the settings.",
+                );
+                ui.weak(message);
+            } else {
+                ui.colored_label(egui::Color32::LIGHT_RED, message);
             }
+            ui.horizontal(|ui| {
+                if ui.small_button("X-ray settings...").clicked() {
+                    choice = Some(XrayChoice::Settings);
+                }
+                if ui.small_button("Retry").clicked() {
+                    choice = Some(XrayChoice::Retry);
+                }
+            });
         }
         Some(Ok(found)) => {
             ui.heading(&found.name);
@@ -363,4 +392,18 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
         choice = Some(XrayChoice::Switch);
     }
     choice
+}
+
+#[cfg(test)]
+mod tests {
+    use super::no_answer;
+
+    #[test]
+    fn a_missing_server_is_told_from_other_errors() {
+        assert!(no_answer("io: Connection refused (os error 111)"));
+        assert!(no_answer(
+            "io: No connection could be made (os error 10061)"
+        ));
+        assert!(!no_answer("The model could not tell what is there"));
+    }
 }

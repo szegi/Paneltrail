@@ -20,6 +20,10 @@ impl CbzApp {
             self.scroll_by(by, width);
         }
         self.camera.pan.x = 0.0;
+        if self.scroll.part.is_some() && self.comic.textures.contains_key(&self.book.page) {
+            let part = self.scroll.part.take().unwrap_or_default();
+            self.scroll.offset = part * self.scroll_height(self.book.page, width);
+        }
         // A page above the window that came in taller or shorter than taken for
         // it: the window stays on the same picture.
         if let Some(ratio) = self.scroll.guesses.get(&self.book.page).copied()
@@ -57,19 +61,20 @@ impl CbzApp {
 
     /// The current page alone, fitted to the window. Says whether it was there to draw.
     pub(super) fn draw_single_page(&mut self, canvas: &Canvas, drawn: &mut Drawn) -> bool {
-        let Canvas {
-            painter,
-            rect,
-            zoom,
-            pan,
-            ..
-        } = *canvas;
+        let Canvas { painter, rect, .. } = *canvas;
         let Some(tex) = self.comic.textures.get(&self.book.page) else {
             return false;
         };
         let quarters = self.quarters(self.book.page);
         let size = comfort::turned_size(tex.size_vec2(), quarters);
-        let fitted = fit_size(size, rect.size());
+        let fitted = if self.settings.comfort.fit_width {
+            size * (rect.width() / size.x.max(1.0))
+        } else {
+            fit_size(size, rect.size())
+        };
+        let (goal, rtl) = (fitted * self.camera.zoom, self.direction.rtl());
+        self.camera.settle_at_edge(goal, rect.size(), rtl);
+        let (zoom, pan) = (self.camera.glide.zoom(), self.camera.glide.pan());
         self.camera.pan = clamp_pan(self.camera.pan, fitted * self.camera.zoom, rect.size());
         let img_rect = egui::Rect::from_center_size(rect.center() + pan, fitted * zoom);
         comfort::draw_page(painter, tex, img_rect, quarters);
@@ -77,15 +82,15 @@ impl CbzApp {
         true
     }
 
-    /// Two pages side by side, in reading order; the last page alone.
+    /// Two pages side by side, in reading order, or the one that stands alone.
     pub(super) fn draw_two_pages(&mut self, canvas: &Canvas, drawn: &mut Drawn) {
-        let Canvas {
-            painter,
-            rect,
-            zoom,
-            pan,
-            ..
-        } = *canvas;
+        let Canvas { painter, rect, .. } = *canvas;
+        if self.visible_pages().len() < 2 {
+            if !self.draw_single_page(canvas, drawn) {
+                draw_loading(painter, rect);
+            }
+            return;
+        }
         let first = self.comic.textures.get(&self.book.page);
         let second = self.comic.textures.get(&(self.book.page + 1));
 
@@ -109,14 +114,20 @@ impl CbzApp {
                 let combined_aspect = norm_l_w + norm_r_w;
 
                 let avail = egui::vec2((rect.width() - gap).max(1.0), rect.height());
-                let fitted_h = (avail.y).min(avail.x / combined_aspect);
+                let mut fitted_h = avail.x / combined_aspect;
+                if !self.settings.comfort.fit_width {
+                    fitted_h = fitted_h.min(avail.y);
+                }
+                let goal_h = fitted_h * self.camera.zoom;
+                let goal = egui::vec2(combined_aspect * goal_h + gap, goal_h);
+                let rtl = self.direction.rtl();
+                self.camera.settle_at_edge(goal, rect.size(), rtl);
+                let (zoom, pan) = (self.camera.glide.zoom(), self.camera.glide.pan());
                 let base_h = fitted_h * zoom;
                 let l_draw = egui::vec2(norm_l_w * base_h, base_h);
                 let r_draw = egui::vec2(norm_r_w * base_h, base_h);
                 let total_w = l_draw.x + gap + r_draw.x;
 
-                let goal_h = fitted_h * self.camera.zoom;
-                let goal = egui::vec2(combined_aspect * goal_h + gap, goal_h);
                 self.camera.pan = clamp_pan(self.camera.pan, goal, rect.size());
                 let center = rect.center() + pan;
                 let left_x = center.x - total_w * 0.5;
@@ -130,9 +141,6 @@ impl CbzApp {
                 comfort::draw_page(painter, r_tex, r_rect, r_turns);
                 drawn.push(l_page, l_rect, l_turns);
                 drawn.push(r_page, r_rect, r_turns);
-            }
-            (Some(_), None) if self.book.page + 1 >= self.book.pages => {
-                self.draw_single_page(canvas, drawn);
             }
             _ => draw_loading(painter, rect),
         }
