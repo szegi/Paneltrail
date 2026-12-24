@@ -61,6 +61,7 @@ impl Overview {
             }
             let place = camera.to_screen(scene.layout.place(page), window);
             let highlight = Highlight {
+                pinned: self.pinned.contains(&page),
                 marked: marked.is_some() && small.map(|s| s.edges) == marked,
                 frame: if page == scene.current {
                     Some(ACCENT)
@@ -79,6 +80,8 @@ impl Overview {
 /// How a page stands out: a line under unusual edges, and a frame for the page being read
 /// (accent) or picked (white).
 struct Highlight {
+    /// Marked in its corner, as on the page slider.
+    pinned: bool,
     marked: bool,
     frame: Option<Color32>,
 }
@@ -101,6 +104,13 @@ fn draw_page_marks(
             0.0,
             MARK,
         );
+    }
+    if highlight.pinned {
+        let side = (tile * 0.16).clamp(6.0, 22.0);
+        let corner = rect.right_top();
+        let points = vec![corner - vec2(side, 0.0), corner, corner + vec2(0.0, side)];
+        let edge = Stroke::new(1.0, Color32::BLACK);
+        painter.add(egui::Shape::convex_polygon(points, ACCENT, edge));
     }
     if let Some(color) = highlight.frame {
         let width = (tile * 0.02).clamp(2.0, 4.0);

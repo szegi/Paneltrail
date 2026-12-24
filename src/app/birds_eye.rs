@@ -59,6 +59,7 @@ impl CbzApp {
             }
             sheet.follow(self.book.page);
             sheet.around_page = self.settings.comfort.background();
+            sheet.pinned = self.pins.pages().collect();
             let onwards = if self.direction.rtl() { -1 } else { 1 };
             for (key, pages, rows) in [
                 (egui::Key::ArrowLeft, -onwards, 0),
@@ -156,6 +157,7 @@ impl CbzApp {
     pub(super) fn draw_overview(&mut self, ui: &mut egui::Ui) {
         let now = Self::now(ui.ctx());
         self.overview.around_page = self.settings.comfort.background();
+        self.overview.pinned = self.pins.pages().collect();
         let (area, outcome) = self.overview.show(
             ui,
             self.book.pages,
@@ -168,6 +170,7 @@ impl CbzApp {
         self.camera.glide_on = None;
         let painter = ui.painter_at(area);
         self.filter_colors(&painter, area);
+        self.dim(&painter, area);
         self.draw_color_filter_name(&painter, area, now);
         if let Some((sheet, asked)) = &outcome.menu {
             self.draw_page_menu(sheet, *asked);

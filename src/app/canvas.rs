@@ -135,6 +135,8 @@ impl CbzApp {
             && !introducing;
         let asked = asked.then(|| under.map_or(self.book.page, |(page, _)| *page));
         self.draw_page_menu(&response, asked);
+        self.dim(&painter, rect);
+        self.draw_corner_number(&canvas);
         if introducing {
             self.draw_introduction(ui, rect);
         }
@@ -168,6 +170,10 @@ impl CbzApp {
                     .color(egui::Color32::LIGHT_GRAY),
             );
 
+            if self.book.opening.is_some() {
+                // Only for the moment until its first page is there.
+                return;
+            }
             if self.book.failed.is_some()
                 && let Some((path, _)) = &self.comic.next_comic
             {

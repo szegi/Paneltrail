@@ -409,7 +409,7 @@ fn plain_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
         Item::Resume | Item::Navigation | Item::Zoom | Item::Pan => {
             movement_option(ui, settings, item);
         }
-        Item::InterfaceSize | Item::HighContrast | Item::Background => {
+        Item::InterfaceSize | Item::HighContrast | Item::Background | Item::Dim => {
             super::settings_interface::interface_option(ui, settings, item);
         }
         _ => comfort_option(ui, settings, item),
@@ -424,6 +424,10 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
             ui.radio_value(mode, ResumeMode::Prompt, "Ask whether to go on reading");
             ui.radio_value(mode, ResumeMode::Auto, "Open the last comic");
             ui.radio_value(mode, ResumeMode::Off, "Start empty");
+            ui.checkbox(
+                &mut settings.window.start_in_full_screen,
+                "Start in full screen",
+            );
         }
         Item::Navigation => {
             ui.horizontal_wrapped(|ui| {
@@ -531,6 +535,10 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
         Item::Slider => {
             ui.checkbox(&mut settings.always_show_slider, "Always show the slider");
             ui.checkbox(
+                &mut comfort.page_number,
+                "Show the page number in the corner, in full screen too",
+            );
+            ui.checkbox(
                 &mut settings.accordion,
                 "Fan the pages out like a deck of cards",
             );
@@ -575,7 +583,10 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 &mut comfort.reading_row,
                 "Show them at the top of the library",
             );
-            note(ui, "Up to five that were begun but not finished.");
+            note(
+                ui,
+                "Up to five that were begun but not finished, or come next in their series.",
+            );
         }
         _ => {}
     }

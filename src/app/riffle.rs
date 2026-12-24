@@ -48,13 +48,36 @@ impl CbzApp {
             Some(_) => self.page_keys(ctx),
             _ if self.riffle.hand() == Some(Hand::Key) => {
                 if let Some(Release::Tap(_, way)) = self.riffle.release() {
-                    match way {
-                        Way::Onwards => self.next_page(),
-                        Way::Back => self.prev_page(),
-                    }
+                    self.tap(ctx, way);
+                }
+            }
+            _ if !typing && self.may_riffle() => {
+                // Pressed and let go within one frame.
+                let presses = ctx.input(|i| {
+                    let count = |key| i.num_presses(key) as i32;
+                    let plain = i.modifiers.is_none();
+                    plain.then(|| count(egui::Key::PageDown) - count(egui::Key::PageUp))
+                });
+                let presses = presses.unwrap_or(0);
+                for _ in 0..presses.abs() {
+                    let onwards = presses > 0;
+                    self.tap(ctx, if onwards { Way::Onwards } else { Way::Back });
                 }
             }
             _ => {}
+        }
+    }
+
+    /// One page, or over the end of the comic.
+    fn tap(&mut self, ctx: &egui::Context, way: Way) {
+        match way {
+            Way::Onwards if self.go_on_to_next_comic() => {}
+            Way::Onwards => self.next_page(),
+            Way::Back => {
+                let first = self.book.page == 0;
+                self.prev_page();
+                self.tell_of_first_page(ctx, first);
+            }
         }
     }
 
@@ -69,9 +92,9 @@ impl CbzApp {
             pages + if rtl { -sides } else { sides }
         });
         match steps {
-            1.. => self.forward(Self::now(ctx)),
+            1.. => self.forward_by_key(ctx, false),
             0 => {}
-            _ => self.backward(Self::now(ctx)),
+            _ => self.backward_by_key(ctx),
         }
     }
 

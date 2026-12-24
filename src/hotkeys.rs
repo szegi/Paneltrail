@@ -47,6 +47,7 @@ pub enum Action {
     GoToPage,
     JumpBack,
     JumpOnwards,
+    Quit,
     Escape,
 }
 
@@ -281,6 +282,12 @@ pub const KEYBINDS: &[Keybind] = &[
         description: "Open comic archive",
     },
     Keybind {
+        action: Action::Quit,
+        keys: &[egui::Key::Q],
+        ctrl: true,
+        description: "Close Paneltrail",
+    },
+    Keybind {
         action: Action::ToggleSettings,
         keys: &[egui::Key::Comma],
         ctrl: true,
@@ -354,6 +361,11 @@ fn action_of(
     found.map(|kb| kb.action)
 }
 
+/// Pressed twice within one frame, these count twice.
+fn turns_pages(action: Action) -> bool {
+    matches!(action, Action::NextPage | Action::PrevPage | Action::ReadOn)
+}
+
 /// The actions asked for in this frame, in the order their keys were pressed.
 pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
     let has_widget_focus = ctx.memory(|m| m.focused().is_some());
@@ -373,11 +385,12 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
             if let egui::Event::Key {
                 key,
                 pressed: true,
+                repeat,
                 modifiers,
                 ..
             } = event
                 && let Some(action) = action_of(*key, *modifiers, rtl_mode, has_widget_focus)
-                && !actions.contains(&action)
+                && (!actions.contains(&action) || (!repeat && turns_pages(action)))
             {
                 actions.push(action);
             }

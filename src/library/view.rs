@@ -104,9 +104,13 @@ impl Library {
             }
         }
 
+        self.picked = match &items[self.selected] {
+            Item::Comic { path, .. } => Some(path.clone()),
+            _ => None,
+        };
         self.draw_sheet(
             ui,
-            settings.by_folder,
+            settings,
             (&before, &sheet),
             &items,
             active,
@@ -120,6 +124,7 @@ impl Library {
             ui.ctx().request_repaint();
         }
         if let Some(key) = spread {
+            self.find_in_stack(&key, &items);
             self.open_stack(key);
             ui.ctx().request_repaint();
         }
@@ -136,6 +141,9 @@ impl Library {
         outcome: &mut Outcome,
     ) {
         let pressed = |key| active && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+        let mouse_back = active
+            && ui.rect_contains_pointer(ui.max_rect())
+            && ui.input(|i| i.pointer.button_pressed(egui::PointerButton::Extra1));
         let above = (settings.by_folder && self.filter.is_empty())
             .then(|| self.at.parent().map(Path::to_owned))
             .flatten();
@@ -145,7 +153,7 @@ impl Library {
             None => above,
         };
         if let Some(above) = &above
-            && pressed(Key::Backspace)
+            && (pressed(Key::Backspace) || mouse_back)
         {
             self.go_to(above.clone());
         } else if pressed(Key::Escape) {
@@ -156,6 +164,8 @@ impl Library {
             } else {
                 self.filter.clear();
                 self.selected = 0;
+                // The comic that was looked for stays in view.
+                self.find = self.picked.take();
                 self.scroll_to_selected = true;
             }
         }
@@ -199,14 +209,15 @@ impl Library {
     fn draw_sheet(
         &mut self,
         ui: &mut egui::Ui,
-        by_folder: bool,
+        settings: &LibrarySettings,
         (before, sheet): (&Sheet, &Sheet),
         items: &[Item],
         active: bool,
         outcome: &mut Outcome,
     ) {
         // Every folder keeps its own place.
-        let scroll_id = egui::Id::unique("library_sheet").with((by_folder, &self.at, &self.stack));
+        let scroll_id =
+            egui::Id::unique("library_sheet").with((settings.by_folder, &self.at, &self.stack));
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(scroll_id)
             .auto_shrink(false)
@@ -222,7 +233,7 @@ impl Library {
             scroll = scroll.vertical_scroll_offset(offset);
         }
         let output = scroll.show_viewport(ui, |ui, viewport| {
-            self.draw_covers(ui, viewport, sheet, items, active, outcome);
+            self.draw_covers(ui, settings, (viewport, sheet), items, active, outcome);
         });
         let offset = output.state.clamped_offset().y;
         ui.data_mut(|d| d.insert_temp(scroll_id.with("offset"), offset));
@@ -400,14 +411,20 @@ impl Library {
             painter.text(
                 line.left_top() - vec2(0.0, 5.0),
                 Align2::LEFT_BOTTOM,
-                format!("Page {} of {}", comic.page + 1, comic.total),
+                if comic.total == 0 {
+                    "Next issue".to_owned()
+                } else {
+                    format!("Page {} of {}", comic.page + 1, comic.total)
+                },
                 FontId::proportional(12.0),
                 Color32::from_gray(190),
             );
-            let read = (comic.page + 1) as f32 / comic.total.max(1) as f32;
-            painter.rect_filled(line, 2.0, Color32::from_black_alpha(150));
-            let done = line.with_max_x(line.left() + line.width() * read.min(1.0));
-            painter.rect_filled(done, 2.0, ACCENT);
+            if comic.total > 0 {
+                let read = (comic.page + 1) as f32 / comic.total as f32;
+                painter.rect_filled(line, 2.0, Color32::from_black_alpha(150));
+                let done = line.with_max_x(line.left() + line.width() * read.min(1.0));
+                painter.rect_filled(done, 2.0, ACCENT);
+            }
             if hovered {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 outcome.pointed = Some(comic.path.clone());
@@ -416,7 +433,7 @@ impl Library {
                 outcome.open = Some(comic.path.clone());
             }
             let file = (comic.id.clone(), comic.path.clone());
-            self.offer_menu(&response, &file, active, outcome);
+            self.offer_menu(&response, &file, &[], active, outcome);
             response.on_hover_ui(|ui| {
                 ui.set_max_width(420.0);
                 ui.strong(printable(ui.ctx(), &comic.title));

@@ -28,6 +28,7 @@ mod devices;
 mod dialogs;
 mod drawing;
 mod first_steps;
+mod going_on;
 mod groups;
 mod guided_view;
 mod input;
@@ -38,6 +39,7 @@ mod page_menu;
 mod panel_map;
 mod pinboard;
 mod read_aloud;
+mod recall;
 mod riffle;
 mod saving;
 mod session;
@@ -133,10 +135,9 @@ pub struct CbzApp {
 }
 
 impl CbzApp {
-    pub fn new(ctx: egui::Context, initial_file: Option<PathBuf>) -> Self {
+    pub fn new(ctx: egui::Context, initial_file: Option<PathBuf>, state: AppState) -> Self {
         install_lettering_font(&ctx);
         enlarge_small_text(&ctx);
-        let state = AppState::load();
         let cover_on = state.settings.cover_unread;
         let resume_target = state.last_file.map(|path| (path, state.last_page));
 
@@ -146,7 +147,10 @@ impl CbzApp {
         let analyzer = Analyzer::spawn(ctx.clone());
         let mut app = Self {
             waker: ctx.clone(),
-            chrome: Chrome::default(),
+            chrome: Chrome {
+                fullscreen_fallback: state.settings.window.start_in_full_screen,
+                ..Chrome::default()
+            },
             aids: ReadingAids::default(),
             book: Book::default(),
             overlays: Overlays::default(),
@@ -165,7 +169,7 @@ impl CbzApp {
             slider: SliderHold::default(),
             scroll: ScrollView::default(),
             shelf,
-            spread_mode: SpreadMode::Single,
+            spread_mode: state.settings.comfort.usual_view.layout,
             direction: Direction::default(),
             settings: state.settings,
             reading: crate::reading::Tracker::load(),
@@ -225,6 +229,7 @@ impl eframe::App for CbzApp {
                 None => note,
             });
         }
+        self.watch_window(&ctx);
         self.follow_cleanup(&ctx);
         self.handle_worker_events(&ctx);
         self.retouch_pages(&ctx);
@@ -268,6 +273,15 @@ impl eframe::App for CbzApp {
                 .resizable(true)
                 .default_size(300.0)
                 .show(ui, |ui| self.draw_panel_map(ui));
+        }
+
+        if self.pick.tool == tool::PickTool::Clip
+            && self.book.pages > 0
+            && !self.library.is_open()
+            && !self.overview.is_open()
+        {
+            // Above the page, not over it.
+            egui::Panel::top("collect_bar").show(ui, |ui| self.draw_collect_bar(ui));
         }
 
         self.make_room_for_settings(ui);

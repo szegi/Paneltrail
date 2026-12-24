@@ -69,6 +69,12 @@ impl Details {
         add("Series", info.and_then(|i| i.series.clone()));
         add("Number", info.and_then(|i| i.number.clone()));
         add("Title", info.and_then(|i| i.title.clone()));
+        add("Volume", info.and_then(|i| i.volume.clone()));
+        add("Year", info.and_then(|i| i.year.clone()));
+        add("Writer", info.and_then(|i| i.writer.clone()));
+        add("Artist", info.and_then(|i| i.penciller.clone()));
+        add("Publisher", info.and_then(|i| i.publisher.clone()));
+        add("Genre", info.and_then(|i| i.genre.clone()));
         if let Some(Ok(inside)) = inside {
             add("Pages", Some(inside.pages.to_string()));
         }
@@ -99,6 +105,12 @@ impl Details {
                     ui.end_row();
                 }
             });
+        if let Some(summary) = info.and_then(|i| i.summary.as_deref()) {
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .max_height(200.0)
+                .show(ui, |ui| ui.add(egui::Label::new(summary).wrap()));
+        }
         match inside {
             None => {
                 ui.horizontal(|ui| {

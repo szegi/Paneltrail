@@ -19,10 +19,12 @@ impl CbzApp {
             // The page is noted a moment after it is turned, and the library shows it now.
             self.save_state();
         }
+        // With no comic open, for instance after the start, the one that was read last.
+        let last = self.history.recent().next().map(|(_, entry)| &*entry.path);
         self.library.enter(
             ctx,
             &self.settings.library.folders,
-            self.book.path.as_deref(),
+            self.book.path.as_deref().or(last),
             &self.history,
         );
     }

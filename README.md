@@ -145,7 +145,7 @@ You can also use your own YOLO model: any `.onnx`/`.ort` export with class 0 = p
 
 ![Uncovering a page panel by panel](docs/media/cover.gif)
 
-Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered.
+Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered, and neither is Scroll.
 
 **Scratch to reveal**: the blur is rubbed off two panels with the pointer.
 
@@ -169,9 +169,9 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
 
-Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped.
+Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
 
-Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
+Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Mark this and all before as read** does the same for the issues of a series up to this one, after a question. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
 
 **The menu of a cover**: what the comic says about itself, then the comic marked as read.
 
@@ -203,7 +203,7 @@ A row at the top holds up to five comics you began and did not finish, with the 
 
 ![Opening two stacks of comics in the library](docs/media/series.gif)
 
-Comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
+Comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. The menu of a stack goes on with the issue after the last one you finished (**Continue**), and that issue is selected when the stack opens. A folder that holds nothing but one series shows its issues at once. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
 
 Names written in different ways are joined by simple rules, at once and without any model: "Black Hood" and "Black Hood Comics", "Topix v2" and "Topix v4", "CGR" and "Career Girl Romances". **Settings → Library** turns this off.
 
@@ -251,13 +251,13 @@ Builds without the `online` feature, such as the one for the Microsoft Store (`c
 
 ![Switching from one page to two and to Scroll, then scrolling over a page boundary](docs/media/scroll.gif)
 
-Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and goes back to one page for the next comic that is not. Paneltrail remembers the place inside a long page too, not only its number.
+Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and only for that series. Paneltrail remembers the place inside a long page too, not only its number.
 
 ### Bird's-eye view
 
 ![Zooming through all pages of a comic](docs/media/overview.gif)
 
-Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked.
+Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked, and so are pages with pins.
 
 "Own window" moves the sheet to a window of its own, for example on a second monitor, while you read on in the main one. A click there turns the page in the main window. The pinboard and the answers of the X-ray view have the same button. Paneltrail remembers where these windows were.
 
@@ -424,6 +424,8 @@ Under **Look**, **Around the page**, choose the color beside the page: dark gray
 
 ![Choosing the color around the page in Settings](docs/media/page-color.gif)
 
+**Brightness**, also under **Look** and in the Effects menu, dims the page by up to 80% for reading at night. The bird's-eye view is dimmed too.
+
 **Interface size and contrast**: the interface is made larger and back, then the high-contrast interface is turned on.
 
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
@@ -438,8 +440,10 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 - The **...** beside a comic in the History menu and on the start screen opens it at its first page, shows its file or tells about it. A folder dropped on the window is added to the library.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
+- Every series keeps the way you read it: one page, two or Scroll, and the direction. A new comic of a series opens like the one you read last, and one of a series that is new here opens the way it asks for in its `ComicInfo.xml`, or as you usually read.
+- The window opens as large as you left it. Settings, under **Reading**, can start it in full screen, and can show the page number in the corner of the page all the time.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
-- `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
+- `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. On the last page a note names the next comic, and one more press of a key for the next page opens it, in the guided view too; the wheel and clicks do not. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
 **History and the next comic**: a comic opened from the History menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
 
@@ -489,6 +493,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Menu around the Thumb** | Hold a finger on the page |
 | **Toggle Fullscreen** | `F` or `F11` |
 | **Toggle HUD** | `H` |
+| **Close Paneltrail** | `Ctrl + Q` |
 | **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
 | **Next / Previous Page or Panel** | `Mouse Wheel` (a zoomed-in page scrolls to its edge first) |
 | **Zoom In / Out** | `+` / `-`, or `Ctrl + Mouse Wheel` |

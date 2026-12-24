@@ -91,10 +91,15 @@ fn main() -> eframe::Result {
     // Support opening a CBZ via CLI or Windows "Open with" / drag-onto-exe.
     let initial_file = std::env::args_os().nth(1).map(PathBuf::from);
 
+    let state = state::AppState::load();
+    let window = state.settings.window;
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Paneltrail")
-            .with_inner_size([1280.0, 900.0])
+            .with_inner_size(window.size)
+            .with_maximized(window.maximized)
+            .with_fullscreen(window.start_in_full_screen)
             .with_drag_and_drop(true)
             .with_icon(icon()),
         ..Default::default()
@@ -107,6 +112,7 @@ fn main() -> eframe::Result {
             Ok(Box::new(app::CbzApp::new(
                 cc.egui_ctx.clone(),
                 initial_file,
+                state,
             )))
         }),
     )

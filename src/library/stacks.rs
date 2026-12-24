@@ -230,7 +230,7 @@ impl Library {
         sheet
     }
 
-    fn issue_of(&self, index: usize) -> series::order::Issue {
+    pub(super) fn issue_of(&self, index: usize) -> series::order::Issue {
         let comic = &self.comics[index];
         series::order::issue_of(&comic.title, comic.series.as_deref())
     }

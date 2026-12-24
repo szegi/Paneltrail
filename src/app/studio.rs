@@ -130,72 +130,63 @@ impl CbzApp {
                 egui::Color32::BLACK,
             );
         }
-        self.draw_collect_bar(ui.ctx(), response.rect);
     }
 
     /// What to do with the collected panels. Its buttons turn the pages too, because a click on
     /// the page picks a panel now.
-    fn draw_collect_bar(&mut self, ctx: &egui::Context, page_area: egui::Rect) {
-        let place = page_area.center_top() + egui::vec2(0.0, 8.0);
+    pub(super) fn draw_collect_bar(&mut self, ui: &mut egui::Ui) {
+        let ctx = &ui.ctx().clone();
         let count = self.studios.collected.len();
         let comics = self.studios.collected.comics();
         let mut turn = None;
         let mut make = None;
-        egui::Area::new(egui::Id::unique("clip_bar"))
-            .order(egui::Order::Foreground)
-            .pivot(egui::Align2::CENTER_TOP)
-            .fixed_pos(place)
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(if count < crate::clips::MOST_PANELS {
-                        "Click panels in their order, on any pages and in any comics. \
+        ui.vertical_centered(|ui| {
+            ui.label(if count < crate::clips::MOST_PANELS {
+                "Click panels in their order, on any pages and in any comics. \
                          Click one again to take it out. Drag over an area to take just that."
-                    } else {
-                        "No more panels fit in. Click one again to take it out."
-                    });
-                    if comics > 1 {
-                        ui.label(format!("{count} panels from {comics} comics so far."));
-                    }
-                    ui.horizontal(|ui| {
-                        if ui.button("Previous page").clicked() {
-                            turn = Some(Action::PrevPage);
-                        }
-                        if ui.button("Next page").clicked() {
-                            turn = Some(Action::NextPage);
-                        }
-                        ui.separator();
-                        let pictures = egui::Button::new(format!("Save as pictures ({count})"));
-                        if ui
-                            .add_enabled(count > 0, pictures)
-                            .on_hover_text(
-                                "All in one picture, on pages with frames, or each in its own",
-                            )
-                            .clicked()
-                        {
-                            make = Some(Make::Pictures);
-                        }
-                        let clip = egui::Button::new(format!("Make a clip ({count})"));
-                        if ui
-                            .add_enabled(count > 0, clip)
-                            .on_hover_text("A video or an animated GIF")
-                            .clicked()
-                        {
-                            make = Some(Make::Clip);
-                        }
-                        ui.separator();
-                        if ui
-                            .add_enabled(count > 0, egui::Button::new("Clear"))
-                            .on_hover_text("Take all panels out, also those of other comics")
-                            .clicked()
-                        {
-                            self.studios.collected.clear();
-                        }
-                        if ui.button("Close").on_hover_text("Esc").clicked() {
-                            self.pick.tool = PickTool::None;
-                        }
-                    });
-                });
+            } else {
+                "No more panels fit in. Click one again to take it out."
             });
+            if comics > 1 {
+                ui.label(format!("{count} panels from {comics} comics so far."));
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Previous page").clicked() {
+                    turn = Some(Action::PrevPage);
+                }
+                if ui.button("Next page").clicked() {
+                    turn = Some(Action::NextPage);
+                }
+                ui.separator();
+                let pictures = egui::Button::new(format!("Save as pictures ({count})"));
+                if ui
+                    .add_enabled(count > 0, pictures)
+                    .on_hover_text("All in one picture, on pages with frames, or each in its own")
+                    .clicked()
+                {
+                    make = Some(Make::Pictures);
+                }
+                let clip = egui::Button::new(format!("Make a clip ({count})"));
+                if ui
+                    .add_enabled(count > 0, clip)
+                    .on_hover_text("A video or an animated GIF")
+                    .clicked()
+                {
+                    make = Some(Make::Clip);
+                }
+                ui.separator();
+                if ui
+                    .add_enabled(count > 0, egui::Button::new("Clear"))
+                    .on_hover_text("Take all panels out, also those of other comics")
+                    .clicked()
+                {
+                    self.studios.collected.clear();
+                }
+                if ui.button("Close").on_hover_text("Esc").clicked() {
+                    self.pick.tool = PickTool::None;
+                }
+            });
+        });
         if let Some(action) = turn {
             self.do_action(ctx, action, Self::now(ctx));
         }
