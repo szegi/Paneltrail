@@ -103,7 +103,7 @@ impl CbzApp {
         } else {
             self.pin_what_shows(ui.ctx(), rect, &drawn.plain, now);
         }
-        self.frame_pin(&painter, &drawn.plain, now);
+        self.frame_pin(&painter, &drawn.plain, rect, now);
         self.draw_bubble_pop(ui, &painter, &response, &drawn.plain, now);
         self.read_aloud(ui.ctx(), &response, &drawn.plain, read_clicked);
         if let Some(area) = self.draw_curl(&canvas, &drawn) {
@@ -134,6 +134,10 @@ impl CbzApp {
             && !self.dialog_open()
             && !introducing;
         let asked = asked.then(|| under.map_or(self.book.page, |(page, _)| *page));
+        if let (Some(page), Some(at)) = (asked, at) {
+            let place = drawn.plain.iter().find(|(shown, _)| *shown == page);
+            self.page_menu.spot = place.map(|(_, place)| to_page(at, *place));
+        }
         self.draw_page_menu(&response, asked);
         self.dim(&painter, rect);
         self.draw_corner_number(&canvas);

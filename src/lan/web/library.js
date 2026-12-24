@@ -101,7 +101,9 @@
   // ---- Where we are: kept behind the #, so that every Back button works ----
 
   function go(place, instead) {
-    if (instead) location.replace('#/' + place); else location.hash = '#/' + place;
+    // The same address again tells nobody that something changed.
+    if (location.hash === '#/' + place) route();
+    else if (instead) location.replace('#/' + place); else location.hash = '#/' + place;
   }
   app.go = go;
   function values(text) {
@@ -240,7 +242,8 @@
     made.appendChild(picture(comic.id));
     var words = app.make('div');
     words.appendChild(app.make('b', '', comic.title));
-    words.appendChild(app.make('span', '', 'Page ' + (comic.page + 1) + ' of ' + comic.pages));
+    words.appendChild(app.make('span', '',
+      comic.pages ? 'Page ' + (comic.page + 1) + ' of ' + comic.pages : 'Next issue'));
     made.appendChild(words);
     return made;
   }

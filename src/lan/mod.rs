@@ -14,4 +14,5 @@ mod server;
 mod window;
 
 pub use panels::Guiding;
+pub use server::Reached;
 pub use window::Window;

@@ -208,6 +208,31 @@ impl Studio {
         dropped
     }
 
+    /// The button that puts the picture on the clipboard, while there is only one.
+    pub(super) fn draw_copy(&mut self, ui: &mut egui::Ui, settings: &ClipSettings) {
+        let one = match settings.pictures.arrangement {
+            Arrangement::Files => false,
+            Arrangement::Page => self.slots.pages(settings.pictures.template.count()) == 1,
+            _ => true,
+        };
+        let button = ui.add_enabled(one && self.copying.is_none(), egui::Button::new("Copy"));
+        if !button
+            .on_hover_text("Put the picture on the clipboard")
+            .on_disabled_hover_text("Only one picture at a time can be copied")
+            .clicked()
+        {
+            return;
+        }
+        let Some(sheet) = self.sheets(ui.ctx(), settings, false).pop() else {
+            return;
+        };
+        self.message = Some("Copying...".into());
+        let repaint = ui.ctx().clone();
+        let make = move || Some(to_color_image(&sheet.draw(&Progress::default())?));
+        let copying = crate::patient::ask(make, move || repaint.request_repaint());
+        self.copying = Some(copying);
+    }
+
     /// Asks where to, and saves the panels there in the background.
     pub(super) fn save_pictures(&mut self, ctx: &egui::Context, settings: &ClipSettings) {
         if settings.pictures.arrangement == Arrangement::Files {

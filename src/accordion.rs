@@ -57,12 +57,17 @@ pub struct Accordion {
     /// 0 folded, 1 fanned out.
     open: f32,
     rtl: bool,
+    /// Where the cards of the last frame are, the one in front last.
+    cards: Vec<(usize, Rect)>,
+    /// A page was picked: the fan folds, wherever the pointer is.
+    picked: bool,
 }
 
 impl Accordion {
     /// To be called in every frame in which the pointer is on the strip.
     pub fn point(&mut self, aim: Aim, rtl: bool) {
         self.aim = Some(aim);
+        self.picked = false;
         self.rtl = rtl;
     }
 
@@ -73,9 +78,33 @@ impl Accordion {
     /// The fan closes over the page that was picked.
     pub fn release(&mut self, page: usize) {
         self.aim = None;
+        self.picked = true;
         if let Some(last) = &mut self.last {
             last.at = page as f32;
         }
+    }
+
+    /// Where the pointer can go from the strip without the fan folding: the cards in the middle
+    /// and the way to them.
+    pub fn reach(&self) -> Option<Rect> {
+        let top = self.last.filter(|_| self.open > 0.5 && !self.picked)?.top;
+        let front = self.cards.len().saturating_sub(3);
+        let cards = self.cards[front..].iter().map(|(_, card)| *card);
+        let all = cards.reduce(Rect::union)?;
+        Some(all.with_max_y(top.max(all.top())))
+    }
+
+    /// Keeps the fan as it is while the pointer is on its cards.
+    pub fn hold(&mut self) {
+        self.aim = self.aim.or(self.last);
+    }
+
+    /// The page on the card at a point.
+    pub fn card_at(&self, at: Pos2) -> Option<usize> {
+        let mut cards = self.cards.iter().rev();
+        cards
+            .find(|(_, card)| card.contains(at))
+            .map(|(page, _)| *page)
     }
 
     /// Moves the cards and draws them on `painter`. `face` gives the pages' pictures, and
@@ -108,6 +137,7 @@ impl Accordion {
         };
         if self.open <= 0.0 {
             self.last = None;
+            self.cards.clear();
             return None;
         }
         let goal = if aimed { detent(aim.at) } else { aim.at };
@@ -142,6 +172,7 @@ impl Accordion {
             let away = |p: usize| (p as f32 - self.at).abs();
             away(*b).total_cmp(&away(*a))
         });
+        self.cards.clear();
         for page in pages {
             let mut off = page as f32 - self.at;
             if self.rtl {
@@ -155,6 +186,7 @@ impl Accordion {
                 _ => aspect.clamp(0.4, 1.8),
             };
             let card = Card::new(middle, vec2(height * aspect, height), off, spread);
+            self.cards.push((page, card.bounds()));
             card.draw(painter, &face, page, near, fade);
         }
         Some(backdrop)
@@ -234,6 +266,11 @@ impl Card {
             [pos2(x, ground - 2.0 * half), pos2(x, ground)]
         });
         Self { lines }
+    }
+
+    fn bounds(&self) -> Rect {
+        let points: Vec<Pos2> = self.lines.iter().flatten().copied().collect();
+        Rect::from_points(&points)
     }
 
     fn draw(&self, painter: &egui::Painter, face: &Face, page: usize, near: f32, fade: f32) {

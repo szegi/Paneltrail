@@ -51,17 +51,16 @@ impl CbzApp {
                     self.tap(ctx, way);
                 }
             }
-            _ if !typing && self.may_riffle() => {
+            _ if !typing => {
                 // Pressed and let go within one frame.
-                let presses = ctx.input(|i| {
-                    let count = |key| i.num_presses(key) as i32;
-                    let plain = i.modifiers.is_none();
-                    plain.then(|| count(egui::Key::PageDown) - count(egui::Key::PageUp))
-                });
-                let presses = presses.unwrap_or(0);
-                for _ in 0..presses.abs() {
-                    let onwards = presses > 0;
-                    self.tap(ctx, if onwards { Way::Onwards } else { Way::Back });
+                let steps = ctx.input(|i| i.events.iter().map(|e| step_of(e, rtl)).sum::<i32>());
+                for _ in 0..steps.abs() {
+                    match (steps > 0, self.may_riffle()) {
+                        (true, true) => self.tap(ctx, Way::Onwards),
+                        (false, true) => self.tap(ctx, Way::Back),
+                        (true, false) => self.forward_by_key(ctx, false),
+                        (false, false) => self.backward_by_key(ctx),
+                    }
                 }
             }
             _ => {}
@@ -191,5 +190,27 @@ impl CbzApp {
                     ui.add(egui::Label::new(egui::RichText::new(text).heading()).extend());
                 });
             });
+    }
+}
+
+/// Where a key that was just pressed goes: 1 onwards, -1 back, and 0 for all others.
+fn step_of(event: &egui::Event, rtl: bool) -> i32 {
+    let egui::Event::Key {
+        key,
+        pressed: true,
+        repeat: false,
+        modifiers,
+        ..
+    } = event
+    else {
+        return 0;
+    };
+    let side = if rtl { -1 } else { 1 };
+    match key {
+        egui::Key::PageDown if modifiers.is_none() => 1,
+        egui::Key::PageUp if modifiers.is_none() => -1,
+        egui::Key::ArrowRight if modifiers.shift_only() => side,
+        egui::Key::ArrowLeft if modifiers.shift_only() => -side,
+        _ => 0,
     }
 }

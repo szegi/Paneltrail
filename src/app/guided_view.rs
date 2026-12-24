@@ -27,6 +27,7 @@ impl CbzApp {
         }
         // In a long strip the page is known, but not which panel of it is read.
         let read = self.in_strip().then(|| self.part_of_page());
+        let left = self.guide.left.filter(|(page, _)| *page == self.book.page);
         self.guide.on = true;
         if matches!(self.spread_mode, SpreadMode::Double | SpreadMode::Scroll) {
             self.guide.spread_before = Some(self.spread_mode);
@@ -35,6 +36,9 @@ impl CbzApp {
         self.guide.restart_at_first_stop();
         if let Some(part) = read {
             self.guide.pending_stop = Some(StopTarget::Below(part));
+        } else if let Some((_, panel)) = left {
+            // After a look at the whole page the reader goes on where they were.
+            self.guide.pending_stop = Some(StopTarget::Panel(panel));
         }
         self.view.whole_page();
         self.reset_view();
@@ -44,6 +48,12 @@ impl CbzApp {
         let panel = match (self.guide.place, self.stops_for(self.book.page)) {
             (guided::Place::Panel(i), Some(stops)) if self.guide.pending_stop.is_none() => {
                 stops.get(i).map(|stop| stop.y0)
+            }
+            _ => None,
+        };
+        self.guide.left = match self.guide.place {
+            guided::Place::Panel(panel) if self.guide.pending_stop.is_none() => {
+                Some((self.book.page, panel))
             }
             _ => None,
         };

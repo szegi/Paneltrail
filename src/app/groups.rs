@@ -75,6 +75,8 @@ pub(super) struct GuidedView {
     pub(super) whole_page: bool,
     pub(super) pending_stop: Option<StopTarget>,
     pub(super) spread_before: Option<SpreadMode>,
+    /// The page and the panel where the reader left the guided view.
+    pub(super) left: Option<(usize, usize)>,
 }
 
 impl GuidedView {
@@ -83,6 +85,7 @@ impl GuidedView {
         self.place = guided::Place::Panel(0);
         self.whole_page = false;
         self.pending_stop = Some(StopTarget::First);
+        self.left = None;
     }
 }
 
@@ -95,6 +98,7 @@ impl Default for GuidedView {
             whole_page: Default::default(),
             pending_stop: Default::default(),
             spread_before: Default::default(),
+            left: Default::default(),
         }
     }
 }
@@ -281,6 +285,8 @@ pub(super) struct Studios {
     pub(super) cards: cards::Studio,
     /// From all comics opened so far.
     pub(super) collected: crate::clips::Collection,
+    /// What was collected before everything was cleared.
+    pub(super) cleared: crate::clips::Collection,
     pub(super) clips: crate::clips::Studio,
     pub(super) reel: crate::reel::Studio,
 }
@@ -333,6 +339,8 @@ pub(super) struct Book {
     pub(super) looking: Option<Receiver<bool>>,
     /// Where to go in the comic being opened, once it is there.
     pub(super) spot: Option<pins::Spot>,
+    /// The comic and page that were left for that.
+    pub(super) spot_from: Option<(PathBuf, usize)>,
     /// The comic to open as soon as its drive answers.
     pub(super) arrival: Option<Arrival>,
     /// The page last written to disk, and when the reader moved on from it.
@@ -381,7 +389,7 @@ pub(super) struct Chrome {
     /// Something the user has to know, as that settings cannot be saved; shown until it is closed.
     pub(super) notice: Option<String>,
     /// Said for a moment, and until when: that something was done which does not show.
-    pub(super) toast: Option<(String, f64)>,
+    pub(super) toast: Option<(String, std::time::Instant)>,
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -508,6 +516,8 @@ pub(super) struct PinJump {
     pub(super) shown: Option<(Vec<pins::Part>, Option<f64>)>,
     /// The page the reader left for a pin.
     pub(super) left_for: Option<usize>,
+    /// The comic the reader left for a pin in this one, and the page there.
+    pub(super) left_comic: Option<(PathBuf, usize)>,
 }
 
 /// The guided view moving from one part of the page to the next.

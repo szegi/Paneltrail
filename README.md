@@ -29,13 +29,13 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
 - Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
-- Right-click a page to pin it, make a card, copy it or save it as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
+- Right-click a page to pin it or the panel under the pointer, make a card, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
 - The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray. The panel reel is there too.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
-- `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
+- `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. A page copied or saved as a picture comes out the way you turned it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
 - **Riffling**: hold `PageDown` or `PageUp`, `Shift` and an arrow, or the mouse button on a side of the page, and the pages run by faster and faster, as under a thumb along the edge of a thick book. They slow down before a chapter, a bookmark, a pin or a spread and stay on it for a moment, with its name shown, so you find a place by eye instead of by its number. A short press turns one page. `Alt + Left` goes back to where you started. Settings can turn it off.
 - **Page curl**: turn it on in Settings (*Reading*), and a page curls over like paper when you turn it, with the next page appearing under it. In a spread the back of the leaf carries the next page. You can also take a page with the mouse and drag it over: the curl follows the pointer, from the upper or the lower corner, and a page let go too early falls back. Zoomed in, a drag moves the page as usual. It works both ways and for right-to-left comics.
 - **PDF files** open like comic archives: each page is drawn at about the sharpness of a good scan (2400 pixels high), and again, sharper, when you zoom in or a panel fills the window. Pages that are only scans get no sharper than the scan. Encrypted PDFs are not supported.
@@ -109,7 +109,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Reading a page panel by panel](docs/media/guided.gif)
 
-- Press `G` to read panel by panel. Paneltrail finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back.
+- Press `G` to read panel by panel. Paneltrail finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back. `G` shows the whole page, and `G` again returns to the panel you were at.
 - **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
 - **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
 - **Arrow**: where the next panel is not the one beside or the first below, as in columns, a small arrow at the edge of the panel points to it.
@@ -145,7 +145,7 @@ You can also use your own YOLO model: any `.onnx`/`.ort` export with class 0 = p
 
 ![Uncovering a page panel by panel](docs/media/cover.gif)
 
-Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The bird's-eye view is not covered, and neither is Scroll.
+Press `V` to keep the whole page in view, but with the panels you have not read yet blurred (or darkened). `Space`, a click, the wheel or an arrow uncovers the next one. It works with spreads, the guided view and the panel map. The panels you uncovered stay clear when you open the comic again. The bird's-eye view is not covered, and neither is Scroll.
 
 **Scratch to reveal**: the blur is rubbed off two panels with the pointer.
 
@@ -219,7 +219,7 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 **Other devices...** in the library or on the start screen (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
-The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there.
+The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there, and the device goes to the page you read on to elsewhere. After a finished issue the next one waits at the top. Pages and issues read on a device count in the reading stats, but not the time.
 
 | | TV remote | Touch | Mouse |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) s
 
 ![Zooming through all pages of a comic](docs/media/overview.gif)
 
-Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked, and so are pages with pins.
+Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked, and so are pages with pins. `I` pins the chosen page.
 
 "Own window" moves the sheet to a window of its own, for example on a second monitor, while you read on in the main one. A click there turns the page in the main window. The pinboard and the answers of the X-ray view have the same button. Paneltrail remembers where these windows were.
 
@@ -269,7 +269,7 @@ Press `B`, or keep zooming out, to see every page of the comic on one sheet that
 
 ![The page slider fans the pages out like cards](docs/media/accordion.gif)
 
-Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. The mouse wheel over the strip moves the cards by one page per notch, and a click opens the one in the middle. Chapters from `ComicInfo.xml` are marked on it, and so are double-page spreads (two small blocks), pages with unusual edges, often flashbacks (a blue line), and pages with pins (an orange triangle). Spreads and edges are found while the small pictures of the pages are made, so they appear a moment after the slider or the bird's-eye view is first used. Under the spoiler cover only the pages you have read are marked. Settings can switch back to the plain slider.
+Point at the strip along the bottom edge and the pages fan out like a deck of cards. Drag along it and let go to open the page in the middle; `Esc` while dragging stays where you are. The mouse wheel over the strip moves the cards by one page per notch, and a click opens the one in the middle. You can also move up to the cards in front and click one. Chapters from `ComicInfo.xml` are marked on it, and so are double-page spreads (two small blocks), pages with unusual edges, often flashbacks (a blue line), and pages with pins (an orange triangle). Spreads and edges are found while the small pictures of the pages are made, so they appear a moment after the slider or the bird's-eye view is first used. Under the spoiler cover only the pages you have read are marked. Settings can switch back to the plain slider.
 
 ### Page translation
 
@@ -325,11 +325,11 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 Press `A` (or choose **Collect** in the **Tools** menu of the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
-The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from.
+The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from. Panels moved or removed in the window are moved and removed on the pages too. **Clear** takes all of them out, and **Put back** returns them.
 
 Then choose:
 
-- **Save as pictures** puts up to 48 panels on one picture, as PNG or JPEG: in rows, one below the other or side by side. **Page with frames** offers ten pages with two to nine frames: drag the panels into the frames you want. A panel is never stretched; it is shown whole, or fills its frame and is cut at the edges. If there are more panels than frames, further pages follow, saved together in a new folder. **Separate pictures** saves each panel as a PNG file of its own.
+- **Save as pictures** puts up to 48 panels on one picture, as PNG or JPEG: in rows, one below the other or side by side. **Page with frames** offers ten pages with two to nine frames: drag the panels into the frames you want. A panel is never stretched; it is shown whole, or fills its frame and is cut at the edges. If there are more panels than frames, further pages follow, saved together in a new folder. **Separate pictures** saves each panel as a PNG file of its own. **Copy** puts the picture on the clipboard.
 - **Make a clip** turns up to 24 panels into an animated GIF or an MP4 video.
 
 In the window that opens you can still change the order and take panels out.
@@ -406,7 +406,7 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
-Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
 
 **All comics**: the pinboard shows the pins of every comic, and a click opens another comic at the pinned panel.
 

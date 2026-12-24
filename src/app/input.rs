@@ -239,7 +239,11 @@ impl CbzApp {
             Action::FirstPage => self.jump_to_page(0),
             Action::LastPage if self.book.pages > 0 => self.jump_to_page(self.book.pages - 1),
             Action::LastPage => {}
-            Action::ToggleSpread if self.guide.on => {}
+            Action::ToggleSpread if self.guide.on => {
+                let key = hotkeys::primary_label(Action::ToggleGuided);
+                let text = format!("The guided view shows one panel at a time. {key} leaves it");
+                self.say_briefly(ctx, text);
+            }
             Action::ToggleSpread => self.toggle_spread_mode(),
             Action::ToggleGuided => self.toggle_guided(),
             Action::TogglePanelMap => self.overlays.panel_map = !self.overlays.panel_map,
@@ -258,6 +262,10 @@ impl CbzApp {
                     self.say_briefly(ctx, "Spoiler cover is on, but not in the scroll view");
                 } else {
                     self.say_switched(ctx, "Spoiler cover", self.settings.cover_unread);
+                }
+                if self.covering() {
+                    let text = "Spoiler cover on. Click: next panel, right click: back";
+                    self.say_briefly(ctx, text);
                 }
             }
             Action::ToggleBubblePop => {
@@ -367,6 +375,17 @@ impl CbzApp {
         }
     }
 
+    /// The button is held to riffle, and the hand is still. After a moment it counts as a drag
+    /// all the same.
+    fn is_riffling_still(&self, ui: &egui::Ui) -> bool {
+        const STILL: f32 = 6.0;
+        self.riffle.hand() == Some(crate::riffle::Hand::Mouse)
+            && ui.input(|i| {
+                let ends = i.pointer.press_origin().zip(i.pointer.latest_pos());
+                ends.is_some_and(|(from, to)| from.distance(to) < STILL)
+            })
+    }
+
     pub(super) fn handle_click_zones(
         &mut self,
         ui: &egui::Ui,
@@ -379,7 +398,7 @@ impl CbzApp {
             || self.dialog_open()
             || self.slider.dragging
             || ctrl_held
-            || response.dragged()
+            || (response.dragged() && !self.is_riffling_still(ui))
             || response.drag_stopped()
         {
             self.riffle_by_mouse(None, now);

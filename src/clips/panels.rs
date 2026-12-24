@@ -41,6 +41,15 @@ impl Panel {
 }
 
 impl Panel {
+    /// What was picked for it.
+    pub(super) fn picked(&self) -> Picked {
+        Picked {
+            comic: self.comic.clone(),
+            page: self.page,
+            pick: self.pick,
+        }
+    }
+
     /// Where it is in its comic.
     pub(super) fn spot(&self) -> Spot {
         Spot::shown(
@@ -66,6 +75,11 @@ impl Panels {
             all,
             hidden: Vec::new(),
         }
+    }
+
+    /// All panels, also those of comics that are left out for now.
+    pub(super) fn picks(&self) -> Vec<Picked> {
+        self.all.iter().map(Panel::picked).collect()
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &Panel> {

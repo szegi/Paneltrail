@@ -35,10 +35,18 @@ impl CbzApp {
         for place in &places {
             self.history
                 .visit(&place.path, place.page, place.pages, place.hidden);
+            if self.settings.track_reading {
+                let today = chrono::Local::now().date_naive();
+                self.reading.read_elsewhere(place, today);
+            }
             let here = self.book.path.as_deref();
             if here.is_some_and(|here| comic_id(here) == comic_id(&place.path)) {
                 self.go_to_page(place.page);
             }
+        }
+        if self.library.is_open() && !places.is_empty() {
+            let ctx = self.waker.clone();
+            self.library.look_for_begun(&ctx, &self.history);
         }
         !places.is_empty()
     }

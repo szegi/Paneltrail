@@ -74,6 +74,7 @@ pub struct Studio {
     export: Option<Export>,
     written: Option<PathBuf>,
     message: Option<String>,
+    typing: bool,
 }
 
 /// The depth effect needs its model.
@@ -139,7 +140,7 @@ impl Studio {
                 .with_inner_size([820.0, 860.0]),
             |ui, _| {
                 self.ui(ui, settings);
-                ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape))
+                crate::cards::asks_to_close(ui, &mut self.typing, self.export.is_some())
             },
         );
         if closed {

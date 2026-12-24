@@ -94,10 +94,10 @@ impl CbzApp {
         if self.book.pages > 0
             && ui
                 .add_enabled(
-                    passed > self.book.page,
+                    passed > self.book.page || self.comic.progress.uncovered(self.book.page) > 0,
                     egui::Button::new("Cover again from this page"),
                 )
-                .on_hover_text("Forget that the pages after this one were opened before")
+                .on_hover_text("Forget that this page and those after it were opened before")
                 .clicked()
         {
             self.comic.progress = fog::Progress::new(self.book.page);

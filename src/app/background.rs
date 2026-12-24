@@ -33,6 +33,7 @@ impl CbzApp {
         }
         if self.guide.on
             || self.overlays.panel_map
+            || self.page_menu.spot.is_some()
             || self.covering()
             || self.settings.depth_effect
             || matches!(self.pick.tool, PickTool::Card | PickTool::Clip)
@@ -409,7 +410,7 @@ impl CbzApp {
         self.overview.clear();
         self.comic.forget_places();
         // The pages of the other comics are cut in the same way.
-        self.studios.collected.clear();
+        self.studios.collected = Default::default();
         self.reset_view();
         self.guide.pending_stop = Some(StopTarget::First);
     }

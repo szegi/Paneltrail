@@ -70,7 +70,11 @@ impl Lens {
         let near = covered
             .min(fitted.zoom * MOST_TRAVEL)
             .min(MOST_ENLARGED * self.scale);
-        if *stop == NormRect::FULL || near < fitted.zoom * TRAVEL {
+        if *stop == NormRect::FULL {
+            // The whole page is to be seen, up to its edges.
+            return (fitted, fitted);
+        }
+        if near < fitted.zoom * TRAVEL {
             let pushed = View {
                 zoom: fitted.zoom * PUSH,
                 ..fitted

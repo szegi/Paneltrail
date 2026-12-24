@@ -208,6 +208,37 @@ impl CbzApp {
         self.chrome.about = open && !close_clicked;
     }
 
+    /// The pointer may go from the strip to the cards, and a click opens the one under it.
+    fn reach_for_cards(&mut self, ctx: &egui::Context) {
+        let Some(reach) = self.accordion.reach().filter(|_| !self.dialog_open()) else {
+            return;
+        };
+        let area = egui::Area::new(egui::Id::unique("accordion_cards"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(reach.min)
+            .show(ctx, |ui| {
+                ui.allocate_response(reach.size(), egui::Sense::click())
+            });
+        // The frame around the strip lies between the two.
+        const FRAME: f32 = 16.0;
+        let way = reach.with_max_y(reach.bottom() + FRAME);
+        let pointer = ctx.input(|i| i.pointer.hover_pos());
+        if pointer.is_some_and(|at| way.contains(at)) {
+            self.accordion.hold();
+        }
+        let Some(at) = area.inner.hover_pos() else {
+            return;
+        };
+        let Some(page) = self.accordion.card_at(at) else {
+            return;
+        };
+        ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+        if area.inner.clicked() {
+            self.accordion.release(page);
+            self.jump_to_page(page);
+        }
+    }
+
     /// Draws the fanned-out pages over everything else.
     pub(super) fn draw_accordion(&mut self, ctx: &egui::Context, window: egui::Rect) {
         if !self.accordion.is_visible() || self.book.pages == 0 {
@@ -217,6 +248,7 @@ impl CbzApp {
             self.overview
                 .prepare(ctx, path, self.book.pages, self.book.page);
         }
+        self.reach_for_cards(ctx);
         let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("accordion"));
         let painter = ctx.layer_painter(layer);
         let picture = |page: usize| {
@@ -248,6 +280,7 @@ impl CbzApp {
             // What shows through at the top has been filtered already.
             let solid = area.with_min_y(area.top() + area.height() * 0.25);
             self.filter_colors(&painter, solid);
+            self.dim(&painter, solid);
         }
         if let Some((page, center)) = self.accordion.label() {
             let page = page.min(self.book.pages - 1);

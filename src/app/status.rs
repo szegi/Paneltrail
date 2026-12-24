@@ -9,12 +9,16 @@ use super::tool::PickTool;
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::hotkeys::{self, Action};
+use crate::options::Tab;
+use crate::panels::DetectorKind;
+use std::time::{Duration, Instant};
 
 impl CbzApp {
     /// Says for a moment that something was done.
     pub(super) fn say_briefly(&mut self, ctx: &egui::Context, text: impl Into<String>) {
-        const SECONDS: f64 = 1.5;
-        self.chrome.toast = Some((text.into(), Self::now(ctx) + SECONDS));
+        const SHOWN: Duration = Duration::from_millis(1500);
+        // Not the clock of the frame: a file dialog may have been open since that began.
+        self.chrome.toast = Some((text.into(), Instant::now() + SHOWN));
         ctx.request_repaint();
     }
 
@@ -22,8 +26,8 @@ impl CbzApp {
         let Some((text, until)) = &self.chrome.toast else {
             return;
         };
-        let left = until - Self::now(ctx);
-        if left <= 0.0 {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
             self.chrome.toast = None;
             return;
         }
@@ -38,7 +42,7 @@ impl CbzApp {
                     );
                 });
             });
-        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        ctx.request_repaint_after(left);
     }
 
     /// A notice over everything, also over an open comic, until it is closed.
@@ -99,6 +103,10 @@ impl CbzApp {
                 .filter(|_| pop)?;
             failed.as_ref().err().cloned()
         });
+        // It would lie over the pinboard.
+        if self.dialog_open() {
+            return;
+        }
         if !self.guide.on
             && !self.overlays.translation
             && !self.comic.translate_whole
@@ -124,7 +132,7 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((rect.width() - 40.0).clamp(160.0, 560.0));
                     if self.guide.on {
-                        self.draw_guided_status(ui);
+                        self.draw_guided_status(ui, &mut open_settings);
                     }
                     if cover {
                         self.draw_cover_status(ui);
@@ -166,7 +174,7 @@ impl CbzApp {
         }
     }
     /// Which panel of the page the guided view is on, or that it is still looking for them.
-    fn draw_guided_status(&self, ui: &mut egui::Ui) {
+    fn draw_guided_status(&self, ui: &mut egui::Ui, open_settings: &mut Option<Tab>) {
         ui.horizontal(|ui| match self.stops_for(self.book.page) {
             None => {
                 ui.spinner();
@@ -184,6 +192,21 @@ impl CbzApp {
                     }
                     _ => format!("Page {page} · Whole page"),
                 });
+                // Panels that touch or lie at an angle are often taken for one.
+                let another = self.settings.detector == DetectorKind::Heuristic
+                    && self.quarters(self.book.page) == 0;
+                if stops.len() == 1
+                    && another
+                    && ui
+                        .small_button("Another finder...")
+                        .on_hover_text(
+                            "No separate panels were found on this page. The finders in the \
+                             settings may see them",
+                        )
+                        .clicked()
+                {
+                    *open_settings = Some(Tab::Panels);
+                }
                 if let Some(Err(message)) = self
                     .comic
                     .analysis
