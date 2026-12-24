@@ -7,6 +7,16 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.9.0
+- **Two pages side by side**: the cover and pages that are a spread by themselves stand alone, so the right pages meet. `Y` moves the pairs by one page.
+- **Reading a large page**: `Q` fits it to the width of the window, the next page keeps the zoom, `Up` and `Down` scroll, and a plain drag moves it. A page that fits the window is moved with `Ctrl` + drag.
+- **Go to a page** with `Ctrl + G` or a click on the page counter, and **right-click a page** to pin it, make a card, save it as a picture or turn it.
+- **The menu of a cover** in the library can also mark a comic as read, show its file in the folder and tell what the comic says about itself.
+- **The next comic** (`N`) follows the numbers of the issues, so 2 comes before 10, goes on past a comic that cannot be opened, and is offered on the start screen after a finished one.
+- **Your place is kept** in the last 50,000 comics instead of 200, and inside the long pages of a webtoon too.
+- **First steps**: a short introduction for new readers, one offer in the guided view of a model that finds panels better, a toolbar that fits in one row, with the tools for pictures in a **Tools** menu, and an explanation in the X-ray view when no vision model is set up.
+- **Fixed**: keys pressed quickly one after another count in the order they were pressed.
+
 ### New in 0.8.1
 - **Sharper PDF pages**: a page is drawn again, sharper, when you zoom in or a panel fills the window. Pages that are only scans get no sharper than the scan.
 - **Contents** opens at the chapter you are reading and marks it.
