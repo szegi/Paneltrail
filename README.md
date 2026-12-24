@@ -45,6 +45,22 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Pages are scaled to exactly the size they are drawn at (Lanczos), so lines and lettering stay clean and a page takes only a few megabytes of graphics memory. After you zoom or change the window, the page is made again for the new size; the guided view and Bubble Pop use the full picture. Pages larger than the graphics card takes are made smaller instead of failing.
 - Up to three background threads decode pictures, the page on screen always first. Likely jump targets are kept ready in graphics memory (at most 640 MB): the first and last page, the page under the pointer in the slider or the bird's-eye view, and the first page of the next comic.
 
+**First steps**: the introduction over the first comic, closed with a click.
+
+![The introduction for new readers, closed with a click before the first pages are turned](docs/media/first-steps.gif)
+
+**Pairs of pages**: the cover stands alone, and `Y` moves the pairs by one page and back.
+
+![Two pages side by side after a cover that stands alone, and the pairs moved by one page with Y](docs/media/pairs.gif)
+
+**Fit to width**: `Q` makes a page as wide as the window, `Space` goes down it and on to the next page, which keeps the zoom.
+
+![Fitting a page to the width of the window with Q and reading on with Space](docs/media/fit-width.gif)
+
+**The menu of a page**: a right click fits the page to the width, then rotates it.
+
+![Right-clicking a page to fit it to the width and to rotate it](docs/media/page-menu.gif)
+
 **Riffling**: holding `PageDown`, the pages run by and wait at two pinned pages, then `Alt + Left` goes back to the start.
 
 ![Holding PageDown: the pages run by, wait at two pinned pages, and Alt + Left goes back to the start](docs/media/riffle.gif)
@@ -60,6 +76,18 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 **Dragging a page over**: a page taken at its corner follows the pointer, and one let go too early falls back.
 
 ![Dragging a curling page over with the mouse, and a page let go too early falling back](docs/media/curl-drag.gif)
+
+**Dragging a page back**: the page before is taken from the left side of a spread, and one let go too early falls back.
+
+![Dragging a page of a spread back to the pages before it](docs/media/curl-drag-back.gif)
+
+**Dragging pages of a manga**: read from right to left, a page is taken on the left, alone and in a spread.
+
+![Dragging pages over from the left in a comic read from right to left](docs/media/curl-drag-manga.gif)
+
+**Sharper PDF pages**: zoomed in, the lettering is soft for a moment and is then drawn again, sharp.
+
+![Zooming in on a PDF page, whose lettering becomes sharp after a moment](docs/media/pdf-zoom.gif)
 
 **Comic EPUB**: chapters picked from the Contents menu.
 
@@ -145,6 +173,10 @@ Press `L` and choose one or more folders: the covers of all comics in them, and 
 
 Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
 
+**The menu of a cover**: what the comic says about itself, then the comic marked as read.
+
+![Opening the details of a comic from the menu of its cover, then marking it as read](docs/media/cover-menu.gif)
+
 **Mark as unread**: a comic loses its line and its place in the row of begun comics.
 
 ![Marking a comic as unread with a right click on its cover](docs/media/unread.gif)
@@ -228,6 +260,10 @@ Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) s
 Press `B`, or keep zooming out, to see every page of the comic on one sheet that you can zoom and move. Click a page to read it. The strip below shows the color and the number of panels of each page. Pages with black edges among white ones, often flashbacks, are marked.
 
 "Own window" moves the sheet to a window of its own, for example on a second monitor, while you read on in the main one. A click there turns the page in the main window. The pinboard and the answers of the X-ray view have the same button. Paneltrail remembers where these windows were.
+
+**The menu of a page in the view**: a right click on a page, and *Read this page* opens it.
+
+![Right-clicking a page in the bird's-eye view and opening it](docs/media/birds-eye-menu.gif)
 
 ### Accordion page slider
 
@@ -383,6 +419,10 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
 Under **Look**, **Around the page**, choose the color beside the page: dark gray, black, gray, paper, white, or any other.
+
+**Around the page**: the color beside the page changes from dark gray to paper, white and gray.
+
+![Choosing the color around the page in Settings](docs/media/page-color.gif)
 
 **Interface size and contrast**: the interface is made larger and back, then the high-contrast interface is turned on.
 
