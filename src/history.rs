@@ -11,6 +11,25 @@ const MOST_COMICS: usize = 50_000;
 /// How far a comic marked as read counts as opened when its number of pages is not known.
 const ALL_PAGES: usize = u32::MAX as usize;
 
+/// How many pages are seen at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpreadMode {
+    #[default]
+    Single,
+    Double,
+    /// The pages one under another in a strip to scroll through, as webtoons are read.
+    Scroll,
+}
+
+/// How a comic is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct View {
+    pub layout: SpreadMode,
+    /// Read from right to left.
+    pub rtl: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
     pub path: PathBuf,
@@ -32,6 +51,9 @@ pub struct Entry {
     /// windows high.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub part: f32,
+    /// How it was shown when it was read last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<View>,
 }
 
 fn is_zero(part: &f32) -> bool {
@@ -65,6 +87,8 @@ impl History {
     pub fn visit(&mut self, path: &Path, page: usize, total_pages: usize, hidden: bool) {
         let id = comic_id(path);
         let reached = self.reached_of(path).max(page);
+        let before = self.entries.iter().find(|e| e.id == id);
+        let view = before.and_then(|e| e.view);
         self.entries.retain(|e| e.id != id && e.path != path);
         self.visited.insert(id.clone());
         self.entries.insert(
@@ -78,6 +102,7 @@ impl History {
                 hidden,
                 marked: false,
                 part: 0.0,
+                view,
             },
         );
         self.entries.truncate(MOST_COMICS);
@@ -123,6 +148,7 @@ impl History {
                 hidden: false,
                 marked: true,
                 part: 0.0,
+                view: None,
             });
         }
         self.entries.truncate(MOST_COMICS);
@@ -197,6 +223,26 @@ impl History {
             .map_or(0, |e| e.page)
     }
 
+    pub fn set_view(&mut self, path: &Path, view: View) {
+        let id = comic_id(path);
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
+            entry.view = Some(view);
+        }
+    }
+
+    /// How a comic was shown last, or else the comic of its series that was read last.
+    pub fn view_of(&self, path: &Path) -> Option<View> {
+        let id = comic_id(path);
+        let own = self.entries.iter().find(|e| e.id == id);
+        own.and_then(|e| e.view).or_else(|| {
+            let shown = self.entries.iter().filter(|e| e.view.is_some());
+            shown
+                .into_iter()
+                .find(|e| same_series(&e.path, path))
+                .and_then(|e| e.view)
+        })
+    }
+
     pub fn set_part(&mut self, path: &Path, part: f32) {
         let id = comic_id(path);
         if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
@@ -227,9 +273,43 @@ impl History {
     }
 }
 
+/// Whether two comics lie in the same folder and are of the same series by their names.
+pub fn same_series(one: &Path, other: &Path) -> bool {
+    let series = |path: &Path| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let title = crate::library::title_of(&name);
+        let series = crate::series::names_of(&[title.as_str()]).pop().flatten();
+        series.map(|name| crate::series::key_of(&name))
+    };
+    one.parent() == other.parent() && series(one).is_some_and(|key| series(other) == Some(key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_series_keeps_the_way_it_is_shown() {
+        let mut history = History::default();
+        let manga = View {
+            layout: SpreadMode::Double,
+            rtl: true,
+        };
+        let first = Path::new("a/Ronin Ch.001.cbz");
+        history.visit(first, 3, 20, false);
+        history.set_view(first, manga);
+        history.visit(Path::new("a/Saga 1.cbz"), 3, 20, false);
+        history.set_view(Path::new("a/Saga 1.cbz"), View::default());
+        assert_eq!(
+            history.view_of(Path::new("a/Ronin Ch.002.cbz")),
+            Some(manga)
+        );
+        assert_eq!(history.view_of(Path::new("b/Ronin Ch.002.cbz")), None);
+        assert_eq!(history.view_of(Path::new("a/Other 1.cbz")), None);
+        // Another page of it does not change that.
+        history.visit(first, 4, 20, false);
+        assert_eq!(history.view_of(first), Some(manga));
+    }
 
     #[test]
     fn a_place_past_any_comic_does_not_overflow() {

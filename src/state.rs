@@ -35,9 +35,35 @@ pub enum ResumeMode {
 /// Pages translated in advance at most.
 pub const MOST_AHEAD: usize = 200;
 
+/// The window at the next start.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowPlace {
+    pub size: [f32; 2],
+    pub maximized: bool,
+    /// Asked for in the settings, and not what the window was like last.
+    pub start_in_full_screen: bool,
+}
+
+impl WindowPlace {
+    /// A smaller window is of no use.
+    pub const LEAST: f32 = 200.0;
+}
+
+impl Default for WindowPlace {
+    fn default() -> Self {
+        Self {
+            size: [1280.0, 900.0],
+            maximized: false,
+            start_in_full_screen: false,
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
+    pub window: WindowPlace,
     pub zoom_sensitivity: f32,
     pub pan_mode: PanMode,
     pub page_nav_mode: PageNavMode,
@@ -144,6 +170,14 @@ impl AppSettings {
         fit(&mut self.depth_strength, 0.0..=1.0, usual.depth_strength);
         fit(&mut self.foil_strength, 0.0..=1.0, usual.foil_strength);
         fit(&mut self.pop_zoom, crate::pop::ZOOM, usual.pop_zoom);
+        fit(
+            &mut self.comfort.dim,
+            crate::comfort::DIM,
+            usual.comfort.dim,
+        );
+        for (side, usual) in self.window.size.iter_mut().zip(usual.window.size) {
+            fit(side, WindowPlace::LEAST..=16_000.0, usual);
+        }
         // The last minute of the day; later would put bedtime on another day.
         self.bedtime = self.bedtime.min(23 * 60 + 59);
         // As far as the settings let it be set.
@@ -161,6 +195,8 @@ impl AppSettings {
         self.translation.keys = old.translation.keys;
         self.xray.brave_key = old.xray.brave_key;
         self.track_reading = old.track_reading;
+        self.window.size = old.window.size;
+        self.window.maximized = old.window.maximized;
         self.comfort.introduced = old.comfort.introduced;
         self.comfort.detector_offered = old.comfort.detector_offered;
     }
@@ -169,6 +205,7 @@ impl AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            window: WindowPlace::default(),
             zoom_sensitivity: 1.0,
             pan_mode: PanMode::CtrlDrag,
             page_nav_mode: PageNavMode::ClickZones,

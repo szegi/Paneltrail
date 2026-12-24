@@ -3,7 +3,7 @@
 use super::covers::Job;
 use super::{
     ACCENT, BACKGROUND, COVER_PIXELS, Comic, EMPTY_COVER, FOLDER, Folder, GAP, Item, LEAF_AFTER,
-    LEAF_SECONDS, Library, MOST_LEAVES, MOST_TEXTURES, Outcome, Sheet, Stack,
+    LEAF_SECONDS, Library, LibrarySettings, MOST_LEAVES, MOST_TEXTURES, Outcome, Sheet, Stack,
 };
 use egui::{Align2, Color32, FontId, Rect, Stroke, StrokeKind, Vec2, pos2, vec2};
 use std::collections::HashSet;
@@ -120,7 +120,10 @@ impl Library {
         }
         let rect = self.draw_cover_of(painter, first, front);
         let font = FontId::proportional(13.0);
-        let count = stack.comics.len().to_string();
+        let count = match stack.finished {
+            0 => stack.comics.len().to_string(),
+            read => format!("{read} / {}", stack.comics.len()),
+        };
         let count = painter.layout_no_wrap(count, font, Color32::WHITE);
         let size = count.size() + vec2(12.0, 4.0);
         let badge = Align2::RIGHT_TOP.align_size_within_rect(size, rect.shrink(4.0));
@@ -226,8 +229,8 @@ impl Library {
     pub(super) fn draw_covers(
         &mut self,
         ui: &mut egui::Ui,
-        viewport: Rect,
-        sheet: &Sheet,
+        settings: &LibrarySettings,
+        (viewport, sheet): (Rect, &Sheet),
         items: &[Item],
         active: bool,
         outcome: &mut Outcome,
@@ -294,7 +297,7 @@ impl Library {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
             let clicked = response.clicked() && active && !self.menu_open;
-            self.offer_menu_of(&response, item, active, outcome);
+            self.offer_menu_of(&response, item, settings, active, outcome);
             match item {
                 Item::Folder(folder) => {
                     if clicked {
@@ -331,6 +334,7 @@ impl Library {
             ui.ctx().request_repaint();
         }
         if let Some(key) = spread.or(stack) {
+            self.find_in_stack(&key, items);
             self.open_stack(key);
             ui.ctx().request_repaint();
         }

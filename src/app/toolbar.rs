@@ -383,6 +383,7 @@ impl CbzApp {
             || self.settings.speech.on
             || self.settings.cover_unread
             || self.settings.depth_effect
+            || self.settings.comfort.dim > 0.0
             || self.settings.color_filter != crate::colorfilter::ColorFilter::Off;
         lasting_menu(egui::Button::new("Effects").selected(effects))
             .ui(ui, |ui| self.draw_effects_menu(ui))

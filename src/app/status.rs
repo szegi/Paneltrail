@@ -176,11 +176,13 @@ impl CbzApp {
                 ));
             }
             Some(stops) => {
+                let page = self.book.page + 1;
                 ui.label(match self.guide.place {
                     guided::Place::Panel(i) if !self.guide.whole_page => {
-                        format!("Panel {} / {}", (i + 1).min(stops.len()), stops.len())
+                        let panel = (i + 1).min(stops.len());
+                        format!("Page {page} · Panel {panel} / {}", stops.len())
                     }
-                    _ => "Whole page".to_owned(),
+                    _ => format!("Page {page} · Whole page"),
                 });
                 if let Some(Err(message)) = self
                     .comic
@@ -370,7 +372,11 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((ctx.content_rect().width() - 40.0).max(160.0));
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("This is the last page.");
+                        ui.label(if self.comic.next_comic.is_some() {
+                            "This is the last page. Press once more to go on."
+                        } else {
+                            "This is the last page."
+                        });
                         if let Some((path, _)) = &self.comic.next_comic {
                             const MOST_LETTERS: usize = 45;
                             let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -402,6 +408,15 @@ impl CbzApp {
             self.settings.color_filter,
             self.settings.color_filter_strength,
         );
+    }
+
+    /// Makes what has been painted in `area` darker, for reading at night.
+    pub(super) fn dim(&self, painter: &egui::Painter, area: egui::Rect) {
+        let dim = self.settings.comfort.dim;
+        if dim > 0.0 {
+            let black = egui::Color32::from_black_alpha((dim * 255.0) as u8);
+            painter.rect_filled(area, 0.0, black);
+        }
     }
 
     /// Names the filter for a moment after the key changed it.

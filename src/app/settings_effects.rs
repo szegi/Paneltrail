@@ -321,6 +321,10 @@ impl CbzApp {
                 "Color black-and-white pages",
             );
         }
+        ui.add(super::settings_interface::dim_slider(
+            &mut self.settings.comfort,
+        ))
+        .on_hover_text("Darker pages, for reading at night");
         ui.separator();
         ui.weak(keyed("Color filter", Action::NextColorFilter));
         self.draw_color_filter_choice(ui, false);

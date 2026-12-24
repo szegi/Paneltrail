@@ -19,19 +19,15 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum SpreadMode {
-    Single,
-    Double,
-    /// The pages one under another in a strip to scroll through, as webtoons are read.
-    Scroll,
-}
+pub(super) use crate::history::SpreadMode;
 
 /// Which stop to land on once a page's panels are known.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum StopTarget {
     First,
     Last,
+    /// The first panel whose middle is further down the page than this, from 0 to 1.
+    Below(f32),
     /// The panel that fills this area.
     At(NormRect),
     Panel(usize),
@@ -121,6 +117,8 @@ pub(super) struct ZoomPan {
     pub(super) spot: bool,
     /// Zoomed out since the page was drawn last.
     pub(super) smaller: bool,
+    /// The size of what was drawn last, and of the room for it.
+    pub(super) laid: Option<(egui::Vec2, egui::Vec2)>,
 }
 
 /// The end of a page where reading starts, and where it stops.
@@ -136,6 +134,7 @@ impl ZoomPan {
         let Some(edge) = self.align.take() else {
             return;
         };
+        self.laid = None;
         let mut pan = (content - room).max(egui::Vec2::ZERO) * 0.5;
         if rtl {
             pan.x = -pan.x;
@@ -147,6 +146,7 @@ impl ZoomPan {
     /// Keeps the page in reach. One that was zoomed out leaves no gap at its edges, and lies in
     /// the middle if all of it fits.
     pub(super) fn keep_in_view(&mut self, content: egui::Vec2, room: egui::Vec2) {
+        self.follow_room(content, room);
         let most = if std::mem::take(&mut self.smaller) {
             (content - room) * 0.5
         } else {
@@ -154,6 +154,26 @@ impl ZoomPan {
         };
         let most = most.max(egui::Vec2::ZERO);
         self.pan = self.pan.clamp(-most, most);
+    }
+
+    /// When the window changes, what is at its top stays there.
+    fn follow_room(&mut self, content: egui::Vec2, room: egui::Vec2) {
+        let Some((old, before)) = self.laid.replace((content, room)) else {
+            return;
+        };
+        if before == room || old.min_elem() <= 0.0 {
+            return;
+        }
+        self.pan.x *= content.x / old.x;
+        self.pan.y = if old.y > before.y + 1.0 {
+            let top = (before.y - old.y) * 0.5 + self.pan.y;
+            top / old.y * content.y - (room.y - content.y) * 0.5
+        } else {
+            // All of it was seen: it is read from its beginning.
+            ((content.y - room.y) * 0.5).max(0.0)
+        };
+        self.smaller = true;
+        self.glide.jump(self.zoom, self.pan);
     }
 
     /// Zooms in or out, as far as the limits allow. What is in the middle of the window stays
@@ -185,6 +205,7 @@ impl Default for ZoomPan {
             beyond: Default::default(),
             spot: Default::default(),
             smaller: Default::default(),
+            laid: Default::default(),
         }
     }
 }
@@ -397,9 +418,6 @@ pub(super) struct ScrollView {
     pub(super) shown: Vec<usize>,
     /// Height of the reading area at the last frame, for scrolling by keys.
     pub(super) view_height: f32,
-    /// The scroll view was turned on because the comic is a long strip, and goes off again for
-    /// one that is not.
-    pub(super) from_comic: bool,
     /// The shape of this comic's pages has been looked at for being a long strip.
     pub(super) checked: bool,
     /// Pages scrolled up into before they were loaded, with the height taken for them, so the
@@ -408,8 +426,7 @@ pub(super) struct ScrollView {
 }
 
 impl ScrollView {
-    /// Another comic is opened: what the strip knew of the last one's pages goes. Whether the
-    /// view was turned on by the comic stays, as the next comic decides that.
+    /// Another comic is opened: what the strip knew of the last one's pages goes.
     pub(super) fn forget_comic(&mut self) {
         self.offset = 0.0;
         self.part = None;
@@ -425,7 +442,6 @@ impl Default for ScrollView {
             part: Default::default(),
             shown: Default::default(),
             view_height: 600.0,
-            from_comic: Default::default(),
             checked: Default::default(),
             guesses: Default::default(),
         }
@@ -456,13 +472,12 @@ impl SliderHold {
     }
 }
 
-/// Which way the pages are read, and who chose it.
+/// Which way the pages are read.
 #[derive(Default)]
 pub(super) struct Direction {
     right_to_left: bool,
-    /// Right to left was turned on because the comic says it is read so, and goes off again
-    /// for one that does not.
-    from_comic: bool,
+    /// The open comic says itself that it is read from right to left.
+    marked: bool,
 }
 
 impl Direction {
@@ -470,23 +485,17 @@ impl Direction {
         self.right_to_left
     }
 
-    /// The reader switched it: it stays for the comics after this one.
-    pub(super) fn toggle(&mut self) {
+    /// The reader switched it. Returns what is usual from now on, unless that was only about a
+    /// comic that says itself how it is read.
+    pub(super) fn toggle(&mut self) -> Option<bool> {
         self.right_to_left = !self.right_to_left;
-        self.from_comic = false;
+        (!self.marked).then_some(self.right_to_left)
     }
 
-    /// A comic was opened that says whether it is read right to left. Right to left that a
-    /// comic turned on goes off for one that does not say so; what the reader chose stays.
-    pub(super) fn follow_comic(&mut self, right_to_left: bool) {
-        if right_to_left && !self.right_to_left {
-            *self = Self {
-                right_to_left: true,
-                from_comic: true,
-            };
-        } else if !right_to_left && self.from_comic {
-            *self = Self::default();
-        }
+    /// Another comic is opened. `known` is how it was read before.
+    pub(super) fn open(&mut self, marked: bool, known: Option<bool>, usual: bool) {
+        self.marked = marked;
+        self.right_to_left = known.unwrap_or(marked || usual);
     }
 }
 
@@ -615,28 +624,46 @@ mod tests {
         let mut scroll = ScrollView {
             offset: 120.0,
             shown: vec![4, 5],
-            from_comic: true,
             ..ScrollView::default()
         };
         scroll.guesses.insert(4, 1.5);
         scroll.forget_comic();
         assert_eq!(scroll.offset, 0.0);
         assert!(scroll.shown.is_empty() && scroll.guesses.is_empty());
-        assert!(scroll.from_comic, "the next comic decides that");
     }
 
     #[test]
     fn right_to_left_from_a_comic_goes_with_it_but_the_readers_choice_stays() {
         let mut direction = Direction::default();
-        direction.follow_comic(true);
+        direction.open(true, None, false);
         assert!(direction.rtl());
-        direction.follow_comic(false);
+        assert_eq!(direction.toggle(), None, "only this comic is read so");
+        direction.open(false, None, false);
         assert!(!direction.rtl(), "the comic had turned it on");
-        direction.toggle();
-        direction.follow_comic(false);
+        assert_eq!(direction.toggle(), Some(true));
+        direction.open(false, None, true);
         assert!(direction.rtl(), "the reader turned it on");
-        direction.follow_comic(true);
-        direction.follow_comic(false);
-        assert!(direction.rtl());
+        direction.open(false, Some(false), true);
+        assert!(!direction.rtl(), "this one was read the other way");
+    }
+
+    #[test]
+    fn the_top_of_a_wide_page_stays_when_the_window_changes() {
+        let mut camera = ZoomPan {
+            align: Some(Edge::Start),
+            ..ZoomPan::default()
+        };
+        let (content, room) = (egui::vec2(1000.0, 1500.0), egui::vec2(1000.0, 700.0));
+        camera.settle_at_edge(content, room, false);
+        camera.keep_in_view(content, room);
+        assert_eq!(camera.pan.y, 400.0);
+        let (content, room) = (egui::vec2(600.0, 900.0), egui::vec2(600.0, 500.0));
+        camera.keep_in_view(content, room);
+        assert_eq!(camera.pan.y, 200.0, "still at the top");
+        // A third down the page, it stays there.
+        camera.pan.y = 200.0 - 300.0;
+        camera.keep_in_view(content, room);
+        camera.keep_in_view(egui::vec2(1200.0, 1800.0), egui::vec2(1200.0, 700.0));
+        assert_eq!(camera.pan.y, 550.0 - 600.0);
     }
 }

@@ -239,8 +239,7 @@ impl CbzApp {
             SpreadMode::Double => SpreadMode::Scroll,
             SpreadMode::Scroll => SpreadMode::Single,
         };
-        // Chosen by the reader: it stays for the comics after this one too.
-        self.scroll.from_comic = false;
+        self.keep_layout();
         self.scroll.shown.clear();
         self.pair_pages();
         self.book.page = self.normalize_page(self.book.page);
@@ -493,7 +492,6 @@ impl CbzApp {
         let ratios: Vec<f32> = sizes.iter().map(|s| s.y / s.x.max(1.0)).collect();
         if strip::looks_like_slices(&ratios) {
             self.spread_mode = SpreadMode::Scroll;
-            self.scroll.from_comic = true;
             self.scroll.offset = 0.0;
             self.camera.zoom = 1.0;
         }
@@ -570,16 +568,8 @@ impl CbzApp {
         crate::translate::offline::forget_comic_language();
         self.comic.title = comic.info.as_ref().and_then(|info| info.header_label());
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
-        self.direction.follow_comic(right_to_left);
         let long_strip = comic.info.as_ref().is_some_and(|info| info.long_strip);
-        self.scroll.checked = long_strip;
-        if long_strip && self.spread_mode != SpreadMode::Scroll {
-            self.spread_mode = SpreadMode::Scroll;
-            self.scroll.from_comic = true;
-        } else if !long_strip && self.scroll.from_comic {
-            self.spread_mode = SpreadMode::Single;
-            self.scroll.from_comic = false;
-        }
+        self.recall_view(&path, right_to_left, long_strip);
         self.comic.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.comic
             .bookmarks
@@ -589,6 +579,7 @@ impl CbzApp {
             .title
             .clone()
             .or_else(|| Some(path.file_name()?.to_string_lossy().into_owned()));
+        let name = self.chrome.new_title.clone();
         // Back to the very place in a long page, if this is where reading stopped.
         let stopped_here = page == self.history.page_of(&path);
         let part = stopped_here.then(|| self.history.part_of(&path));
@@ -603,6 +594,7 @@ impl CbzApp {
         self.chrome.status = None;
         self.save_state();
         self.arrive_at_spot();
+        self.announce_comic(name);
     }
 
     pub(super) fn open_next_comic(&mut self) {
@@ -693,6 +685,7 @@ impl CbzApp {
     }
 
     pub(super) fn backward(&mut self, now: f64) {
+        self.comic.past_the_end = false;
         if self.in_strip() {
             let width =
                 self.scroll_width(egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area));

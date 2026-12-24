@@ -8,6 +8,9 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
     let comfort = &mut settings.comfort;
     match item {
         Item::Background => background_option(ui, comfort),
+        Item::Dim => {
+            ui.add(dim_slider(comfort));
+        }
         Item::InterfaceSize => {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Interface size:");
@@ -51,6 +54,14 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
         }
         _ => {}
     }
+}
+
+/// How much darker the pages are drawn.
+pub(super) fn dim_slider(comfort: &mut crate::comfort::Comfort) -> egui::Slider<'_> {
+    egui::Slider::new(&mut comfort.dim, crate::comfort::DIM)
+        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+        .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
+        .text("Dim the page")
 }
 
 /// Colors that are chosen with one click.

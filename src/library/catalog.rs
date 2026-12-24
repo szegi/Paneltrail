@@ -2,7 +2,7 @@
 //! anything drawn.
 
 use super::covers::{cover, cover_folder};
-use super::{Comic, Item, Library, LibrarySettings, Order, Shown, begun, scan};
+use super::{Comic, Item, Library, LibrarySettings, Order, Shown, onwards, scan};
 use crate::history::History;
 use crate::identity;
 use serde::Serialize;
@@ -206,7 +206,7 @@ impl Catalog {
 
     /// Only comics from the shared folders: others must not even be named.
     fn begun(&self, history: &History) -> Vec<Begun> {
-        let begun = begun(history, |path| self.at_path(path).is_some());
+        let begun = onwards::begun(history, |path| self.at_path(path).is_some(), |_| None);
         let begun = begun.into_iter().map(|comic| Begun {
             id: comic.id,
             title: comic.title,

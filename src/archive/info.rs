@@ -9,6 +9,14 @@ pub struct ComicInfo {
     pub series: Option<String>,
     pub number: Option<String>,
     pub title: Option<String>,
+    pub volume: Option<String>,
+    pub year: Option<String>,
+    pub writer: Option<String>,
+    pub penciller: Option<String>,
+    pub publisher: Option<String>,
+    pub genre: Option<String>,
+    /// What it is about.
+    pub summary: Option<String>,
     /// Chapters and other marked pages: the page, counted from 0, and what it is called.
     pub bookmarks: Vec<(usize, String)>,
     /// Marked as a manga read from right to left (`<Manga>YesAndRightToLeft</Manga>`).
@@ -62,6 +70,13 @@ pub(super) fn parse_comic_info(bytes: &[u8]) -> Option<ComicInfo> {
                             "Series" => info.series = Some(value.to_string()),
                             "Number" => info.number = Some(value.to_string()),
                             "Title" => info.title = Some(value.to_string()),
+                            "Volume" => info.volume = Some(value.to_string()),
+                            "Year" => info.year = Some(value.to_string()),
+                            "Writer" => info.writer = Some(value.to_string()),
+                            "Penciller" => info.penciller = Some(value.to_string()),
+                            "Publisher" => info.publisher = Some(value.to_string()),
+                            "Genre" => info.genre = Some(value.to_string()),
+                            "Summary" => info.summary = Some(value.to_string()),
                             "Manga" => info.right_to_left = value == "YesAndRightToLeft",
                             "Format" => info.long_strip = value.eq_ignore_ascii_case("webtoon"),
                             _ => {}
@@ -81,6 +96,8 @@ pub(super) fn parse_comic_info(bytes: &[u8]) -> Option<ComicInfo> {
     if info.series.is_some()
         || info.number.is_some()
         || info.title.is_some()
+        || info.writer.is_some()
+        || info.summary.is_some()
         || info.right_to_left
         || info.long_strip
         || !info.bookmarks.is_empty()

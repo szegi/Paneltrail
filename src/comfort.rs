@@ -50,7 +50,16 @@ pub struct Comfort {
     pub high_contrast_ui: bool,
     /// The color around the page: red, green and blue.
     pub background: [u8; 3],
+    /// How much darker the page is drawn, for reading at night.
+    pub dim: f32,
+    /// The number of the page is always in the corner.
+    pub page_number: bool,
+    /// How a comic is shown that was not read here before and does not say it itself.
+    pub usual_view: crate::history::View,
 }
+
+/// How dark a page can be made. Black would hide it.
+pub const DIM: std::ops::RangeInclusive<f32> = 0.0..=0.8;
 
 /// Around the page, unless another color is chosen.
 pub const USUAL_BACKGROUND: [u8; 3] = [20; 3];
@@ -84,6 +93,9 @@ impl Default for Comfort {
             ui_scale: 1.0,
             high_contrast_ui: false,
             background: USUAL_BACKGROUND,
+            dim: 0.0,
+            page_number: false,
+            usual_view: Default::default(),
         }
     }
 }

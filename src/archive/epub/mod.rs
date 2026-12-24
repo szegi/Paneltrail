@@ -90,7 +90,7 @@ impl Book {
                 title: package.title,
                 bookmarks,
                 right_to_left: package.right_to_left,
-                long_strip: false,
+                ..ComicInfo::default()
             },
         }))
     }

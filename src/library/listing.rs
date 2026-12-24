@@ -111,6 +111,7 @@ mod tests {
         let newest = library.listing(&history, &settings);
         assert!(!Arc::ptr_eq(&before, &newest));
         history.entries.push(crate::history::Entry {
+            view: None,
             id: library.comics[0].id.clone(),
             page: 3,
             total_pages: 20,

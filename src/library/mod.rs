@@ -4,6 +4,7 @@
 use crate::history::History;
 use crate::identity;
 use crate::patient;
+use crate::series::order::next_in_folder;
 use crate::series::{Asking, Named, Names};
 use covers::{Covers, Job, lock};
 use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
@@ -25,6 +26,7 @@ mod details;
 mod keys;
 mod listing;
 mod menu;
+mod onwards;
 mod ready;
 mod scan;
 mod settings;
@@ -243,26 +245,8 @@ struct Begun {
     id: String,
     title: String,
     page: usize,
+    /// None are known of the next issue of a series, which was not opened yet.
     total: usize,
-}
-
-/// The comics for the row at the top, wherever they are. `is_there` is asked about few files.
-fn begun(history: &History, is_there: impl Fn(&Path) -> bool) -> Vec<Begun> {
-    let unfinished = history.listed().map(|(_, e)| e).filter(|e| {
-        let read = progress(e.page, e.reached, e.total_pages);
-        read.is_some_and(|read| read < 1.0)
-    });
-    unfinished
-        .filter(|e| is_there(&e.path))
-        .take(MOST_BEGUN)
-        .map(|e| Begun {
-            path: e.path.clone(),
-            id: e.id.clone(),
-            title: title_of(&e.name()),
-            page: e.page,
-            total: e.total_pages,
-        })
-        .collect()
 }
 
 /// What the reader asked for in this frame.
@@ -350,6 +334,8 @@ pub struct Library {
     /// The series that is shown, and the one that was left.
     stack: Option<String>,
     left_stack: Option<String>,
+    /// The comic that was selected when the library was drawn last.
+    picked: Option<PathBuf>,
     /// The series of `comics` whose names are written in different ways.
     joined: HashMap<String, Named>,
     /// Series that a small model found to be another one, by their keys.
@@ -435,7 +421,7 @@ impl Library {
     /// Finds the comics for the row at the top. Those on a drive that does not answer come later.
     pub fn look_for_begun(&mut self, ctx: &egui::Context, history: &History) {
         let (history, ctx) = (history.clone(), ctx.clone());
-        let find = move || begun(&history, Path::is_file);
+        let find = move || onwards::begun(&history, Path::is_file, next_in_folder);
         let found = patient::ask(find, move || ctx.request_repaint());
         // Not even for a moment those of before: they may have been read incognito since.
         let soon = found.recv_timeout(patient::MOMENT);
@@ -617,9 +603,19 @@ impl Library {
         if settings.order == Order::Name {
             folders.sort_by(|a, b| natord::compare_ignore_case(&a.name, &b.name));
         }
+        // A folder with nothing but one series is that series already.
+        let alone = folders.is_empty() && self.stack.is_none() && !self.at.as_os_str().is_empty();
+        let whole = alone.then(|| comics.clone());
         let comics = self.stacked(comics, settings, searching);
         if self.stack.is_some() {
             return comics;
+        }
+        if let (Some(mut whole), [Item::Stack(stack)]) = (whole, &comics[..]) {
+            whole.sort_by_cached_key(|item| match item {
+                Item::Comic { index, .. } => stack.comics.iter().position(|i| i == index),
+                _ => None,
+            });
+            return whole;
         }
         folders
             .into_iter()
@@ -932,7 +928,7 @@ mod tests {
         history.visit(Path::new("a/unread.cbz"), 0, 20, false);
         history.visit(Path::new("a/gone.cbz"), 4, 20, false);
         history.visit(Path::new("a/incognito.cbz"), 4, 20, true);
-        let begun = begun(&history, |path| !path.ends_with("gone.cbz"));
+        let begun = onwards::begun(&history, |path| !path.ends_with("gone.cbz"), |_| None);
         let titles: Vec<&str> = begun.iter().map(|b| b.title.as_str()).collect();
         assert_eq!(
             titles,

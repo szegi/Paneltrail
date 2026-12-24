@@ -143,6 +143,8 @@ pub struct Overview {
     open: bool,
     /// The color around a page being read.
     pub around_page: Color32,
+    /// Pages with a pin.
+    pub pinned: std::collections::BTreeSet<usize>,
     /// Zooming in on the page to read before going back to it.
     leaving: Option<usize>,
     camera: Option<Camera>,

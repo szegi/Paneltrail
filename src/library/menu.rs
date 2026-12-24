@@ -1,7 +1,8 @@
 //! The menu on a cover, a folder or a stack: marks its comics as read or unread, shows the file
 //! and tells about the comic.
 
-use super::{Item, Library, Outcome, progress};
+use super::shelf::printable;
+use super::{Item, Library, LibrarySettings, Outcome, progress};
 use crate::history::History;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -48,6 +49,7 @@ impl Library {
         &self,
         response: &egui::Response,
         item: &Item,
+        settings: &LibrarySettings,
         active: bool,
         outcome: &mut Outcome,
     ) {
@@ -60,7 +62,8 @@ impl Library {
             Item::Stack(stack) => (&stack.comics[..], (None, Some(stack.key.clone()))),
             Item::Comic { index, path, .. } => {
                 let comic = (self.comics[*index].id.clone(), path.clone());
-                self.offer_menu(response, &comic, active, outcome);
+                let up_to = self.up_to(*index, settings);
+                self.offer_menu(response, &comic, &up_to, active, outcome);
                 return;
             }
         };
@@ -70,6 +73,10 @@ impl Library {
         let comics = || comics.iter().map(|&index| &self.comics[index]);
         let read = comics().filter(|c| self.read.contains(&c.id));
         let unfinished = comics().filter(|c| !self.finished.contains(&c.id));
+        let go_on = match item {
+            Item::Stack(stack) => self.go_on_with(&stack.comics),
+            _ => None,
+        };
         // A folder is shown itself, a stack by its first comic.
         let first = comics().next().map(|comic| comic.path.clone());
         let place = match (first, &enter.0) {
@@ -84,6 +91,14 @@ impl Library {
         response.context_menu(|ui| {
             if ui.button("Open").clicked() {
                 outcome.enter = enter;
+                ui.close();
+            }
+            if let Some(comic) = go_on.map(|index| &self.comics[index])
+                && ui
+                    .button(format!("Continue: {}", printable(ui.ctx(), &comic.title)))
+                    .clicked()
+            {
+                outcome.open = Some(comic.path.clone());
                 ui.close();
             }
             if let Some(place) = place
@@ -106,11 +121,13 @@ impl Library {
         });
     }
 
-    /// The menu for one comic, given by its id and file.
+    /// The menu for one comic, given by its id and file. `up_to` are those of its series up to it
+    /// that are not finished.
     pub(super) fn offer_menu(
         &self,
         response: &egui::Response,
         comic: &(String, PathBuf),
+        up_to: &[(String, PathBuf)],
         active: bool,
         outcome: &mut Outcome,
     ) {
@@ -119,7 +136,7 @@ impl Library {
         }
         let (id, path) = comic;
         response.context_menu(|ui| {
-            let mut choice = |enabled: bool, name: &str, about: &str| {
+            let choice = |ui: &mut egui::Ui, enabled: bool, name: &str, about: &str| {
                 let button = ui.add_enabled(enabled, egui::Button::new(name));
                 let clicked = button.on_hover_text(about).clicked();
                 if clicked {
@@ -127,23 +144,41 @@ impl Library {
                 }
                 clicked
             };
-            if choice(true, "Open", "Where you stopped") {
+            if choice(ui, true, "Open", "Where you stopped") {
                 outcome.open = Some(path.clone());
             }
             let begun = self.read.contains(id);
-            if choice(begun, "Read from the first page", "Opens it at the start") {
+            if choice(
+                ui,
+                begun,
+                "Read from the first page",
+                "Opens it at the start",
+            ) {
                 outcome.restart = Some(path.clone());
             }
-            if choice(begun, "Mark as unread", ABOUT_UNREAD) {
+            if choice(ui, begun, "Mark as unread", ABOUT_UNREAD) {
                 outcome.unread = vec![id.clone()];
             }
-            if choice(!self.finished.contains(id), "Mark as read", ABOUT_READ) {
+            if choice(ui, !self.finished.contains(id), "Mark as read", ABOUT_READ) {
                 outcome.read = vec![comic.clone()];
             }
-            if choice(true, "Show in folder", "Shows the file where it lies") {
+            // With this one alone there is nothing more to mark than above.
+            if up_to.iter().any(|(other, _)| other != id)
+                && marks_all(
+                    ui,
+                    "Mark this and all before as read",
+                    up_to.len(),
+                    ABOUT_READ,
+                )
+            {
+                outcome.read = up_to.to_vec();
+                ui.close();
+            }
+            if choice(ui, true, "Show in folder", "Shows the file where it lies") {
                 outcome.show_file = Some(path.clone());
             }
             if choice(
+                ui,
                 true,
                 "About this comic...",
                 "Pages, size and what is written in it",
@@ -320,8 +355,8 @@ mod tests {
         read(&mut window, &folder.join(files[2]), 4);
         let cover = window.first();
         window.click(cover, PointerButton::Secondary);
-        // Below those for opening it and its folder, and the line under them.
-        let entry = cover + egui::vec2(20.0, 24.0 + 2.0 * ENTRY);
+        // Below those for opening it, going on with it and its folder, and the line under them.
+        let entry = cover + egui::vec2(20.0, 24.0 + 3.0 * ENTRY);
         let outcome = window.click(entry, PointerButton::Primary);
         assert!(outcome.unread.is_empty(), "not before it is confirmed");
         // The second menu opens to the right of the first.

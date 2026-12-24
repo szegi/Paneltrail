@@ -27,6 +27,10 @@ impl CbzApp {
             self.close_introduction(ctx);
         }
         let mut actions = hotkeys::poll_actions(ctx, self.direction.rtl());
+        if actions.contains(&Action::Quit) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
         if egui::Popup::is_any_open(ctx) {
             // Esc only closes the menu, which does that itself.
             actions.retain(|action| *action != Action::Escape);
@@ -229,9 +233,9 @@ impl CbzApp {
         }
         match action {
             Action::Open => self.pick_file(),
-            Action::NextPage => self.forward(now),
-            Action::ReadOn => self.read_on(now),
-            Action::PrevPage => self.backward(now),
+            Action::NextPage => self.forward_by_key(ctx, false),
+            Action::ReadOn => self.forward_by_key(ctx, true),
+            Action::PrevPage => self.backward_by_key(ctx),
             Action::FirstPage => self.jump_to_page(0),
             Action::LastPage if self.book.pages > 0 => self.jump_to_page(self.book.pages - 1),
             Action::LastPage => {}
@@ -250,7 +254,11 @@ impl CbzApp {
             }
             Action::ToggleCover => {
                 self.settings.cover_unread = !self.settings.cover_unread;
-                self.say_switched(ctx, "Spoiler cover", self.settings.cover_unread);
+                if self.settings.cover_unread && self.in_strip() {
+                    self.say_briefly(ctx, "Spoiler cover is on, but not in the scroll view");
+                } else {
+                    self.say_switched(ctx, "Spoiler cover", self.settings.cover_unread);
+                }
             }
             Action::ToggleBubblePop => {
                 self.settings.bubble_pop = !self.settings.bubble_pop;
@@ -272,7 +280,7 @@ impl CbzApp {
             Action::MovePairs => self.move_pairs(),
             Action::ToggleFit => self.toggle_fit(),
             Action::ToggleRtl => {
-                self.direction.toggle();
+                self.switch_direction();
             }
             Action::ToggleHud => self.toggle_hud(),
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
@@ -292,6 +300,8 @@ impl CbzApp {
             Action::WholePage => self.reset_view(),
             Action::TurnPage => self.turn_page(ctx),
             Action::GoToPage => self.ask_for_page(),
+            // Looked after before everything else.
+            Action::Quit => {}
             Action::JumpBack => self.jump_back(false),
             Action::JumpOnwards => self.jump_back(true),
             Action::Escape => self.escape(ctx),

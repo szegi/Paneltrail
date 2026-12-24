@@ -25,23 +25,37 @@ impl CbzApp {
         if self.guide.on {
             return;
         }
+        // In a long strip the page is known, but not which panel of it is read.
+        let read = self.in_strip().then(|| self.part_of_page());
         self.guide.on = true;
         if matches!(self.spread_mode, SpreadMode::Double | SpreadMode::Scroll) {
             self.guide.spread_before = Some(self.spread_mode);
             self.spread_mode = SpreadMode::Single;
         }
         self.guide.restart_at_first_stop();
+        if let Some(part) = read {
+            self.guide.pending_stop = Some(StopTarget::Below(part));
+        }
         self.view.whole_page();
         self.reset_view();
     }
 
     pub(super) fn exit_guided(&mut self) {
+        let panel = match (self.guide.place, self.stops_for(self.book.page)) {
+            (guided::Place::Panel(i), Some(stops)) if self.guide.pending_stop.is_none() => {
+                stops.get(i).map(|stop| stop.y0)
+            }
+            _ => None,
+        };
         self.guide.on = false;
         if let Some(mode) = self.guide.spread_before.take() {
             self.spread_mode = mode;
             self.book.page = self.normalize_page(self.book.page);
         }
         self.reset_view();
+        if self.in_strip() && panel.is_some() {
+            self.scroll.part = panel;
+        }
     }
 
     /// Ordered guided stops for a page, or `None` while its panels are still being detected.
@@ -116,6 +130,10 @@ impl CbzApp {
                 return;
             }
             StopTarget::Panel(panel) => guided::Place::Panel(panel),
+            StopTarget::Below(part) => {
+                let below = |stop: &NormRect| (stop.y0 + stop.y1) * 0.5 > part;
+                guided::Place::Panel(stops.iter().position(below).unwrap_or(stops.len() - 1))
+            }
             StopTarget::First => guided::Place::first(pacing, &stops),
             StopTarget::Last => guided::Place::last(pacing, &stops),
         };
@@ -131,6 +149,8 @@ impl CbzApp {
             self.set_place(place, now);
         } else if self.book.page + 1 < self.book.pages {
             self.go_to_page(self.book.page + 1);
+        } else {
+            self.comic.past_the_end = self.guide.pending_stop.is_none();
         }
     }
 

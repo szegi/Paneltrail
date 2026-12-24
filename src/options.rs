@@ -71,6 +71,7 @@ pub enum Item {
     Depth,
     BubblePop,
     Background,
+    Dim,
     InterfaceSize,
     HighContrast,
     Pacing,
@@ -110,7 +111,7 @@ pub const ENTRIES: &[Entry] = &[
         Item::Resume,
         Tab::Reading,
         "When Paneltrail starts",
-        "resume reading continue last comic ask startup auto off \
+        "resume reading continue last comic ask startup auto off full screen fullscreen \
          wznów wznawianie kontynuuj ostatni komiks zeszyt start uruchomienie",
     ),
     entry(
@@ -187,8 +188,8 @@ pub const ENTRIES: &[Entry] = &[
         Item::Slider,
         Tab::Reading,
         "Page slider",
-        "always show fan pages out accordion scrubber bar strip cards \
-         suwak pasek stron wachlarz karty akordeon zawsze",
+        "always show fan pages out accordion scrubber bar strip cards page number counter corner \
+         numer strony suwak pasek stron wachlarz karty akordeon zawsze",
     ),
     entry(
         Item::SliderWheel,
@@ -270,6 +271,13 @@ pub const ENTRIES: &[Entry] = &[
         "Around the page",
         "background color colour black white gray grey paper dark light night margin \
          tło kolor czarne białe szare ciemne jasne noc margines",
+    ),
+    entry(
+        Item::Dim,
+        Tab::Look,
+        "Brightness",
+        "dim darker night dark evening bed bright \
+         jasność przyciemnij ciemniej noc wieczór",
     ),
     entry(
         Item::InterfaceSize,

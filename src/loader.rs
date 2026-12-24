@@ -48,7 +48,7 @@ impl Stamp {
 #[derive(Clone)]
 pub struct Opened {
     pub total_pages: usize,
-    pub info: Option<ComicInfo>,
+    pub info: Option<Box<ComicInfo>>,
     pub stamp: Stamp,
 }
 
@@ -257,7 +257,7 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
                         shared.wake.notify_all();
                         let opened = Opened {
                             total_pages: archive.page_count(),
-                            info: archive.comic_info().cloned(),
+                            info: archive.comic_info().cloned().map(Box::new),
                             stamp,
                         };
                         // Listing a large folder can take longer than opening the comic.
