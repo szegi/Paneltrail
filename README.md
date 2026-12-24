@@ -32,7 +32,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Right-click a page to pin it, make a card, copy it or save it as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray.
+- The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray. The panel reel is there too.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
