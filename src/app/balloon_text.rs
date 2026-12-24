@@ -73,6 +73,16 @@ impl BlankBalloon {
     }
 }
 
+/// Notes under options stay smaller than the rest, but not as small as egui makes them.
+pub(super) fn enlarge_small_text(ctx: &egui::Context) {
+    const SIZE: f32 = 10.5;
+    ctx.all_styles_mut(|style| {
+        if let Some(font) = style.text_styles.get_mut(&egui::TextStyle::Small) {
+            font.size = SIZE;
+        }
+    });
+}
+
 /// Letters balloons with the system's Comic Sans where there is one, else egui's own font.
 pub(super) fn install_lettering_font(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();

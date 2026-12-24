@@ -14,6 +14,7 @@ impl CbzApp {
     /// The slider that pops up while the pointer is near the bottom edge of the window.
     pub(super) fn draw_floating_slider(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
         let hover_bottom = !self.dialog_open()
+            && !self.is_introducing()
             && ctx.input(|i| {
                 i.pointer
                     .hover_pos()

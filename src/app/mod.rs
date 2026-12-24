@@ -7,7 +7,7 @@ use crate::library::Library;
 use crate::pins;
 use crate::shelf::Shelf;
 use crate::state::{AppSettings, AppState};
-use balloon_text::install_lettering_font;
+use balloon_text::{enlarge_small_text, install_lettering_font};
 use groups::{
     Book, Chrome, Direction, Downloads, Effects, GuidedView, Incognito, Overlays, Picking, PinJump,
     ReadingAids, Retouching, ScrollView, SettingsWindow, SideWindows, SliderHold, SpreadMode,
@@ -135,6 +135,7 @@ pub struct CbzApp {
 impl CbzApp {
     pub fn new(ctx: egui::Context, initial_file: Option<PathBuf>) -> Self {
         install_lettering_font(&ctx);
+        enlarge_small_text(&ctx);
         let state = AppState::load();
         let cover_on = state.settings.cover_unread;
         let resume_target = state.last_file.map(|path| (path, state.last_page));
@@ -270,8 +271,15 @@ impl eframe::App for CbzApp {
         }
 
         self.make_room_for_settings(ui);
+        // What is written on the start screen needs a dark ground.
+        let reading = self.book.pages > 0 && !self.library.is_open();
+        let around = if reading {
+            self.settings.comfort.background()
+        } else {
+            drawing::CANVAS_COLOR
+        };
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(drawing::CANVAS_COLOR))
+            .frame(egui::Frame::NONE.fill(around))
             .show(ui, |ui| {
                 self.draw_canvas(ui);
             });

@@ -4,6 +4,8 @@
 pub enum Action {
     Open,
     NextPage,
+    /// Down the page first, if it is higher than the window.
+    ReadOn,
     PrevPage,
     FirstPage,
     LastPage,
@@ -57,10 +59,10 @@ pub struct Keybind {
 
 pub const KEYBINDS: &[Keybind] = &[
     Keybind {
-        action: Action::NextPage,
+        action: Action::ReadOn,
         keys: &[egui::Key::Space],
         ctrl: false,
-        description: "Next page",
+        description: "Next page, or further down a page higher than the window",
     },
     Keybind {
         action: Action::PrevPage,
@@ -234,7 +236,7 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::TurnPage,
         keys: &[egui::Key::R],
         ctrl: false,
-        description: "Turn the page by 90° until Paneltrail is closed; the file stays as it is",
+        description: "Rotate the page by 90° until Paneltrail is closed; the file stays as it is",
     },
     Keybind {
         action: Action::ToggleReading,
@@ -550,7 +552,7 @@ mod tests {
     #[test]
     fn alt_is_for_the_window() {
         use egui::{Key, Modifiers};
-        assert!(pressed(Key::Space, Modifiers::NONE) == [Action::NextPage]);
+        assert!(pressed(Key::Space, Modifiers::NONE) == [Action::ReadOn]);
         assert!(pressed(Key::Space, Modifiers::ALT).is_empty());
         assert!(pressed(Key::O, Modifiers::COMMAND) == [Action::Open]);
         assert!(pressed(Key::O, Modifiers::COMMAND | Modifiers::ALT).is_empty());

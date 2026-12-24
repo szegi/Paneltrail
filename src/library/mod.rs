@@ -162,8 +162,10 @@ fn progress(page: usize, reached: usize, total: usize) -> Option<f32> {
     if total == 0 || (page == 0 && reached == 0) {
         return None;
     }
-    // Two pages may be open side by side.
-    if page.saturating_add(2) >= total {
+    // Two pages may be open side by side. Leafing back a little from the end does not make it
+    // unfinished again.
+    let at_end = |page: usize| page.saturating_add(2) >= total;
+    if at_end(page) || (at_end(reached) && page >= total - total / 4) {
         return Some(1.0);
     }
     Some((page + 1) as f32 / total as f32)
@@ -284,6 +286,8 @@ pub struct Outcome {
     enter: (Option<PathBuf>, Option<String>),
     /// Lets the filter go.
     show_all: bool,
+    /// Look for comics in the folders again.
+    pub refresh: bool,
     /// Takes this folder out of the library; its files stay.
     pub remove_folder: Option<PathBuf>,
     /// Asks for the window for reading online.
@@ -299,6 +303,8 @@ pub struct Outcome {
 
 #[derive(Default)]
 pub struct Library {
+    /// The filter from last time is picked, so that typing starts a new one.
+    select_filter: bool,
     open: bool,
     /// The folders `comics` are from.
     folders: Vec<PathBuf>,
@@ -390,6 +396,7 @@ impl Library {
         current: Option<&Path>,
         history: &History,
     ) {
+        self.select_filter = !self.open;
         self.open = true;
         self.look_for_begun(ctx, history);
         self.find = current.map(Path::to_owned);
@@ -905,6 +912,8 @@ mod tests {
         assert_eq!(progress(0, 0, 20), None);
         assert_eq!(progress(9, 9, 20), Some(0.5));
         assert_eq!(progress(18, 18, 20), Some(1.0));
+        assert_eq!(progress(15, 19, 20), Some(1.0), "leafed back a little");
+        assert_eq!(progress(3, 19, 20), Some(0.2), "read again");
         assert_eq!(progress(5, 5, 0), None);
         assert_eq!(
             progress(usize::MAX, 0, 20),

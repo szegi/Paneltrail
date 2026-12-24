@@ -26,6 +26,7 @@ enum Choice {
     Save,
     Copy,
     Turn,
+    Read,
     ShowFile,
     About,
 }
@@ -48,17 +49,24 @@ impl CbzApp {
             ("Copy the page as a picture".to_owned(), Choice::Copy),
             ("Save the page as a picture...".to_owned(), Choice::Save),
         ]];
-        if reading {
+        let rotate = ("Rotate the page by 90°".to_owned(), Choice::Turn);
+        if !reading {
+            groups.insert(0, vec![("Read this page".to_owned(), Choice::Read), rotate]);
+        } else {
             groups[0].push(key("Make a card...", Action::ToggleCard));
             groups[0].insert(0, key("Pin what is on screen", Action::Pin));
             let turn = format!(
-                "Turn the page ({})",
+                "Rotate the page by 90° ({})",
                 hotkeys::primary_label(Action::TurnPage)
             );
             groups.push(vec![
                 key("Fit to width or whole page", Action::ToggleFit),
                 (turn, Choice::Turn),
                 key("Go to page...", Action::GoToPage),
+            ]);
+            groups.push(vec![
+                key("Full screen", Action::ToggleFullscreen),
+                key("Show or hide the toolbar", Action::ToggleHud),
             ]);
             groups.push(vec![
                 key("Next comic", Action::NextComic),
@@ -91,7 +99,13 @@ impl CbzApp {
             Some(Choice::Key(action)) => self.do_action(ctx, action, Self::now(ctx)),
             Some(Choice::Save) => self.take_page_out(ctx, page),
             Some(Choice::Copy) => self.copy_page(ctx, page),
-            Some(Choice::Turn) => self.turn_this_page(page),
+            Some(Choice::Turn) if reading => self.turn_this_page(page),
+            Some(Choice::Turn) => {
+                self.turn_this_page(page);
+                // The sheet shows pages as they are in the file.
+                self.leave_overview(page);
+            }
+            Some(Choice::Read) => self.leave_overview(page),
             Some(Choice::ShowFile) => {
                 if let Some(path) = self.book.path.clone() {
                     self.show_file(&path);
@@ -137,7 +151,10 @@ impl CbzApp {
         };
         match answer.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Ok(Ok(picture)) => ctx.copy_image(picture),
+            Ok(Ok(picture)) => {
+                ctx.copy_image(picture);
+                self.say_briefly(ctx, "Copied");
+            }
             Ok(Err(message)) => self.chrome.notice = Some(message),
             Err(TryRecvError::Disconnected) => {
                 self.chrome.notice = Some("The page cannot be read".into());
@@ -179,6 +196,16 @@ impl CbzApp {
                 .add_filter("Picture", &[ending])
                 .save_file();
             let Some(place) = place else { return Ok(()) };
+            let place = crate::cards::with_ending(place, &[ending, "png", "jpg", "jpeg", "webp"])?;
+            // Another ending asks for another kind of picture.
+            let asked = image::ImageFormat::from_path(&place).ok();
+            if asked != image::guess_format(&bytes).ok() {
+                let picture = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+                // JPEG has no transparent parts.
+                return image::DynamicImage::ImageRgb8(picture.into_rgb8())
+                    .save(&place)
+                    .map_err(|e| format!("Could not save {}: {e}", place.display()));
+            }
             std::fs::write(&place, bytes)
                 .map_err(|e| format!("Could not save {}: {e}", place.display()))
         });

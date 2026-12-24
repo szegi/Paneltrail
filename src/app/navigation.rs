@@ -532,6 +532,7 @@ impl CbzApp {
             return;
         }
         self.camera.zoom = (self.camera.zoom * scaled).clamp(MIN_ZOOM, 5.0);
+        self.camera.smaller |= scaled < 1.0;
     }
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {
@@ -656,6 +657,20 @@ impl CbzApp {
                     "This is the {place} comic in its folder: there is none {side} it."
                 ));
             }
+        }
+    }
+
+    /// Goes down a page that is higher than the window before it turns it.
+    pub(super) fn read_on(&mut self, now: f64) {
+        /// How much of the window a press goes on.
+        const PART: f32 = 0.85;
+        let whole = !self.guide.on && !self.covering() && !self.in_strip();
+        let below = self.camera.beyond.filter(|_| whole);
+        let below = below.map_or(0.0, |content| content.bottom() - self.page_area.y);
+        if below > 1.0 {
+            self.camera.pan.y -= below.min(PART * self.page_area.y);
+        } else {
+            self.forward(now);
         }
     }
 

@@ -58,7 +58,9 @@ impl CbzApp {
                     self.shelf.point_at(&entry.path, entry.page);
                 }
                 if button.clicked() {
-                    open = Some((entry.path.clone(), entry.page, entry.id.clone()));
+                    // One that was read to the end begins again.
+                    let page = self.history.start_of(&entry.path);
+                    open = Some((entry.path.clone(), page, entry.id.clone()));
                 }
             });
         }

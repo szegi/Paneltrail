@@ -280,28 +280,41 @@ impl CbzApp {
     }
 
     pub(super) fn draw_effects_menu(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.settings.bubble_pop, "Bubble pop")
-            .on_hover_text(format!(
-                "Enlarges the speech balloon you point at or tap ({})",
-                hotkeys::primary_label(Action::ToggleBubblePop)
-            ));
+        let keyed = |name, action| format!("{name} ({})", hotkeys::primary_label(action));
+        ui.checkbox(
+            &mut self.settings.bubble_pop,
+            keyed("Bubble pop", Action::ToggleBubblePop),
+        )
+        .on_hover_text(format!(
+            "Enlarges the speech balloon you point at or tap ({})",
+            hotkeys::primary_label(Action::ToggleBubblePop)
+        ));
         let was_on = self.settings.speech.on;
-        ui.checkbox(&mut self.settings.speech.on, "Read aloud")
-            .on_hover_text(format!(
-                "Ctrl+click a balloon to hear its text ({})",
-                hotkeys::primary_label(Action::ToggleReadAloud)
-            ));
+        ui.checkbox(
+            &mut self.settings.speech.on,
+            keyed("Read aloud", Action::ToggleReadAloud),
+        )
+        .on_hover_text(format!(
+            "Ctrl+click a balloon to hear its text ({})",
+            hotkeys::primary_label(Action::ToggleReadAloud)
+        ));
         if was_on && !self.settings.speech.on {
             self.settings.speech.on = true;
             self.toggle_read_aloud();
         }
-        ui.checkbox(&mut self.settings.cover_unread, "Spoiler cover")
-            .on_hover_text(
-                "Keep the page whole, but hide panels until you step forward to them. \
+        ui.checkbox(
+            &mut self.settings.cover_unread,
+            keyed("Spoiler cover", Action::ToggleCover),
+        )
+        .on_hover_text(
+            "Keep the page whole, but hide panels until you step forward to them. \
                  Off in the Scroll view.",
-            );
-        ui.checkbox(&mut self.settings.depth_effect, "Depth effect")
-            .on_hover_text("Characters shift against the background as you move the mouse");
+        );
+        ui.checkbox(
+            &mut self.settings.depth_effect,
+            keyed("Depth effect", Action::ToggleDepth),
+        )
+        .on_hover_text("Characters shift against the background as you move the mouse");
         if Downloadable::Colorizer.is_installed() {
             ui.checkbox(
                 &mut self.settings.cleanup.colorize,
@@ -309,6 +322,7 @@ impl CbzApp {
             );
         }
         ui.separator();
+        ui.weak(keyed("Color filter", Action::NextColorFilter));
         self.draw_color_filter_choice(ui, false);
     }
 }

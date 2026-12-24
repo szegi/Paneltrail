@@ -184,7 +184,7 @@ impl CbzApp {
                  reader) and any of the offline translators, which handle \
                  many languages. The Refresh \
                  button lists the models your key or server offers. Translations are cached per comic, \
-                 so each page is only sent once. Keys are stored in config/paneltrail_state.json.",
+                 so each page is only sent once. Keys are kept in your own user folder, not beside the program.",
             )
             .small()
             .weak(),

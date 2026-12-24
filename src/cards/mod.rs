@@ -9,7 +9,7 @@ pub use cut::{cut_balloons, cut_panel};
 use image::RgbaImage;
 use image::imageops::{self, FilterType};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 pub use studio::Studio;
 
 mod cut;
@@ -476,6 +476,32 @@ pub fn comic_name(title: Option<&str>, path: &Path) -> String {
     })
 }
 
+/// The file to save to, with an ending if the reader typed none that fits. The dialog asked only
+/// about the name as it was typed, so another file that is there already is left alone.
+pub fn with_ending(mut path: PathBuf, endings: &[&str]) -> Result<PathBuf, String> {
+    let fits = path.extension().is_some_and(|typed| {
+        let fits = |ending: &&str| typed.eq_ignore_ascii_case(ending);
+        endings.iter().any(fits)
+    });
+    if !fits && let Some(ending) = endings.first() {
+        path.as_mut_os_string().push(format!(".{ending}"));
+        if path.exists() {
+            return Err(format!("{} is already there.", path.display()));
+        }
+    }
+    Ok(path)
+}
+
+/// A message under the options of a window. What went wrong stands out.
+pub fn message_text(ui: &egui::Ui, text: &str) -> egui::RichText {
+    let failed = text.starts_with("Could not") || text.ends_with("is already there.");
+    if failed {
+        egui::RichText::new(text).color(ui.visuals().error_fg_color)
+    } else {
+        egui::RichText::new(text).small().weak()
+    }
+}
+
 /// Turns a citation into something a file can be called.
 pub fn plain_name(citation: &str) -> String {
     let name: String = citation
@@ -508,6 +534,20 @@ mod tests {
     const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
     const BLACK: Rgba<u8> = Rgba([0, 0, 0, 255]);
     const RED: Rgba<u8> = Rgba([200, 30, 30, 255]);
+
+    #[test]
+    fn a_name_without_an_ending_gets_one_and_replaces_nothing() {
+        let folder = std::env::temp_dir().join(format!("paneltrail_ending_{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let endings = ["png", "jpg"];
+        let named = |name: &str| with_ending(folder.join(name), &endings);
+        assert_eq!(named("a.JPG"), Ok(folder.join("a.JPG")));
+        assert_eq!(named("Vol. 2"), Ok(folder.join("Vol. 2.png")));
+        std::fs::write(folder.join("b.png"), "kept").unwrap();
+        assert!(named("b").is_err());
+        assert!(named("b.png").is_ok(), "the dialog asked about this one");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     fn fill(page: &mut RgbaImage, [x0, y0, x1, y1]: [u32; 4], color: Rgba<u8>) {
         for y in y0..y1 {

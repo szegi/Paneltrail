@@ -40,6 +40,7 @@ impl Library {
         // Taken before the filter field sees them.
         let steps = keys::pressed(ui, keys_here);
         let enter = pressed(Key::Enter);
+        outcome.refresh = pressed(Key::F5);
         self.go_up_on_keys(ui, keys_here, settings, &mut outcome);
 
         if settings.by_folder {
@@ -238,19 +239,19 @@ impl Library {
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 self.draw_bar_choices(ui, settings, active);
                 self.draw_count(ui, listed);
                 // Where there is no room beside the count, the buttons go below, not over it.
-                let id = egui::Id::unique("library_buttons_width");
-                let width: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
-                if ui.available_width() < width {
-                    ui.end_row();
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let needed = width_of_buttons(ui, settings);
+                go_below_without(ui, needed);
+                if room_in_row(ui) >= needed {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        draw_bar_buttons(ui, settings, outcome);
+                    });
+                } else {
                     draw_bar_buttons(ui, settings, outcome);
-                    let width = ui.min_rect().width();
-                    ui.data_mut(|d| d.insert_temp(id, width));
-                });
+                }
             });
             if let Some(note) = &self.note {
                 ui.colored_label(ui.visuals().warn_fg_color, note);
@@ -272,6 +273,15 @@ impl Library {
             .hint_text("Filter by name or folder")
             .desired_width(170.0);
         let field = ui.add_enabled(!settings.folders.is_empty(), field);
+        if field.has_focus() && std::mem::take(&mut self.select_filter) {
+            let mut state = egui::TextEdit::load_state(ui.ctx(), field.id).unwrap_or_default();
+            let all = egui::text::CCursorRange::two(
+                egui::text::CCursor::new(0),
+                egui::text::CCursor::new(self.filter.chars().count()),
+            );
+            state.cursor.set_char_range(Some(all));
+            state.store(ui.ctx(), field.id);
+        }
         if field.changed() {
             self.selected = 0;
             self.scroll_to_selected = true;
@@ -315,6 +325,7 @@ impl Library {
             self.selected = 0;
             self.scroll_to_selected = true;
         }
+        go_below_without(ui, 150.0);
         egui::ComboBox::from_id_salt("library_order")
             .selected_text(settings.order.label())
             .width(120.0)
@@ -327,6 +338,7 @@ impl Library {
                     }
                 }
             });
+        go_below_without(ui, ui.spacing().slider_width + 20.0);
         let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
         ui.add(size).on_hover_text(format!(
             "Size of the covers ({} + Scroll)",
@@ -500,6 +512,9 @@ impl Library {
             let text = egui::RichText::new(text).size(18.0);
             ui.label(text.color(Color32::from_gray(220)));
             ui.add_space(12.0);
+            if self.error.is_some() && ui.button("Try again (F5)").clicked() {
+                outcome.refresh = true;
+            }
             if lost && ui.button("Add folders...").clicked() {
                 outcome.add_folders = true;
             }
@@ -518,14 +533,8 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
         outcome.close = true;
     }
     #[cfg(feature = "online")]
-    let new = crate::online::follow::new_chapters();
-    #[cfg(feature = "online")]
     if ui
-        .button(if new > 0 {
-            format!("Online... ({new} new)")
-        } else {
-            "Online...".to_string()
-        })
+        .button(online_label())
         .on_hover_text(
             "Find manga through Aidoku sources from repositories you add, \
                      and save chapters here to read",
@@ -546,16 +555,63 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
     {
         outcome.devices = true;
     }
-    let text = match &settings.folders[..] {
-        [] => return,
-        [folder] => {
-            let name = folder.file_name().unwrap_or(folder.as_os_str());
-            let name: String = name.to_string_lossy().chars().take(30).collect();
-            format!("Folder: {name}")
-        }
-        folders => format!("{} folders", folders.len()),
+    let Some(text) = folders_label(settings) else {
+        return;
     };
     ui.menu_button(text, |ui| draw_folders(ui, &settings.folders, outcome))
         .response
         .on_hover_text("Add folders to the library, or take some out");
+}
+
+#[cfg(feature = "online")]
+fn online_label() -> String {
+    match crate::online::follow::new_chapters() {
+        0 => "Online...".to_owned(),
+        new => format!("Online... ({new} new)"),
+    }
+}
+
+/// What the button of the folders says; `None` without any.
+fn folders_label(settings: &LibrarySettings) -> Option<String> {
+    match &settings.folders[..] {
+        [] => None,
+        [folder] => {
+            let name = folder.file_name().unwrap_or(folder.as_os_str());
+            let name: String = name.to_string_lossy().chars().take(30).collect();
+            Some(format!("Folder: {name}"))
+        }
+        folders => Some(format!("{} folders", folders.len())),
+    }
+}
+
+/// How much room the buttons at the end of the bar need.
+fn width_of_buttons(ui: &egui::Ui, settings: &LibrarySettings) -> f32 {
+    let folders = folders_label(settings);
+    let mut names = vec!["Close"];
+    #[cfg(feature = "online")]
+    let online = online_label();
+    #[cfg(feature = "online")]
+    names.push(&online);
+    if let Some(folders) = &folders {
+        names.extend(["Other devices...", folders]);
+    }
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let beside = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+    let width = |name: &str| {
+        let text = (name.to_owned(), font.clone(), Color32::WHITE);
+        let text = ui.painter().layout_no_wrap(text.0, text.1, text.2);
+        text.size().x + beside
+    };
+    names.into_iter().map(width).sum()
+}
+
+fn room_in_row(ui: &egui::Ui) -> f32 {
+    ui.max_rect().right() - ui.cursor().left()
+}
+
+/// Lists and sliders do not go to the next row by themselves.
+fn go_below_without(ui: &mut egui::Ui, room: f32) {
+    if room_in_row(ui) < room {
+        ui.end_row();
+    }
 }

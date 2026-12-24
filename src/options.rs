@@ -70,6 +70,7 @@ pub enum Item {
     Cover,
     Depth,
     BubblePop,
+    Background,
     InterfaceSize,
     HighContrast,
     Pacing,
@@ -214,14 +215,15 @@ pub const ENTRIES: &[Entry] = &[
         Item::Keys,
         Tab::Reading,
         "Shortcuts",
-        "keys keyboard hotkeys rotate turn page back jump \
+        "keys keyboard hotkeys shortcuts rotate turn page back jump full screen fullscreen \
+         statistics incognito private \
          skróty klawisze klawiatura obrót obróć powrót skok",
     ),
     entry(
         Item::Colors,
         Tab::Look,
         "Color vision & contrast",
-        "colour filter blindness protanopia deuteranopia tritanopia high low saturation strength \
+        "colour filter blindness colorblind color-blind protanopia deuteranopia tritanopia high low saturation strength \
          kolory filtr barwy daltonizm ślepota kontrast nasycenie wygląd",
     ),
     entry(
@@ -263,17 +265,24 @@ pub const ENTRIES: &[Entry] = &[
          dymek dymki dymków powiększ powiększenie wielkość",
     ),
     entry(
+        Item::Background,
+        Tab::Look,
+        "Around the page",
+        "background color colour black white gray grey paper dark light night margin \
+         tło kolor czarne białe szare ciemne jasne noc margines",
+    ),
+    entry(
         Item::InterfaceSize,
         Tab::Look,
         "Interface",
-        "interface size scale zoom larger bigger text buttons menus accessibility ctrl plus minus \
-         interfejs rozmiar skala powiększenie większy tekst przyciski menu dostępność",
+        "interface size scale zoom font letters larger bigger text buttons menus accessibility ctrl plus minus \
+         interfejs czcionka litery rozmiar skala powiększenie większy tekst przyciski menu dostępność",
     ),
     entry(
         Item::HighContrast,
         Tab::Look,
         "Interface",
-        "high contrast theme black white yellow outline accessibility low vision dark \
+        "high contrast theme black white yellow outline accessibility low vision dark mode night \
          wysoki kontrast motyw czarny biały żółty obramowanie dostępność słaby wzrok",
     ),
     entry(
@@ -400,6 +409,7 @@ mod tests {
             [Item::EdgeStop, Item::MiddleZoom, Item::SliderWheel]
         );
         assert_eq!(found("opór"), [Item::EdgeStop]);
+        assert_eq!(found("tło"), [Item::Background]);
         assert_eq!(found("curl"), [Item::PageCurl]);
         assert_eq!(found("zawijanie"), [Item::PageCurl]);
         assert_eq!(found("glebia"), [Item::Depth]);

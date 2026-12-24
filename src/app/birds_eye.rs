@@ -58,6 +58,7 @@ impl CbzApp {
                 return (crate::overview::Outcome::default(), close);
             }
             sheet.follow(self.book.page);
+            sheet.around_page = self.settings.comfort.background();
             let onwards = if self.direction.rtl() { -1 } else { 1 };
             for (key, pages, rows) in [
                 (egui::Key::ArrowLeft, -onwards, 0),
@@ -133,7 +134,7 @@ impl CbzApp {
         for action in actions {
             match action {
                 Action::Escape | Action::ToggleOverview => self.leave_overview(self.book.page),
-                Action::NextPage => self.overview.step(1, 0),
+                Action::NextPage | Action::ReadOn => self.overview.step(1, 0),
                 Action::PrevPage => self.overview.step(-1, 0),
                 Action::FirstPage => self.overview.pick(0),
                 Action::LastPage => self.overview.pick(self.book.pages.saturating_sub(1)),
@@ -154,6 +155,7 @@ impl CbzApp {
 
     pub(super) fn draw_overview(&mut self, ui: &mut egui::Ui) {
         let now = Self::now(ui.ctx());
+        self.overview.around_page = self.settings.comfort.background();
         let (area, outcome) = self.overview.show(
             ui,
             self.book.pages,

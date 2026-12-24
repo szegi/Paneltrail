@@ -149,7 +149,7 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.label(if count < crate::clips::MOST_PANELS {
                         "Click panels in their order, on any pages and in any comics. \
-                         Click one again to take it out."
+                         Click one again to take it out. Drag over an area to take just that."
                     } else {
                         "No more panels fit in. Click one again to take it out."
                     });

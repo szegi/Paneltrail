@@ -75,7 +75,7 @@ impl CbzApp {
         let (goal, rtl) = (fitted * self.camera.zoom, self.direction.rtl());
         self.camera.settle_at_edge(goal, rect.size(), rtl);
         let (zoom, pan) = (self.camera.glide.zoom(), self.camera.glide.pan());
-        self.camera.pan = clamp_pan(self.camera.pan, fitted * self.camera.zoom, rect.size());
+        self.camera.keep_in_view(goal, rect.size());
         let img_rect = egui::Rect::from_center_size(rect.center() + pan, fitted * zoom);
         comfort::draw_page(painter, tex, img_rect, quarters);
         drawn.push(self.book.page, img_rect, quarters);
@@ -128,7 +128,7 @@ impl CbzApp {
                 let r_draw = egui::vec2(norm_r_w * base_h, base_h);
                 let total_w = l_draw.x + gap + r_draw.x;
 
-                self.camera.pan = clamp_pan(self.camera.pan, goal, rect.size());
+                self.camera.keep_in_view(goal, rect.size());
                 let center = rect.center() + pan;
                 let left_x = center.x - total_w * 0.5;
                 let top_y = center.y - base_h * 0.5;
@@ -145,10 +145,4 @@ impl CbzApp {
             _ => draw_loading(painter, rect),
         }
     }
-}
-
-fn clamp_pan(pan: egui::Vec2, content_size: egui::Vec2, viewport: egui::Vec2) -> egui::Vec2 {
-    let max_x = ((content_size.x + viewport.x) * 0.5 - 60.0).max(0.0);
-    let max_y = ((content_size.y + viewport.y) * 0.5 - 60.0).max(0.0);
-    egui::vec2(pan.x.clamp(-max_x, max_x), pan.y.clamp(-max_y, max_y))
 }

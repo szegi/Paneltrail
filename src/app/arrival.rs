@@ -12,9 +12,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 #[derive(Clone, Copy)]
 pub(super) enum Start {
     Page(usize),
-    /// Where reading stopped.
-    Place,
-    /// The same, but at the first page again if it was read to the end.
+    /// Where reading stopped, but at the first page again if it was read to the end.
     PlaceOrAgain,
 }
 
@@ -34,7 +32,7 @@ pub(super) struct Arrival {
 
 impl CbzApp {
     pub(super) fn open_file(&mut self, path: PathBuf) {
-        self.approach(path, Start::Place, None);
+        self.approach(path, Start::PlaceOrAgain, None);
     }
 
     /// Opens a comic as soon as its file is found. One that was renamed is looked for by its
@@ -95,7 +93,6 @@ impl CbzApp {
         };
         let page = match start {
             Start::Page(page) => page,
-            Start::Place => self.history.page_of(&path),
             Start::PlaceOrAgain => self.history.start_of(&path),
         };
         self.open_file_at(path, &stamp, page);

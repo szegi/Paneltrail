@@ -28,8 +28,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
-- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
-- Right-click a page to pin it, make a card, copy it or save it as a picture, turn it by 90°, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
+- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- Right-click a page to pin it, make a card, copy it or save it as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
 - The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray.
@@ -382,13 +382,15 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
+Under **Look**, **Around the page**, choose the color beside the page: dark gray, black, gray, paper, white, or any other.
+
 **Interface size and contrast**: the interface is made larger and back, then the high-contrast interface is turned on.
 
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
 Under **Look**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
-In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it.
+In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
 
 ### Opening files and history
 
@@ -412,7 +414,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | Action | Shortcut / Input |
 | :--- | :--- |
 | **Open File** | `Ctrl + O` or Drag & Drop onto window |
-| **Next Page** | `Space`, `Right Arrow` (LTR), or `Left Arrow` (RTL) |
+| **Next Page** | `Space` (goes down a high page first), `Right Arrow` (LTR), or `Left Arrow` (RTL) |
 | **Previous Page** | `Backspace`, `Left Arrow` (LTR), or `Right Arrow` (RTL) |
 | **First / Last Page** | `Home` / `End` |
 | **1 page, 2 pages or Scroll** | `D` |

@@ -307,7 +307,7 @@ impl Studio {
             None => String::new(),
         };
         let text = self.message.as_deref().unwrap_or(&hint);
-        ui.label(egui::RichText::new(text).small().weak());
+        ui.label(cards::message_text(ui, text));
     }
 
     fn draw_preview(&mut self, ui: &mut egui::Ui, settings: &ReelSettings) {
@@ -410,6 +410,13 @@ impl Studio {
             .save_file()
         else {
             return;
+        };
+        let path = match cards::with_ending(path, &[ending]) {
+            Ok(path) => path,
+            Err(message) => {
+                self.message = Some(message);
+                return;
+            }
         };
         self.message = None;
         self.written = None;

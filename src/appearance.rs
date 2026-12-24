@@ -103,7 +103,6 @@ const YELLOW: Color32 = Color32::from_rgb(255, 221, 0);
 /// White on black with thick outlines, and yellow for what is under the pointer or chosen.
 pub fn high_contrast_visuals() -> egui::Visuals {
     let mut visuals = egui::Visuals::dark();
-    visuals.override_text_color = Some(WHITE);
     visuals.panel_fill = BLACK;
     visuals.window_fill = BLACK;
     visuals.extreme_bg_color = BLACK;

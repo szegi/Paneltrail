@@ -119,6 +119,8 @@ pub(super) struct ZoomPan {
     pub(super) beyond: Option<egui::Rect>,
     /// Zoomed in for a look at one spot, which ends with the page.
     pub(super) spot: bool,
+    /// Zoomed out since the page was drawn last.
+    pub(super) smaller: bool,
 }
 
 /// The end of a page where reading starts, and where it stops.
@@ -142,6 +144,18 @@ impl ZoomPan {
         self.glide.jump(self.zoom, self.pan);
     }
 
+    /// Keeps the page in reach. One that was zoomed out leaves no gap at its edges, and lies in
+    /// the middle if all of it fits.
+    pub(super) fn keep_in_view(&mut self, content: egui::Vec2, room: egui::Vec2) {
+        let most = if std::mem::take(&mut self.smaller) {
+            (content - room) * 0.5
+        } else {
+            (content + room) * 0.5 - egui::Vec2::splat(60.0)
+        };
+        let most = most.max(egui::Vec2::ZERO);
+        self.pan = self.pan.clamp(-most, most);
+    }
+
     /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
     /// the edges of the page allow.
     pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
@@ -161,6 +175,7 @@ impl Default for ZoomPan {
             align: Default::default(),
             beyond: Default::default(),
             spot: Default::default(),
+            smaller: Default::default(),
         }
     }
 }
@@ -335,6 +350,8 @@ pub(super) struct Chrome {
     pub(super) status: Option<String>,
     /// Something the user has to know, as that settings cannot be saved; shown until it is closed.
     pub(super) notice: Option<String>,
+    /// Said for a moment, and until when: that something was done which does not show.
+    pub(super) toast: Option<(String, f64)>,
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -348,6 +365,7 @@ impl Default for Chrome {
     fn default() -> Self {
         Self {
             hud: true,
+            toast: Default::default(),
             about: Default::default(),
             status: Default::default(),
             notice: Default::default(),
@@ -524,6 +542,23 @@ mod tests {
         pick.forget_comic();
         assert_eq!(pick.tool, PickTool::Extract);
         assert!(pick.area_start.is_none() && pick.extract_error.is_none());
+    }
+
+    #[test]
+    fn zooming_out_leaves_no_gap_beside_the_page() {
+        let room = egui::vec2(1000.0, 700.0);
+        let mut camera = ZoomPan {
+            pan: egui::vec2(900.0, -600.0),
+            ..ZoomPan::default()
+        };
+        camera.keep_in_view(egui::vec2(1200.0, 800.0), room);
+        assert_eq!(camera.pan, egui::vec2(900.0, -600.0), "moved there by hand");
+        camera.smaller = true;
+        camera.keep_in_view(egui::vec2(1200.0, 800.0), room);
+        assert_eq!(camera.pan, egui::vec2(100.0, -50.0));
+        camera.smaller = true;
+        camera.keep_in_view(egui::vec2(500.0, 600.0), room);
+        assert_eq!(camera.pan, egui::Vec2::ZERO);
     }
 
     #[test]

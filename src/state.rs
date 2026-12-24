@@ -158,6 +158,9 @@ impl AppSettings {
         let old = std::mem::take(self);
         self.library.folders = old.library.folders;
         self.library.private = old.library.private;
+        self.translation.keys = old.translation.keys;
+        self.xray.brave_key = old.xray.brave_key;
+        self.track_reading = old.track_reading;
         self.comfort.introduced = old.comfort.introduced;
         self.comfort.detector_offered = old.comfort.detector_offered;
     }
@@ -766,7 +769,9 @@ mod reset_tests {
         settings.library.folders = vec![PathBuf::from("Comics")];
         settings.comfort.introduced = true;
         settings.accordion = !settings.accordion;
+        settings.xray.brave_key = "key".into();
         settings.reset();
+        assert_eq!(settings.xray.brave_key, "key");
         assert_eq!(settings.library.folders, [PathBuf::from("Comics")]);
         assert!(settings.comfort.introduced);
         assert_eq!(settings.accordion, AppSettings::default().accordion);

@@ -222,6 +222,7 @@ impl CbzApp {
             now,
             zoom,
             pan,
+            ..
         } = *canvas;
         self.resolve_pending_stop(now);
         self.watch_progress();

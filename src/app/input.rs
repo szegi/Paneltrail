@@ -6,7 +6,7 @@ use super::dialogs::Dialog;
 use super::drawing::ACCENT;
 use super::tool::PickTool;
 use crate::archive::is_supported_archive;
-use crate::hotkeys::{self, Action};
+use crate::hotkeys::{self, Action, CTRL};
 
 impl CbzApp {
     pub(super) fn handle_input(&mut self, ctx: &egui::Context) {
@@ -27,13 +27,18 @@ impl CbzApp {
             self.close_introduction(ctx);
         }
         let mut actions = hotkeys::poll_actions(ctx, self.direction.rtl());
+        if egui::Popup::is_any_open(ctx) {
+            // Esc only closes the menu, which does that itself.
+            actions.retain(|action| *action != Action::Escape);
+        }
         if actions.contains(&Action::Escape) && self.chrome.notice.take().is_some() {
+            take_escape(ctx);
             return;
         }
 
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
-            self.keys_in_dialog(&actions);
+            self.keys_in_dialog(ctx, &actions);
             return;
         }
         if self.settings_ui.open && self.keys_in_settings(ctx, &actions) {
@@ -114,9 +119,15 @@ impl CbzApp {
         }
     }
 
+    fn say_switched(&mut self, ctx: &egui::Context, what: &str, on: bool) {
+        let state = if on { "on" } else { "off" };
+        self.say_briefly(ctx, format!("{what} is {state}"));
+    }
+
     /// Files let go over the window: a comic opens, and folders go into the library.
     fn take_dropped(&mut self, ctx: &egui::Context, dropped: Vec<std::path::PathBuf>) {
         if let Some(comic) = dropped.iter().find(|path| is_supported_archive(path)) {
+            self.chrome.notice = None;
             self.open_file(comic.clone());
             return;
         }
@@ -139,8 +150,9 @@ impl CbzApp {
 
     /// Keys while About, the reading habits, the pinboard or reading online is open: Esc closes
     /// them, the keys of dialogs open or close theirs, page keys wait.
-    fn keys_in_dialog(&mut self, actions: &[Action]) {
+    fn keys_in_dialog(&mut self, ctx: &egui::Context, actions: &[Action]) {
         if actions.contains(&Action::Escape) {
+            take_escape(ctx);
             self.close_dialogs();
             return;
         }
@@ -162,6 +174,7 @@ impl CbzApp {
             return true;
         }
         if actions.contains(&Action::Escape) {
+            take_escape(ctx);
             if self.settings_ui.search.is_empty() {
                 self.close_dialog(Dialog::Settings);
             } else {
@@ -217,6 +230,7 @@ impl CbzApp {
         match action {
             Action::Open => self.pick_file(),
             Action::NextPage => self.forward(now),
+            Action::ReadOn => self.read_on(now),
             Action::PrevPage => self.backward(now),
             Action::FirstPage => self.jump_to_page(0),
             Action::LastPage if self.book.pages > 0 => self.jump_to_page(self.book.pages - 1),
@@ -236,13 +250,24 @@ impl CbzApp {
             }
             Action::ToggleCover => {
                 self.settings.cover_unread = !self.settings.cover_unread;
+                self.say_switched(ctx, "Spoiler cover", self.settings.cover_unread);
             }
             Action::ToggleBubblePop => {
                 self.settings.bubble_pop = !self.settings.bubble_pop;
+                self.say_switched(ctx, "Bubble pop", self.settings.bubble_pop);
             }
-            Action::ToggleReadAloud => self.toggle_read_aloud(),
+            Action::ToggleReadAloud => {
+                self.toggle_read_aloud();
+                let on = if self.settings.speech.on {
+                    format!("Read aloud: {CTRL}+click a balloon")
+                } else {
+                    "Read aloud is off".into()
+                };
+                self.say_briefly(ctx, on);
+            }
             Action::ToggleDepth => {
                 self.settings.depth_effect = !self.settings.depth_effect;
+                self.say_switched(ctx, "Depth effect", self.settings.depth_effect);
             }
             Action::MovePairs => self.move_pairs(),
             Action::ToggleFit => self.toggle_fit(),
@@ -456,4 +481,9 @@ impl CbzApp {
             .rect_filled(line, 0.0, ACCENT.gamma_multiply(faded));
         ui.ctx().request_repaint();
     }
+}
+
+/// What Esc closed is all that it closes: the library under a window sees the key too.
+fn take_escape(ctx: &egui::Context) {
+    ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
 }

@@ -222,7 +222,7 @@ impl Studio {
             } else {
                 "Click a cut-out to select it. Drag to move, scroll to resize, Delete removes it."
             };
-            ui.label(egui::RichText::new(message.unwrap_or(hint)).small().weak());
+            ui.label(super::message_text(ui, message.unwrap_or(hint)));
         });
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
@@ -474,6 +474,13 @@ impl Studio {
             .save_file()
         else {
             return;
+        };
+        let path = match super::with_ending(path, &["png", "jpg", "jpeg"]) {
+            Ok(path) => path,
+            Err(message) => {
+                self.message = Some(message);
+                return;
+            }
         };
         let Some(card) = self.render(ctx, settings, 1.0) else {
             return;

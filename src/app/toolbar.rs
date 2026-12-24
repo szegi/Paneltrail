@@ -132,6 +132,8 @@ impl CbzApp {
         ui.horizontal_wrapped(|ui| {
             // Keeps all the buttons on one row in a window of the usual size.
             ui.spacing_mut().item_spacing.x = 4.0;
+            // A button without room goes to the next row whole.
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             self.draw_comic_buttons(ui, &mut clicks);
             ui.separator();
             self.draw_view_buttons(ui, &mut clicks);
@@ -377,7 +379,12 @@ impl CbzApp {
             clicks.push(Click::Retranslate);
         }
         self.draw_picture_tools(ui, clicks);
-        lasting_menu(egui::Button::new("Effects"))
+        let effects = self.settings.bubble_pop
+            || self.settings.speech.on
+            || self.settings.cover_unread
+            || self.settings.depth_effect
+            || self.settings.color_filter != crate::colorfilter::ColorFilter::Off;
+        lasting_menu(egui::Button::new("Effects").selected(effects))
             .ui(ui, |ui| self.draw_effects_menu(ui))
             .0
             .on_hover_text(format!(
@@ -421,8 +428,12 @@ impl CbzApp {
         let button = egui::Button::new(name).selected(on.is_some());
         let cutouts = &self.studios.cutouts;
         // The cut-outs and what else was made can be looked at without a comic too.
-        let enabled = self.has_comic() || !cutouts.items.is_empty();
-        ui.add_enabled_ui(enabled, |ui| {
+        if !self.has_comic() && cutouts.items.is_empty() {
+            ui.add_enabled(false, button)
+                .on_disabled_hover_text(NO_COMIC);
+            return;
+        }
+        {
             egui::containers::menu::MenuButton::from_button(button)
                 .ui(ui, |ui| {
                     for (tool, name, action, about) in tools {
@@ -451,9 +462,8 @@ impl CbzApp {
                 .0
                 .on_hover_text(
                     "Cut out objects, make cards and clips, or ask what is in the picture",
-                )
-                .on_disabled_hover_text(NO_COMIC);
-        });
+                );
+        }
     }
 
     /// Zoom out, reset, zoom in.

@@ -15,6 +15,10 @@ const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 impl CbzApp {
     pub(super) fn open_library(&mut self, ctx: &egui::Context) {
         self.pins.close_popup();
+        if self.book.path.is_some() {
+            // The page is noted a moment after it is turned, and the library shows it now.
+            self.save_state();
+        }
         self.library.enter(
             ctx,
             &self.settings.library.folders,
@@ -71,6 +75,9 @@ impl CbzApp {
             self.filter_colors(&ui.painter_at(area), area);
         }
         self.change_library_folders(ui.ctx(), &outcome);
+        if outcome.refresh {
+            self.open_library(ui.ctx());
+        }
         if !outcome.unread.is_empty() {
             self.mark_unread(ui.ctx(), &outcome.unread);
         }
@@ -127,6 +134,8 @@ impl CbzApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
+                let room = ui.ctx().content_rect().width() - 40.0;
+                ui.set_max_width(room.clamp(200.0, 1000.0));
                 ui.heading("Paneltrail");
                 ui.horizontal(|ui| {
                     ui.strong(format!("Version {}", env!("CARGO_PKG_VERSION")));
@@ -163,7 +172,7 @@ impl CbzApp {
 
                 // The rest of the window needs about this much.
                 let height = (ui.ctx().content_rect().height() - 290.0).max(120.0);
-                egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                egui::ScrollArea::both().max_height(height).show(ui, |ui| {
                 egui::Grid::new("about_hotkeys")
                     .num_columns(2)
                     .striped(true)
