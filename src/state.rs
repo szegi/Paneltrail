@@ -151,6 +151,18 @@ impl AppSettings {
     }
 }
 
+impl AppSettings {
+    /// Puts all options back. What the reader gave the program, and what it has already told
+    /// them, are no options.
+    pub fn reset(&mut self) {
+        let old = std::mem::take(self);
+        self.library.folders = old.library.folders;
+        self.library.private = old.library.private;
+        self.comfort.introduced = old.comfort.introduced;
+        self.comfort.detector_offered = old.comfort.detector_offered;
+    }
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -741,5 +753,22 @@ mod sanitize_tests {
         assert_eq!(settings.depth_strength, 0.0);
         assert_eq!(settings.bedtime, 23 * 60 + 59);
         assert_eq!(settings.translate_ahead, super::MOST_AHEAD);
+    }
+}
+
+#[cfg(test)]
+mod reset_tests {
+    use super::*;
+
+    #[test]
+    fn a_reset_keeps_the_folders_of_the_library() {
+        let mut settings = AppSettings::default();
+        settings.library.folders = vec![PathBuf::from("Comics")];
+        settings.comfort.introduced = true;
+        settings.accordion = !settings.accordion;
+        settings.reset();
+        assert_eq!(settings.library.folders, [PathBuf::from("Comics")]);
+        assert!(settings.comfort.introduced);
+        assert_eq!(settings.accordion, AppSettings::default().accordion);
     }
 }

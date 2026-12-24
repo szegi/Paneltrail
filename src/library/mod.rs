@@ -278,6 +278,12 @@ pub struct Outcome {
     pub show_file: Option<PathBuf>,
     /// The comic to tell about; see [`details`].
     details: Option<(String, PathBuf)>,
+    /// A comic to open at its first page.
+    pub restart: Option<PathBuf>,
+    /// A folder to go to, or the series whose stack to open.
+    enter: (Option<PathBuf>, Option<String>),
+    /// Lets the filter go.
+    show_all: bool,
     /// Takes this folder out of the library; its files stay.
     pub remove_folder: Option<PathBuf>,
     /// Asks for the window for reading online.

@@ -1,7 +1,6 @@
-//! The menu that a right click on the page opens, and saving a page as a picture.
+//! The menu that a right click on a page opens, and copying or saving a page as a picture.
 
 use super::CbzApp;
-use super::canvas::Drawn;
 use crate::archive::ComicArchive;
 use crate::hotkeys::{self, Action};
 use crate::patient;
@@ -16,61 +15,135 @@ pub(super) struct PageMenu {
     page: usize,
     /// The page that is taken out of the comic to be saved.
     saving: Option<(usize, Receiver<PictureFile>)>,
+    /// The same, to be copied.
+    copying: Option<Receiver<Result<egui::ColorImage, String>>>,
+}
+
+/// What the menu asks for.
+#[derive(Clone, Copy)]
+enum Choice {
+    Key(Action),
+    Save,
+    Copy,
+    Turn,
+    ShowFile,
+    About,
 }
 
 impl CbzApp {
-    /// The menu for the page under the pointer. `asked` is whether it was just asked for.
-    pub(super) fn draw_page_menu(&mut self, response: &egui::Response, asked: bool, drawn: &Drawn) {
-        if asked {
-            let at = response.interact_pointer_pos();
-            let mut pages = drawn.plain.iter().chain(&drawn.turned);
-            let clicked = pages.find(|(_, place)| at.is_some_and(|at| place.contains(at)));
-            self.page_menu.page = clicked.map_or(self.book.page, |(page, _)| *page);
+    /// The menu for a page, on the page itself or in the bird's-eye view. `asked` is the page
+    /// it was just asked for.
+    pub(super) fn draw_page_menu(&mut self, response: &egui::Response, asked: Option<usize>) {
+        if let Some(page) = asked {
+            self.page_menu.page = page;
         }
         let page = self.page_menu.page;
-        let keyed = |name: &str, action| format!("{name} ({})", hotkeys::primary_label(action));
-        let mut save = false;
+        // What is about the view, not the page, has no place in the bird's-eye view.
+        let reading = !self.overview.is_open();
+        let key = |name: &str, action| {
+            let label = format!("{name} ({})", hotkeys::primary_label(action));
+            (label, Choice::Key(action))
+        };
+        let mut groups = vec![vec![
+            ("Copy the page as a picture".to_owned(), Choice::Copy),
+            ("Save the page as a picture...".to_owned(), Choice::Save),
+        ]];
+        if reading {
+            groups[0].push(key("Make a card...", Action::ToggleCard));
+            groups[0].insert(0, key("Pin what is on screen", Action::Pin));
+            let turn = format!(
+                "Turn the page ({})",
+                hotkeys::primary_label(Action::TurnPage)
+            );
+            groups.push(vec![
+                key("Fit to width or whole page", Action::ToggleFit),
+                (turn, Choice::Turn),
+                key("Go to page...", Action::GoToPage),
+            ]);
+            groups.push(vec![
+                key("Next comic", Action::NextComic),
+                key("Previous comic", Action::PreviousComic),
+            ]);
+        }
+        groups.push(vec![
+            ("Show in folder".to_owned(), Choice::ShowFile),
+            ("About this comic...".to_owned(), Choice::About),
+        ]);
         let mut chosen = None;
         egui::Popup::menu(response)
-            .open_memory(asked.then_some(egui::SetOpenCommand::Bool(true)))
+            .open_memory(asked.map(|_| egui::SetOpenCommand::Bool(true)))
             .at_pointer_fixed()
             .show(|ui| {
                 ui.weak(format!("Page {}", page + 1));
-                for (name, action) in [
-                    ("Pin what is on screen", Action::Pin),
-                    ("Make a card...", Action::ToggleCard),
-                ] {
-                    if ui.button(keyed(name, action)).clicked() {
-                        chosen = Some(action);
+                for (at, group) in groups.into_iter().enumerate() {
+                    if at > 0 {
+                        ui.separator();
+                    }
+                    for (label, choice) in group {
+                        if ui.button(label).clicked() {
+                            chosen = Some(choice);
+                        }
                     }
                 }
-                save = ui
-                    .button("Save the page as a picture...")
-                    .on_hover_text("As it is in the comic, without translation or effects")
-                    .clicked();
-                if ui
-                    .button(keyed("Turn the page", Action::TurnPage))
-                    .clicked()
-                {
-                    chosen = Some(Action::TurnPage);
-                }
-                ui.separator();
-                if ui
-                    .button(keyed("Go to page...", Action::GoToPage))
-                    .clicked()
-                {
-                    chosen = Some(Action::GoToPage);
-                }
             });
-        if save {
-            self.take_page_out(&response.ctx, page);
-        }
+        let ctx = &response.ctx;
         match chosen {
-            Some(Action::TurnPage) => self.turn_this_page(page),
-            Some(action) => self.do_action(&response.ctx, action, Self::now(&response.ctx)),
+            Some(Choice::Key(action)) => self.do_action(ctx, action, Self::now(ctx)),
+            Some(Choice::Save) => self.take_page_out(ctx, page),
+            Some(Choice::Copy) => self.copy_page(ctx, page),
+            Some(Choice::Turn) => self.turn_this_page(page),
+            Some(Choice::ShowFile) => {
+                if let Some(path) = self.book.path.clone() {
+                    self.show_file(&path);
+                }
+            }
+            Some(Choice::About) => {
+                if let Some(path) = self.book.path.clone() {
+                    let id = crate::identity::comic_id(&path);
+                    self.library.tell_about(ctx, id, path);
+                }
+            }
             None => {}
         }
+        self.finish_copy(ctx);
         self.save_page();
+    }
+
+    /// Shows a comic's file in its folder.
+    pub(super) fn show_file(&mut self, path: &std::path::Path) {
+        if let Err(message) = crate::cutouts::show_in_folder(path) {
+            self.chrome.notice = Some(message);
+        }
+    }
+
+    /// Puts a page on the clipboard, as it is in the comic.
+    fn copy_page(&mut self, ctx: &egui::Context, page: usize) {
+        let Some(path) = self.book.path.clone() else {
+            return;
+        };
+        let ctx = ctx.clone();
+        let take = move || {
+            crate::loader::guarded(|| {
+                let picture = ComicArchive::open(&path)?.page_file(page)?.decode()?;
+                Ok(crate::cutouts::to_color_image(&picture.into_rgba8()))
+            })
+        };
+        self.page_menu.copying = Some(patient::ask(take, move || ctx.request_repaint()));
+    }
+
+    fn finish_copy(&mut self, ctx: &egui::Context) {
+        let Some(answer) = &self.page_menu.copying else {
+            return;
+        };
+        match answer.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            Ok(Ok(picture)) => ctx.copy_image(picture),
+            Ok(Err(message)) => self.chrome.notice = Some(message),
+            Err(TryRecvError::Disconnected) => {
+                self.chrome.notice = Some("The page cannot be read".into());
+            }
+        }
+        self.page_menu.copying = None;
     }
 
     /// Reads a page from the comic again, in the background: what is shown was made to fit the

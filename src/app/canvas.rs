@@ -20,6 +20,11 @@ const MIDDLE_ZOOM: f32 = 2.0;
 impl CbzApp {
     pub(super) fn draw_canvas(&mut self, ui: &mut egui::Ui) {
         self.page_area = ui.max_rect().size();
+        self.open_beside();
+        if !self.library.is_open() {
+            // Here Esc is looked after with the other keys.
+            self.library.draw_details(ui, false, &self.history);
+        }
         if self.library.is_open() {
             self.draw_library(ui);
             return;
@@ -116,13 +121,19 @@ impl CbzApp {
         self.handle_wheel(ui, rect, content.unwrap_or(rect));
         self.draw_reading_status(ui, rect);
         // In the guided view and under the cover, a right click goes back.
+        let pages = drawn.plain.iter().chain(&drawn.turned);
+        let at = response.interact_pointer_pos();
+        let under = pages
+            .clone()
+            .find(|(_, place)| at.is_some_and(|at| place.contains(at)));
         let asked = pointer.back_clicked
             && !self.guide.on
             && !self.covering()
             && !self.pick.is_on()
             && !self.dialog_open()
             && !introducing;
-        self.draw_page_menu(&response, asked, &drawn);
+        let asked = asked.then(|| under.map_or(self.book.page, |(page, _)| *page));
+        self.draw_page_menu(&response, asked);
         if introducing {
             self.draw_introduction(ui, rect);
         }
@@ -204,6 +215,10 @@ impl CbzApp {
                 }
             }
             ui.add_space(12.0);
+            let open = format!("Open a comic... ({})", hotkeys::primary_label(Action::Open));
+            if ui.button(open).clicked() {
+                self.pick_file();
+            }
             let library = format!(
                 "Library ({})",
                 hotkeys::primary_label(Action::ToggleLibrary)

@@ -77,10 +77,8 @@ impl CbzApp {
         if !outcome.read.is_empty() {
             self.mark_read(ui.ctx(), outcome.read);
         }
-        if let Some(path) = &outcome.show_file
-            && let Err(message) = crate::cutouts::show_in_folder(path)
-        {
-            self.chrome.notice = Some(message);
+        if let Some(path) = &outcome.show_file {
+            self.show_file(path);
         }
         #[cfg(feature = "online")]
         if outcome.online {
@@ -89,7 +87,9 @@ impl CbzApp {
         if outcome.devices {
             self.toggle_devices(ui.ctx());
         }
-        if let Some(path) = outcome.open {
+        if let Some(path) = outcome.restart {
+            self.read_again(path);
+        } else if let Some(path) = outcome.open {
             if self.book.path.as_ref() == Some(&path) {
                 self.library.close();
             } else {
@@ -100,6 +100,16 @@ impl CbzApp {
             self.save_state();
         } else if let Some(path) = outcome.pointed {
             self.shelf.point_at(&path, self.history.start_of(&path));
+        }
+    }
+
+    /// Opens a comic at its first page.
+    pub(super) fn read_again(&mut self, path: std::path::PathBuf) {
+        if self.book.path.as_ref() == Some(&path) {
+            self.library.close();
+            self.jump_to_page(0);
+        } else {
+            self.approach(path, Start::Page(0), None);
         }
     }
 

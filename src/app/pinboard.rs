@@ -29,13 +29,19 @@ impl CbzApp {
             } else {
                 self.windows.pins.open();
                 self.pins.set_outside(true);
+                if self.book.pages == 0 {
+                    self.pins.show_all();
+                }
             }
             return;
         }
         if self.pins.is_open() {
             self.close_dialog(Dialog::Pinboard);
-        } else if self.book.pages > 0 {
+        } else {
             self.open_dialog(Dialog::Pinboard);
+            if self.book.pages == 0 {
+                self.pins.show_all();
+            }
         }
     }
 
@@ -263,7 +269,7 @@ impl CbzApp {
         board.show_popup(ctx, top, &filter);
         let choice = board.show(
             ctx,
-            !self.overview.is_open(),
+            self.book.pages > 0 && !self.overview.is_open(),
             self.pin_jump.left_for,
             &filter,
         );

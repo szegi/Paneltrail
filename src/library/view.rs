@@ -1,7 +1,6 @@
 //! The library window: its bar, the row of begun comics, the path of folders and the empty sheet.
 
 use super::covers::Covers;
-use super::details::Details;
 use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
@@ -76,6 +75,11 @@ impl Library {
         if items.is_empty() {
             self.ask_for_covers();
             self.draw_empty(ui, window, settings, &mut outcome);
+            if outcome.show_all {
+                self.filter.clear();
+                self.shown = Shown::All;
+                ui.ctx().request_repaint();
+            }
             return outcome;
         }
 
@@ -108,8 +112,7 @@ impl Library {
             &mut outcome,
         );
         if let Some((id, path)) = outcome.details.take() {
-            self.details = Some(Details::of(ui.ctx(), id, path));
-            ui.ctx().request_repaint();
+            self.tell_about(ui.ctx(), id, path);
         }
         if let Some(folder) = go {
             self.go_to(folder);
@@ -339,7 +342,8 @@ impl Library {
         let mut count = if listed == all {
             format!("{all} comics")
         } else {
-            format!("{listed} of {all} comics")
+            // Without a word more, so that the buttons stay on the row.
+            format!("{listed} of {all}")
         };
         if self.scanning.is_some() {
             count = format!("{count}, looking for more...");
@@ -482,7 +486,13 @@ impl Library {
         } else if self.comics.is_empty() {
             "There are no comics in the folders of the library."
         } else {
-            "No comic fits the filter."
+            match self.shown {
+                _ if !self.filter.is_empty() => "No comic fits the filter.",
+                Shown::Unread => "There are no unread comics here.",
+                Shown::Started => "No comic here is begun and not finished.",
+                Shown::Finished => "No comic here is read to the end yet.",
+                Shown::All => "There are no comics here.",
+            }
         };
         let lost = settings.folders.is_empty() || self.error.is_some();
         ui.vertical_centered(|ui| {
@@ -492,6 +502,11 @@ impl Library {
             ui.add_space(12.0);
             if lost && ui.button("Add folders...").clicked() {
                 outcome.add_folders = true;
+            }
+            let hidden =
+                !self.comics.is_empty() && (self.shown != Shown::All || !self.filter.is_empty());
+            if hidden && !lost && ui.button("Show all comics").clicked() {
+                outcome.show_all = true;
             }
         });
     }

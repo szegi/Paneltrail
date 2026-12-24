@@ -65,6 +65,13 @@ impl Pinboard {
             ui.weak("Looking for pins...");
             return None;
         };
+        if groups.is_empty() {
+            let key = crate::hotkeys::primary_label(crate::hotkeys::Action::Pin);
+            ui.weak(format!(
+                "Nothing is pinned yet. Press {key} while reading to pin the panel or view on \
+                 screen."
+            ));
+        }
         let mut chosen = None;
         for group in &groups {
             ui.horizontal(|ui| {

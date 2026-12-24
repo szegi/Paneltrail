@@ -279,6 +279,8 @@ pub(super) struct Book {
     /// The comic that did not open just now, to go on after it.
     pub(super) failed: Option<PathBuf>,
     pub(super) resume_target: Option<(PathBuf, usize)>,
+    /// The next (`true`) or previous comic is looked for in the folder of this one.
+    pub(super) beside: Option<(PathBuf, bool, Receiver<Option<PathBuf>>)>,
     /// What would be resumed, but is not there now, as when its drive is not connected. It is
     /// kept for the next start unless another comic is opened.
     pub(super) away: Option<(PathBuf, usize)>,

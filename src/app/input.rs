@@ -13,13 +13,10 @@ impl CbzApp {
         self.aids.just_introduced = false;
         // Drag-and-drop a CBZ anywhere onto the window.
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
-        if let Some(path) = dropped
-            .into_iter()
-            .map(|f| f.path().to_path_buf())
-            .find(|p| is_supported_archive(p))
-        {
-            self.open_file(path);
-        }
+        self.take_dropped(
+            ctx,
+            dropped.iter().map(|f| f.path().to_path_buf()).collect(),
+        );
 
         if self.pins.typing() || self.slider.typed.is_some() {
             // Keys are letters of a note, or a page to go to.
@@ -30,6 +27,9 @@ impl CbzApp {
             self.close_introduction(ctx);
         }
         let mut actions = hotkeys::poll_actions(ctx, self.direction.rtl());
+        if actions.contains(&Action::Escape) && self.chrome.notice.take().is_some() {
+            return;
+        }
 
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
@@ -42,6 +42,10 @@ impl CbzApp {
 
         if self.library.is_open() {
             self.keys_in_library(ctx, actions);
+            return;
+        }
+
+        if actions.contains(&Action::Escape) && self.library.close_details() {
             return;
         }
 
@@ -107,6 +111,29 @@ impl CbzApp {
         let zoom_delta = ctx.input(|i| i.zoom_delta());
         if !in_overview && (zoom_delta - 1.0).abs() > f32::EPSILON {
             self.apply_zoom(zoom_delta);
+        }
+    }
+
+    /// Files let go over the window: a comic opens, and folders go into the library.
+    fn take_dropped(&mut self, ctx: &egui::Context, dropped: Vec<std::path::PathBuf>) {
+        if let Some(comic) = dropped.iter().find(|path| is_supported_archive(path)) {
+            self.open_file(comic.clone());
+            return;
+        }
+        let folders: Vec<_> = dropped.iter().filter(|path| path.is_dir()).collect();
+        if !folders.is_empty() {
+            let library = &mut self.settings.library;
+            let notes = folders.into_iter().cloned();
+            let notes: Vec<String> = notes.filter_map(|f| library.add_folder(f)).collect();
+            self.library.note = (!notes.is_empty()).then(|| notes.join("\n"));
+            self.save_state();
+            self.open_library(ctx);
+        } else if let Some(other) = dropped.first() {
+            let name = other.file_name().unwrap_or_default().to_string_lossy();
+            self.chrome.notice = Some(format!(
+                "{name} is not a comic that Paneltrail can open. It opens CBZ, CBR, CB7, ZIP, \
+                 RAR, 7Z, PDF and EPUB files, and folders with comics for the library."
+            ));
         }
     }
 
@@ -234,6 +261,10 @@ impl CbzApp {
             Action::ToggleLibrary => self.open_library(ctx),
             Action::ToggleDevices => self.toggle_devices(ctx),
             Action::NextComic => self.open_next_comic(),
+            Action::PreviousComic => self.look_beside(false),
+            Action::ZoomIn => self.apply_zoom(1.25),
+            Action::ZoomOut => self.apply_zoom(0.8),
+            Action::WholePage => self.reset_view(),
             Action::TurnPage => self.turn_page(ctx),
             Action::GoToPage => self.ask_for_page(),
             Action::JumpBack => self.jump_back(false),

@@ -256,9 +256,14 @@ impl CbzApp {
                 egui::Panel::bottom("settings_buttons").show(ui, |ui| {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Reset Defaults").clicked() {
-                            self.settings = AppSettings::default();
-                        }
+                        ui.menu_button("Reset Defaults", |ui| {
+                            ui.label("Every option goes back to what it was at first.");
+                            ui.weak("The folders of the library stay.");
+                            if ui.button("Yes, reset all options").clicked() {
+                                self.settings.reset();
+                                ui.close();
+                            }
+                        });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let close =
                                 format!("Close ({})", hotkeys::primary_label(Action::Escape));

@@ -22,6 +22,7 @@ impl CbzApp {
     pub(super) fn draw_history(&mut self, ui: &mut egui::Ui, most: usize) -> bool {
         let mut open = None;
         let mut forget = None;
+        let (mut again, mut show, mut about) = (None, None, None);
         for (i, entry) in self.history.recent().take(most) {
             ui.horizontal(|ui| {
                 let is_open = self.book.path.as_ref() == Some(&entry.path);
@@ -32,6 +33,19 @@ impl CbzApp {
                 {
                     forget = Some(i);
                 }
+                // Not a right click: a menu cannot open over the menu that this list is in.
+                let more = ui.menu_button("...", |ui| {
+                    if ui.button("Read from the first page").clicked() {
+                        again = Some(entry.path.clone());
+                    }
+                    if ui.button("Show in folder").clicked() {
+                        show = Some(entry.path.clone());
+                    }
+                    if ui.button("About this comic...").clicked() {
+                        about = Some((entry.id.clone(), entry.path.clone()));
+                    }
+                });
+                more.response.on_hover_text("More about this comic");
                 let mut label = format!("{}   (page {}", entry.name(), entry.page + 1);
                 if entry.total_pages > 0 {
                     label += &format!(" of {}", entry.total_pages);
@@ -51,6 +65,16 @@ impl CbzApp {
         if let Some(i) = forget {
             self.history.forget(i);
             self.save_state();
+        }
+        if let Some(path) = show {
+            self.show_file(&path);
+        }
+        if let Some((id, path)) = about {
+            self.library.tell_about(ui.ctx(), id, path);
+        }
+        if let Some(path) = again {
+            self.read_again(path);
+            return true;
         }
         let Some((path, page, id)) = open else {
             return false;

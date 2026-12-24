@@ -325,11 +325,12 @@ impl Library {
             }
         }
         self.bring_selected_into_view(ui, sheet, origin);
-        if let Some(folder) = go {
+        let (folder, stack) = std::mem::take(&mut outcome.enter);
+        if let Some(folder) = go.or(folder) {
             self.go_to(folder);
             ui.ctx().request_repaint();
         }
-        if let Some(key) = spread {
+        if let Some(key) = spread.or(stack) {
             self.open_stack(key);
             ui.ctx().request_repaint();
         }

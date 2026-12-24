@@ -34,9 +34,9 @@ impl CbzApp {
                 .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-10.0, 10.0))
                 .show(ctx, |ui| {
                     if ui
-                        .button("Show HUD")
+                        .button("Show toolbar")
                         .on_hover_text(format!(
-                            "Show toolbar ({})",
+                            "Bring the buttons back ({})",
                             hotkeys::primary_label(Action::ToggleHud)
                         ))
                         .clicked()
@@ -177,6 +177,7 @@ impl CbzApp {
                 }
             }
             Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
+            Click::Reel => self.start_reel(ctx),
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
@@ -241,7 +242,7 @@ impl CbzApp {
             }
         }
 
-        if self.book.pages > 0 {
+        {
             let label = match self.pins.len() {
                 0 => "Pins".into(),
                 n => format!("Pins ({n})"),
@@ -249,7 +250,7 @@ impl CbzApp {
             if ui
                 .button(label)
                 .on_hover_text(format!(
-                    "Pictures of what you pinned in this comic, to jump back to ({}). \
+                    "Pictures of what you pinned, to jump back to ({}). \
                      {} pins the panel or view on screen",
                     hotkeys::primary_label(Action::TogglePinboard),
                     hotkeys::primary_label(Action::Pin)
@@ -432,6 +433,12 @@ impl CbzApp {
                             clicks.push(Click::Key(action));
                         }
                     }
+                    let reel = ui.add_enabled(self.has_comic(), egui::Button::new("Panel reel..."));
+                    let about = "A 15 to 60 second video from this page on, with the camera \
+                                 going from panel to panel";
+                    if reel.on_hover_text(about).clicked() {
+                        clicks.push(Click::Reel);
+                    }
                     if !cutouts.items.is_empty() {
                         ui.separator();
                         let label = format!("Cut-outs ({})", cutouts.items.len());
@@ -453,7 +460,10 @@ impl CbzApp {
     fn draw_zoom_buttons(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
             .button("-")
-            .on_hover_text(format!("Zoom out ({CTRL} + Scroll)"))
+            .on_hover_text(format!(
+                "Zoom out ({}, or {CTRL} + Scroll)",
+                hotkeys::primary_label(Action::ZoomOut)
+            ))
             .clicked()
         {
             clicks.push(Click::Zoom(0.8));
@@ -462,7 +472,8 @@ impl CbzApp {
         if ui
             .button(zoom_pct)
             .on_hover_text(format!(
-                "Reset zoom and pan ({})",
+                "Reset zoom and pan ({} or {})",
+                hotkeys::primary_label(Action::WholePage),
                 hotkeys::primary_label(Action::Escape)
             ))
             .clicked()
@@ -471,7 +482,10 @@ impl CbzApp {
         }
         if ui
             .button("+")
-            .on_hover_text(format!("Zoom in ({CTRL} + Scroll)"))
+            .on_hover_text(format!(
+                "Zoom in ({}, or {CTRL} + Scroll)",
+                hotkeys::primary_label(Action::ZoomIn)
+            ))
             .clicked()
         {
             clicks.push(Click::Zoom(1.25));
@@ -497,6 +511,7 @@ enum Click {
     Spread,
     Overview,
     Retranslate,
+    Reel,
     Cutouts,
     Zoom(f32),
     ResetView,

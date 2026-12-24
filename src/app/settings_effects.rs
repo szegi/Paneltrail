@@ -3,7 +3,6 @@
 
 use super::CbzApp;
 use super::drawing::percent_slider;
-use super::tool::PickTool;
 use crate::analysis::Downloadable;
 use crate::fog;
 use crate::hotkeys::{self, Action, CTRL};
@@ -308,32 +307,6 @@ impl CbzApp {
                 &mut self.settings.cleanup.colorize,
                 "Color black-and-white pages",
             );
-        }
-        ui.separator();
-        if ui
-            .selectable_label(self.pick.tool == PickTool::Clip, "Collect panels...")
-            .on_hover_text(format!(
-                "Click panels on several pages to save them as pictures, a GIF or a video ({})",
-                hotkeys::primary_label(Action::ToggleClip)
-            ))
-            .clicked()
-        {
-            self.toggle_clip();
-            ui.close();
-        }
-        if ui
-            .add_enabled(
-                self.book.path.is_some(),
-                egui::Button::new("Make a panel reel..."),
-            )
-            .on_hover_text(
-                "A 15 to 60 second video from this page on, with the camera going from panel \
-                 to panel",
-            )
-            .clicked()
-        {
-            self.start_reel(ui.ctx());
-            ui.close();
         }
         ui.separator();
         self.draw_color_filter_choice(ui, false);

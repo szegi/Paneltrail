@@ -127,8 +127,19 @@ impl Details {
 }
 
 impl Library {
+    /// Opens the window about a comic, also over the reader.
+    pub fn tell_about(&mut self, ctx: &egui::Context, id: String, path: PathBuf) {
+        self.details = Some(Details::of(ctx, id, path));
+        ctx.request_repaint();
+    }
+
+    /// Says whether the window about a comic was open.
+    pub fn close_details(&mut self) -> bool {
+        self.details.take().is_some()
+    }
+
     /// The window about a comic, while it is open. Esc closes it before anything else.
-    pub(super) fn draw_details(&mut self, ui: &egui::Ui, active: bool, history: &History) {
+    pub fn draw_details(&mut self, ui: &egui::Ui, active: bool, history: &History) {
         let Some(details) = &mut self.details else {
             return;
         };

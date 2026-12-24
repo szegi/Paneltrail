@@ -167,6 +167,9 @@ impl CbzApp {
         let painter = ui.painter_at(area);
         self.filter_colors(&painter, area);
         self.draw_color_filter_name(&painter, area, now);
+        if let Some((sheet, asked)) = &outcome.menu {
+            self.draw_page_menu(sheet, *asked);
+        }
         if outcome.switch {
             self.switch_overview();
         } else if let Some(page) = outcome.open {

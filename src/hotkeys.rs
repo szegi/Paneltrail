@@ -36,6 +36,11 @@ pub enum Action {
     ToggleLibrary,
     ToggleDevices,
     NextComic,
+    /// With Shift, unlike the others.
+    PreviousComic,
+    ZoomIn,
+    ZoomOut,
+    WholePage,
     TurnPage,
     GoToPage,
     JumpBack,
@@ -92,6 +97,24 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::Q],
         ctrl: false,
         description: "Fit pages to the width of the window, or whole into it",
+    },
+    Keybind {
+        action: Action::ZoomIn,
+        keys: &[egui::Key::Plus, egui::Key::Equals],
+        ctrl: false,
+        description: "Zoom in on the page",
+    },
+    Keybind {
+        action: Action::ZoomOut,
+        keys: &[egui::Key::Minus],
+        ctrl: false,
+        description: "Zoom out",
+    },
+    Keybind {
+        action: Action::WholePage,
+        keys: &[egui::Key::Num0],
+        ctrl: false,
+        description: "Back to the usual size and place of the page",
     },
     Keybind {
         action: Action::ToggleRtl,
@@ -321,6 +344,9 @@ fn action_of(
     if held.alt || (kept && has_widget_focus) {
         return None;
     }
+    if key == Key::N && held.shift && !held.command {
+        return Some(Action::PreviousComic);
+    }
     let mut keybinds = KEYBINDS.iter();
     let found = keybinds.find(|kb| kb.ctrl == held.command && kb.keys.contains(&key));
     found.map(|kb| kb.action)
@@ -360,6 +386,9 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
 
 /// Returns the primary key label for a given action (e.g., "Ctrl+O", "F", "Esc") for toolbar buttons.
 pub fn primary_label(action: Action) -> String {
+    if action == Action::PreviousComic {
+        return "Shift+N".into();
+    }
     let Some(kb) = KEYBINDS.iter().find(|kb| kb.action == action) else {
         return String::new();
     };
@@ -386,6 +415,10 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
         rows.push((keys, kb.description));
     }
 
+    rows.push((
+        primary_label(Action::PreviousComic),
+        "Open the previous comic in the folder",
+    ));
     rows.push((
         format!("{ALT}+Left / {ALT}+Right"),
         "Back to the page you jumped from, and forth again",
@@ -443,6 +476,9 @@ fn format_key(key: egui::Key, ctrl: bool) -> String {
         egui::Key::ArrowLeft => "Left",
         egui::Key::ArrowRight => "Right",
         egui::Key::Comma => ",",
+        egui::Key::Plus => "+",
+        egui::Key::Equals => "=",
+        egui::Key::Minus => "-",
         _ => key.name(),
     };
     if ctrl {
@@ -475,6 +511,14 @@ mod tests {
         // Nothing paints here, which egui checks in debug builds.
         output.textures_delta.clear();
         actions
+    }
+
+    #[test]
+    fn shift_goes_back_to_the_previous_comic() {
+        let shift = egui::Modifiers::SHIFT;
+        assert!(pressed(egui::Key::N, shift) == [Action::PreviousComic]);
+        assert!(pressed(egui::Key::N, egui::Modifiers::NONE) == [Action::NextComic]);
+        assert!(pressed(egui::Key::N, egui::Modifiers::COMMAND) == [Action::Incognito]);
     }
 
     #[test]

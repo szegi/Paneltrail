@@ -71,6 +71,8 @@ pub struct Outcome {
     pub pointed: Option<usize>,
     /// Move to a window of its own, or back.
     pub switch: bool,
+    /// The sheet, and the page on it that a menu was asked for.
+    pub menu: Option<(egui::Response, Option<usize>)>,
 }
 
 /// Pages that stand out, for the page slider.
@@ -381,10 +383,13 @@ impl Overview {
                 StrokeKind::Outside,
             );
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            if response.clicked() {
+            // A click beside an open menu only closes it.
+            if response.clicked() && !egui::Popup::is_any_open(ui.ctx()) {
                 outcome.open = Some(page);
             }
         }
+        let asked = hovered.filter(|_| response.secondary_clicked());
+        outcome.menu = Some((response.clone(), asked));
         if let Some(page) = hovered.filter(|_| !response.dragged() && tile < PREVIEW_BELOW) {
             response.on_hover_ui_at_pointer(|ui| self.describe(ui, page));
         }

@@ -331,30 +331,28 @@ impl CbzApp {
         {
             return;
         }
-        let mut open = false;
+        let (mut open, mut library) = (false, false);
         egui::Area::new(egui::Id::unique("end_of_comic"))
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -70.0))
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        let Some((path, _)) = &self.comic.next_comic else {
-                            ui.label("This is the last page.");
-                            return;
-                        };
-                        let name = path.file_stem().unwrap_or_default().to_string_lossy();
                         ui.label("This is the last page.");
-                        open = ui
-                            .button(format!(
-                                "Next: {name} ({})",
-                                hotkeys::primary_label(Action::NextComic)
-                            ))
-                            .clicked();
+                        if let Some((path, _)) = &self.comic.next_comic {
+                            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+                            let key = hotkeys::primary_label(Action::NextComic);
+                            open = ui.button(format!("Next: {name} ({key})")).clicked();
+                        }
+                        let key = hotkeys::primary_label(Action::ToggleLibrary);
+                        library = ui.button(format!("Library ({key})")).clicked();
                     });
                 });
             });
         if open {
             self.open_next_comic();
+        } else if library {
+            self.open_library(ctx);
         }
     }
 
