@@ -7,6 +7,17 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.11.0
+- **Cut panels by hand**: when panels that touch were taken for one, *Cut panels...* in the **Tools** menu, the panel map or the guided view cuts them apart with a click. The cuts are kept and count everywhere, also when you read on a phone.
+- **Collected panels are kept** when you close Paneltrail. Panels moved or removed in their window change on the pages too, and *Put back* undoes *Clear*.
+- **Square cards** (1:1), and a **panel reel that ends where you choose**.
+- **Goes on by itself**: one more press of a key on the last page opens the next comic, also in the guided view. Every series keeps its layout and reading direction.
+- **The window** keeps its size and can start in full screen. The page can be dimmed in the Effects menu, and the page number can stay on screen.
+- **Pinboard**: pin or copy a panel from the page menu, search the pins of all comics and sort them by the newest.
+- **Library**: a stack offers the comic to go on with and shows how many are finished, *Mark this and all before as read*, the next issue after a finished one in the top row, and more details under *About this comic*.
+- **Reading on other devices**: pages read there count in the stats, the next issue waits at the top, and turning the phone keeps the place.
+- **Fixed**: zooming with `+` and `-` keeps what is in the middle of the window, `G` twice returns to the same panel, riffling with the mouse no longer stops after a moment, the cards of the page fan can be clicked, and a turned page is saved and copied as turned.
+
 ### New in 0.10.0
 - **More in the menus**: right-click a page to copy it, fit it to the width, switch to full screen, go to the next or previous comic, show the file or read about the comic. The pages in the bird's-eye view, the folders and stacks in the library, and the comics in the history have menus too.
 - **New keys**: `Shift + N` opens the previous comic in the folder, `+`, `-` and `0` zoom the page, `Space` goes down a high page before it turns it, `F5` looks for new comics in the library, and `Enter` on the start screen goes on with the last comic.
