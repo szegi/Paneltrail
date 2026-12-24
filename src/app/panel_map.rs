@@ -162,6 +162,12 @@ impl CbzApp {
             .small()
             .weak(),
         );
+        let cutting = self.pick.tool == super::tool::PickTool::Cut;
+        let about = "Where several panels were taken for one, cut them apart by hand";
+        let cut = ui.selectable_label(cutting, "Cut panels...");
+        if cut.on_hover_text(about).clicked() {
+            self.toggle_cutting(now);
+        }
         ui.separator();
 
         let pages = if self.guide.on {

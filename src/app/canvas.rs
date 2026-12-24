@@ -487,6 +487,9 @@ impl CbzApp {
         if self.pick.tool == PickTool::Clip {
             self.handle_clip_clicks(ui, painter, response, drawn, can_pan);
         }
+        if self.pick.tool == PickTool::Cut {
+            self.handle_cuts(ui, painter, response, drawn);
+        }
         if self.pick.tool == PickTool::Extract {
             self.handle_extract_clicks(ui, response, drawn, can_pan);
             let comic = self

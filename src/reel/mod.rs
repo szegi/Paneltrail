@@ -116,6 +116,19 @@ pub fn shots(stops_of_pages: &[Vec<NormRect>], overview: bool) -> Vec<Shot> {
     shots
 }
 
+/// Where a reel of `seconds` can be made to end: the shots that fit into it, without the wholes of
+/// pages that it goes on into.
+pub fn ends(stops_of_pages: &[Vec<NormRect>], overview: bool, seconds: f32) -> Vec<Shot> {
+    let shots = shots(stops_of_pages, overview);
+    let opens = |i: usize| {
+        let next = shots.get(i + 1);
+        shots[i].stop == NormRect::FULL && next.is_some_and(|next| next.page == shots[i].page)
+    };
+    let most = shots.len().min(most_shots(seconds));
+    let ends = (0..most).filter(|i| !opens(*i));
+    ends.map(|i| shots[i]).collect()
+}
+
 /// At most this many shots fit into a reel of `seconds`.
 pub fn most_shots(seconds: f32) -> usize {
     (((seconds + camera::MOVE_SECONDS) / (camera::SHORTEST_REST + camera::MOVE_SECONDS)) as usize)

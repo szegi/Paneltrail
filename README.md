@@ -32,7 +32,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Right-click a page to pin it or the panel under the pointer, make a card, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray. The panel reel is there too.
+- The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray. The panel reel and cutting panels apart by hand are there too.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. A page copied or saved as a picture comes out the way you turned it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -123,6 +123,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 ![Jumping between panels with the panel map](docs/media/panels.gif)
 
 Press `P` to see the page with every detected panel outlined and numbered. Click a panel to jump to it, and switch detectors right there to compare them. There is a built-in detector that needs no download, and seven ML models that are downloaded on demand from Hugging Face and run with ONNX Runtime. Panels a model misses are filled in by the built-in detector. The guided view offers such a model once; nothing is downloaded unless you agree.
+
+**Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **Tools** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
 
 <details>
 <summary>The panel detectors</summary>
@@ -313,7 +315,7 @@ On Windows you can drag a cut-out from the list, or from the canvas over the edg
 
 ![Making a card from a speech balloon](docs/media/card.gif)
 
-Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080) or 9:16 (1080 × 1920) on a blurred background. An optional line says which comic and page it is from. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
+Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080), 1:1 (1080 × 1080) or 9:16 (1080 × 1920) on a blurred background. An optional line says which comic and page it is from. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
 
 **A cut-out on a card**: a figure is cut out, then moved and flipped on the card.
 
@@ -325,7 +327,7 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 Press `A` (or choose **Collect** in the **Tools** menu of the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
-The panels stay collected when you open another comic, so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from. Panels moved or removed in the window are moved and removed on the pages too. **Clear** takes all of them out, and **Put back** returns them.
+The panels stay collected when you open another comic or close Paneltrail (those of comics read incognito are forgotten when it closes), so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from. Panels moved or removed in the window are moved and removed on the pages too. **Clear** takes all of them out, and **Put back** returns them.
 
 Then choose:
 
@@ -356,7 +358,7 @@ Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or mo
 
 ![The panel reel window, then the saved video: the whole page first, then from panel to panel](docs/media/reel.gif)
 
-Tools → **Panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
+Tools → **Panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
 
@@ -572,13 +574,14 @@ cargo run --release -- /path/to/comic.cbz
 - `src/analysis.rs` — Background worker for panel detection, translation and model downloads.
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
 - `src/guided.rs` — Guided-view stops (from detected panels) and the pan/zoom maths.
+- `src/cuts.rs` — Panels cut apart by hand: where they are kept, and where a click cuts.
 - `src/geometry.rs` — Page-normalized rectangles and comic reading order.
 - `src/translate/` — Translation providers (Claude, Gemini, OpenAI-compatible, DeepL, Google, LibreTranslate), the offline reader (`ocr.rs` for PaddleOCR, `local.rs` for Japanese), the offline translators (`seq2seq.rs` for OPUS-MT, NLLB and M2M100, `llm.rs` for the GGUF models), the free web translators (`web.rs`), the order pages are translated in (`ahead.rs`) and the per-comic cache.
 - `src/colorfilter.rs` — The color filters: their color matrices and the OpenGL shader that applies them.
 - `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
 - `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
 - `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
-- `src/clips/` — Collected panels: the window, pictures (`pictures.rs`, `plan.rs`), pages with frames (`pages.rs`), and clips with their movement, transitions and writing GIF and MP4 files.
+- `src/clips/` — Collected panels: keeping them until the next start (`kept.rs`), the window, pictures (`pictures.rs`, `plan.rs`), pages with frames (`pages.rs`), and clips with their movement, transitions and writing GIF and MP4 files.
 - `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
 - `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
 - `src/library.rs` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.

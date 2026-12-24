@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
 
 mod collection;
+mod kept;
 mod pages;
 mod panels;
 mod pictures;

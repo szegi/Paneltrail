@@ -2,7 +2,7 @@
 
 use super::camera::{Lens, Path};
 use super::render::{self, Page};
-use super::{Container, ReelSettings, Shape, shots};
+use super::{Container, ReelSettings, Shape, Shot, shots};
 use crate::cards::{self, Format};
 use crate::clips::{Progress, Recording};
 use crate::geometry::NormRect;
@@ -43,6 +43,7 @@ impl Reel {
         settings: &ReelSettings,
         strength: f32,
         line: Option<cards::Line>,
+        end: Option<Shot>,
     ) -> Self {
         let [w, h] = size;
         let lens = Lens {
@@ -50,9 +51,13 @@ impl Reel {
             scale: w as f32 / settings.shape.size()[0] as f32,
             rtl: source.rtl,
         };
-        let shots = shots(&source.stops, settings.overview);
+        let mut shots = shots(&source.stops, settings.overview);
+        let end = end.and_then(|end| shots.iter().position(|shot| *shot == end));
+        if let Some(end) = end {
+            shots.truncate(end + 1);
+        }
         let sizes: Vec<[f32; 2]> = source.pages.iter().map(Page::size).collect();
-        let path = Path::new(&shots, &sizes, lens, settings.seconds as f32);
+        let path = Path::new(&shots, &sizes, lens, settings.seconds as f32, end.is_some());
         // Only the pages the reel gets to need a backdrop.
         let used = path.shots().last().map_or(0, |shot| shot.page + 1);
         let backs = source.pages[..used]
@@ -82,8 +87,13 @@ impl Reel {
     /// The pages of the comic the reel shows, counted from 1.
     pub fn page_numbers(&self) -> Option<(usize, usize)> {
         let shots = self.path.shots();
-        let number = |shot: &super::Shot| self.source.numbers[shot.page] + 1;
+        let number = |shot: &Shot| self.source.numbers[shot.page] + 1;
         Some((number(shots.first()?), number(shots.last()?)))
+    }
+
+    /// The shots the reel has shown by then, with the one it is on.
+    pub fn shown_until(&self, time: f32) -> &[Shot] {
+        &self.path.shots()[..self.path.shots_until(time)]
     }
 
     pub fn shots(&self) -> usize {
@@ -187,12 +197,31 @@ mod tests {
             citation: false,
             ..ReelSettings::default()
         };
-        let reel = Reel::new(source(), [108, 192], &settings, 0.5, None);
+        let reel = Reel::new(source(), [108, 192], &settings, 0.5, None, None);
         assert!((reel.seconds() - 15.0).abs() < 0.01);
         assert_eq!(reel.page_numbers(), Some((5, 6)));
         let red = |frame: &RgbaImage| frame.get_pixel(54, 96).0[0] > 100;
         assert!(red(&reel.frame(0.0)));
         assert!(!red(&reel.frame(14.9)));
+    }
+
+    #[test]
+    fn the_reel_ends_where_it_was_told_to() {
+        let source = source();
+        let settings = ReelSettings::default();
+        let ends = crate::reel::ends(&source.stops, true, 30.0);
+        let places: Vec<usize> = ends.iter().map(|end| end.page).collect();
+        assert_eq!(
+            places,
+            [0, 0, 1, 1],
+            "not on the whole of a page it goes into"
+        );
+        let reel = |end| Reel::new(source.clone(), [108, 192], &settings, 0.5, None, end);
+        let short = reel(Some(ends[1]));
+        assert_eq!((short.shots(), short.page_numbers()), (3, Some((5, 5))));
+        assert!(short.seconds() < reel(None).seconds());
+        assert_eq!(short.shown_until(1000.0).last(), Some(&ends[1]));
+        assert_eq!(short.shown_until(0.0).len(), 1);
     }
 
     #[test]
@@ -211,7 +240,7 @@ mod tests {
             citation: false,
             ..ReelSettings::default()
         };
-        let reel = Reel::new(source(), [108, 192], &settings, 0.5, None);
+        let reel = Reel::new(source(), [108, 192], &settings, 0.5, None, None);
         let path =
             std::env::temp_dir().join(format!("paneltrail-reel-{}.webm", std::process::id()));
         let written = write_file(&reel, &path, &Progress::default())

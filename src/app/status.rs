@@ -120,6 +120,7 @@ impl CbzApp {
         }
         let mut retry_page = None;
         let mut open_settings = None;
+        let mut cut_panels = false;
         // The floating page slider pops up over the bottom of the window; stay clear of it so the
         // buttons here can be clicked.
         let window_bottom = ui.ctx().content_rect().bottom();
@@ -132,7 +133,7 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((rect.width() - 40.0).clamp(160.0, 560.0));
                     if self.guide.on {
-                        self.draw_guided_status(ui, &mut open_settings);
+                        self.draw_guided_status(ui, &mut open_settings, &mut cut_panels);
                     }
                     if cover {
                         self.draw_cover_status(ui);
@@ -172,9 +173,17 @@ impl CbzApp {
             self.settings_ui.tab = tab;
             self.open_dialog(Dialog::Settings);
         }
+        if cut_panels {
+            self.toggle_cutting(Self::now(ui.ctx()));
+        }
     }
     /// Which panel of the page the guided view is on, or that it is still looking for them.
-    fn draw_guided_status(&self, ui: &mut egui::Ui, open_settings: &mut Option<Tab>) {
+    fn draw_guided_status(
+        &self,
+        ui: &mut egui::Ui,
+        open_settings: &mut Option<Tab>,
+        cut_panels: &mut bool,
+    ) {
         ui.horizontal(|ui| match self.stops_for(self.book.page) {
             None => {
                 ui.spinner();
@@ -193,10 +202,11 @@ impl CbzApp {
                     _ => format!("Page {page} · Whole page"),
                 });
                 // Panels that touch or lie at an angle are often taken for one.
-                let another = self.settings.detector == DetectorKind::Heuristic
-                    && self.quarters(self.book.page) == 0;
-                if stops.len() == 1
-                    && another
+                let one = stops.len() == 1
+                    && self.quarters(self.book.page) == 0
+                    && self.pick.tool != PickTool::Cut;
+                if one
+                    && self.settings.detector == DetectorKind::Heuristic
                     && ui
                         .small_button("Another finder...")
                         .on_hover_text(
@@ -206,6 +216,14 @@ impl CbzApp {
                         .clicked()
                 {
                     *open_settings = Some(Tab::Panels);
+                }
+                if one
+                    && ui
+                        .small_button("Cut panels...")
+                        .on_hover_text("Cut the page into its panels by hand")
+                        .clicked()
+                {
+                    *cut_panels = true;
                 }
                 if let Some(Err(message)) = self
                     .comic

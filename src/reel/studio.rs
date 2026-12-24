@@ -2,7 +2,7 @@
 
 use super::film::{Reel, Source};
 use super::render::Page;
-use super::{Container, LENGTHS, ReelSettings, Shape, most_shots, shots};
+use super::{Container, LENGTHS, ReelSettings, Shape, Shot, ends, most_shots, shots};
 use crate::archive::ComicArchive;
 use crate::cards;
 use crate::clips::{Export, Progress, write_file};
@@ -18,6 +18,8 @@ use std::sync::mpsc::{self, Receiver};
 
 /// Longer side of the preview in pixels.
 const PREVIEW: f32 = 640.0;
+/// How many of its last seconds the preview shows when the end is chosen.
+const END_SHOWN: f32 = 2.5;
 /// Pages beyond this are not loaded, however few panels they have.
 const MOST_PAGES: usize = 16;
 /// Pages are made smaller than this on their longer side; more is never seen.
@@ -54,6 +56,7 @@ impl Drop for Loading {
 struct Preview {
     settings: ReelSettings,
     line: Option<String>,
+    end: Option<Shot>,
     reel: Reel,
     texture: egui::TextureHandle,
     time: f32,
@@ -69,6 +72,10 @@ pub struct Studio {
     with_depth: bool,
     citation: Option<String>,
     preview: Option<Preview>,
+    /// The last panel, if the reader chose it.
+    end: Option<Shot>,
+    /// The end was just chosen: the preview goes there.
+    show_end: bool,
     paused: bool,
     time: f32,
     export: Option<Export>,
@@ -205,13 +212,14 @@ impl Studio {
         let mut settings = settings.clone();
         settings.depth &= self.with_depth;
         let strength = self.job.as_ref().map_or(0.5, |job| job.strength);
-        Reel::new(source, size, &settings, strength, line)
+        Reel::new(source, size, &settings, strength, line, self.end)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
         egui::Panel::top("reel_toolbar").show(ui, |ui| {
             ui.add_space(4.0);
             self.draw_choices(ui, settings);
+            self.draw_end(ui, settings);
             self.draw_saving(ui, settings);
             ui.add_space(2.0);
         });
@@ -253,6 +261,57 @@ impl Studio {
             .on_hover_text(hint)
             .on_disabled_hover_text(hint);
         });
+    }
+
+    /// Where the reel ends.
+    fn draw_end(&mut self, ui: &mut egui::Ui, settings: &ReelSettings) {
+        let Some(source) = self.source.clone() else {
+            return;
+        };
+        let ends = ends(&source.stops, settings.overview, settings.seconds as f32);
+        let name = |end: &Shot| {
+            let page = source.numbers[end.page] + 1;
+            let stops = &source.stops[end.page];
+            match stops.iter().position(|stop| *stop == end.stop) {
+                Some(panel) if stops.len() > 1 => {
+                    format!("Page {page}, panel {} of {}", panel + 1, stops.len())
+                }
+                _ => format!("Page {page}"),
+            }
+        };
+        let mut chosen = self.end;
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Ends with:");
+            let auto = format!("As much as fits into {} s", settings.seconds);
+            let shown = match &self.end {
+                Some(end) if ends.contains(end) => name(end),
+                Some(end) => format!("{} (needs a longer reel)", name(end)),
+                None => auto.clone(),
+            };
+            egui::ComboBox::from_id_salt("reel_end")
+                .selected_text(shown)
+                .width(220.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut chosen, None, auto);
+                    for end in &ends {
+                        ui.selectable_value(&mut chosen, Some(*end), name(end));
+                    }
+                });
+            let here = ui.add_enabled(self.preview.is_some(), egui::Button::new("End here"));
+            if here
+                .on_hover_text("The panel in the preview becomes the last one")
+                .clicked()
+                && let Some(preview) = &self.preview
+            {
+                let shown = preview.reel.shown_until(self.time);
+                let last = shown.iter().rev().find(|shot| ends.contains(shot));
+                chosen = last.or(ends.first()).copied();
+            }
+        });
+        if chosen != self.end {
+            self.end = chosen;
+            self.show_end = chosen.is_some();
+        }
     }
 
     fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
@@ -345,18 +404,22 @@ impl Studio {
 
         let line = self.line_text(settings);
         let current = (self.preview.as_ref())
-            .is_some_and(|preview| preview.settings == *settings && preview.line == line);
+            .is_some_and(|p| p.settings == *settings && p.line == line && p.end == self.end);
         if !current {
             let shrink = PREVIEW / w.max(h);
             // Even sides, as video needs.
             let size = [w, h].map(|v| ((v * shrink / 2.0).round() as u32 * 2).max(2));
             let reel = self.reel(&ctx, source, settings, size);
             self.time %= reel.seconds().max(0.1);
+            if std::mem::take(&mut self.show_end) {
+                self.time = (reel.seconds() - END_SHOWN).max(0.0);
+            }
             let picture = to_color_image(&reel.frame(self.time));
             let texture = ctx.load_texture("reel", picture, egui::TextureOptions::LINEAR);
             self.preview = Some(Preview {
                 settings: settings.clone(),
                 line,
+                end: self.end,
                 reel,
                 texture,
                 time: self.time,
@@ -464,15 +527,22 @@ fn load_pages(
             Some(image) => image::DynamicImage::ImageRgb8(image).into_rgba8(),
             None => archive.load_page(number)?,
         };
-        let panels = match job.known.get(&number) {
-            Some(panels) => panels.clone(),
+        let by_hand = crate::cuts::on(&job.comic, number);
+        let is_cut = by_hand.is_some();
+        let panels = match by_hand.or_else(|| job.known.get(&number).cloned()) {
+            Some(panels) => panels,
             None => detectors
                 .detect(&image, job.detector, job.custom_model.as_ref())
                 .or_else(|_| detectors.detect(&image, DetectorKind::Heuristic, None))?,
         };
         let (w, h) = image.dimensions();
         let stops = crate::guided::stops(&panels, job.rtl);
-        let stops = crate::guided::regrouped(&stops, w as f32 / h.max(1) as f32);
+        // What was cut by hand is not joined again.
+        let stops = if is_cut {
+            stops
+        } else {
+            crate::guided::regrouped(&stops, w as f32 / h.max(1) as f32)
+        };
         #[cfg(feature = "onnx")]
         let map = match &mut model {
             Some(model) => Some(model.measure(&image, &stops)?),
@@ -540,7 +610,7 @@ mod tests {
                 citation: false,
                 ..ReelSettings::default()
             };
-            let reel = Reel::new(source.clone(), shape.size(), &settings, 0.5, None);
+            let reel = Reel::new(source.clone(), shape.size(), &settings, 0.5, None, None);
             let started = std::time::Instant::now();
             let written = write_file(&reel, &out.join(name), &Progress::default());
             println!("{name}: {written:?} in {:?}", started.elapsed());

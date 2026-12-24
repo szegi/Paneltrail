@@ -244,6 +244,10 @@ pub(super) struct Picking {
     pub(super) area_start: Option<egui::Pos2>,
     pub(super) xray_requests: u64,
     pub(super) extract_error: Option<String>,
+    /// Which way the next panel is cut.
+    pub(super) cut_way: crate::cuts::Way,
+    /// The panels cut by hand on a page before each cut, if there were any.
+    pub(super) cuts_before: Vec<(usize, Option<Vec<NormRect>>)>,
 }
 
 impl Picking {
@@ -263,6 +267,7 @@ impl Picking {
     pub(super) fn forget_comic(&mut self) {
         self.area_start = None;
         self.extract_error = None;
+        self.cuts_before.clear();
     }
 }
 
@@ -273,6 +278,8 @@ impl Default for Picking {
             area_start: Default::default(),
             xray_requests: Default::default(),
             extract_error: Default::default(),
+            cut_way: Default::default(),
+            cuts_before: Default::default(),
         }
     }
 }
@@ -285,6 +292,8 @@ pub(super) struct Studios {
     pub(super) cards: cards::Studio,
     /// From all comics opened so far.
     pub(super) collected: crate::clips::Collection,
+    /// What was written of them, and whether the open comic was incognito then.
+    pub(super) kept: (crate::clips::Collection, bool),
     /// What was collected before everything was cleared.
     pub(super) cleared: crate::clips::Collection,
     pub(super) clips: crate::clips::Studio,

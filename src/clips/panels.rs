@@ -194,7 +194,14 @@ pub(super) fn cut_panels(picks: &[Picked]) -> Cut {
     for Picked { comic, page, pick } in picks {
         let path = comic.path.as_path();
         if !archives.iter().any(|(known, _)| *known == path) {
-            archives.push((path, ComicArchive::open(path)));
+            let open =
+                ComicArchive::open(path).or_else(|message| {
+                    match crate::identity::renamed_to(path, &comic.id) {
+                        Some(path) => ComicArchive::open(&path),
+                        None => Err(message),
+                    }
+                });
+            archives.push((path, open));
         }
         let archive = archives.iter().find(|(known, _)| *known == path);
         if last

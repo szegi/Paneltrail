@@ -34,6 +34,31 @@ impl CbzApp {
         }
     }
 
+    /// The panels collected before the program was closed last.
+    pub(super) fn load_collected(&mut self) {
+        let read = &self.history.entries;
+        let place_of = |id: &str| read.iter().find(|e| e.id == id).map(|e| e.path.clone());
+        self.studios.collected = crate::clips::Collection::load(place_of);
+        self.studios.kept = (self.studios.collected.clone(), false);
+    }
+
+    /// Writes the collected panels if they are others than before.
+    pub(super) fn keep_collected(&mut self) {
+        let incognito = self.incognito.comic;
+        let (kept, was_incognito) = &self.studios.kept;
+        if *kept == self.studios.collected && *was_incognito == incognito {
+            return;
+        }
+        let open = self.book.path.as_deref().filter(|_| incognito);
+        let open = open.map(crate::identity::comic_id);
+        let read = &self.history.entries;
+        let is_hidden = |id: &str| {
+            open.as_deref() == Some(id) || read.iter().any(|entry| entry.id == id && entry.hidden)
+        };
+        self.studios.collected.save(is_hidden);
+        self.studios.kept = (self.studios.collected.clone(), incognito);
+    }
+
     /// Opens the panel reel from the current page on, with the panels found so far.
     pub(super) fn start_reel(&mut self, ctx: &egui::Context) {
         let Some(comic) = self.book.path.clone() else {
@@ -164,7 +189,8 @@ impl CbzApp {
             if self.is_without_panels() {
                 ui.colored_label(
                     ACCENT,
-                    "No separate panels were found on this page: drag over the one you want.",
+                    "No separate panels were found on this page: drag over the one you want, \
+                     or cut them apart with Tools → Cut panels.",
                 );
             }
             if comics > 1 {

@@ -15,6 +15,7 @@ mod colorfilter;
 mod comfort;
 mod curl;
 mod cutouts;
+mod cuts;
 mod depth;
 mod downloads;
 mod dragout;

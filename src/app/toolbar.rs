@@ -180,6 +180,7 @@ impl CbzApp {
             }
             Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
             Click::Reel => self.start_reel(ctx),
+            Click::CutPanels => self.toggle_cutting(Self::now(ctx)),
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
@@ -409,7 +410,7 @@ impl CbzApp {
                 PickTool::Card,
                 "Card",
                 Action::ToggleCard,
-                "Click a balloon or panel, or drag over an area, to make a 16:9 or 9:16 picture for social media",
+                "Click a balloon or panel, or drag over an area, to make a 16:9, 1:1 or 9:16 picture for social media",
             ),
             (
                 PickTool::Clip,
@@ -425,8 +426,10 @@ impl CbzApp {
             ),
         ];
         let on = tools.iter().find(|(tool, ..)| *tool == self.pick.tool);
-        let name = on.map_or("Tools", |(_, name, ..)| name);
-        let button = egui::Button::new(name).selected(on.is_some());
+        let cutting = self.pick.tool == PickTool::Cut;
+        let otherwise = if cutting { "Cut panels" } else { "Tools" };
+        let name = on.map_or(otherwise, |(_, name, ..)| name);
+        let button = egui::Button::new(name).selected(self.pick.is_on());
         let cutouts = &self.studios.cutouts;
         // The cut-outs and what else was made can be looked at without a comic too.
         if !self.has_comic() && cutouts.items.is_empty() {
@@ -450,6 +453,12 @@ impl CbzApp {
                                  going from panel to panel";
                     if reel.on_hover_text(about).clicked() {
                         clicks.push(Click::Reel);
+                    }
+                    let cut = egui::Button::selectable(cutting, "Cut panels...");
+                    let about = "Where several panels were taken for one, cut them apart by hand";
+                    let cut = ui.add_enabled(self.has_comic(), cut);
+                    if cut.on_hover_text(about).clicked() {
+                        clicks.push(Click::CutPanels);
                     }
                     if !cutouts.items.is_empty() {
                         ui.separator();
@@ -523,6 +532,7 @@ enum Click {
     Overview,
     Retranslate,
     Reel,
+    CutPanels,
     Cutouts,
     Zoom(f32),
     ResetView,

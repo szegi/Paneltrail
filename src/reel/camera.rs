@@ -147,10 +147,12 @@ pub struct Path {
 
 impl Path {
     /// The first shots that fit into about `seconds`; `pages` are the sizes of the pages.
-    pub fn new(shots: &[Shot], pages: &[[f32; 2]], lens: Lens, seconds: f32) -> Self {
+    /// With `end` it goes to all of them that fit: the reader chose the last one.
+    pub fn new(shots: &[Shot], pages: &[[f32; 2]], lens: Lens, seconds: f32, end: bool) -> Self {
         let mut count = shots.len().min(super::most_shots(seconds)).max(1);
         // A reel does not end on the whole of a page it does not go into.
-        while count > 1 && shots[count - 1].stop == NormRect::FULL {
+        while !(end && count == shots.len()) && count > 1 && shots[count - 1].stop == NormRect::FULL
+        {
             count -= 1;
         }
         let shots = shots[..count.min(shots.len())].to_vec();
@@ -172,6 +174,12 @@ impl Path {
 
     pub fn shots(&self) -> &[Shot] {
         &self.shots
+    }
+
+    /// How many shots the camera has got to.
+    pub fn shots_until(&self, time: f32) -> usize {
+        let begun = (time.max(0.0) / (self.rest + MOVE_SECONDS)) as usize;
+        (begun + 1).min(self.shots.len())
     }
 
     pub fn seconds(&self) -> f32 {
@@ -283,14 +291,14 @@ mod tests {
     fn a_reel_takes_as_long_as_asked_for() {
         let shots = two_pages();
         assert_eq!(shots.len(), 6);
-        let path = Path::new(&shots, &[PAGE, PAGE], LENS, 15.0);
+        let path = Path::new(&shots, &[PAGE, PAGE], LENS, 15.0, false);
         assert!((path.seconds() - 15.0).abs() < 0.01, "{}", path.seconds());
         // Too few shots for a long reel make a shorter one, not endless rests.
-        let long = Path::new(&shots, &[PAGE, PAGE], LENS, 60.0);
+        let long = Path::new(&shots, &[PAGE, PAGE], LENS, 60.0, false);
         assert!(long.seconds() < 60.0 && long.rest <= LONGEST_REST);
         // Too many are left out.
         let many: Vec<Shot> = (0..10).flat_map(|_| two_pages()).collect();
-        let short = Path::new(&many, &[PAGE, PAGE], LENS, 15.0);
+        let short = Path::new(&many, &[PAGE, PAGE], LENS, 15.0, false);
         assert!(short.rest >= SHORTEST_REST && (short.seconds() - 15.0).abs() < 0.01);
     }
 
@@ -299,14 +307,14 @@ mod tests {
         let shots = two_pages();
         // Room for four shots: the fourth would be the second page, whole.
         let seconds = 4.0 * 1.8 + 3.0 * MOVE_SECONDS;
-        let path = Path::new(&shots, &[PAGE, PAGE], LENS, seconds);
+        let path = Path::new(&shots, &[PAGE, PAGE], LENS, seconds, false);
         assert_eq!(path.shots().len(), 3);
     }
 
     #[test]
     fn the_camera_glides_within_a_page_and_fades_to_the_next() {
         let shots = two_pages();
-        let path = Path::new(&shots, &[PAGE, PAGE], LENS, 15.0);
+        let path = Path::new(&shots, &[PAGE, PAGE], LENS, 15.0, false);
         let slot = path.rest + MOVE_SECONDS;
         let whole = path.moment(0.0);
         assert!(whole.fading_in.is_none() && (whole.view.y - 0.5).abs() < 0.01);

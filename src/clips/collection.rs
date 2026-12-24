@@ -32,7 +32,7 @@ pub struct Reordered {
 }
 
 /// In the order in which they were clicked. Stays when another comic is opened.
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Collection(pub(super) Vec<Picked>);
 
 impl Collection {
@@ -67,6 +67,27 @@ impl Collection {
         (self.0.iter().enumerate())
             .filter(move |(_, panel)| panel.comic.path == comic)
             .map(|(i, panel)| (i, panel.page, panel.pick))
+    }
+
+    /// The file of a comic is somewhere else than when its panels were collected.
+    pub fn moved(&mut self, now: &Path) {
+        let gone = |panel: &&Picked| panel.comic.path != now && !panel.comic.path.exists();
+        if !self.0.iter().any(|panel| gone(&panel)) {
+            return;
+        }
+        let id = comic_id(now);
+        let old = self.0.iter().filter(gone).find(|p| p.comic.id == id);
+        let Some(old) = old.map(|panel| panel.comic.clone()) else {
+            return;
+        };
+        let comic = Arc::new(Comic {
+            path: now.to_owned(),
+            id,
+            name: old.name.clone(),
+        });
+        for panel in self.0.iter_mut().filter(|panel| panel.comic == old) {
+            panel.comic = comic.clone();
+        }
     }
 
     /// Collects a panel, if there is room, or takes it out again.
@@ -113,6 +134,25 @@ mod tests {
         assert_eq!(all.len(), MOST_PANELS);
         all.toggle(one, || unreachable!(), 3, whole);
         assert_eq!(all.len(), MOST_PANELS - 1);
+    }
+
+    #[test]
+    fn panels_follow_a_renamed_comic() {
+        let folder = std::env::temp_dir().join(format!("paneltrail-moved-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (old, new) = (folder.join("old.cbz"), folder.join("new.cbz"));
+        std::fs::write(&old, b"a comic").unwrap();
+        crate::identity::meet(&old);
+        let mut all = Collection::default();
+        let whole = Pick::Panel(NormRect::FULL);
+        all.toggle(&old, || "Old".into(), 3, whole);
+        std::fs::copy(&old, &new).unwrap();
+        all.moved(&new);
+        assert_eq!(all.of(&new).count(), 0, "a copy is another comic");
+        std::fs::remove_file(&old).unwrap();
+        all.moved(&new);
+        let _ = std::fs::remove_dir_all(&folder);
+        assert_eq!(all.of(&new).count(), 1);
     }
 
     #[test]

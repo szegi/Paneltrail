@@ -36,7 +36,10 @@ impl CbzApp {
             || self.page_menu.spot.is_some()
             || self.covering()
             || self.settings.depth_effect
-            || matches!(self.pick.tool, PickTool::Card | PickTool::Clip)
+            || matches!(
+                self.pick.tool,
+                PickTool::Card | PickTool::Clip | PickTool::Cut
+            )
         {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
@@ -152,10 +155,14 @@ impl CbzApp {
                     kind,
                     result,
                 } if generation == self.book.generation => {
-                    self.comic
-                        .analysis
-                        .panels
-                        .insert((page.get(), kind), result);
+                    let page = page.get();
+                    let comic = self.book.path.as_deref();
+                    let by_hand = comic.and_then(|comic| crate::cuts::on(comic, page));
+                    if by_hand.is_some() {
+                        self.comic.analysis.by_hand.insert(page);
+                    }
+                    let result = by_hand.map_or(result, Ok);
+                    self.comic.analysis.panels.insert((page, kind), result);
                 }
                 AnalysisEvent::TranslationsKept { generation, pages }
                     if generation == self.book.generation =>
