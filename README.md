@@ -31,6 +31,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Zoom with `Ctrl + Mouse Wheel`. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
 - Right-click a page to pin it, make a card, save it as a picture, turn it by 90° or go to another page. In the guided view a right click goes back one panel, as before.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
+- The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
+- The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -92,7 +94,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Jumping between panels with the panel map](docs/media/panels.gif)
 
-Press `P` to see the page with every detected panel outlined and numbered. Click a panel to jump to it, and switch detectors right there to compare them. There is a built-in detector that needs no download, and seven ML models that are downloaded on demand from Hugging Face and run with ONNX Runtime. Panels a model misses are filled in by the built-in detector.
+Press `P` to see the page with every detected panel outlined and numbered. Click a panel to jump to it, and switch detectors right there to compare them. There is a built-in detector that needs no download, and seven ML models that are downloaded on demand from Hugging Face and run with ONNX Runtime. Panels a model misses are filled in by the built-in detector. The guided view offers such a model once; nothing is downloaded unless you agree.
 
 <details>
 <summary>The panel detectors</summary>
