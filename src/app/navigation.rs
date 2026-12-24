@@ -23,7 +23,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 /// The widest the strip of the scroll view is drawn, before zooming.
 pub(super) const SCROLL_WIDTH: f32 = 800.0;
 
-const MIN_ZOOM: f32 = 0.25;
+pub(super) const MIN_ZOOM: f32 = 0.25;
 
 impl CbzApp {
     /// Goes on with the comic of the last time if its file is there. A drive that takes long to
@@ -531,8 +531,7 @@ impl CbzApp {
             self.open_overview = true;
             return;
         }
-        self.camera.zoom = (self.camera.zoom * scaled).clamp(MIN_ZOOM, 5.0);
-        self.camera.smaller |= scaled < 1.0;
+        self.camera.zoom_by(scaled);
     }
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {

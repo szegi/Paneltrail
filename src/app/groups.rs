@@ -156,6 +156,15 @@ impl ZoomPan {
         self.pan = self.pan.clamp(-most, most);
     }
 
+    /// Zooms in or out, as far as the limits allow. What is in the middle of the window stays
+    /// there.
+    pub(super) fn zoom_by(&mut self, factor: f32) {
+        let before = self.zoom;
+        self.zoom = (before * factor).clamp(super::navigation::MIN_ZOOM, 5.0);
+        self.pan *= self.zoom / before;
+        self.smaller |= factor < 1.0;
+    }
+
     /// Moves the page so that what is drawn at `at` comes to the middle of `rect`, as far as
     /// the edges of the page allow.
     pub(super) fn bring_to_middle(&mut self, at: egui::Pos2, rect: egui::Rect) {
@@ -559,6 +568,24 @@ mod tests {
         camera.smaller = true;
         camera.keep_in_view(egui::vec2(500.0, 600.0), room);
         assert_eq!(camera.pan, egui::Vec2::ZERO);
+    }
+
+    #[test]
+    fn zooming_keeps_what_is_in_the_middle_of_the_window() {
+        // Fitted to the width, with the top of the page in the window.
+        let mut camera = ZoomPan {
+            zoom: 2.0,
+            pan: egui::vec2(-30.0, 400.0),
+            ..ZoomPan::default()
+        };
+        let in_the_middle = |camera: &ZoomPan| -camera.pan / camera.zoom;
+        let before = in_the_middle(&camera);
+        for factor in [1.25, 1.25, 0.8, 100.0] {
+            camera.zoom_by(factor);
+            let moved = (in_the_middle(&camera) - before).length();
+            assert!(moved < 0.01, "moved by {moved} at {}", camera.zoom);
+        }
+        assert_eq!(camera.zoom, 5.0, "stopped at the limit");
     }
 
     #[test]
