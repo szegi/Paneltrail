@@ -7,6 +7,15 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.10.0
+- **More in the menus**: right-click a page to copy it, fit it to the width, switch to full screen, go to the next or previous comic, show the file or read about the comic. The pages in the bird's-eye view, the folders and stacks in the library, and the comics in the history have menus too.
+- **New keys**: `Shift + N` opens the previous comic in the folder, `+`, `-` and `0` zoom the page, `Space` goes down a high page before it turns it, `F5` looks for new comics in the library, and `Enter` on the start screen goes on with the last comic.
+- **The color around the page** can be chosen in Settings, under Look.
+- **Library**: a folder dropped on the window is added to it, a folder that is away has a *Try again* button, and *Read from the first page* starts a begun comic again. A finished comic opens at its first page.
+- **Panel reel and Collect** are in the **Tools** menu.
+- **Narrow windows**: the toolbar, the library, the reading stats and About now fit them.
+- **Fixed**: *Reset Defaults* asks first and keeps the folders of the library and the API keys, a dropped file that cannot be opened is told about, zooming out no longer leaves the page off screen, `Esc` closes only the topmost window, and files saved without an ending get one.
+
 ### New in 0.9.0
 - **Two pages side by side**: the cover and pages that are a spread by themselves stand alone, so the right pages meet. `Y` moves the pairs by one page.
 - **Reading a large page**: `Q` fits it to the width of the window, the next page keeps the zoom, `Up` and `Down` scroll, and a plain drag moves it. A page that fits the window is moved with `Ctrl` + drag.
