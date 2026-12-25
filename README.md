@@ -126,6 +126,8 @@ Press `P` to see the page with every detected panel outlined and numbered. Click
 
 **Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **Tools** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
 
+![Cutting five panels that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
+
 <details>
 <summary>The panel detectors</summary>
 
@@ -173,7 +175,7 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
 
-Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Mark this and all before as read** does the same for the issues of a series up to this one, after a question. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. The reading stats keep what they counted.
+Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Mark this and all before as read** does the same for the issues of a series up to this one, after a question. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. There you can also write your own title, number, publisher and year for the captions of cards, pins, clips and cut-outs; they are kept in `config/comic_details.json`, and the file stays as it is. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. An opened series names the issues that are missing between its first and last one. The reading stats keep what they counted.
 
 **The menu of a cover**: what the comic says about itself, then the comic marked as read.
 
@@ -418,7 +420,7 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 ![Trying color filters in the settings window and typing to find an option](docs/media/settings.gif)
 
-The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek". Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
+The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek", also with a typo or without accents. Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
 Under **Look**, **Around the page**, choose the color beside the page: dark gray, black, gray, paper, white, or any other.
 
@@ -426,7 +428,21 @@ Under **Look**, **Around the page**, choose the color beside the page: dark gray
 
 ![Choosing the color around the page in Settings](docs/media/page-color.gif)
 
-**Brightness**, also under **Look** and in the Effects menu, dims the page by up to 80% for reading at night. The bird's-eye view is dimmed too.
+**Language**: the program is in English and Polish. It follows the language of the system, or the one chosen under **Look**, **Interface**.
+
+![Typing into the search of the settings, then switching the program from English to Polish](docs/media/language.gif)
+
+**Night mode**, under **Look** and in the Effects menu, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too.
+
+![Turning on the night mode in the Effects menu and reading on](docs/media/night.gif)
+
+**Just the page** (`O`, or in the toolbar while something is on) turns all effects and tools off at once. How each one is set up stays for the next time.
+
+**Shortcuts**: under **Reading**, *Change shortcuts*, click a key and press another one, alone or with `Ctrl`. An action that had it gets the old one.
+
+**Child lock**: under **Picture tools**, a code turns off online reading, the X-ray view and downloads until it is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files.
+
+**Nothing is lost by a slip**: Paneltrail asks before it closes over an unsaved card, clip or panel reel, and *Reset Defaults* and what is taken out of the history can be undone for some seconds.
 
 **Interface size and contrast**: the interface is made larger and back, then the high-contrast interface is turned on.
 
@@ -434,7 +450,7 @@ Under **Look**, **Around the page**, choose the color beside the page: dark gray
 
 Under **Look**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
-In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
+With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to panel and `Enter` takes the marked one. In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
 
 ### Opening files and history
 
@@ -503,6 +519,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Scroll a Large Page or the Strip** | `Up` / `Down` |
 | **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
 | **Menu of the Page** | Right click (not in the guided view) |
+| **Just the Page** (all effects and tools off) | `O` |
 | **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
 
 ## Download
@@ -575,6 +592,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
 - `src/guided.rs` — Guided-view stops (from detected panels) and the pan/zoom maths.
 - `src/cuts.rs` — Panels cut apart by hand: where they are kept, and where a click cuts.
+- `src/lang.rs`, `src/lang/` — The language of the interface, and the list of Polish texts.
+- `src/leave.rs`, `src/lock.rs`, `src/own_details.rs`, `src/naming.rs` — Asking before unsaved work is closed, the child lock, the reader's own details of a comic, and names for saved files.
 - `src/geometry.rs` — Page-normalized rectangles and comic reading order.
 - `src/translate/` — Translation providers (Claude, Gemini, OpenAI-compatible, DeepL, Google, LibreTranslate), the offline reader (`ocr.rs` for PaddleOCR, `local.rs` for Japanese), the offline translators (`seq2seq.rs` for OPUS-MT, NLLB and M2M100, `llm.rs` for the GGUF models), the free web translators (`web.rs`), the order pages are translated in (`ahead.rs`) and the per-comic cache.
 - `src/colorfilter.rs` — The color filters: their color matrices and the OpenGL shader that applies them.

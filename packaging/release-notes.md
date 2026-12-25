@@ -9,8 +9,11 @@ To update, extract the new files over the old ones. Your settings, library and r
 
 ### New in 0.12.0
 - **Polish interface**: the program follows the language of the system, or the one chosen in Settings under Look.
-- **Night mode, high contrast** and *Page only*, which puts all effects away at once.
+- **Night mode, high contrast** and *Just the page* (`O`), which turns all effects and tools off at once.
 - **Your own shortcuts**: change the keys in Settings under Reading. The tools for pictures can be used from the keyboard with `Tab` and `Enter`.
+- **Cut-outs** can be turned, layered, outlined like a sticker, and cleaned with a brush, with undo and redo. They are still there after a restart.
+- **Cards** also come in 4:5 and can carry text of your own. Cards, clips and reels share the look of the line that names the comic.
+- **Pins**: `Shift + I` pins the panel under the pointer. Pins can be put in another order and saved one by one or together as a poster.
 - **Settings search** forgives typos and missing accents.
 - **Child lock**: a code turns off online reading, the X-ray view and downloads.
 - **Your own details of a comic** (title, issue, publisher, year) for the captions, under *About this comic*. The library shows which issues of a series are missing.
