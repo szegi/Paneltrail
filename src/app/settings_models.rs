@@ -215,8 +215,11 @@ impl CbzApp {
             ),
         ] {
             let installed = item.is_installed();
-            let state = if installed { " (downloaded)" } else { "" };
-            ui.label(egui::RichText::new(tr(format!("{name}{state}: {note}"))).small());
+            let mut about = tr(format!("{name}: {note}"));
+            if installed {
+                about += &format!(" ({})", tr("downloaded"));
+            }
+            ui.label(egui::RichText::new(about).small());
             if !installed {
                 self.draw_download_button(ui, item);
             }

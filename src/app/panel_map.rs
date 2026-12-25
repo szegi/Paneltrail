@@ -48,13 +48,14 @@ impl CbzApp {
                     }
                 });
                 more.response.on_hover_text(tr("More about this comic"));
-                let mut label = format!("{}   (page {}", entry.name(), entry.page + 1);
-                if entry.total_pages > 0 {
-                    label += &format!(" of {}", entry.total_pages);
-                }
-                label.push(')');
+                let page = if entry.total_pages > 0 {
+                    format!("page {} of {}", entry.page + 1, entry.total_pages)
+                } else {
+                    format!("page {}", entry.page + 1)
+                };
+                let label = format!("{}   ({})", entry.name(), tr(page));
                 let button = ui
-                    .button(tr(label))
+                    .button(label)
                     .on_hover_text(entry.path.display().to_string());
                 if button.hovered() && !is_open {
                     self.shelf.point_at(&entry.path, entry.page);
@@ -107,8 +108,8 @@ impl CbzApp {
             .max_height(400.0)
             .show(ui, |ui| {
                 for (i, (page, name)) in self.comic.bookmarks.iter().enumerate() {
-                    let label = format!("{name}   (page {})", page + 1);
-                    let entry = ui.add(egui::Button::new(tr(label)).selected(i + 1 == current));
+                    let label = format!("{name}   ({})", tr(format!("page {}", page + 1)));
+                    let entry = ui.add(egui::Button::new(label).selected(i + 1 == current));
                     if place && i + 1 == current {
                         entry.scroll_to_me(Some(egui::Align::Center));
                     }

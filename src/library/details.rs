@@ -73,7 +73,7 @@ impl Details {
         let mut add = |name, value: Option<String>| {
             rows.extend(value.map(|value| (name, value)));
         };
-        add("Series", info.and_then(|i| i.series.clone()));
+        add("Series name", info.and_then(|i| i.series.clone()));
         add("Number", info.and_then(|i| i.number.clone()));
         add("Title", info.and_then(|i| i.title.clone()));
         add("Volume", info.and_then(|i| i.volume.clone()));

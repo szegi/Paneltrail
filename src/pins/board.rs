@@ -585,7 +585,7 @@ impl Pinboard {
             let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption_of(frame)));
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.horizontal(|ui| {
-                ui.strong(pin.title());
+                ui.strong(tr(pin.title()));
                 let right = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(right, |ui| {
                     if own

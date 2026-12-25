@@ -15,7 +15,7 @@ pub(super) fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
     egui::Slider::new(value, 0.0..=1.0)
         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
         .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
-        .text("Strength")
+        .text(crate::lang::tr("Strength"))
 }
 
 pub(super) fn to_page(pos: egui::Pos2, page_rect: egui::Rect) -> (f32, f32) {

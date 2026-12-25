@@ -358,6 +358,48 @@ Darmowy limit MyMemory na dziś się skończył. Wróć jutro albo wybierz inne 
 {}: zapytanie się nie udało: {}
 {} · whole page
 {} · cała strona
+downloaded
+pobrany
+again
+ponownie
+woman
+kobieta
+man
+mężczyzna
+size
+wielkość
+turn
+obrót
+brush
+pędzel
+none
+brak
+reading
+czytanie
+NEW
+NOWE
+locked
+płatny
+waiting
+czeka
+to
+do
+issues
+zeszyty
+pages
+strony
+Space
+Spacja
+Ready
+Gotowe
+Offline reader: Polish, English, German, French and other Latin-script languages, Russian, Ukrainian, Korean and Chinese (PaddleOCR).
+Czytanie bez internetu: polski, angielski, niemiecki, francuski i inne języki z alfabetem łacińskim, rosyjski, ukraiński, koreański i chiński (PaddleOCR).
+Japanese add-on: Only needed for comics in Japanese (Manga OCR).
+Dodatek do japońskiego: potrzebny tylko do komiksów po japońsku (Manga OCR).
+Series name
+Seria
+pasted
+wklejony
 
 ## colorfilter.rs
 Original colors
@@ -593,13 +635,13 @@ Ustawienia
 Toggle About
 O programie
 Left / Right
-W lewo / W prawo
+Strzałka w lewo / w prawo
 Previous / Next page, or panel in guided view or with the spoiler cover (flips in RTL)
 Poprzednia lub następna strona albo kadr, gdy czytasz kadr po kadrze lub z zasłoną (w mandze odwrotnie)
 Open the previous comic in the folder
 Otwórz poprzedni komiks w folderze
 {}+Left / {}+Right
-{}+W lewo / {}+W prawo
+{}+strzałka w lewo / {}+strzałka w prawo
 Back to the page you jumped from, and forth again
 Wróć na stronę, z której był skok, i z powrotem
 Click Left / Right
@@ -607,13 +649,13 @@ Kliknięcie z lewej lub z prawej
 Previous / Next page (flips in RTL)
 Poprzednia lub następna strona (w mandze odwrotnie)
 Hold PageDown / PageUp, or Shift+Right / Shift+Left
-Przytrzymaj PageDown / PageUp albo Shift+W prawo / Shift+W lewo
+Przytrzymaj PageDown / PageUp albo Shift+strzałkę w prawo / w lewo
 Riffle through the pages; they stop for a moment at chapters, pins and spreads
 Kartkowanie; strony zatrzymują się na chwilę przy rozdziałach, pinezkach i rozkładówkach
 Next / Previous page, in any view; a window further in the scroll view
 Następna lub poprzednia strona w każdym widoku; w pasku o jedno okno dalej
 Up / Down
-W górę / W dół
+Strzałka w górę / w dół
 Scroll a page that is larger than the window, or the strip of the scroll view
 Przewija stronę większą niż okno albo pasek stron
 Right-click
@@ -641,9 +683,9 @@ Przeciąganie myszą
 Move the page; one larger than the window also with a plain drag
 Przesuwa stronę; większą niż okno także zwykłe przeciąganie
 Left
-W lewo
+strzałka w lewo
 Right
-W prawo
+strzałka w prawo
 
 ## leave.rs
 Keep it open
@@ -1085,11 +1127,11 @@ Użyj nazw serii znalezionych przez duży model językowy
 For Ollama or an online service. The model gets only names from the file names, and only when you press the button. One that runs on this computer, as with Ollama, keeps them here. It can be wrong; "Forget its names" undoes it all.
 Dla Ollamy lub usługi w internecie. Model dostaje tylko nazwy z nazw plików i tylko po naciśnięciu przycisku. Model na tym komputerze, jak w Ollamie, nigdzie ich nie wysyła. Może się pomylić; „Zapomnij jego nazwy” wszystko cofa.
 {} turns a page that was scanned on its side. {}+Left goes back to the page you jumped from.
-{} obraca stronę zeskanowaną bokiem. {}+W lewo wraca na stronę, z której był skok.
+{} obraca stronę zeskanowaną bokiem. {}+strzałka w lewo wraca na stronę, z której był skok.
 All shortcuts...
 Wszystkie skróty...
 Settings
-Ustawienia programu
+Ustawienia
 Every option goes back to what it was at first.
 Każda opcja wraca do tego, co było na początku.
 The folders of the library, your API keys and the language comics are translated into stay. You can undo it afterwards.
@@ -1793,7 +1835,7 @@ Odbij
 Front
 Na wierzch
 Remove
-Usuń z listy
+Usuń
 PNG image
 Obrazek PNG
 JPEG image
@@ -2287,7 +2329,7 @@ Nie można odczytać pliku: {}
 Cannot read the file
 Nie można odczytać pliku
 Series
-Seria
+Serie
 Number
 Numer
 Title
@@ -2407,7 +2449,7 @@ Zapomnij jego nazwy
 
 ## library/view.rs
 Filter by name or folder
-Szukaj według nazwy lub folderu
+Szukaj nazwy, folderu
 Flat
 Razem
 All comics at once, whatever folder they are in

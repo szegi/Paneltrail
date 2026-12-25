@@ -141,7 +141,7 @@ pub(super) fn draw_item(
                 ctx.set_cursor_icon(egui::CursorIcon::Grab);
             }
             ui.vertical(|ui| {
-                ui.label(tr(format!("#{} · {}", item.id, item.origin())));
+                ui.label(format!("#{} · {}", item.id, tr(item.origin())));
                 ui.label(
                     egui::RichText::new(tr(format!(
                         "{}×{} px",
@@ -249,7 +249,7 @@ impl Control {
 /// The controls of the selected object: its size, turn and rim, and buttons.
 pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> Option<Control> {
     let mut clicked = None;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(tr(format!("#{}", item.id)));
         let mut scale = item.scale;
         let slider = egui::Slider::new(&mut scale, 0.02..=4.0);
@@ -261,6 +261,10 @@ pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> 
         if ui.small_button(tr("Flip")).clicked() {
             item.flipped = !item.flipped;
         }
+        // A slider does not go to the next row by itself.
+        if ui.available_size_before_wrap().x < 300.0 {
+            ui.end_row();
+        }
         let mut rim = item.rim;
         let slider = egui::Slider::new(&mut rim, 0.0..=0.08)
             .custom_formatter(|v, _| format!("{:.1}%", v * 100.0))
@@ -269,7 +273,7 @@ pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> 
             item.set_rim(rim);
         }
     });
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         for (control, label, about) in Control::ALL {
             let about = match control {
                 Control::Card => card_hint.to_owned(),

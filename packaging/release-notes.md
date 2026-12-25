@@ -7,6 +7,16 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.12.0
+- **Polish interface**: the program follows the language of the system, or the one chosen in Settings under Look.
+- **Night mode, high contrast** and *Page only*, which puts all effects away at once.
+- **Your own shortcuts**: change the keys in Settings under Reading. The tools for pictures can be used from the keyboard with `Tab` and `Enter`.
+- **Settings search** forgives typos and missing accents.
+- **Child lock**: a code turns off online reading, the X-ray view and downloads.
+- **Your own details of a comic** (title, issue, publisher, year) for the captions, under *About this comic*. The library shows which issues of a series are missing.
+- **Nothing is lost by a slip**: unsaved cards, clips and reels are asked about before they close, and cleared history and reset settings can be undone.
+- **Fixed**: letters at the edge of a balloon stay whole on cards, emoji on cards, comics moved to another folder keep their place in the history, and the buttons over the cut-outs fit the window.
+
 ### New in 0.11.0
 - **Cut panels by hand**: when panels that touch were taken for one, *Cut panels...* in the **Tools** menu, the panel map or the guided view cuts them apart with a click. The cuts are kept and count everywhere, also when you read on a phone.
 - **Collected panels are kept** when you close Paneltrail. Panels moved or removed in their window change on the pages too, and *Put back* undoes *Clear*.

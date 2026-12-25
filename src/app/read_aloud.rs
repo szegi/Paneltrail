@@ -150,7 +150,7 @@ impl CbzApp {
             .weak(),
         );
         let settings = &mut self.settings.speech;
-        egui::ComboBox::from_label("Voice")
+        egui::ComboBox::from_label(tr("Voice"))
             .selected_text(tr(settings.voice.label()))
             .show_ui(ui, |ui| {
                 for voice in speech::Voice::ALL {
@@ -177,7 +177,7 @@ impl CbzApp {
         };
         ui.label(egui::RichText::new(tr(note)).small());
         if settings.voice == speech::Voice::Supertonic {
-            egui::ComboBox::from_label("Speaker")
+            egui::ComboBox::from_label(tr("Speaker"))
                 .selected_text(tr(settings.speaker.as_str()))
                 .show_ui(ui, |ui| {
                     for speaker in speech::SUPERTONIC_SPEAKERS {

@@ -137,7 +137,8 @@ impl Pattern {
         // "{} left" is about a time or a number, not about any words that end so.
         let letters = |part: &&str| part.chars().filter(|c| c.is_alphabetic()).count();
         let said: usize = self.parts.iter().map(letters).sum();
-        let counts = found[0].starts_with(|c: char| c.is_ascii_digit() || "~<".contains(c));
+        let counts = found[0].starts_with(|c: char| c.is_ascii_digit() || "~<".contains(c))
+            || ["Ctrl", "Cmd"].contains(&found[0]);
         if first.is_empty() && said < 10 && !counts {
             return None;
         }

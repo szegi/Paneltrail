@@ -431,25 +431,27 @@ impl Board {
         egui::Panel::top("cutout_controls")
             .frame(frame)
             .show(ui, |ui| {
-                egui::ScrollArea::horizontal().show(ui, |ui| {
-                    let index = self.items.iter().position(|i| Some(i.id) == self.active);
-                    let Some(index) = index else {
-                        self.brush = None;
-                        ui.weak(tr(
-                            "Click an object to turn, outline, layer or clean it. Drag moves it, \
+                let tall = egui::Id::unique("cutout_controls_height");
+                let index = self.items.iter().position(|i| Some(i.id) == self.active);
+                let Some(index) = index else {
+                    self.brush = None;
+                    // As high as the controls.
+                    let height = ui.data(|d| d.get_temp(tall));
+                    ui.set_min_height(height.unwrap_or(3.0 * ui.spacing().interact_size.y));
+                    ui.weak(tr(
+                        "Click an object to turn, outline, layer or clean it. Drag moves it, \
                          the wheel changes its size, the arrow keys move it a little.",
-                        ));
-                        // As high as the controls.
-                        ui.add_space(2.0 * ui.spacing().interact_size.y);
-                        return;
-                    };
-                    let card_hint = self.card_hint();
-                    let clicked = draw_look(ui, &mut self.items[index], card_hint);
-                    self.draw_brush(ui);
-                    if let Some(control) = clicked {
-                        self.apply(control, index);
-                    }
-                });
+                    ));
+                    return;
+                };
+                let card_hint = self.card_hint();
+                let clicked = draw_look(ui, &mut self.items[index], card_hint);
+                self.draw_brush(ui);
+                let height = ui.min_rect().height();
+                ui.data_mut(|d| d.insert_temp(tall, height));
+                if let Some(control) = clicked {
+                    self.apply(control, index);
+                }
             });
     }
 

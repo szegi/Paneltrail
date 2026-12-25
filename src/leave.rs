@@ -29,6 +29,8 @@ impl Leaving {
             let escape = i.key_pressed(egui::Key::Escape);
             (escape, i.viewport().close_requested())
         });
+        // Inside the main window it is the program that is asked to end, which asks by itself.
+        let button = button && ctx.viewport_id() != egui::ViewportId::ROOT;
         if self.asking {
             return self.ask(ctx, at_stake, escape, button);
         }
