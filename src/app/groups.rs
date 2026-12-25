@@ -42,6 +42,11 @@ pub(super) struct SettingsWindow {
     pub(super) search: String,
     /// Where the window is, while it is open.
     pub(super) place: Option<egui::Rect>,
+    /// The action that the next key is for.
+    pub(super) key_for: Option<crate::hotkeys::Action>,
+    /// What is typed as the code of the lock, and whether it was a wrong one.
+    pub(super) code: String,
+    pub(super) wrong_code: bool,
 }
 
 /// Views that can move to windows of their own.
@@ -180,12 +185,12 @@ impl ZoomPan {
         self.glide.jump(self.zoom, self.pan);
     }
 
-    /// Zooms in or out, as far as the limits allow. What is in the middle of the window stays
-    /// there.
-    pub(super) fn zoom_by(&mut self, factor: f32) {
+    /// Zooms in or out, as far as the limits allow. What is at `at`, seen from the middle of the
+    /// window, stays there.
+    pub(super) fn zoom_at(&mut self, factor: f32, at: egui::Vec2) {
         let before = self.zoom;
         self.zoom = (before * factor).clamp(super::navigation::MIN_ZOOM, 5.0);
-        self.pan *= self.zoom / before;
+        self.pan = at - (at - self.pan) * (self.zoom / before);
         self.smaller |= factor < 1.0;
     }
 
@@ -248,6 +253,11 @@ pub(super) struct Picking {
     pub(super) cut_way: crate::cuts::Way,
     /// The panels cut by hand on a page before each cut, if there were any.
     pub(super) cuts_before: Vec<(usize, Option<Vec<NormRect>>)>,
+    pub(super) preview: super::objects::Preview,
+    /// The panel chosen with Tab, on its page.
+    pub(super) by_keys: Option<(usize, NormRect)>,
+    /// Enter was pressed in this frame, for that panel.
+    pub(super) entered: bool,
 }
 
 impl Picking {
@@ -268,6 +278,8 @@ impl Picking {
         self.area_start = None;
         self.extract_error = None;
         self.cuts_before.clear();
+        self.by_keys = None;
+        self.preview.clear();
     }
 }
 
@@ -280,6 +292,9 @@ impl Default for Picking {
             extract_error: Default::default(),
             cut_way: Default::default(),
             cuts_before: Default::default(),
+            by_keys: None,
+            entered: false,
+            preview: Default::default(),
         }
     }
 }
@@ -399,6 +414,13 @@ pub(super) struct Chrome {
     pub(super) notice: Option<String>,
     /// Said for a moment, and until when: that something was done which does not show.
     pub(super) toast: Option<(String, std::time::Instant)>,
+    /// The way back from what was just taken away or put back to the start.
+    pub(super) undo: Option<super::losing::Undo>,
+    pub(super) quitting: super::losing::Quitting,
+    /// The reader does not want the model that finds balloons now.
+    pub(super) no_finder_wanted: bool,
+    /// The settings as they were written last, and when that was looked at.
+    pub(super) saved_settings: (String, f64),
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -413,6 +435,10 @@ impl Default for Chrome {
         Self {
             hud: true,
             toast: Default::default(),
+            undo: Default::default(),
+            quitting: Default::default(),
+            no_finder_wanted: Default::default(),
+            saved_settings: Default::default(),
             about: Default::default(),
             status: Default::default(),
             notice: Default::default(),
@@ -431,6 +457,9 @@ pub(super) struct ScrollView {
     pub(super) offset: f32,
     /// How far down the page to go, from 0 to 1, once its height is known.
     pub(super) part: Option<f32>,
+    /// Where the strip was when another layout was chosen, and the page shown then: back in the
+    /// scroll view, reading goes on there unless a page was turned meanwhile.
+    pub(super) left: Option<(usize, f32, usize)>,
     /// Pages the scroll view drew last.
     pub(super) shown: Vec<usize>,
     /// Height of the reading area at the last frame, for scrolling by keys.
@@ -447,6 +476,7 @@ impl ScrollView {
     pub(super) fn forget_comic(&mut self) {
         self.offset = 0.0;
         self.part = None;
+        self.left = None;
         self.shown.clear();
         self.guesses.clear();
     }
@@ -457,6 +487,7 @@ impl Default for ScrollView {
         Self {
             offset: Default::default(),
             part: Default::default(),
+            left: Default::default(),
             shown: Default::default(),
             view_height: 600.0,
             checked: Default::default(),
@@ -521,6 +552,8 @@ impl Direction {
 pub(super) struct PinJump {
     /// The page to pin as soon as it is known what is on screen.
     pub(super) asked: Option<usize>,
+    /// Where the pointer was, if the panel under it is to be pinned.
+    pub(super) under: Option<egui::Pos2>,
     /// The pin just jumped to, framed on the page for a moment, and since when it shows.
     pub(super) shown: Option<(Vec<pins::Part>, Option<f64>)>,
     /// The page the reader left for a pin.
@@ -599,21 +632,23 @@ mod tests {
     }
 
     #[test]
-    fn zooming_keeps_what_is_in_the_middle_of_the_window() {
-        // Fitted to the width, with the top of the page in the window.
-        let mut camera = ZoomPan {
-            zoom: 2.0,
-            pan: egui::vec2(-30.0, 400.0),
-            ..ZoomPan::default()
-        };
-        let in_the_middle = |camera: &ZoomPan| -camera.pan / camera.zoom;
-        let before = in_the_middle(&camera);
-        for factor in [1.25, 1.25, 0.8, 100.0] {
-            camera.zoom_by(factor);
-            let moved = (in_the_middle(&camera) - before).length();
-            assert!(moved < 0.01, "moved by {moved} at {}", camera.zoom);
+    fn zooming_keeps_what_is_under_the_pointer() {
+        for at in [egui::Vec2::ZERO, egui::vec2(200.0, -150.0)] {
+            // Fitted to the width, with the top of the page in the window.
+            let mut camera = ZoomPan {
+                zoom: 2.0,
+                pan: egui::vec2(-30.0, 400.0),
+                ..ZoomPan::default()
+            };
+            let there = |camera: &ZoomPan| (at - camera.pan) / camera.zoom;
+            let before = there(&camera);
+            for factor in [1.25, 1.25, 0.8, 100.0] {
+                camera.zoom_at(factor, at);
+                let moved = (there(&camera) - before).length();
+                assert!(moved < 0.01, "moved by {moved} at {}", camera.zoom);
+            }
+            assert_eq!(camera.zoom, 5.0, "stopped at the limit");
         }
-        assert_eq!(camera.zoom, 5.0, "stopped at the limit");
     }
 
     #[test]

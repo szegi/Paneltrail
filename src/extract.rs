@@ -8,7 +8,7 @@ use crate::geometry::NormRect;
 use image::RgbaImage;
 
 /// One click: where (normalised page coordinates) and whether it is part of the object.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Prompt {
     pub x: f32,
     pub y: f32,
@@ -41,10 +41,94 @@ fn surroundings(page: &RgbaImage, rect: &NormRect) -> RgbaImage {
     image::imageops::thumbnail(&part, side(width), side(height))
 }
 
-/// Builds the cut-out from a mask (`true` = object) the size of the page.
+/// Whether a mask is rather the paper between the panels, or the whole page, than an object.
+#[cfg_attr(not(feature = "onnx"), allow(dead_code))]
+fn is_background(mask: &[bool], width: usize) -> bool {
+    /// An object does not reach from edge to edge both ways...
+    const SPAN: f32 = 0.97;
+    /// ...nor does it fill this much of the page.
+    const MOST: f32 = 0.75;
+
+    let height = mask.len() / width.max(1);
+    let (mut x0, mut y0, mut x1, mut y1, mut count) = (width, height, 0, 0, 0usize);
+    for (y, row) in mask.chunks_exact(width.max(1)).enumerate() {
+        let Some(first) = row.iter().position(|m| *m) else {
+            continue;
+        };
+        let last = row.iter().rposition(|m| *m).unwrap_or(first);
+        (x0, x1) = (x0.min(first), x1.max(last + 1));
+        (y0, y1) = (y0.min(y), y + 1);
+        count += row.iter().filter(|m| **m).count();
+    }
+    if count == 0 {
+        return false;
+    }
+    let share = |from: usize, to: usize, of: usize| (to - from) as f32 / of as f32;
+    (share(x0, x1, width) >= SPAN && share(y0, y1, height) >= SPAN)
+        || count as f32 > MOST * mask.len() as f32
+}
+
+/// Whether the mask for several clicks at once is much larger than what each click finds alone.
+#[cfg_attr(not(feature = "onnx"), allow(dead_code))]
+fn took_too_much(together: &[bool], each: &[bool]) -> bool {
+    /// Filling a gap between two parts of one object may add this much.
+    const MOST: f32 = 1.5;
+    let count = |mask: &[bool]| mask.iter().filter(|m| **m).count() as f32;
+    let alone = count(each);
+    alone > 0.0 && count(together) > MOST * alone
+}
+
+/// Takes out the pieces of a mask that are smaller than `least` of the largest one. Says whether
+/// there were any.
+pub fn drop_islands(mask: &mut [bool], width: usize, least: f32) -> bool {
+    let height = mask.len() / width.max(1);
+    let mut piece = vec![0usize; mask.len()];
+    // How large each piece is; 0 stands for what is not in the mask.
+    let mut sizes = vec![0usize];
+    let mut open = Vec::new();
+    for start in 0..mask.len() {
+        if !mask[start] || piece[start] != 0 {
+            continue;
+        }
+        let number = sizes.len();
+        sizes.push(0);
+        piece[start] = number;
+        open.push(start);
+        while let Some(at) = open.pop() {
+            sizes[number] += 1;
+            let (x, y) = (at % width, at / width);
+            for ny in y.saturating_sub(1)..(y + 2).min(height) {
+                for nx in x.saturating_sub(1)..(x + 2).min(width) {
+                    let next = ny * width + nx;
+                    if mask[next] && piece[next] == 0 {
+                        piece[next] = number;
+                        open.push(next);
+                    }
+                }
+            }
+        }
+    }
+    let largest = sizes.iter().copied().max().unwrap_or(0) as f32;
+    let small = |number: usize| (sizes[number] as f32) < least * largest;
+    let mut any = false;
+    for (kept, number) in mask.iter_mut().zip(piece) {
+        if *kept && small(number) {
+            *kept = false;
+            any = true;
+        }
+    }
+    any
+}
+
+/// Builds the cut-out from a mask (`true` = object) the size of the page. The page stays under
+/// the transparent parts, so that they can be brought back.
 #[cfg_attr(not(feature = "onnx"), allow(dead_code))]
 pub fn cut_out(page: &RgbaImage, mask: &[bool]) -> Result<Cutout, String> {
+    /// Loose dots are smaller than this share of the object.
+    const DOTS: f32 = 0.004;
     let (w, h) = page.dimensions();
+    let mut mask = mask.to_vec();
+    drop_islands(&mut mask, w as usize, DOTS);
     let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0u32, 0u32);
     for y in 0..h {
         for x in 0..w {
@@ -62,8 +146,10 @@ pub fn cut_out(page: &RgbaImage, mask: &[bool]) -> Result<Cutout, String> {
     let mut image = RgbaImage::new(x1 - x0, y1 - y0);
     for y in y0..y1 {
         for x in x0..x1 {
-            if mask[(y * w + x) as usize] {
-                let mut p = *page.get_pixel(x, y);
+            let mut p = *page.get_pixel(x, y);
+            if !mask[(y * w + x) as usize] {
+                p.0[3] = 0;
+            } else {
                 // Soften the edge by one pixel so the cut-out does not look jagged.
                 let edge = [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)]
                     .iter()
@@ -78,8 +164,8 @@ pub fn cut_out(page: &RgbaImage, mask: &[bool]) -> Result<Cutout, String> {
                 if edge {
                     p.0[3] /= 2;
                 }
-                image.put_pixel(x - x0, y - y0, p);
             }
+            image.put_pixel(x - x0, y - y0, p);
         }
     }
     let (fw, fh) = (w as f32, h as f32);
@@ -101,7 +187,7 @@ pub use segmenter::Segmenter;
 
 #[cfg(feature = "onnx")]
 mod segmenter {
-    use super::{Cutout, Prompt, cut_out};
+    use super::{Cutout, Prompt, cut_out, is_background, took_too_much};
     use crate::analysis::Generation;
     use crate::models;
     use crate::panels::onnx::load;
@@ -146,7 +232,29 @@ mod segmenter {
             }
             let (_, embedding, scale) = self.embedding.as_ref().expect("encoded above");
             let (embedding, scale) = (embedding.clone(), *scale);
-            let mask = self.decode(page, &embedding, scale, prompts)?;
+            let mut mask = self.decode(page, &embedding, scale, prompts)?;
+            let wanted = prompts.iter().filter(|p| p.include);
+            if wanted.clone().count() > 1 {
+                // Clicks on things that lie apart make the model take in all that is between.
+                let mut each = vec![false; mask.len()];
+                for one in wanted {
+                    let alone: Vec<Prompt> = std::iter::once(one)
+                        .chain(prompts.iter().filter(|p| !p.include))
+                        .copied()
+                        .collect();
+                    let part = self.decode(page, &embedding, scale, &alone)?;
+                    each.iter_mut().zip(part).for_each(|(all, one)| *all |= one);
+                }
+                if took_too_much(&mask, &each) {
+                    mask = each;
+                }
+            }
+            // With more clicks the reader knows what they want.
+            if prompts.len() == 1 && is_background(&mask, page.width() as usize) {
+                return Err(
+                    "There is only background here. Click on a character or an object.".into(),
+                );
+            }
             cut_out(page, &mask)
         }
 
@@ -240,6 +348,45 @@ mod tests {
         // Inside stays opaque, the rim is softened.
         assert_eq!(cut.image.get_pixel(1, 1).0[3], 255);
         assert_eq!(cut.image.get_pixel(0, 0).0[3], 127);
+    }
+
+    #[test]
+    fn paper_and_whole_pages_are_no_objects() {
+        let page = |object: &dyn Fn(usize, usize) -> bool| -> Vec<bool> {
+            (0..100 * 150).map(|i| object(i % 100, i / 100)).collect()
+        };
+        // The gutter around four panels.
+        let near = |v: usize, side: usize| v < 4 || v + 4 >= side || v.abs_diff(side / 2) < 3;
+        let gutter = page(&|x, y| near(x, 100) || near(y, 150));
+        assert!(is_background(&gutter, 100));
+        assert!(is_background(&page(&|_, _| true), 100));
+        // A tall figure and a wide balloon are objects.
+        assert!(!is_background(&page(&|x, _| (30..60).contains(&x)), 100));
+        assert!(!is_background(&page(&|_, y| y < 40), 100));
+        assert!(!is_background(&page(&|_, _| false), 100));
+    }
+
+    #[test]
+    fn clicks_on_things_apart_do_not_take_what_is_between() {
+        let mask = |n: usize| (0..100).map(|i| i < n).collect::<Vec<_>>();
+        assert!(took_too_much(&mask(80), &mask(20)));
+        assert!(!took_too_much(&mask(25), &mask(20)));
+        assert!(!took_too_much(&mask(80), &mask(0)));
+    }
+
+    #[test]
+    fn loose_dots_are_left_out_and_parts_stay() {
+        let mut mask = vec![false; 100 * 100];
+        let mut fill = |from: usize, to: usize, rows: std::ops::Range<usize>| {
+            rows.for_each(|y| mask[y * 100 + from..y * 100 + to].fill(true));
+        };
+        fill(0, 50, 0..50);
+        fill(60, 75, 60..70);
+        fill(90, 92, 90..92);
+        assert!(drop_islands(&mut mask, 100, 0.004));
+        assert!(mask[0] && mask[65 * 100 + 65] && !mask[90 * 100 + 90]);
+        assert!(!drop_islands(&mut mask, 100, 0.004));
+        assert!(drop_islands(&mut mask, 100, 1.0) && !mask[65 * 100 + 65]);
     }
 
     #[test]

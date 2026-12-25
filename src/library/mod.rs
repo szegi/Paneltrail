@@ -3,6 +3,7 @@
 
 use crate::history::History;
 use crate::identity;
+use crate::lang::tr;
 use crate::patient;
 use crate::series::order::next_in_folder;
 use crate::series::{Asking, Named, Names};
@@ -320,6 +321,7 @@ pub struct Library {
     finished: HashSet<String>,
     /// The window about a comic, while it is open.
     details: Option<details::Details>,
+    details_changed: bool,
     /// Whether a menu was open when this frame began: a click then only closes it.
     menu_open: bool,
     /// Whether pages from inside a comic may be shown.
@@ -657,17 +659,25 @@ impl Library {
 pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcome) {
     for folder in folders {
         ui.horizontal(|ui| {
-            let remove = ui.small_button("Remove");
-            let remove = remove.on_hover_text("Only from the library. The files stay");
+            let remove = ui.small_button(tr("Remove"));
+            let remove = remove.on_hover_text(tr("Only from the library. The files stay"));
             if remove.clicked() {
                 outcome.remove_folder = Some(folder.clone());
             }
-            ui.label(printable(ui.ctx(), &folder.display().to_string()));
+            // A long path would make the window wider than the screen.
+            const LETTERS: usize = 56;
+            let whole = printable(ui.ctx(), &folder.display().to_string());
+            let letters: Vec<char> = whole.chars().collect();
+            if letters.len() > LETTERS {
+                ui.label(shelf::without_middle(&letters, LETTERS))
+                    .on_hover_text(whole);
+            } else {
+                ui.label(whole);
+            }
         });
     }
-    if ui.button("Add folders...").clicked() {
+    if ui.button(tr("Add folders...")).clicked() {
         outcome.add_folders = true;
-        ui.close();
     }
 }
 

@@ -4,6 +4,7 @@ use super::CbzApp;
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::patient;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -100,14 +101,14 @@ impl CbzApp {
             .open_memory(asked.map(|_| egui::SetOpenCommand::Bool(true)))
             .at_pointer_fixed()
             .show(|ui| {
-                ui.weak(format!("Page {}", page + 1));
+                ui.weak(tr(format!("Page {}", page + 1)));
                 for (at, group) in groups.into_iter().enumerate() {
                     if at > 0 {
                         ui.separator();
                     }
                     for (label, choice) in group {
                         let of_panel = matches!(choice, Choice::PinPanel | Choice::CopyPanel);
-                        let button = egui::Button::new(label);
+                        let button = egui::Button::new(tr(label));
                         if ui
                             .add_enabled(!of_panel || panel.is_some(), button)
                             .clicked()
@@ -172,7 +173,7 @@ impl CbzApp {
 
     /// Shows a comic's file in its folder.
     pub(super) fn show_file(&mut self, path: &std::path::Path) {
-        if let Err(message) = crate::cutouts::show_in_folder(path) {
+        if let Err(message) = crate::naming::show_in_folder(path) {
             self.chrome.notice = Some(message);
         }
     }
@@ -253,10 +254,8 @@ impl CbzApp {
         let saved = file.and_then(|(bytes, ending)| {
             let comic = self.book.path.as_ref().and_then(|path| path.file_stem());
             let comic = comic.unwrap_or_default().to_string_lossy();
-            let place = rfd::FileDialog::new()
-                .set_file_name(format!("{comic} - page {}.{ending}", page + 1))
-                .add_filter("Picture", &[ending])
-                .save_file();
+            let name = format!("{comic} - page {:03}", page + 1);
+            let place = crate::naming::ask(&name, ending, &[("Picture", &[ending])]);
             let Some(place) = place else { return Ok(None) };
             let place = crate::cards::with_ending(place, &[ending, "png", "jpg", "jpeg", "webp"])?;
             // Another ending asks for another kind of picture.

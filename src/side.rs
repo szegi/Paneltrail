@@ -1,6 +1,7 @@
 //! Windows of their own for the bird's-eye view, the pinboard and the X-ray answer, to be put
 //! on a second monitor while the page stays on the first.
 
+use crate::lang::tr;
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 
@@ -69,7 +70,7 @@ impl Window {
         }
         let builder = self.builder.get_or_insert_with(|| {
             let builder = egui::ViewportBuilder::default()
-                .with_title(self.title)
+                .with_title(tr(self.title))
                 .with_inner_size(place.size.unwrap_or(self.size))
                 .with_min_inner_size([260.0, 180.0])
                 .with_active(focus);
@@ -109,6 +110,23 @@ impl Window {
 /// Gives the keys back to the window with the page.
 pub fn focus_reader(ctx: &egui::Context) {
     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+}
+
+/// Writes a hint on a dark plate, so that it can be read on any picture.
+pub fn draw_hint(
+    painter: &egui::Painter,
+    at: egui::Pos2,
+    anchor: egui::Align2,
+    text: impl Into<String>,
+    color: egui::Color32,
+) {
+    let width = (painter.clip_rect().width() - 40.0).max(80.0);
+    let font = egui::FontId::proportional(14.0);
+    let text = painter.layout(crate::lang::tr(text.into()), font, color, width);
+    let place = anchor.anchor_size(at, text.size());
+    let plate = place.expand2(egui::vec2(10.0, 5.0));
+    painter.rect_filled(plate, 6.0, egui::Color32::from_black_alpha(190));
+    painter.galley(place.min, text, color);
 }
 
 /// Whether the top of a window at this place could be seen: the monitor may have been unplugged.

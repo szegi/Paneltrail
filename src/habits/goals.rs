@@ -2,6 +2,7 @@
 
 use super::calendar::color;
 use super::{BARS_HEIGHT, count, duration};
+use crate::lang::{self, tr};
 use crate::reading::Log;
 use crate::rewards::{self, Goal, Milestone, Unit};
 use chrono::{Local, NaiveDate};
@@ -32,7 +33,7 @@ pub(super) fn draw_new(ui: &mut egui::Ui) {
             } else {
                 Color32::WHITE
             };
-            ui.label(RichText::new("NEW").size(9.0).strong().color(ink));
+            ui.label(RichText::new(tr("NEW")).size(9.0).strong().color(ink));
         });
 }
 
@@ -40,7 +41,7 @@ pub(super) fn draw_rank(ui: &mut egui::Ui, issues: u32) {
     let (name, next) = rewards::rank(issues);
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.strong(name);
+        ui.strong(tr(name));
         let text = match next {
             Some((next, at)) => {
                 draw_progress(ui, 140.0, issues as f32 / at as f32);
@@ -48,7 +49,7 @@ pub(super) fn draw_rank(ui: &mut egui::Ui, issues: u32) {
             }
             None => count(issues as usize, "finished issue"),
         };
-        ui.label(RichText::new(text).small().weak());
+        ui.label(RichText::new(tr(text)).small().weak());
     });
 }
 
@@ -73,17 +74,17 @@ pub(super) fn draw_milestones(ui: &mut egui::Ui, log: &Log, today: NaiveDate) {
                 if reached.is_some() {
                     draw_tick(ui, rect);
                 }
-                let name = RichText::new(milestone.name());
+                let name = RichText::new(tr(milestone.name()));
                 ui.label(match reached {
                     Some(_) => name.strong(),
                     None => name.weak(),
                 });
-                ui.label(RichText::new(milestone.task()).weak());
+                ui.label(RichText::new(tr(milestone.task())).weak());
                 let state = match reached {
-                    Some(date) => date.format("%-d %B %Y").to_string(),
+                    Some(date) => lang::day(*date),
                     None => milestone.progress(log, today).unwrap_or_default(),
                 };
-                ui.label(RichText::new(state).weak());
+                ui.label(RichText::new(tr(state)).weak());
                 ui.end_row();
             }
         });
@@ -91,7 +92,7 @@ pub(super) fn draw_milestones(ui: &mut egui::Ui, log: &Log, today: NaiveDate) {
 
 pub(super) fn draw_runs(ui: &mut egui::Ui, log: &Log) {
     if log.runs.is_empty() {
-        ui.label(RichText::new("Finish every comic in a folder to see it here.").weak());
+        ui.label(RichText::new(tr("Finish every comic in a folder to see it here.")).weak());
         return;
     }
     ui.horizontal_wrapped(|ui| {
@@ -100,7 +101,7 @@ pub(super) fn draw_runs(ui: &mut egui::Ui, log: &Log) {
             let text = format!("{} ({} issues)", run.name(), run.issues);
             let room = ui.max_rect().width() - 34.0;
             let wrap = Some(egui::TextWrapMode::Truncate);
-            let text = egui::WidgetText::from(RichText::new(text).strong()).into_galley(
+            let text = egui::WidgetText::from(RichText::new(tr(text)).strong()).into_galley(
                 ui,
                 wrap,
                 room,
@@ -121,19 +122,20 @@ pub(super) fn draw_runs(ui: &mut egui::Ui, log: &Log) {
             draw_tick(ui, tick);
             let ink = ui.visuals().strong_text_color();
             ui.painter().galley(rect.min + vec2(26.0, 4.0), text, ink);
-            response.on_hover_text(format!(
+            response.on_hover_text(tr(format!(
                 "Finished on {}\n{}",
-                run.date.format("%-d %B %Y"),
+                lang::day(run.date),
                 run.folder.display()
-            ));
+            )));
         }
     });
 }
 
 pub(super) fn draw_goal(ui: &mut egui::Ui, log: &Log, goal: &mut Goal) {
-    ui.checkbox(&mut goal.on, "Weekly goal:").on_hover_text(
-        "From Monday to Sunday. Weeks in which you reached it have a frame in the calendar.",
-    );
+    ui.checkbox(&mut goal.on, tr("Weekly goal:"))
+        .on_hover_text(tr(
+            "From Monday to Sunday. Weeks in which you reached it have a frame in the calendar.",
+        ));
     ui.add_enabled_ui(goal.on, |ui| {
         ui.horizontal(|ui| {
             let speed = match goal.unit {
@@ -147,10 +149,10 @@ pub(super) fn draw_goal(ui: &mut egui::Ui, log: &Log, goal: &mut Goal) {
             );
             egui::ComboBox::from_id_salt("goal_unit")
                 .width(64.0)
-                .selected_text(goal.unit.label())
+                .selected_text(tr(goal.unit.label()))
                 .show_ui(ui, |ui| {
                     for unit in Unit::ALL {
-                        ui.selectable_value(&mut goal.unit, unit, unit.label());
+                        ui.selectable_value(&mut goal.unit, unit, tr(unit.label()));
                     }
                 });
         });
@@ -158,7 +160,7 @@ pub(super) fn draw_goal(ui: &mut egui::Ui, log: &Log, goal: &mut Goal) {
     if goal.on {
         let (done, target) = goal.progress(log, Local::now().date_naive());
         draw_progress(ui, 90.0, done as f32 / target as f32);
-        ui.label(RichText::new(format!("{done} / {target} this week")).weak());
+        ui.label(RichText::new(tr(format!("{done} / {target} this week"))).weak());
     }
 }
 
@@ -226,12 +228,12 @@ pub(super) fn draw_bars(ui: &mut egui::Ui, minutes: &[f64; 24]) {
     }
     if let Some(hour) = pointed {
         response.on_hover_ui_at_pointer(|ui| {
-            ui.strong(format!("{hour:02}:00 to {:02}:00", hour + 1));
-            ui.label(match minutes[hour] {
+            ui.strong(tr(format!("{hour:02}:00 to {:02}:00", hour + 1)));
+            ui.label(tr(match minutes[hour] {
                 0.0 => "Nothing read".to_owned(),
                 m if m < 1.0 => "Less than a minute".to_owned(),
                 m => duration(m * 60.0),
-            });
+            }));
         });
     }
 }

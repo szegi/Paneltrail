@@ -52,6 +52,11 @@ pub struct Comfort {
     pub background: [u8; 3],
     /// How much darker the page is drawn, for reading at night.
     pub dim: f32,
+    /// How much blue light is taken out of the page, up to 1.
+    pub warmth: f32,
+    pub language: crate::lang::Language,
+    /// Light, dark, or as the system has it.
+    pub theme: Theme,
     /// The number of the page is always in the corner.
     pub page_number: bool,
     /// How a comic is shown that was not read here before and does not say it itself.
@@ -64,7 +69,50 @@ pub const DIM: std::ops::RangeInclusive<f32> = 0.0..=0.8;
 /// Around the page, unless another color is chosen.
 pub const USUAL_BACKGROUND: [u8; 3] = [20; 3];
 
+/// The colors of the menus and windows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Theme {
+    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::System => "As in the system",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
+    }
+}
+
+/// What the night mode sets.
+const NIGHT_DIM: f32 = 0.35;
+const NIGHT_WARMTH: f32 = 0.6;
+
 impl Comfort {
+    /// The page is darker or warmer than it was drawn.
+    pub fn is_night(&self) -> bool {
+        self.dim > 0.0 || self.warmth > 0.0
+    }
+
+    /// Darker and warmer pages with dark menus, or all of it back.
+    pub fn set_night(&mut self, on: bool) {
+        if on {
+            self.dim = NIGHT_DIM;
+            self.warmth = NIGHT_WARMTH;
+            self.theme = Theme::Dark;
+        } else {
+            self.dim = 0.0;
+            self.warmth = 0.0;
+            self.theme = Theme::System;
+        }
+    }
+
     /// The color around the page being read.
     pub fn background(&self) -> egui::Color32 {
         let [red, green, blue] = self.background;
@@ -94,6 +142,9 @@ impl Default for Comfort {
             high_contrast_ui: false,
             background: USUAL_BACKGROUND,
             dim: 0.0,
+            warmth: 0.0,
+            language: Default::default(),
+            theme: Theme::System,
             page_number: false,
             usual_view: Default::default(),
         }
@@ -179,10 +230,12 @@ impl Glide {
 // ---- The way back ------------------------------------------------------------------------
 
 /// A page and, in the guided view, the panel on it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
     pub page: usize,
     pub panel: Option<usize>,
+    /// How far down the page, from 0 to 1, in the scroll view.
+    pub part: Option<f32>,
 }
 
 const MOST_JUMPS: usize = 50;
@@ -432,7 +485,13 @@ impl ThumbMenu {
                     );
                     if grown > 0.6 {
                         let font = FontId::proportional(13.0);
-                        painter.text(place, Align2::CENTER_CENTER, label, font, text);
+                        painter.text(
+                            place,
+                            Align2::CENTER_CENTER,
+                            crate::lang::tr(label),
+                            font,
+                            text,
+                        );
                     }
                 }
             });
@@ -617,7 +676,11 @@ mod tests {
 
     #[test]
     fn jumps_can_be_taken_back_and_again() {
-        let spot = |page| Spot { page, panel: None };
+        let spot = |page| Spot {
+            page,
+            panel: None,
+            part: None,
+        };
         let mut jumps = Jumps::default();
         assert_eq!(jumps.back(spot(11)), None);
         jumps.leave(spot(11));

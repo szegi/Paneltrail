@@ -135,9 +135,18 @@ impl CbzApp {
                 let area = self.part_on_page(&pins::Part { page, area });
                 let fit = |i: &usize| pins::overlap(&guided::core(&stops[*i]), &area);
                 let best = (0..stops.len()).max_by(|a, b| fit(a).total_cmp(&fit(b)));
-                let best = best.unwrap_or(0);
+                let mut best = best.unwrap_or(0);
+                // A close-up is a small part of its panel.
+                let holds = |i: &usize| {
+                    guided::core(&stops[*i]).intersection_area(&area) >= 0.8 * area.area()
+                };
+                let mut found = fit(&best) >= 0.3;
+                if !found && let Some(around) = (0..stops.len()).find(holds) {
+                    best = around;
+                    found = true;
+                }
                 self.set_stop(best, now);
-                if fit(&best) < 0.3 {
+                if !found {
                     // What was pinned is not a panel.
                     self.show_whole_page(now);
                 }

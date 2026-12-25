@@ -2,6 +2,7 @@
 //! `filters.json` or asked of the source itself, and what the reader picked in them.
 
 use super::types::FilterValue;
+use crate::lang::tr;
 use serde_json::Value as Json;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -427,9 +428,9 @@ fn next_state(state: Option<bool>, can_exclude: bool) -> Option<bool> {
 
 fn state_text(name: &str, state: Option<bool>) -> egui::RichText {
     match state {
-        None => egui::RichText::new(name),
-        Some(true) => egui::RichText::new(format!("✔ {name}")).strong(),
-        Some(false) => egui::RichText::new(format!("✖ {name}")).strikethrough(),
+        None => egui::RichText::new(tr(name)),
+        Some(true) => egui::RichText::new(tr(format!("✔ {name}"))).strong(),
+        Some(false) => egui::RichText::new(tr(format!("✖ {name}"))).strikethrough(),
     }
 }
 
@@ -437,14 +438,14 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
     let mut search = false;
     match (&filter.kind, choice) {
         (Kind::Note(text), _) => {
-            ui.label(egui::RichText::new(text).weak());
+            ui.label(egui::RichText::new(tr(text)).weak());
         }
         (Kind::Text { placeholder }, Choice::Text(value)) => {
             ui.horizontal(|ui| {
-                ui.label(filter.name());
+                ui.label(tr(filter.name()));
                 let field = ui.add(
                     egui::TextEdit::singleline(value)
-                        .hint_text(placeholder.as_deref().unwrap_or_default())
+                        .hint_text(tr(placeholder.as_deref().unwrap_or_default()))
                         .desired_width(180.0),
                 );
                 search = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -459,10 +460,10 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
             Choice::Sort { index, ascending },
         ) => {
             ui.horizontal(|ui| {
-                ui.label(filter.name());
+                ui.label(tr(filter.name()));
                 pick_option(ui, "sort", index, options, "Default");
                 if *can_ascend && index.is_some() {
-                    ui.checkbox(ascending, "Ascending");
+                    ui.checkbox(ascending, tr("Ascending"));
                 }
             });
         }
@@ -479,7 +480,7 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
         }
         (Kind::Select { options, .. }, Choice::Select(index)) => {
             ui.horizontal(|ui| {
-                ui.label(filter.name());
+                ui.label(tr(filter.name()));
                 pick_option(ui, "select", index, options, "Any");
             });
         }
@@ -495,17 +496,17 @@ fn draw_one(ui: &mut egui::Ui, filter: &Filter, choice: &mut Choice) -> bool {
         }
         (Kind::Range { min, max }, Choice::Range(from, to)) => {
             ui.horizontal(|ui| {
-                ui.label(filter.name());
+                ui.label(tr(filter.name()));
                 let hint = |v: &Option<f32>| v.map(|v| v.to_string()).unwrap_or_default();
                 ui.add(
                     egui::TextEdit::singleline(from)
-                        .hint_text(hint(min))
+                        .hint_text(tr(hint(min)))
                         .desired_width(60.0),
                 );
-                ui.label("to");
+                ui.label(tr("to"));
                 ui.add(
                     egui::TextEdit::singleline(to)
-                        .hint_text(hint(max))
+                        .hint_text(tr(hint(max)))
                         .desired_width(60.0),
                 );
             });
@@ -527,11 +528,11 @@ fn pick_option(
         .and_then(|i| options.get(i).cloned())
         .unwrap_or_else(|| none.into());
     egui::ComboBox::from_id_salt(id)
-        .selected_text(shown)
+        .selected_text(tr(shown))
         .show_ui(ui, |ui| {
-            ui.selectable_value(index, None, none);
+            ui.selectable_value(index, None, tr(none));
             for (i, option) in options.iter().enumerate() {
-                ui.selectable_value(index, Some(i), option);
+                ui.selectable_value(index, Some(i), tr(option));
             }
         });
 }
@@ -550,11 +551,13 @@ fn draw_multi(
     } else {
         filter.name()
     };
-    egui::CollapsingHeader::new(heading)
+    egui::CollapsingHeader::new(tr(heading))
         .id_salt("multi")
         .show(ui, |ui| {
             if can_exclude {
-                ui.label(egui::RichText::new("Click once to include, twice to exclude.").weak());
+                ui.label(
+                    egui::RichText::new(tr("Click once to include, twice to exclude.")).weak(),
+                );
             }
             ui.horizontal_wrapped(|ui| {
                 for (option, state) in options.iter().zip(states.iter_mut()) {

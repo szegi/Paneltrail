@@ -1,26 +1,19 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
-//! Cutting out characters, making cards, collecting panels: the clicks and drags on the page for them.
+//! Making cards, collecting panels and pinning them: the clicks and drags on the page for them.
 
 use super::CbzApp;
 use super::drawing::ACCENT;
 use super::drawing::{draw_tool_hint, to_page};
 use super::groups::Studios;
-use super::session::Extracting;
 use super::tool::PickTool;
 use crate::analysis::PageIndex;
 use crate::cards;
 use crate::clips::Make;
 use crate::geometry::NormRect;
 use crate::hotkeys::Action;
+use crate::lang::tr;
 
 impl CbzApp {
-    pub(super) fn toggle_extract(&mut self) {
-        self.pick.extract_error = None;
-        if self.pick.switch(PickTool::Extract) {
-            self.drop_xray_answer();
-        }
-    }
-
     pub(super) fn toggle_card(&mut self) {
         self.comic.card_error = None;
         if self.pick.switch(PickTool::Card) {
@@ -57,6 +50,12 @@ impl CbzApp {
         };
         self.studios.collected.save(is_hidden);
         self.studios.kept = (self.studios.collected.clone(), incognito);
+    }
+
+    pub(super) fn toggle_pin_tool(&mut self) {
+        if self.pick.switch(PickTool::Pin) {
+            self.drop_xray_answer();
+        }
     }
 
     /// Opens the panel reel from the current page on, with the panels found so far.
@@ -97,7 +96,8 @@ impl CbzApp {
             return;
         };
         let mut picked = None;
-        if let Some(pos) = response.hover_pos()
+        let (pointed, clicked) = self.pointed(response, drawn);
+        if let Some(pos) = pointed
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
             && self.pick.area_start.is_none()
         {
@@ -121,7 +121,7 @@ impl CbzApp {
                 egui::Stroke::new(3.0, ACCENT),
                 egui::StrokeKind::Outside,
             );
-            if response.clicked() {
+            if clicked {
                 picked = Some((page, found));
             }
         }
@@ -180,59 +180,67 @@ impl CbzApp {
         let mut turn = None;
         let mut make = None;
         ui.vertical_centered(|ui| {
-            ui.label(if count < crate::clips::MOST_PANELS {
+            ui.label(tr(if count < crate::clips::MOST_PANELS {
                 "Click panels in their order, on any pages and in any comics. \
-                         Click one again to take it out. Drag over an area to take just that."
+                         Click one again to take it out. Drag over an area to take just that. \
+                         Tab and Enter do it without a mouse."
             } else {
                 "No more panels fit in. Click one again to take it out."
-            });
+            }));
             if self.is_without_panels() {
                 ui.colored_label(
                     ACCENT,
-                    "No separate panels were found on this page: drag over the one you want, \
+                    tr(
+                        "No separate panels were found on this page: drag over the one you want, \
                      or cut them apart with Tools → Cut panels.",
+                    ),
                 );
             }
             if comics > 1 {
-                ui.label(format!("{count} panels from {comics} comics so far."));
+                ui.label(tr(format!("{count} panels from {comics} comics so far.")));
             }
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Previous page").clicked() {
+                if ui.button(tr("Previous page")).clicked() {
                     turn = Some(Action::PrevPage);
                 }
-                if ui.button("Next page").clicked() {
+                if ui.button(tr("Next page")).clicked() {
                     turn = Some(Action::NextPage);
                 }
                 ui.separator();
-                let pictures = egui::Button::new(format!("Save as pictures ({count})"));
+                let pictures = egui::Button::new(tr(format!("Save as pictures ({count})")));
                 if ui
                     .add_enabled(count > 0, pictures)
-                    .on_hover_text("All in one picture, on pages with frames, or each in its own")
+                    .on_hover_text(tr(
+                        "All in one picture, on pages with frames, or each in its own",
+                    ))
                     .clicked()
                 {
                     make = Some(Make::Pictures);
                 }
-                let clip = egui::Button::new(format!("Make a clip ({count})"));
+                let clip = egui::Button::new(tr(format!("Make a clip ({count})")));
                 if ui
                     .add_enabled(count > 0, clip)
-                    .on_hover_text("A video or an animated GIF")
+                    .on_hover_text(tr("A video or an animated GIF"))
                     .clicked()
                 {
                     make = Some(Make::Clip);
                 }
                 ui.separator();
                 if ui
-                    .add_enabled(count > 0, egui::Button::new("Clear"))
-                    .on_hover_text("Take all panels out, also those of other comics")
+                    .add_enabled(count > 0, egui::Button::new(tr("Clear")))
+                    .on_hover_text(tr("Take all panels out, also those of other comics"))
                     .clicked()
                 {
                     self.studios.cleared = std::mem::take(&mut self.studios.collected);
                 }
                 let cleared = self.studios.cleared.len();
-                if count == 0 && cleared > 0 && ui.button(format!("Put {cleared} back")).clicked() {
+                if count == 0
+                    && cleared > 0
+                    && ui.button(tr(format!("Put {cleared} back"))).clicked()
+                {
                     self.studios.collected = std::mem::take(&mut self.studios.cleared);
                 }
-                if ui.button("Close").on_hover_text("Esc").clicked() {
+                if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
                     self.pick.tool = PickTool::None;
                 }
             });
@@ -260,7 +268,8 @@ impl CbzApp {
         can_pan: bool,
     ) {
         let mut pick = None;
-        if let Some(pos) = response.hover_pos()
+        let (pointed, clicked) = self.pointed(response, drawn);
+        if let Some(pos) = pointed
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
             && self.pick.area_start.is_none()
         {
@@ -274,6 +283,9 @@ impl CbzApp {
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
             let balloons = self.comic.analysis.balloon_boxes.get(&page);
             let balloons = balloons.and_then(|b| b.as_deref().ok()).unwrap_or_default();
+            // By keys it is always the panel, whatever lies in its middle.
+            let by_keys = self.pick.by_keys.is_some();
+            let balloons = if by_keys { &[] } else { balloons };
             let found = cards::Pick::at(balloons, panels, x, y);
             painter.rect_stroke(
                 found.rect().on_screen(page_rect),
@@ -281,7 +293,7 @@ impl CbzApp {
                 egui::Stroke::new(3.0, ACCENT),
                 egui::StrokeKind::Outside,
             );
-            if response.clicked() {
+            if clicked {
                 pick = Some((page, found, pos));
             }
         }
@@ -294,10 +306,7 @@ impl CbzApp {
             pick = Some((page, area_on_page, area.center()));
         }
         if let Some((page, pick, pos)) = pick {
-            self.comic.card_error = None;
-            self.comic.picks.card_pending = Some((page, pos));
-            self.analyzer
-                .card(self.book.generation, PageIndex::new(page), pick);
+            self.make_card(page, pick, pos, String::new());
         }
         if let Some((_, spot)) = self.comic.picks.card_pending {
             painter.circle_filled(spot, 6.0, ACCENT);
@@ -307,9 +316,85 @@ impl CbzApp {
             .iter()
             .find_map(|(page, _)| self.comic.analysis.balloon_boxes.get(page)?.as_ref().err());
         let error = self.comic.card_error.as_ref().or(failed).cloned();
-        let hint = "Card: click a balloon or a panel · drag over an area · Esc to stop";
+        let hint = "Card: click a balloon or a panel · drag over an area · Tab and Enter: by keys · Esc to stop";
         let text = error.as_deref().unwrap_or(hint);
         draw_tool_hint(painter, response.rect, text, error.is_some());
+    }
+
+    /// Has a card made of a part of a page. `note` can become its caption.
+    pub(super) fn make_card(
+        &mut self,
+        page: usize,
+        pick: cards::Pick,
+        spot: egui::Pos2,
+        note: String,
+    ) {
+        self.comic.card_error = None;
+        self.comic.picks.card_pending = Some((page, spot));
+        self.comic.picks.card_note = note;
+        self.analyzer
+            .card(self.book.generation, PageIndex::new(page), pick);
+    }
+
+    /// Marks the panel under the pointer, and pins it on a click, or an area dragged out by hand.
+    pub(super) fn handle_pin_clicks(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        response: &egui::Response,
+        drawn: &[(usize, egui::Rect)],
+        can_pan: bool,
+    ) {
+        let mut picked = None;
+        let (pointed, clicked) = self.pointed(response, drawn);
+        if let Some(pos) = pointed
+            && self.pick.area_start.is_none()
+            && let Some((page, area, page_rect)) = self.panel_under(pos, drawn)
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+            painter.rect_stroke(
+                area.on_screen(page_rect),
+                4.0,
+                egui::Stroke::new(3.0, ACCENT),
+                egui::StrokeKind::Outside,
+            );
+            if clicked {
+                picked = Some((page, area));
+            }
+        }
+        if let Some(area) = self.drag_area(painter, response, can_pan)
+            && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(area.center()))
+        {
+            let (x0, y0) = to_page(area.min, page_rect);
+            let (x1, y1) = to_page(area.max, page_rect);
+            picked = Some((page, NormRect::new(x0, y0, x1, y1).clamped()));
+        }
+        if let Some((page, area)) = picked {
+            self.pin_parts(ui.ctx(), vec![crate::pins::Part { page, area }]);
+        }
+        crate::side::draw_hint(
+            painter,
+            response.rect.center_top() + egui::vec2(0.0, 14.0),
+            egui::Align2::CENTER_TOP,
+            "Pin: click a panel · drag over an area · Tab and Enter: by keys · Esc to stop",
+            ACCENT,
+        );
+    }
+
+    /// The panel at a place of the window, or the whole page outside of all panels, with where
+    /// its page is drawn.
+    pub(super) fn panel_under(
+        &self,
+        pos: egui::Pos2,
+        drawn: &[(usize, egui::Rect)],
+    ) -> Option<(usize, NormRect, egui::Rect)> {
+        let &(page, page_rect) = drawn.iter().find(|(_, r)| r.contains(pos))?;
+        let (x, y) = to_page(pos, page_rect);
+        let key = (page, self.settings.detector);
+        let panels = self.comic.analysis.panels.get(&key);
+        let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
+        let area = cards::Pick::at(&[], panels, x, y).rect();
+        Some((page, area, page_rect))
     }
 
     /// Follows a drag over the page; returns the area once the button is let go.
@@ -342,61 +427,5 @@ impl CbzApp {
         }
         self.pick.area_start = None;
         (area.width() >= 8.0 && area.height() >= 8.0).then_some(area)
-    }
-
-    pub(super) fn handle_extract_clicks(
-        &mut self,
-        ui: &egui::Ui,
-        response: &egui::Response,
-        drawn: &[(usize, egui::Rect)],
-        can_pan: bool,
-    ) {
-        use crate::extract::Prompt;
-        if response.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
-        }
-        let include = response.clicked();
-        if !(include || response.secondary_clicked()) || (response.dragged() && can_pan) {
-            return;
-        }
-        let Some(pos) = response.interact_pointer_pos() else {
-            return;
-        };
-        let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos)) else {
-            return;
-        };
-        let prompt = Prompt {
-            x: (pos.x - page_rect.min.x) / page_rect.width(),
-            y: (pos.y - page_rect.min.y) / page_rect.height(),
-            include,
-        };
-        let Some(comic) = self.book.path.clone() else {
-            return;
-        };
-        let refine = !include || ui.input(|i| i.modifiers.shift);
-        let (prompts, replace) = match self.studios.cutouts.last_on_page(&comic, page) {
-            Some(last) if refine => {
-                let mut prompts = last.prompts.clone();
-                prompts.push(prompt);
-                (prompts, Some(last.id))
-            }
-            None if !include => return,
-            _ => (vec![prompt], None),
-        };
-        self.pick.xray_requests += 1;
-        self.pick.extract_error = None;
-        self.comic.picks.extract_pending = Some(Extracting {
-            request: self.pick.xray_requests,
-            page,
-            prompts: prompts.clone(),
-            replace,
-            spot: pos,
-        });
-        self.analyzer.extract(
-            self.book.generation,
-            self.pick.xray_requests,
-            PageIndex::new(page),
-            prompts,
-        );
     }
 }

@@ -1,0 +1,168 @@
+## Texts of reading online, left out of a build without it.
+
+Those chapters are in the queue already.
+Te rozdziały już są w kolejce.
+1 chapter added to Downloads.
+Dodano 1 rozdział do Pobierania.
+{} chapters added to Downloads.
+Rozdziały dodane do Pobierania: {}.
+Opening {}…
+Otwieram {}…
+Browse
+Przeglądaj
+Following
+Obserwowane
+Downloads
+Pobieranie
+Sources
+Źródła
+Repositories
+Listy źródeł
+Read now
+Czytaj
+{} is installed.
+Zainstalowano: {}.
+Cannot install: {}
+Nie można zainstalować: {}
+Cannot save {}
+Nie można zapisać {}
+The chapter has no pictures that can be saved
+Ten rozdział nie ma obrazków, które można zapisać
+The chapter has no pictures that can be shown
+Ten rozdział nie ma obrazków, które można pokazać
+The site sent something that is not a picture
+Strona przysłała coś, co nie jest obrazkiem
+The site answered {}
+Strona odpowiedziała: {}
+Cannot reach {}: {}
+Nie można połączyć się z {}: {}
+A repository address starts with https://
+Adres listy źródeł zaczyna się od https://
+{} is not a list of Aidoku sources: {}
+{} to nie lista źródeł Aidoku: {}
+waiting
+czeka
+Online...
+Przez internet...
+Find manga through Aidoku sources and save chapters to read
+Szukaj mangi w źródłach Aidoku i zapisuj rozdziały do czytania
+Find manga through Aidoku sources from repositories you add, and save chapters here to read
+Szukaj mangi w dodanych przez siebie źródłach Aidoku i zapisuj tu rozdziały do czytania
+Online... ({} new)
+Przez internet... (nowe: {})
+Install a source first, from the Sources tab.
+Najpierw zainstaluj źródło w zakładce Źródła.
+Apply
+Zastosuj
+Pick a source
+Wybierz źródło
+Saved to
+Zapisane w
+Choose another folder
+Wybierz inny folder
+Filters ({})
+Filtry ({})
+Filters
+Filtry
+Nothing found.
+Nic nie znaleziono.
+Pick a title to see its chapters.
+Wybierz tytuł, żeby zobaczyć jego rozdziały.
+{} chapters
+Rozdziały: {}
+Save every chapter as a CBZ file
+Zapisz każdy rozdział jako plik CBZ
+Following ✔
+Obserwujesz ✔
+Stop following this series
+Przestań obserwować tę serię
+Follow
+Obserwuj
+Look for new chapters now and then, without saving any
+Szukaj od czasu do czasu nowych rozdziałów, bez zapisywania
+Follow here instead of {}
+Obserwuj tutaj zamiast w {}
+Move the series to this source. Chapters up to the last one seen there count as seen here.
+Przenieś serię do tego źródła. Rozdziały do ostatniego widzianego tam liczą się tu jako widziane.
+Open the chapter at once; its pages arrive while you read, and it is saved when all are in
+Otwórz rozdział od razu; strony dochodzą podczas czytania, a gdy będą wszystkie, rozdział się zapisze
+{} is now followed in {}.
+{} jest teraz obserwowane w {}.
+Chapters you save wait here, and are saved one after another.
+Zapisywane rozdziały czekają tutaj i zapisują się jeden po drugim.
+Resume
+Wznów
+Pause
+Wstrzymaj
+The chapter being saved is finished first
+Najpierw kończy się rozdział, który jest zapisywany
+Retry failed
+Ponów nieudane
+Clear saved
+Wyczyść zapisane
+Paused
+Wstrzymano
+Take it out of the queue
+Usuń z kolejki
+✔ saved, {}
+✔ zapisano, {}
+A filter of an unknown kind: {}
+Nieznany rodzaj filtra: {}
+Default
+Domyślnie
+Ascending
+Rosnąco
+Click once to include, twice to exclude.
+Kliknij raz, żeby dołączyć, dwa razy, żeby wykluczyć.
+Open a series in Browse and press Follow to hear of its new chapters.
+Otwórz serię w Przeglądaj i naciśnij Obserwuj, żeby wiedzieć o nowych rozdziałach.
+Looking for new chapters, {} to go…
+Szukam nowych rozdziałów, zostało: {}…
+Check now
+Sprawdź teraz
+just now
+przed chwilą
+{} min ago
+{} min temu
+{} h ago
+{} godz. temu
+Last checked {}; again every 6 hours.
+Ostatnio sprawdzono {}; ponownie co 6 godzin.
+{} new
+nowe: {}
+Find elsewhere
+Znajdź gdzie indziej
+Search every source for this title, to move the series to one that works better
+Szukaj tego tytułu we wszystkich źródłach, żeby przenieść serię do lepszego
+Unfollow
+Nie obserwuj
+A title, in every installed source
+Tytuł, we wszystkich zainstalowanych źródłach
+Search all
+Szukaj wszędzie
+{} of {} sources
+Źródła: {} z {}
+Paneltrail comes with no repositories. Add the address of an Aidoku source list you trust (its index.min.json, or the folder it is in). Many sources lead to sites that publish comics without permission, so choose with care.
+Paneltrail nie ma w sobie żadnych źródeł. Dodaj adres listy źródeł Aidoku, której ufasz (jej index.min.json albo folder, w którym leży). Wiele źródeł prowadzi do stron, które publikują komiksy bez pozwolenia, więc wybieraj uważnie.
+{} ({} sources)
+{} (źródła: {})
+Add a repository first.
+Najpierw dodaj listę źródeł.
+Installing {}…
+Instaluję {}…
+Find a source or language
+Znajdź źródło lub język
+Show 18+ sources
+Pokaż źródła 18+
+Reload lists
+Odśwież listy
+Update
+Aktualizuj
+Install
+Zainstaluj
+Trying the source…
+Sprawdzam źródło…
+The source works.
+Źródło działa.
+The site may have changed. Look for an update of the source, or find the title in another source.
+Strona mogła się zmienić. Poszukaj aktualizacji źródła albo znajdź tytuł w innym.

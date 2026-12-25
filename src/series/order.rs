@@ -24,6 +24,38 @@ pub struct Issue {
     rest: String,
 }
 
+impl Issue {
+    /// Its number, if it is not counted within a volume.
+    fn plain_number(&self) -> Option<u32> {
+        (!self.unnumbered && self.volume == 0).then_some(self.number)
+    }
+}
+
+/// The numbers missing between the first and the last issue there, as "3, 7–9". `None` if none
+/// is, or if so few are there that it says nothing.
+pub fn missing<'a>(issues: impl IntoIterator<Item = &'a Issue>) -> Option<String> {
+    let mut there: Vec<u32> = (issues.into_iter())
+        .filter_map(Issue::plain_number)
+        .collect();
+    there.sort_unstable();
+    there.dedup();
+    let gaps = there.windows(2).filter(|pair| pair[1] - pair[0] > 1);
+    let gaps: Vec<(u32, u32)> = gaps.map(|pair| (pair[0] + 1, pair[1] - 1)).collect();
+    let lost: u64 = gaps.iter().map(|(from, to)| u64::from(to - from) + 1).sum();
+    // Such as numbers that are dates or the like.
+    if gaps.is_empty() || lost > there.len() as u64 * 5 {
+        return None;
+    }
+    let named = gaps.iter().map(|(from, to)| {
+        if from == to {
+            from.to_string()
+        } else {
+            format!("{from}–{to}")
+        }
+    });
+    Some(named.collect::<Vec<_>>().join(", "))
+}
+
 /// The first number in a word like 007, #12, 3a, 3.5 or 01-04, and what follows it.
 fn number_in(word: &str) -> Option<(u32, String)> {
     let start = word.find(|c: char| c.is_ascii_digit())?;
@@ -195,6 +227,18 @@ mod tests {
 
     fn next_of(folder: &str, files: &[&str], from: &str) -> Option<String> {
         beside_of(folder, files, from, next_in_folder)
+    }
+
+    #[test]
+    fn gaps_between_the_issues_are_named() {
+        let of = |files: &[&str]| {
+            let issues: Vec<Issue> = files.iter().map(|f| issue_of(f, Some("Hood"))).collect();
+            missing(&issues)
+        };
+        let some = ["Hood 1", "Hood 2", "Hood 4", "Hood 7"];
+        assert_eq!(of(&some).as_deref(), Some("3, 5–6"));
+        assert_eq!(of(&some[..2]), None);
+        assert_eq!(of(&["Hood 1", "Hood 900"]), None);
     }
 
     #[test]

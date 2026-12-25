@@ -7,6 +7,19 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.12.0
+- **Polish interface**: the program follows the language of the system, or the one chosen in Settings under Look.
+- **Night mode, high contrast** and *Just the page* (`O`), which turns all effects and tools off at once.
+- **Your own shortcuts**: change the keys in Settings under Reading. The tools for pictures can be used from the keyboard with `Tab` and `Enter`.
+- **Cut-outs** can be turned, layered, outlined like a sticker, and cleaned with a brush, with undo and redo. They are still there after a restart.
+- **Cards** also come in 4:5 and can carry text of your own. Cards, clips and reels share the look of the line that names the comic.
+- **Pins**: `Shift + I` pins the panel under the pointer. Pins can be put in another order and saved one by one or together as a poster.
+- **Settings search** forgives typos and missing accents.
+- **Child lock**: a code turns off online reading, the X-ray view and downloads.
+- **Your own details of a comic** (title, issue, publisher, year) for the captions, under *About this comic*. The library shows which issues of a series are missing.
+- **Nothing is lost by a slip**: unsaved cards, clips and reels are asked about before they close, and cleared history and reset settings can be undone.
+- **Fixed**: letters at the edge of a balloon stay whole on cards, emoji on cards, comics moved to another folder keep their place in the history, and the buttons over the cut-outs fit the window.
+
 ### New in 0.11.0
 - **Cut panels by hand**: when panels that touch were taken for one, *Cut panels...* in the **Tools** menu, the panel map or the guided view cuts them apart with a click. The cuts are kept and count everywhere, also when you read on a phone.
 - **Collected panels are kept** when you close Paneltrail. Panels moved or removed in their window change on the pages too, and *Put back* undoes *Clear*.

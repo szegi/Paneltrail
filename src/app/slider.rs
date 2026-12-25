@@ -6,6 +6,7 @@ use super::drawing::ACCENT;
 use super::groups::SpreadMode;
 use crate::accordion;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 
 /// Height at the bottom of the window that the floating page slider reacts to and covers.
 pub(super) const SLIDER_OVERLAY_ZONE: f32 = 60.0;
@@ -69,8 +70,8 @@ impl CbzApp {
             };
             self.draw_page_number(ui, page_label);
             if let Some(text) = time_left {
-                ui.weak(text)
-                    .on_hover_text("At your current pace. Stats has the details.");
+                ui.weak(tr(text))
+                    .on_hover_text(tr("At your current pace. Stats has the details."));
                 // The clock goes on while nothing else happens.
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_secs(20));
@@ -83,12 +84,12 @@ impl CbzApp {
     /// The page and how many there are. A click makes it a field to type a page into.
     fn draw_page_number(&mut self, ui: &mut egui::Ui, label: String) {
         let Some(typed) = &mut self.slider.typed else {
-            let button = ui.add(egui::Button::new(label).frame(false));
+            let button = ui.add(egui::Button::new(tr(label)).frame(false));
             let hint = format!(
                 "Click to type a page ({})",
                 hotkeys::primary_label(Action::GoToPage)
             );
-            if button.on_hover_text(hint).clicked() {
+            if button.on_hover_text(tr(hint)).clicked() {
                 self.slider.typed = Some(String::new());
             }
             return;
@@ -96,10 +97,10 @@ impl CbzApp {
         let id = egui::Id::unique("page_number");
         let field = egui::TextEdit::singleline(typed)
             .id(id)
-            .hint_text((self.book.page + 1).to_string())
+            .hint_text(tr((self.book.page + 1).to_string()))
             .desired_width(44.0);
         let field = ui.add(field);
-        ui.label(format!("/ {}", self.book.pages));
+        ui.label(tr(format!("/ {}", self.book.pages)));
         typed.retain(|c| c.is_ascii_digit());
         let (enter, escape) = ui.input(|i| {
             let pressed = |key| i.key_pressed(key);

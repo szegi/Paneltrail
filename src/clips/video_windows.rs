@@ -14,8 +14,12 @@ type Make = unsafe extern "system" fn(*mut *mut c_void) -> HRESULT;
 type MakeBuffer = unsafe extern "system" fn(u32, *mut *mut c_void) -> HRESULT;
 type MakeWriter =
     unsafe extern "system" fn(PCWSTR, *mut c_void, *mut c_void, *mut *mut c_void) -> HRESULT;
+type MakeAttributes = unsafe extern "system" fn(*mut *mut c_void, u32) -> HRESULT;
 type Startup = unsafe extern "system" fn(u32, u32) -> HRESULT;
 type Shutdown = unsafe extern "system" fn() -> HRESULT;
+
+/// Of 100. Lines and lettering need more than films do.
+const QUALITY: u32 = 65;
 
 const NO_ENCODER: &str =
     "this Windows has no video encoder. Install the Media Feature Pack, or save a GIF";
@@ -88,6 +92,7 @@ impl File {
             let make_type: Make = function(platform, s!("MFCreateMediaType"))?;
             let make_sample: Make = function(platform, s!("MFCreateSample"))?;
             let make_buffer: MakeBuffer = function(platform, s!("MFCreateMemoryBuffer"))?;
+            let make_attributes: MakeAttributes = function(platform, s!("MFCreateAttributes"))?;
             let make_writer: MakeWriter = function(writing, s!("MFCreateSinkWriterFromURL"))?;
             let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
             if let Err(e) = startup(MF_VERSION, MFSTARTUP_LITE).ok() {
@@ -127,8 +132,8 @@ impl File {
                 Ok(kind)
             };
             let output = describe(&MFVideoFormat_H264)?;
-            // Lines and lettering need more than films do.
-            let bits = (w * h * per_second) as f32 * 0.14;
+            // Only for encoders that do not know how to keep a quality.
+            let bits = (w * h * per_second) as f32 * 0.3;
             let start = || -> windows::core::Result<u32> {
                 output.SetUINT32(&MF_MT_AVG_BITRATE, bits as u32)?;
                 output.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)?;
@@ -136,8 +141,19 @@ impl File {
             };
             let stream = start().map_err(failed)?;
             let input = describe(&MFVideoFormat_NV12)?;
+            // With a fixed number of bits a second, whole pages fall apart into blocks when the
+            // camera moves over them. So every frame gets what it needs.
+            let wishes: IMFAttributes = new_object(|out| make_attributes(out, 3))?;
+            let wish = || -> windows::core::Result<()> {
+                let mode = eAVEncCommonRateControlMode_Quality.0 as u32;
+                wishes.SetUINT32(&CODECAPI_AVEncCommonRateControlMode, mode)?;
+                wishes.SetUINT32(&CODECAPI_AVEncCommonQuality, QUALITY)?;
+                wishes.SetUINT32(&CODECAPI_AVEncMPVGOPSize, per_second * 2)
+            };
+            wish().map_err(failed)?;
             writer
-                .SetInputMediaType(stream, &input, None)
+                .SetInputMediaType(stream, &input, &wishes)
+                .or_else(|_| writer.SetInputMediaType(stream, &input, None))
                 .map_err(|_| NO_ENCODER.to_owned())?;
             writer.BeginWriting().map_err(failed)?;
             Ok(Self {

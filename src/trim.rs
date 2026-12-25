@@ -112,6 +112,16 @@ pub fn in_file(comic: &Path, page: usize, rect: NormRect) -> NormRect {
     }
 }
 
+/// `shown` for a point.
+pub fn point_shown(comic: &Path, page: usize, (x, y): (f32, f32)) -> (f32, f32) {
+    shown(comic, page, NormRect::new(x, y, x, y)).center()
+}
+
+/// `in_file` for a point.
+pub fn point_in_file(comic: &Path, page: usize, (x, y): (f32, f32)) -> (f32, f32) {
+    in_file(comic, page, NormRect::new(x, y, x, y)).center()
+}
+
 impl Trim {
     fn find(image: &DynamicImage, crop: bool, straighten: bool) -> Option<Self> {
         if image.width() < 200 || image.height() < 200 {

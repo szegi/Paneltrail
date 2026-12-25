@@ -4,6 +4,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The family for the letters of speech balloons, which the window installs.
+pub const LETTERING: &str = "lettering";
+
 /// Files tried on each system, in order; every one that is there is added. A collection
 /// (`.ttc`) is read at its first font.
 fn candidates() -> Vec<PathBuf> {
@@ -21,6 +24,7 @@ fn candidates() -> Vec<PathBuf> {
             "msyh.ttc",     // Chinese
             "malgun.ttf",   // Korean
             "seguisym.ttf", // symbols
+            "seguiemj.ttf", // emoji, in one color
         ] {
             list.push(dir.join(name));
         }

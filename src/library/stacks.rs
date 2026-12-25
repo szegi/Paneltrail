@@ -2,6 +2,7 @@
 
 use super::{Comic, Item, Library, LibrarySettings, Order, Stack};
 use crate::analysis::Downloadable;
+use crate::lang::tr;
 use crate::likeness::{self, Series};
 use crate::series::{self, Asking, Named, Names, Question};
 use crate::state::AppState;
@@ -126,21 +127,21 @@ impl Library {
     /// How the small model is getting on.
     pub fn draw_comparing(&mut self, ui: &mut egui::Ui) {
         if let Some(message) = &self.comparing_failed {
-            ui.colored_label(ui.visuals().error_fg_color, message);
+            ui.colored_label(ui.visuals().error_fg_color, tr(message));
         } else if self.comparing.is_some() {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Comparing names...");
+                ui.label(tr("Comparing names..."));
             });
         } else if self.compare {
-            ui.label("Names are compared when the library is open.");
+            ui.label(tr("Names are compared when the library is open."));
         } else {
             let joined = match self.alike.len() {
                 0 => "No more series were joined.".to_owned(),
                 1 => "1 more comic joined a series.".to_owned(),
                 many => format!("{many} more comics joined a series."),
             };
-            ui.label(joined);
+            ui.label(tr(joined));
         }
     }
 
@@ -319,8 +320,11 @@ impl Library {
             let mut stop = false;
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!("{} of {} names sorted", asking.done, asking.total));
-                stop = ui.button("Stop").clicked();
+                ui.label(tr(format!(
+                    "{} of {} names sorted",
+                    asking.done, asking.total
+                )));
+                stop = ui.button(tr("Stop")).clicked();
             });
             if stop {
                 self.asking = None;
@@ -330,12 +334,14 @@ impl Library {
         let questions = self.questions();
         ui.horizontal_wrapped(|ui| {
             if self.comics.is_empty() {
-                ui.label("Open the library once, then the model can be asked here.");
+                ui.label(tr(
+                    "Open the library once, then the model can be asked here.",
+                ));
             } else if questions.is_empty() {
-                ui.label("The model has sorted all names.");
+                ui.label(tr("The model has sorted all names."));
             } else {
                 let label = format!("Send {} names to the model", questions.len());
-                if ui.button(label).clicked() {
+                if ui.button(tr(label)).clicked() {
                     self.asking_failed = None;
                     let (who, model) = (settings.namer, settings.namer_model.trim().to_owned());
                     let translation = translation.clone();
@@ -343,13 +349,13 @@ impl Library {
                     self.asking = Some(Asking::start(ui.ctx(), questions, ask));
                 }
             }
-            if !self.names().is_empty() && ui.button("Forget its names").clicked() {
+            if !self.names().is_empty() && ui.button(tr("Forget its names")).clicked() {
                 self.names().forget();
                 self.changes += 1;
             }
         });
         if let Some(message) = &self.asking_failed {
-            ui.colored_label(ui.visuals().error_fg_color, message);
+            ui.colored_label(ui.visuals().error_fg_color, tr(message));
         }
     }
 }

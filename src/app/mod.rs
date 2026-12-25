@@ -33,11 +33,15 @@ mod going_on;
 mod groups;
 mod guided_view;
 mod input;
+mod locking;
+mod losing;
 mod navigation;
+mod objects;
 mod page_curl;
 mod page_layout;
 mod page_menu;
 mod panel_map;
+mod picking;
 mod pinboard;
 mod read_aloud;
 mod recall;
@@ -100,6 +104,8 @@ pub struct CbzApp {
     pairs_moved: HashMap<PathBuf, BTreeSet<usize>>,
     /// Where the pages are drawn.
     page_area: egui::Vec2,
+    /// The middle of that area on screen.
+    page_middle: Option<egui::Pos2>,
     page_menu: page_menu::PageMenu,
     pins: pins::Pinboard,
     /// Views that can move to windows of their own.
@@ -183,6 +189,7 @@ impl CbzApp {
             turned: HashMap::new(),
             pairs_moved: HashMap::new(),
             page_area: egui::Vec2::ZERO,
+            page_middle: None,
             page_menu: Default::default(),
             pins: pins::Pinboard::default(),
             comic: ComicSession::default(),
@@ -196,6 +203,8 @@ impl CbzApp {
             cover_on,
         };
 
+        app.studios.cutouts.restore(&ctx);
+        std::thread::spawn(crate::clips::unfinished::clean_up);
         let read = &app.history.entries;
         identity::start(
             (read.iter().map(|e| &e.id))
@@ -224,6 +233,9 @@ impl eframe::App for CbzApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let viewport_rect = ui.max_rect();
+        crate::hotkeys::set_own(&self.settings.keys);
+        self.settings.lock.apply();
+        crate::lang::set(self.settings.comfort.language);
         self.chrome.look.update(&ctx, &mut self.settings.comfort);
         if let Some(note) = crate::state::take_damaged() {
             self.chrome.notice = Some(match self.chrome.notice.take() {
@@ -239,21 +251,29 @@ impl eframe::App for CbzApp {
         self.pair_pages();
         self.handle_input(&ctx);
         self.request_analysis();
+        if self.library.take_details_changed()
+            && let Some(path) = self.book.path.clone()
+        {
+            self.name_comic(&path);
+        }
         self.save_place(&ctx);
+        self.save_settings(&ctx);
         self.show_devices(&ctx);
         if let Some(item) = self
             .studios
             .cutouts
             .show_window(&ctx, self.studios.cards.open)
         {
-            self.studios.cards.add_cutout(&ctx, item);
+            self.studios
+                .cards
+                .add_cutout(&ctx, item, &self.settings.card);
         }
         self.studios
             .cards
             .show_window(&ctx, &mut self.settings.card, &mut self.studios.cutouts);
         self.studios
             .clips
-            .show_window(&ctx, &mut self.settings.clip);
+            .show_window(&ctx, &mut self.settings.clip, &mut self.settings.card);
         if let Some(change) = self.studios.clips.take_change() {
             self.studios.collected.follow(&change);
         }
@@ -261,7 +281,9 @@ impl eframe::App for CbzApp {
         if let Some(spot) = spot.or_else(|| self.studios.cutouts.go_to.take()) {
             self.go_to_spot(&ctx, spot);
         }
-        self.studios.reel.show_window(&ctx, &mut self.settings.reel);
+        let look = &mut self.settings.card;
+        let reel = &mut self.settings.reel;
+        self.studios.reel.show_window(&ctx, reel, look);
         #[cfg(feature = "online")]
         self.show_online(&ctx);
 
@@ -333,6 +355,8 @@ impl eframe::App for CbzApp {
         self.draw_end_note(&ctx);
         self.offer_detector(&ctx);
         self.draw_notice(&ctx);
+        self.draw_undo(&ctx);
+        self.watch_quitting(&ctx);
         self.keep_collected();
         self.arrange_pages(&ctx);
         if self.aids.rest.is_asleep() {
@@ -352,6 +376,8 @@ impl eframe::App for CbzApp {
         self.lan.close();
         self.pins.set_outside(false);
         self.pins.close();
+        self.pins.forget_removed();
+        self.studios.cutouts.finish();
         self.reading.end_visit();
         self.keep_collected();
         // At once: the program ends right after this.

@@ -75,7 +75,11 @@ impl CbzApp {
             format!("{first} / {pages}")
         };
         let color = egui::Color32::from_gray(225);
-        let galley = painter.layout_no_wrap(text, egui::FontId::proportional(13.0), color);
+        let galley = painter.layout_no_wrap(
+            crate::lang::tr(text),
+            egui::FontId::proportional(13.0),
+            color,
+        );
         let size = galley.size() + egui::vec2(12.0, 6.0);
         let place = egui::Align2::RIGHT_BOTTOM.align_size_within_rect(size, rect.shrink(6.0));
         painter.rect_filled(place, 4.0, CANVAS_COLOR.gamma_multiply(0.85));

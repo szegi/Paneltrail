@@ -5,6 +5,7 @@ use super::CbzApp;
 use super::balloon_text::paint_balloon;
 use crate::analysis::PageIndex;
 use crate::geometry::NormRect;
+use crate::lang::tr;
 use crate::translate;
 
 impl CbzApp {
@@ -187,7 +188,7 @@ impl CbzApp {
                 }
                 let id = ui.scope_id().with(("bubble", page, i));
                 ui.interact(r, id, egui::Sense::hover())
-                    .on_hover_text(&bubble.original);
+                    .on_hover_text(tr(&bubble.original));
             }
         }
     }
@@ -252,14 +253,14 @@ impl CbzApp {
                 Some(page) => format!(" · working on page {}", page + 1),
                 None => String::new(),
             };
-            ui.weak(format!(
+            ui.weak(tr(format!(
                 "{} of {} pages translated{text}",
                 self.translated_count(),
                 self.book.pages
-            ));
+            )));
             if !paused {
                 self.draw_whole_comic_button(ui);
-            } else if ui.small_button("Continue").clicked() {
+            } else if ui.small_button(tr("Continue")).clicked() {
                 self.comic.analysis.forget_failed_translations();
             }
         });
@@ -274,15 +275,19 @@ impl CbzApp {
             self.comic.translate_whole = false;
         } else if self.comic.translate_whole {
             if ui
-                .small_button("Stop")
-                .on_hover_text("Stop translating the whole comic; finished pages are kept")
+                .small_button(tr("Stop"))
+                .on_hover_text(tr(
+                    "Stop translating the whole comic; finished pages are kept",
+                ))
                 .clicked()
             {
                 self.comic.translate_whole = false;
             }
         } else if ui
-            .small_button("Translate whole comic")
-            .on_hover_text("Works through every page in the background and keeps the result")
+            .small_button(tr("Translate whole comic"))
+            .on_hover_text(tr(
+                "Works through every page in the background and keeps the result",
+            ))
             .clicked()
         {
             self.comic.translate_whole = true;
@@ -293,22 +298,22 @@ impl CbzApp {
     pub(super) fn draw_translation_menu(&mut self, ui: &mut egui::Ui) {
         let total = self.book.pages;
         if total == 0 {
-            ui.label("Open a comic to translate it.");
+            ui.label(tr("Open a comic to translate it."));
         } else {
-            ui.label(format!(
+            ui.label(tr(format!(
                 "{} of {total} pages translated to {}",
                 self.translated_count(),
                 self.settings.translation.target_language
-            ));
+            )));
             self.draw_whole_comic_button(ui);
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label("Translate page");
+                ui.label(tr("Translate page"));
                 self.overlays.retranslate_page = self.overlays.retranslate_page.clamp(1, total);
                 ui.add(egui::DragValue::new(&mut self.overlays.retranslate_page).range(1..=total));
                 if ui
-                    .button("again")
-                    .on_hover_text("All other pages keep their translation")
+                    .button(tr("again"))
+                    .on_hover_text(tr("All other pages keep their translation"))
                     .clicked()
                 {
                     self.overlays.translation = true;
@@ -319,14 +324,14 @@ impl CbzApp {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Pages to translate ahead:");
+            ui.label(tr("Pages to translate ahead:"));
             ui.add(
                 egui::DragValue::new(&mut self.settings.translate_ahead)
                     .range(0..=crate::state::MOST_AHEAD),
             );
         });
         if self.settings.translation.engine.is_free_web() {
-            ui.weak("The free web translators work one page ahead at most.");
+            ui.weak(tr("The free web translators work one page ahead at most."));
         }
     }
 }

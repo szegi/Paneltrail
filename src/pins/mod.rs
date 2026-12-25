@@ -13,7 +13,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 mod board;
 mod others;
+mod share;
 mod spot;
+pub use share::Kind;
 pub use spot::Spot;
 
 /// Longest side of a stored picture.
@@ -42,11 +44,18 @@ pub struct Pin {
     note: String,
     /// Width of the picture by its height.
     shape: f32,
+    /// Its place on the board, once the reader has moved a card; else the pages give the order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rank: Option<u32>,
 }
 
 impl Pin {
     pub fn page(&self) -> usize {
         self.parts.iter().map(|p| p.page).min().unwrap_or(0)
+    }
+
+    pub fn note(&self) -> &str {
+        &self.note
     }
 
     fn title(&self) -> String {
@@ -70,7 +79,7 @@ pub fn overlap(a: &NormRect, b: &NormRect) -> f32 {
 }
 
 /// Where the pins of the open comic are kept.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct Place {
     comic: PathBuf,
     folder: PathBuf,
@@ -110,8 +119,8 @@ type Picture = (u64, Result<egui::ColorImage, String>);
 /// The little window that confirms a new pin and asks for a note.
 struct Popup {
     id: u64,
-    /// Not drawn yet.
-    fresh: bool,
+    /// Until when it stays by itself, once it was drawn.
+    until: Option<f64>,
 }
 
 pub struct Pinboard {
@@ -137,8 +146,12 @@ pub struct Pinboard {
     draft: Option<(u64, String)>,
     /// It is typed in another window than the page.
     draft_outside: bool,
-    /// Can be put back until the board is closed.
-    removed: Option<Pin>,
+    /// Can be put back, the last one first, until another comic is opened.
+    removed: Vec<Pin>,
+    /// The order the reader had dragged the cards into, before they were sorted by page.
+    unsorted: Vec<(u64, u32)>,
+    errands: share::Errands,
+    message: Option<String>,
 }
 
 impl Default for Pinboard {
@@ -159,7 +172,10 @@ impl Default for Pinboard {
             popup: None,
             draft: None,
             draft_outside: false,
-            removed: None,
+            removed: Vec::new(),
+            unsorted: Vec::new(),
+            errands: Default::default(),
+            message: None,
         }
     }
 }
@@ -174,6 +190,20 @@ pub enum Choice {
     Back,
     /// Move the board to a window of its own, or back.
     Switch,
+
+    /// Make a card of a pin.
+    Card(Pin),
+    /// Add a pin to the collected panels.
+    Clip(Pin),
+    /// Save every pin as a file of its own.
+    SaveEach(Kind),
+}
+
+impl Choice {
+    /// Whether the reader goes on somewhere else, so that the board makes way.
+    pub fn leaves(&self) -> bool {
+        !matches!(self, Self::SaveEach(_))
+    }
 }
 
 impl Pinboard {
@@ -186,6 +216,9 @@ impl Pinboard {
     fn turn_to_at(&mut self, comic: &Path, folder: &Path) {
         self.close();
         self.forget_removed();
+        self.others = None;
+        self.message = None;
+        self.unsorted.clear();
         self.popup = None;
         self.pictures.clear();
         self.asked.clear();
@@ -237,12 +270,11 @@ impl Pinboard {
         self.others = Some(others::Others::Wanted);
     }
 
-    /// Puts the board away. Anything removed is gone for good then.
+    /// Puts the board away.
     pub fn close(&mut self) {
         self.keep_note();
         let open = std::mem::take(&mut self.open);
         if !self.outside {
-            self.forget_removed();
             self.others = None;
             if open {
                 self.drop_pictures();
@@ -263,7 +295,6 @@ impl Pinboard {
             self.outside = true;
         } else if std::mem::take(&mut self.outside) {
             self.keep_note();
-            self.forget_removed();
             self.others = None;
             self.drop_pictures();
         }
@@ -291,7 +322,8 @@ impl Pinboard {
     fn change(&mut self, change: impl FnOnce(&mut Vec<Pin>)) {
         self.reload();
         change(&mut self.pins);
-        self.pins.sort_by_key(|pin| (pin.page(), pin.id));
+        self.pins
+            .sort_by_key(|pin| (pin.rank.unwrap_or(u32::MAX), pin.page(), pin.id));
         let Some(place) = &self.place else { return };
         let _ = std::fs::create_dir_all(&place.folder);
         if let Ok(json) = serde_json::to_string_pretty(&self.pins) {
@@ -301,6 +333,44 @@ impl Pinboard {
         if self.others.is_some() {
             self.others = Some(others::Others::Wanted);
         }
+    }
+
+    /// Whether the reader has put the cards in an order of their own.
+    fn is_sorted_by_hand(&self) -> bool {
+        self.pins.iter().any(|pin| pin.rank.is_some())
+    }
+
+    fn sort_by_page(&mut self) {
+        let ranks = self.pins.iter().filter_map(|pin| Some((pin.id, pin.rank?)));
+        self.unsorted = ranks.collect();
+        self.change(|pins| pins.iter_mut().for_each(|pin| pin.rank = None));
+    }
+
+    /// Takes the sorting back.
+    fn unsort(&mut self) {
+        let ranks = std::mem::take(&mut self.unsorted);
+        self.change(|pins| {
+            for pin in pins {
+                let rank = ranks.iter().find(|(id, _)| *id == pin.id);
+                pin.rank = rank.map(|(_, rank)| *rank);
+            }
+        });
+    }
+
+    /// Puts a card in front of the one at `to`, or at the end.
+    fn move_to(&mut self, id: u64, to: usize) {
+        self.unsorted.clear();
+        self.change(|pins| {
+            let Some(from) = pins.iter().position(|pin| pin.id == id) else {
+                return;
+            };
+            let to = if to > from { to - 1 } else { to };
+            let pin = pins.remove(from);
+            pins.insert(to.min(pins.len()), pin);
+            for (rank, pin) in (0..).zip(pins) {
+                pin.rank = Some(rank);
+            }
+        });
     }
 
     /// Pins a place and asks for a note. `shape` is its width by its height.
@@ -315,32 +385,58 @@ impl Pinboard {
                 parts,
                 note: String::new(),
                 shape,
+                rank: None,
             };
             self.change(|pins| pins.push(pin.clone()));
             pin
         });
         self.popup = Some(Popup {
             id: pin.id,
-            fresh: true,
+            until: None,
         });
-        self.want(ctx, &pin);
-    }
-
-    fn remove(&mut self, id: u64) {
-        self.draft = None;
-        self.forget_removed();
-        self.removed = self.pins.iter().find(|pin| pin.id == id).cloned();
-        self.change(|pins| pins.retain(|pin| pin.id != id));
-    }
-
-    fn put_back(&mut self) {
-        if let Some(pin) = self.removed.take() {
-            self.change(|pins| pins.push(pin));
+        if let Some(place) = self.place.clone() {
+            self.want(ctx, &place, &pin);
         }
     }
 
-    fn forget_removed(&mut self) {
-        if let (Some(pin), Some(place)) = (self.removed.take(), &self.place) {
+    fn remove(&mut self, id: u64) {
+        self.keep_note();
+        self.removed
+            .extend(self.pins.iter().find(|pin| pin.id == id).cloned());
+        self.change(|pins| pins.retain(|pin| pin.id != id));
+    }
+
+    /// Brings back the pin removed last, unless the same place was pinned again meanwhile.
+    fn put_back(&mut self) {
+        while let Some(pin) = self.removed.pop() {
+            if let Some(there) = self.pins.iter().find(|there| there.shows(&pin.parts)) {
+                let (there, bare) = (there.id, there.note.is_empty());
+                if bare && !pin.note.is_empty() {
+                    self.change(|pins| {
+                        if let Some(there) = pins.iter_mut().find(|p| p.id == there) {
+                            there.note = pin.note.clone();
+                        }
+                    });
+                    self.forget(&pin);
+                    return;
+                }
+                self.forget(&pin);
+                continue;
+            }
+            self.change(|pins| pins.push(pin));
+            return;
+        }
+    }
+
+    /// The pins removed are gone for good. To be called before the program ends.
+    pub fn forget_removed(&mut self) {
+        for pin in std::mem::take(&mut self.removed) {
+            self.forget(&pin);
+        }
+    }
+
+    fn forget(&self, pin: &Pin) {
+        if let Some(place) = &self.place {
             let _ = std::fs::remove_file(place.picture(pin.id));
         }
     }
@@ -361,13 +457,7 @@ impl Pinboard {
     }
 
     /// Has a picture loaded, or made if there is none yet.
-    fn want(&mut self, ctx: &egui::Context, pin: &Pin) {
-        if let Some(place) = self.place.clone() {
-            self.want_from(ctx, &place, pin);
-        }
-    }
-
-    fn want_from(&mut self, ctx: &egui::Context, place: &Place, pin: &Pin) {
+    fn want(&mut self, ctx: &egui::Context, place: &Place, pin: &Pin) {
         if !self.asked.insert(pin.id) {
             return;
         }
@@ -408,25 +498,27 @@ fn stored_picture(place: &Place, pin: &Pin) -> Result<RgbaImage, String> {
     if let Ok(picture) = image::open(&file) {
         return Ok(picture.into_rgba8());
     }
-    let comic = ComicArchive::open(&place.comic)?;
-    let pages = pin
-        .parts
-        .iter()
-        .map(|part| {
-            let page = comic.load_page(part.page)?;
-            let area = crate::trim::shown(&place.comic, part.page, part.area);
-            Ok((page, area))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    let picture = cut(&pages);
+    let picture = cut(&pages_of(place, pin)?, PICTURE_SIDE);
     let solid = image::DynamicImage::ImageRgba8(picture.clone()).into_rgb8();
     // Without the file it is cut out again next time.
     let _ = crate::jpeg::keep(&solid, &file, 90);
     Ok(picture)
 }
 
-/// Cuts areas out of pages and puts them next to each other, equally tall.
-fn cut(pages: &[(RgbaImage, NormRect)]) -> RgbaImage {
+/// The pages a pin shows, and what it shows of them.
+fn pages_of(place: &Place, pin: &Pin) -> Result<Vec<(RgbaImage, NormRect)>, String> {
+    let comic = ComicArchive::open(&place.comic)?;
+    let page = |part: &Part| {
+        let page = comic.load_page(part.page)?;
+        let area = crate::trim::shown(&place.comic, part.page, part.area);
+        Ok((page, area))
+    };
+    pin.parts.iter().map(page).collect()
+}
+
+/// Cuts areas out of pages and puts them next to each other, equally tall. The longer side of
+/// the picture is `most` pixels at most.
+fn cut(pages: &[(RgbaImage, NormRect)], most: f32) -> RgbaImage {
     let pieces: Vec<RgbaImage> = pages
         .iter()
         .map(|(page, area)| {
@@ -442,7 +534,7 @@ fn cut(pages: &[(RgbaImage, NormRect)]) -> RgbaImage {
     let tallest = pieces.iter().map(|p| p.height()).max().unwrap_or(1) as f32;
     let shape = |p: &RgbaImage| p.width() as f32 / p.height() as f32;
     let wide = pieces.iter().map(shape).sum::<f32>() * tallest;
-    let height = tallest * (PICTURE_SIDE / wide.max(tallest)).min(1.0);
+    let height = tallest * (most / wide.max(tallest)).min(1.0);
     let height = (height.round() as u32).max(1);
     let pieces: Vec<RgbaImage> = pieces
         .iter()
@@ -500,9 +592,56 @@ mod tests {
         assert_eq!(again.len(), 1);
         again.put_back();
         assert_eq!(again.pins, board.pins);
+
+        // Several come back one by one, also after the board was closed in between.
+        let first = again.pins[0].id;
         again.remove(id);
+        again.remove(first);
         again.close();
-        assert!(again.removed.is_none());
+        again.put_back();
+        assert_eq!(again.pins[0].id, first);
+        // The same place pinned anew: the old pin only brings its note.
+        again.add(&ctx, vec![part(8, 0.0, 0.5)], 1.0);
+        again.put_back();
+        assert_eq!(again.len(), 2);
+        assert_eq!(again.pins[1].note, "the map");
+        again.remove(first);
+        again.forget_removed();
+        again.put_back();
+        assert_eq!(again.len(), 1);
+
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn cards_can_be_put_in_another_order() {
+        let folder = std::env::temp_dir().join(format!("paneltrail-order-{}", std::process::id()));
+        let ctx = egui::Context::default();
+        let mut board = Pinboard::default();
+        board.turn_to_at(Path::new("one.cbz"), &folder);
+        for page in [1, 2, 3] {
+            board.add(&ctx, vec![part(page, 0.0, 0.5)], 1.0);
+        }
+        let pages = |board: &Pinboard| board.pins.iter().map(Pin::page).collect::<Vec<_>>();
+        let id = board.pins[2].id;
+        board.move_to(id, 0);
+        assert_eq!(pages(&board), [3, 1, 2]);
+        board.move_to(id, 2);
+        assert_eq!(pages(&board), [1, 3, 2]);
+        board.move_to(id, 3);
+        assert_eq!(pages(&board), [1, 2, 3]);
+        board.move_to(id, 0);
+        // A new one goes to the end, and one that was removed back to where it was.
+        board.add(&ctx, vec![part(0, 0.0, 0.5)], 1.0);
+        assert_eq!(pages(&board), [3, 1, 2, 0]);
+        board.remove(id);
+        board.put_back();
+        assert_eq!(pages(&board), [3, 1, 2, 0]);
+        board.sort_by_page();
+        assert_eq!(pages(&board), [0, 1, 2, 3]);
+        assert!(!board.is_sorted_by_hand());
+        board.unsort();
+        assert_eq!(pages(&board), [3, 1, 2, 0]);
         let _ = std::fs::remove_dir_all(folder);
     }
 
@@ -510,7 +649,7 @@ mod tests {
     fn rows_fill_the_board() {
         let shapes = [1.0, 0.7, 2.5, 0.65, 1.4, 1.0, 3.2, 0.62, 1.0];
         for width in [300.0, 700.0, 1400.0] {
-            let (frames, height) = lay_out(&shapes, width);
+            let (frames, height) = lay_out(&shapes, width, CAPTION);
             assert_eq!(frames.len(), shapes.len());
             for (i, a) in frames.iter().enumerate() {
                 assert!(
@@ -520,24 +659,30 @@ mod tests {
                 assert!(frames[..i].iter().all(|b| !b.intersects(*a)));
             }
         }
-        assert!(lay_out(&[], 500.0).0.is_empty());
+        assert!(lay_out(&[], 500.0, CAPTION).0.is_empty());
         // In a window with hardly any room the frames are tiny, but never turned inside out.
-        let (frames, height) = lay_out(&[1.0, 0.5, 2.0], 0.0);
+        let (frames, height) = lay_out(&[1.0, 0.5, 2.0], 0.0, CAPTION);
         assert!(height > 0.0 && frames.iter().all(|f| f.is_positive()));
         // A single pin is not blown up.
-        assert_eq!(lay_out(&[1.0], 1400.0).0[0].height(), ROW_HEIGHT);
+        assert_eq!(lay_out(&[1.0], 1400.0, CAPTION).0[0].height(), ROW_HEIGHT);
     }
 
     #[test]
     fn two_pages_are_joined_at_the_same_height() {
         let page = |w, h, v| RgbaImage::from_pixel(w, h, image::Rgba([v, v, v, 255]));
         let half = NormRect::new(0.0, 0.0, 1.0, 0.5);
-        let picture = cut(&[(page(1000, 3000, 10), half), (page(500, 1500, 200), half)]);
+        let picture = cut(
+            &[(page(1000, 3000, 10), half), (page(500, 1500, 200), half)],
+            PICTURE_SIDE,
+        );
         assert_eq!(picture.dimensions(), (800, 600));
         assert_eq!(picture.get_pixel(390, 300).0[0], 10);
         assert_eq!(picture.get_pixel(410, 300).0[0], 200);
         // Small pictures are not blown up.
         let corner = NormRect::new(0.9, 0.9, 1.0, 1.0);
-        assert_eq!(cut(&[(page(100, 100, 1), corner)]).dimensions(), (10, 10));
+        assert_eq!(
+            cut(&[(page(100, 100, 1), corner)], PICTURE_SIDE).dimensions(),
+            (10, 10)
+        );
     }
 }

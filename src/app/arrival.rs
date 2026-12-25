@@ -144,6 +144,13 @@ mod tests {
         assert_eq!(find(&old, Some(&id)), Some(new));
         assert_eq!(find(&old, None), None);
         assert_eq!(find(&old, Some("another")), None);
+
+        // Moved to another folder, where the library has met it.
+        let (elsewhere, moved) = (folder.join("b"), folder.join("b/new.cbr"));
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::rename(folder.join("new.cbr"), &moved).unwrap();
+        assert_eq!(identity::comic_id(&moved), id);
+        assert_eq!(find(&old, Some(&id)), Some(moved));
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

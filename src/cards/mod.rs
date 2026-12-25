@@ -1,19 +1,27 @@
 //! Social-media cards: a panel or a speech balloon, cleanly cropped, on a blurred copy of its
-//! surroundings, in 16:9, 1:1 or 9:16 and with an optional line saying where it is from. Cut-out
-//! objects can stand in front of it, or on a card of their own.
+//! surroundings, in a shape for posts or stories and with an optional line saying where it is
+//! from. Cut-out objects and words can stand in front of it, or on a card of their own.
 
 use crate::cutouts::Item;
 use crate::geometry::NormRect;
+use crate::lang::tr;
 use cut::{crop, cut_balloon, tidy};
 pub use cut::{cut_balloons, cut_panel};
 use image::RgbaImage;
 use image::imageops::{self, FilterType};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-pub use studio::Studio;
 
+pub use studio::{Studio, write_card};
+pub use text::{LINE_SIZE, Letters, Line, Spot, draw_line, draw_text, paint, write_line};
+
+mod caption;
 mod cut;
 mod studio;
+mod text;
+mod words;
+
+pub use caption::{Origin, wording};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Format {
@@ -21,16 +29,18 @@ pub enum Format {
     Wide,
     Square,
     Tall,
+    Portrait,
 }
 
 impl Format {
-    const ALL: [Self; 3] = [Self::Wide, Self::Square, Self::Tall];
+    const ALL: [Self; 4] = [Self::Wide, Self::Square, Self::Tall, Self::Portrait];
 
     pub fn size(self) -> [u32; 2] {
         match self {
             Self::Wide => [1920, 1080],
             Self::Square => [1080, 1080],
             Self::Tall => [1080, 1920],
+            Self::Portrait => [1080, 1350],
         }
     }
 
@@ -39,14 +49,16 @@ impl Format {
             Self::Wide => "16:9",
             Self::Square => "1:1",
             Self::Tall => "9:16",
+            Self::Portrait => "4:5",
         }
     }
 
     fn description(self) -> &'static str {
         match self {
             Self::Wide => "1920 × 1080, for thumbnails and posts",
-            Self::Square => "1080 × 1080, for feeds and profile pictures",
+            Self::Square => "1080 × 1080, for posts, chats and profile pictures",
             Self::Tall => "1080 × 1920, for stories, reels and shorts",
+            Self::Portrait => "1080 × 1350, for posts that fill more of a phone",
         }
     }
 }
@@ -57,6 +69,12 @@ pub struct CardSettings {
     pub format: Format,
     /// Write the comic and the page on the card.
     pub citation: bool,
+    /// Where the citation goes.
+    pub spot: Spot,
+    /// How large it is; 1 is the usual size.
+    pub size: f32,
+    /// The reader's own wording, with `{comic}`, `{page}` and `{note}` in it.
+    pub wording: Option<String>,
 }
 
 impl Default for CardSettings {
@@ -64,6 +82,9 @@ impl Default for CardSettings {
         Self {
             format: Format::Wide,
             citation: true,
+            spot: Spot::Auto,
+            size: 1.0,
+            wording: None,
         }
     }
 }
@@ -119,6 +140,8 @@ pub struct Source {
     panel: RgbaImage,
     /// The panel is only there for the background.
     bare: bool,
+    /// What was picked, for the name of the file.
+    what: &'static str,
 }
 
 impl Source {
@@ -136,6 +159,12 @@ impl Source {
             balloon,
             panel,
             bare: false,
+            what: match pick {
+                Pick::Balloon { .. } => "balloon",
+                Pick::Panel(rect) if *rect == NormRect::FULL => "page",
+                Pick::Panel(_) => "panel",
+                Pick::Area(_) => "area",
+            },
         }
     }
 
@@ -155,6 +184,7 @@ impl Source {
             balloon: None,
             panel,
             bare: true,
+            what: "cut-out",
         }
     }
 }
@@ -187,46 +217,6 @@ impl Layout {
     }
 }
 
-/// A line of text as a mask, one byte per pixel.
-pub struct Line {
-    width: u32,
-    height: u32,
-    cover: Vec<u8>,
-}
-
-impl Line {
-    pub fn size(&self) -> [u32; 2] {
-        [self.width, self.height]
-    }
-
-    /// Writes it in one shade of gray, without a strip behind it.
-    pub fn write(&self, picture: &mut RgbaImage, [left, top]: [i64; 2], color: u8) {
-        for (i, &cover) in self.cover.iter().enumerate() {
-            let x = left + i as i64 % i64::from(self.width);
-            let y = top + i as i64 / i64::from(self.width);
-            let inside = x >= 0
-                && y >= 0
-                && x < i64::from(picture.width())
-                && y < i64::from(picture.height());
-            if inside && cover > 0 {
-                mix(
-                    picture.get_pixel_mut(x as u32, y as u32),
-                    color,
-                    f32::from(cover) / 255.0,
-                );
-            }
-        }
-    }
-}
-
-/// Moves a pixel towards a shade of gray.
-fn mix(pixel: &mut image::Rgba<u8>, color: u8, share: f32) {
-    for value in pixel.0.iter_mut().take(3) {
-        let old = f32::from(*value);
-        *value = (old + (f32::from(color) - old) * share).round() as u8;
-    }
-}
-
 /// Share of the card the picture fills at most before the reader zooms.
 const FIT: [f32; 2] = [0.88, 0.80];
 /// Scans get blurry beyond this, so small balloons do not fill the card by themselves.
@@ -253,12 +243,13 @@ fn compose(
     surroundings: &RgbaImage,
     format: Format,
     scale: f32,
-    line: Option<&Line>,
+    line: Option<(&Line, Spot)>,
 ) -> RgbaImage {
     let [w, h] = format
         .size()
         .map(|v| ((v as f32 * scale).round() as u32).max(1));
     let mut card = backdrop(surroundings, w, h);
+    let mut drawn: Option<[f32; 2]> = None;
     for (picture, layout) in pictures {
         let [left, top, right, bottom] = layout.place(picture, format, w as f32, h as f32);
         let (dw, dh) = (right - left, bottom - top);
@@ -268,6 +259,8 @@ fn compose(
         if x1 <= x0 || y1 <= y0 {
             continue;
         }
+        let [above, below] = drawn.unwrap_or([y0, y1]);
+        drawn = Some([above.min(y0), below.max(y1)]);
         let part = NormRect::new(
             (x0 - left) / dw,
             (y0 - top) / dh,
@@ -279,8 +272,8 @@ fn compose(
         cast_shadow(&mut card, &shown, x0 as u32, y0 as u32);
         imageops::overlay(&mut card, &shown, x0 as i64, y0 as i64);
     }
-    if let Some(line) = line {
-        write_line(&mut card, line, format, scale);
+    if let Some((line, spot)) = line {
+        write_line(&mut card, line, format, spot, scale, drawn);
     }
     card
 }
@@ -366,104 +359,6 @@ fn cast_shadow(card: &mut RgbaImage, picture: &RgbaImage, left: u32, top: u32) {
     }
 }
 
-/// Height of the citation's letters, in pixels of a full-size card.
-pub const LINE_SIZE: f32 = 30.0;
-
-/// Puts the citation on a dark strip near the bottom.
-pub fn write_line(card: &mut RgbaImage, line: &Line, format: Format, scale: f32) {
-    let (w, h) = card.dimensions();
-    let px = |v: f32| (v * scale).round() as i64;
-    let (pad_x, pad_y) = (px(16.0), px(7.0));
-    let (strip_w, strip_h) = (
-        i64::from(line.width) + 2 * pad_x,
-        i64::from(line.height) + 2 * pad_y,
-    );
-    let (left, top) = match format {
-        Format::Wide | Format::Square => (
-            i64::from(w) - strip_w - px(32.0),
-            i64::from(h) - strip_h - px(28.0),
-        ),
-        // Apps put their buttons and captions over the bottom of a tall picture.
-        Format::Tall => (
-            (i64::from(w) - strip_w) / 2,
-            (i64::from(h) as f32 * 0.86) as i64 - strip_h,
-        ),
-    };
-    let radius = strip_h as f32 * 0.3;
-    let mut mix = |x: i64, y: i64, color: u8, share: f32| {
-        if x >= 0 && y >= 0 && x < i64::from(w) && y < i64::from(h) && share > 0.0 {
-            mix(card.get_pixel_mut(x as u32, y as u32), color, share);
-        }
-    };
-    for y in 0..strip_h {
-        for x in 0..strip_w {
-            let beyond = |v: i64, size: i64| {
-                let v = v as f32 + 0.5;
-                (radius - v).max(v - (size as f32 - radius)).max(0.0)
-            };
-            let away = beyond(x, strip_w).hypot(beyond(y, strip_h));
-            let inside = (radius - away + 0.5).clamp(0.0, 1.0);
-            mix(left + x, top + y, 0, 0.55 * inside);
-        }
-    }
-    for (i, &cover) in line.cover.iter().enumerate() {
-        let (x, y) = (
-            i as i64 % i64::from(line.width),
-            i as i64 / i64::from(line.width),
-        );
-        let share = f32::from(cover) / 255.0 * 0.92;
-        mix(left + pad_x + x, top + pad_y + y, 255, share);
-    }
-}
-
-/// Draws text with the app's own fonts, `size` pixels high and at most `widest` pixels wide.
-pub fn draw_line(ctx: &egui::Context, text: &str, size: f32, widest: f32) -> Option<Line> {
-    let density = ctx.pixels_per_point();
-    let mut font = egui::FontId::proportional(size / density);
-    ctx.fonts_mut(|fonts| {
-        let lay_out = |fonts: &mut egui::epaint::text::FontsView<'_>, font: &egui::FontId| {
-            fonts.layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE)
-        };
-        let mut galley = lay_out(fonts, &font);
-        let width = galley.size().x * density;
-        if width > widest {
-            font.size *= widest / width;
-            galley = lay_out(fonts, &font);
-        }
-        let width = (galley.size().x * density).ceil() as u32;
-        let height = (galley.size().y * density).ceil() as u32;
-        if width == 0 || height == 0 {
-            return None;
-        }
-        let atlas = fonts.image();
-        let mut cover = vec![0u8; (width * height) as usize];
-        for row in &galley.rows {
-            for glyph in &row.row.glyphs {
-                let uv = glyph.uv_rect;
-                let corner = (row.pos.to_vec2() + glyph.pos.to_vec2() + uv.offset) * density;
-                let (left, top) = (corner.x.round() as i64, corner.y.round() as i64);
-                for v in uv.min[1]..uv.max[1] {
-                    for u in uv.min[0]..uv.max[0] {
-                        let x = left + i64::from(u - uv.min[0]);
-                        let y = top + i64::from(v - uv.min[1]);
-                        if x < 0 || y < 0 || x >= i64::from(width) || y >= i64::from(height) {
-                            continue;
-                        }
-                        let ink = atlas.pixels[usize::from(v) * atlas.size[0] + usize::from(u)];
-                        let cell = &mut cover[(y * i64::from(width) + x) as usize];
-                        *cell = ink.a().max(*cell);
-                    }
-                }
-            }
-        }
-        Some(Line {
-            width,
-            height,
-            cover,
-        })
-    })
-}
-
 /// "Series #3 · p. 12", from the comic's own title or else its file name.
 pub fn citation(title: Option<&str>, path: &Path, page: usize) -> String {
     format!("{} · p. {}", comic_name(title, path), page + 1)
@@ -500,16 +395,15 @@ pub fn with_ending(mut path: PathBuf, endings: &[&str]) -> Result<PathBuf, Strin
 pub fn message_text(ui: &egui::Ui, text: &str) -> egui::RichText {
     let failed = text.starts_with("Could not") || text.ends_with("is already there.");
     if failed {
-        egui::RichText::new(text).color(ui.visuals().error_fg_color)
+        egui::RichText::new(tr(text)).color(ui.visuals().error_fg_color)
     } else {
-        egui::RichText::new(text).small().weak()
+        egui::RichText::new(tr(text)).small().weak()
     }
 }
 
 /// Turns a citation into something a file can be called.
 pub fn plain_name(citation: &str) -> String {
-    let name: String = citation
-        .replace(" · p. ", " p")
+    let name: String = numbered(citation)
         .chars()
         .map(|c| {
             if "<>:\"/\\|?*".contains(c) || c.is_control() {
@@ -523,19 +417,63 @@ pub fn plain_name(citation: &str) -> String {
     name.trim().to_owned()
 }
 
-fn file_name(citation: &str, format: Format) -> String {
-    let shape = format.label().replace(':', "x");
-    format!("{} {shape}.png", plain_name(citation))
+/// Writes the page with three digits, so that files lie in the order of the pages.
+fn numbered(citation: &str) -> String {
+    let Some((comic, page)) = citation.split_once(" · p. ") else {
+        return citation.to_owned();
+    };
+    let digits = page.chars().take_while(char::is_ascii_digit).count();
+    let (page, rest) = page.split_at(digits);
+    format!("{comic} p{page:0>3}{rest}")
 }
 
-/// Whether a studio's window is to be closed, at the end of its frame. Esc does not close it
-/// while something is written, nor when it ends the typing of a text.
-pub fn asks_to_close(ui: &egui::Ui, typing: &mut bool, writing: bool) -> bool {
-    let typed = std::mem::replace(typing, ui.ctx().text_edit_focused());
-    ui.input(|i| {
-        let escape = i.key_pressed(egui::Key::Escape) && !typed && !writing;
-        i.viewport().close_requested() || escape
-    })
+/// What a card is called as a file, without the ending.
+fn file_name(citation: &str, format: Format) -> String {
+    let shape = format.label().replace(':', "x");
+    format!("{} {shape}", plain_name(citation))
+}
+
+/// A card of a picture alone, in the shape and with the caption of the last card.
+pub fn plain_card(picture: &RgbaImage, line: Option<&Line>, settings: &CardSettings) -> RgbaImage {
+    let pictures = [(picture, Layout::START)];
+    let line = line.map(|line| (line, settings.spot));
+    compose(&pictures, picture, settings.format, 1.0, line)
+}
+
+impl CardSettings {
+    /// A menu for the place and the size of captions, which cards, clips and reels share. Says
+    /// whether something was changed.
+    pub fn draw_place_menu(&mut self, ui: &mut egui::Ui) -> bool {
+        let before = (self.spot, self.size);
+        let menu = egui::containers::menu::MenuButton::new(tr("Caption...")).config(
+            egui::containers::menu::MenuConfig::new()
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        );
+        menu.ui(ui, |ui| self.draw_place(ui)).0.on_hover_text(tr(
+            "Its place and size, the same for cards, clips and reels",
+        ));
+        before != (self.spot, self.size)
+    }
+
+    fn draw_place(&mut self, ui: &mut egui::Ui) {
+        ui.label(tr("Place"));
+        for (spot, label) in Spot::ALL {
+            ui.radio_value(&mut self.spot, spot, tr(label));
+        }
+        ui.add(
+            egui::Slider::new(&mut self.size, 0.6..=2.5)
+                .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                .text(tr("Size")),
+        );
+    }
+
+    /// The caption of a full-size card, drawn with the fonts of the window.
+    pub fn draw_caption(&self, ctx: &egui::Context, origin: &Origin) -> Option<Line> {
+        let text = wording(origin, self.wording.as_deref());
+        let text = Some(text).filter(|text| self.citation && !text.trim().is_empty())?;
+        let widest = self.format.size()[0] as f32 * 0.8;
+        draw_line(ctx, text.trim(), LINE_SIZE * self.size, widest)
+    }
 }
 
 #[cfg(test)]
@@ -624,6 +562,42 @@ mod tests {
     }
 
     #[test]
+    fn letters_that_touch_the_outline_stay_whole() {
+        let mut page = RgbaImage::from_pixel(600, 600, RED);
+        fill(&mut page, [200, 240, 400, 360], BLACK);
+        fill(&mut page, [204, 244, 396, 356], WHITE);
+        // An open letter from the outline to the middle, with paper inside it.
+        fill(&mut page, [200, 270, 260, 276], BLACK);
+        fill(&mut page, [200, 320, 260, 326], BLACK);
+        fill(&mut page, [254, 270, 260, 326], BLACK);
+        let rect = NormRect::new(200.0 / 600.0, 240.0 / 600.0, 400.0 / 600.0, 360.0 / 600.0);
+        let cut = cut_balloon(&page, &rect).expect("a closed balloon");
+        let (w, h) = cut.dimensions();
+        assert!(w.abs_diff(200) <= 3 && h.abs_diff(120) <= 3, "{w} x {h}");
+        for (x, y) in [(20, 58), (56, 58), (40, 33), (40, 83)] {
+            assert_eq!(cut.get_pixel(x, y).0[3], 255, "at {x}, {y}");
+        }
+        assert!(
+            cut.pixels()
+                .all(|p| p.0[3] == 0 || p.0[0] != RED.0[0] || p.0[1] != RED.0[1])
+        );
+    }
+
+    #[test]
+    fn narration_without_a_frame_does_not_take_its_neighbour_along() {
+        // Two boxes of the same paper that touch; only the upper one was detected.
+        let mut page = RgbaImage::from_pixel(600, 600, RED);
+        fill(&mut page, [200, 200, 400, 260], WHITE);
+        fill(&mut page, [200, 260, 280, 330], WHITE);
+        fill(&mut page, [220, 220, 380, 226], BLACK);
+        let rect = |y1: f32| NormRect::new(200.0 / 600.0, 200.0 / 600.0, 400.0 / 600.0, y1 / 600.0);
+        assert!(cut_balloon(&page, &rect(260.0)).is_none());
+        // A box on its own is still cut out.
+        fill(&mut page, [200, 260, 280, 330], RED);
+        assert!(cut_balloon(&page, &rect(260.0)).is_some());
+    }
+
+    #[test]
     fn joined_balloons_stay_together() {
         // Three in a chain, longer than the room that is searched around one of them.
         let mut page = RgbaImage::from_pixel(600, 1000, RED);
@@ -707,8 +681,10 @@ mod tests {
         let mut studio = Studio::default();
         let area = Pick::Area(NormRect::new(0.1, 0.1, 0.4, 0.4));
         let source = Source::cut(&page(), 0, &area);
-        studio.start(&ctx, source, "Other · p. 1".into());
-        studio.add_cutout(&ctx, &board.items[0]);
+        let origin = Origin::new("Other".into(), 0, String::new());
+        let settings = CardSettings::default();
+        studio.start(&ctx, source, origin, &settings);
+        studio.add_cutout(&ctx, &board.items[0], &settings);
         assert_eq!((studio.pictures().len(), studio.active), (2, Some(1)));
         assert_eq!(studio.citation, "Other · p. 1");
         let card = render(&studio);
@@ -724,7 +700,7 @@ mod tests {
 
         // On a card of its own.
         let mut studio = Studio::default();
-        studio.add_cutout(&ctx, &board.items[0]);
+        studio.add_cutout(&ctx, &board.items[0], &settings);
         assert_eq!(studio.pictures().len(), 1);
         assert_eq!(studio.citation, "Comic · p. 5");
         assert_eq!(*render(&studio).get_pixel(480, 270), WHITE);
@@ -747,14 +723,10 @@ mod tests {
         let path = Path::new("x/Some_Comic__03.cbz");
         let plain = citation(None, path, 11);
         assert_eq!(plain, "Some Comic 03 · p. 12");
-        assert_eq!(
-            file_name(&plain, Format::Tall),
-            "Some Comic 03 p12 9x16.png"
-        );
-        assert!(file_name(&plain, Format::Square).ends_with("p12 1x1.png"));
+        assert_eq!(file_name(&plain, Format::Tall), "Some Comic 03 p012 9x16");
         let titled = citation(Some("Who? #3"), path, 0);
         assert_eq!(titled, "Who? #3 · p. 1");
-        assert_eq!(file_name(&titled, Format::Wide), "Who  #3 p1 16x9.png");
+        assert_eq!(file_name(&titled, Format::Wide), "Who  #3 p001 16x9");
     }
 
     #[test]

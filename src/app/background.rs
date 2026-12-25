@@ -6,7 +6,6 @@ use super::balloon_text::BlankBalloon;
 use super::drawing::{SPREAD_GAP, fit_size};
 use super::groups::{SpreadMode, StopTarget};
 use super::navigation::SCROLL_WIDTH;
-use super::session::Extracting;
 use super::settings_models::{DownloadState, ModelList};
 use super::tool::PickTool;
 use crate::analysis::{AnalysisEvent, Downloadable, Generation, PageIndex};
@@ -38,8 +37,9 @@ impl CbzApp {
             || self.settings.depth_effect
             || matches!(
                 self.pick.tool,
-                PickTool::Card | PickTool::Clip | PickTool::Cut
+                PickTool::Card | PickTool::Clip | PickTool::Cut | PickTool::Pin
             )
+            || self.pin_jump.under.is_some()
         {
             let kind = self.settings.detector;
             let mut wanted = visible.clone();
@@ -228,7 +228,7 @@ impl CbzApp {
                     self.card_cut(ctx, page.get(), result);
                 }
                 AnalysisEvent::Extracted { request, result } => {
-                    self.cutout_arrived(request, result);
+                    self.cutout_arrived(ctx, request, result);
                 }
                 AnalysisEvent::Xray { request, result } => {
                     if let Some(popup) = &mut self.comic.picks.xray_popup
@@ -318,44 +318,16 @@ impl CbzApp {
         result: Result<cards::Source, String>,
     ) {
         self.comic.picks.card_pending = None;
+        let note = std::mem::take(&mut self.comic.picks.card_note);
         match result {
             Ok(source) => {
                 let path = self.book.path.clone().unwrap_or_default();
                 let title = self.comic.title.as_deref();
-                let citation = cards::citation(title, &path, page);
-                self.studios.cards.start(ctx, source, citation);
+                let origin = cards::Origin::new(cards::comic_name(title, &path), page, note);
+                let cards = &mut self.studios.cards;
+                cards.start(ctx, source, origin, &self.settings.card);
             }
             Err(message) => self.comic.card_error = Some(message),
-        }
-    }
-
-    fn cutout_arrived(&mut self, request: u64, result: Result<crate::extract::Cutout, String>) {
-        if self
-            .comic
-            .picks
-            .extract_pending
-            .as_ref()
-            .is_some_and(|p| p.request == request)
-            && let Some(Extracting {
-                page,
-                prompts,
-                replace,
-                ..
-            }) = self.comic.picks.extract_pending.take()
-        {
-            match result {
-                Ok(cutout) => {
-                    let path = self.book.path.clone().unwrap_or_default();
-                    let id = crate::identity::comic_id(&path);
-                    let source = crate::pins::Spot::shown(&path, &id, page, cutout.rect);
-                    let title = self.comic.title.as_deref();
-                    let citation = cards::citation(title, &path, page);
-                    self.studios
-                        .cutouts
-                        .put(source, prompts, cutout, replace, citation);
-                }
-                Err(message) => self.pick.extract_error = Some(message),
-            }
         }
     }
 
@@ -418,6 +390,7 @@ impl CbzApp {
         self.comic.forget_places();
         // The pages of the other comics are cut in the same way.
         self.studios.collected = Default::default();
+        self.pick.preview.clear();
         self.reset_view();
         self.guide.pending_stop = Some(StopTarget::First);
     }

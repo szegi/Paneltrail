@@ -4,6 +4,7 @@ use super::CbzApp;
 use super::drawing::ACCENT;
 use crate::analysis::Downloadable;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::panels::DetectorKind;
 use crate::state::PageNavMode;
 
@@ -141,15 +142,15 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width(460.0);
-                    ui.strong("Are panels missing or joined?");
-                    ui.label(format!(
+                    ui.strong(tr("Are panels missing or joined?"));
+                    ui.label(tr(format!(
                         "They are found by a quick built-in way now. The model \"{}\" finds them \
                          better on many pages. It runs on this computer.",
                         kind.label()
-                    ));
+                    )));
                     ui.horizontal(|ui| {
                         if item.is_installed() {
-                            answered = ui.button("Use it").clicked();
+                            answered = ui.button(tr("Use it")).clicked();
                             if answered {
                                 self.settings.detector = kind;
                             }
@@ -157,8 +158,8 @@ impl CbzApp {
                             self.draw_download_button(ui, item);
                         }
                         answered |= ui
-                            .button("No, thanks")
-                            .on_hover_text("It stays in Settings > Panels")
+                            .button(tr("No, thanks"))
+                            .on_hover_text(tr("It stays in Settings > Panels"))
                             .clicked();
                     });
                 });

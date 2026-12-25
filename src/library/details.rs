@@ -4,6 +4,8 @@
 use super::{Library, progress};
 use crate::archive::{ComicArchive, ComicInfo};
 use crate::history::History;
+use crate::lang::tr;
+use crate::own_details::{self, OwnDetails};
 use crate::patient;
 use egui::{Key, Modifiers};
 use std::path::{Path, PathBuf};
@@ -24,6 +26,9 @@ pub(super) struct Details {
     /// Read in the background: the file may be large or on a slow drive.
     answer: Receiver<Result<Inside, String>>,
     inside: Option<Result<Inside, String>>,
+    own: OwnDetails,
+    /// What was kept last.
+    kept: OwnDetails,
 }
 
 fn look_inside(path: &Path) -> Result<Inside, String> {
@@ -43,6 +48,8 @@ impl Details {
         let question = move || crate::loader::guarded(|| look_inside(&file));
         Self {
             answer: patient::ask(question, move || ctx.request_repaint()),
+            own: own_details::of(&id),
+            kept: own_details::of(&id),
             path,
             id,
             inside: None,
@@ -66,7 +73,7 @@ impl Details {
         let mut add = |name, value: Option<String>| {
             rows.extend(value.map(|value| (name, value)));
         };
-        add("Series", info.and_then(|i| i.series.clone()));
+        add("Series name", info.and_then(|i| i.series.clone()));
         add("Number", info.and_then(|i| i.number.clone()));
         add("Title", info.and_then(|i| i.title.clone()));
         add("Volume", info.and_then(|i| i.volume.clone()));
@@ -100,8 +107,8 @@ impl Details {
             .spacing([16.0, 6.0])
             .show(ui, |ui| {
                 for (name, value) in rows {
-                    ui.weak(name);
-                    ui.add(egui::Label::new(value).wrap());
+                    ui.weak(tr(name));
+                    ui.add(egui::Label::new(tr(value)).wrap());
                     ui.end_row();
                 }
             });
@@ -109,17 +116,18 @@ impl Details {
             ui.separator();
             egui::ScrollArea::vertical()
                 .max_height(200.0)
-                .show(ui, |ui| ui.add(egui::Label::new(summary).wrap()));
+                .show(ui, |ui| ui.add(egui::Label::new(tr(summary)).wrap()));
         }
+        draw_own(ui, &mut self.own);
         match inside {
             None => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Reading the file...");
+                    ui.label(tr("Reading the file..."));
                 });
             }
             Some(Err(message)) => {
-                ui.colored_label(ui.visuals().error_fg_color, message);
+                ui.colored_label(ui.visuals().error_fg_color, tr(message));
             }
             Some(Ok(_)) => {}
         }
@@ -138,15 +146,60 @@ impl Details {
     }
 }
 
+/// The fields for what the reader writes about the comic.
+fn draw_own(ui: &mut egui::Ui, own: &mut OwnDetails) {
+    ui.separator();
+    ui.strong(tr("Your own details for captions"));
+    ui.label(tr(
+        "For cards, pins, clips and cut-outs of this comic. An empty field is left out; the file \
+         itself stays as it is.",
+    ));
+    egui::Grid::new("own_details")
+        .num_columns(2)
+        .spacing([16.0, 6.0])
+        .show(ui, |ui| {
+            let mut row = |name: &str, text: &mut String| {
+                let label = ui.label(tr(name));
+                let field = egui::TextEdit::singleline(text).desired_width(260.0);
+                ui.add(field).labelled_by(label.id);
+                ui.end_row();
+            };
+            row("Title", &mut own.title);
+            row("Number", &mut own.number);
+            row("Publisher", &mut own.publisher);
+            row("Year", &mut own.year);
+        });
+    if let Some(name) = own.name("...") {
+        ui.weak(tr(format!("In captions: {name}")));
+    }
+}
+
 impl Library {
+    /// Whether the reader's own details of a comic changed since this was asked last.
+    pub fn take_details_changed(&mut self) -> bool {
+        std::mem::take(&mut self.details_changed)
+    }
+
+    fn keep_details(&mut self) {
+        if let Some(details) = &mut self.details
+            && details.own != details.kept
+        {
+            own_details::keep(&details.id, details.own.clone());
+            details.kept = details.own.clone();
+            self.details_changed = true;
+        }
+    }
+
     /// Opens the window about a comic, also over the reader.
     pub fn tell_about(&mut self, ctx: &egui::Context, id: String, path: PathBuf) {
+        self.keep_details();
         self.details = Some(Details::of(ctx, id, path));
         ctx.request_repaint();
     }
 
     /// Says whether the window about a comic was open.
     pub fn close_details(&mut self) -> bool {
+        self.keep_details();
         self.details.take().is_some()
     }
 
@@ -167,7 +220,11 @@ impl Library {
             .show(ui.ctx(), |ui| details.draw(ui, history));
         let escape = |i: &mut egui::InputState| i.consume_key(Modifiers::NONE, Key::Escape);
         if !open || (active && ui.input_mut(escape)) {
+            self.keep_details();
             self.details = None;
+        } else if ui.ctx().memory(|m| m.focused().is_none()) {
+            // Not at every letter.
+            self.keep_details();
         }
     }
 }

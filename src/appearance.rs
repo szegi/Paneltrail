@@ -16,14 +16,17 @@ const SAME: f32 = 0.001;
 /// What is on screen of the settings here.
 pub struct Appearance {
     scale: f32,
-    high_contrast: bool,
+    /// `None` until the first theme is set.
+    high_contrast: Option<bool>,
+    theme: Option<crate::comfort::Theme>,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
             scale: 1.0,
-            high_contrast: false,
+            high_contrast: None,
+            theme: None,
         }
     }
 }
@@ -79,9 +82,17 @@ impl Appearance {
                 self.scale = size;
             }
         }
-        if comfort.high_contrast_ui != self.high_contrast {
-            self.high_contrast = comfort.high_contrast_ui;
-            set_theme(ctx, self.high_contrast);
+        if self.high_contrast != Some(comfort.high_contrast_ui) {
+            self.high_contrast = Some(comfort.high_contrast_ui);
+            set_theme(ctx, comfort.high_contrast_ui);
+        }
+        if self.theme != Some(comfort.theme) {
+            self.theme = Some(comfort.theme);
+            ctx.set_theme(match comfort.theme {
+                crate::comfort::Theme::System => egui::ThemePreference::System,
+                crate::comfort::Theme::Light => egui::ThemePreference::Light,
+                crate::comfort::Theme::Dark => egui::ThemePreference::Dark,
+            });
         }
     }
 }
@@ -90,10 +101,26 @@ fn set_theme(ctx: &egui::Context, high_contrast: bool) {
     let (dark, light) = if high_contrast {
         (high_contrast_visuals(), high_contrast_visuals())
     } else {
-        (egui::Visuals::dark(), egui::Visuals::light())
+        (dark_visuals(), light_visuals())
     };
     ctx.set_visuals_of(egui::Theme::Dark, dark);
     ctx.set_visuals_of(egui::Theme::Light, light);
+}
+
+/// egui's own, with messages that can be read.
+fn dark_visuals() -> egui::Visuals {
+    egui::Visuals {
+        error_fg_color: Color32::from_rgb(255, 128, 128),
+        ..egui::Visuals::dark()
+    }
+}
+
+fn light_visuals() -> egui::Visuals {
+    egui::Visuals {
+        error_fg_color: Color32::from_rgb(176, 0, 0),
+        warn_fg_color: Color32::from_rgb(140, 70, 0),
+        ..egui::Visuals::light()
+    }
 }
 
 const BLACK: Color32 = Color32::BLACK;

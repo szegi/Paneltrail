@@ -15,7 +15,7 @@ pub(super) fn percent_slider(value: &mut f32) -> egui::Slider<'_> {
     egui::Slider::new(value, 0.0..=1.0)
         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
         .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
-        .text("Strength")
+        .text(crate::lang::tr("Strength"))
 }
 
 pub(super) fn to_page(pos: egui::Pos2, page_rect: egui::Rect) -> (f32, f32) {
@@ -42,7 +42,7 @@ pub(super) fn draw_tool_hint(painter: &egui::Painter, rect: egui::Rect, text: &s
         ACCENT
     };
     let font = egui::FontId::proportional(14.0);
-    let galley = painter.layout(text.to_owned(), font, color, rect.width() - 40.0);
+    let galley = painter.layout(crate::lang::tr(text), font, color, rect.width() - 40.0);
     let size = galley.size() + egui::vec2(20.0, 10.0);
     let top = rect.center_top() + egui::vec2(0.0, 8.0);
     let place = egui::Align2::CENTER_TOP.anchor_size(top, size);

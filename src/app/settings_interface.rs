@@ -1,5 +1,6 @@
 //! The options for how the interface itself looks.
 
+use crate::lang::tr;
 use crate::options::Item;
 use crate::state::AppSettings;
 
@@ -9,11 +10,19 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
     match item {
         Item::Background => background_option(ui, comfort),
         Item::Dim => {
-            ui.add(dim_slider(comfort));
+            night_options(ui, comfort);
+        }
+        Item::Language => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Language of the program:"));
+                for language in crate::lang::Language::ALL {
+                    ui.radio_value(&mut comfort.language, language, tr(language.label()));
+                }
+            });
         }
         Item::InterfaceSize => {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Interface size:");
+                ui.label(tr("Interface size:"));
                 // The slider would run away from under the pointer if the interface grew while
                 // it is dragged.
                 let held = ui.scope_id().with("interface_size_held");
@@ -34,26 +43,48 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
                     ui.data_mut(|d| d.remove::<f32>(held));
                     comfort.ui_scale = size;
                 }
-                if ui.small_button("Reset").clicked() {
+                if ui.small_button(tr("Reset")).clicked() {
                     comfort.ui_scale = 1.0;
                 }
             });
             ui.indent("interface_size_note", |ui| {
                 ui.label(
-                    egui::RichText::new("Ctrl and + or -  change it too, Ctrl and 0 goes back.")
-                        .small()
-                        .weak(),
+                    egui::RichText::new(tr(
+                        "Ctrl and + or -  change it too, Ctrl and 0 goes back.",
+                    ))
+                    .small()
+                    .weak(),
                 );
             });
         }
         Item::HighContrast => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Menus and windows:"));
+                for theme in crate::comfort::Theme::ALL {
+                    ui.radio_value(&mut comfort.theme, theme, tr(theme.label()));
+                }
+            });
             ui.checkbox(
                 &mut comfort.high_contrast_ui,
-                "High-contrast interface: white on black, thick outlines",
+                tr("High-contrast interface: white on black, thick outlines"),
             );
         }
         _ => {}
     }
+}
+
+/// Darker and warmer pages, together or each on its own.
+pub(super) fn night_options(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+    let mut night = comfort.is_night();
+    let switch = ui.checkbox(&mut night, tr("Night mode"));
+    let about = "Darker and warmer pages, and dark menus";
+    if switch.on_hover_text(tr(about)).changed() {
+        comfort.set_night(night);
+    }
+    ui.add(dim_slider(comfort));
+    ui.add(
+        super::drawing::percent_slider(&mut comfort.warmth).text(tr("Warm the page (less blue)")),
+    );
 }
 
 /// How much darker the pages are drawn.
@@ -61,7 +92,7 @@ pub(super) fn dim_slider(comfort: &mut crate::comfort::Comfort) -> egui::Slider<
     egui::Slider::new(&mut comfort.dim, crate::comfort::DIM)
         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
         .custom_parser(|s| Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0))
-        .text("Dim the page")
+        .text(tr("Dim the page"))
 }
 
 /// Colors that are chosen with one click.
@@ -77,11 +108,11 @@ const BACKGROUNDS: [(&str, [u8; 3]); 5] = [
 fn background_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
     ui.horizontal_wrapped(|ui| {
         for (name, color) in BACKGROUNDS {
-            ui.radio_value(&mut comfort.background, color, name);
+            ui.radio_value(&mut comfort.background, color, tr(name));
         }
     });
     ui.horizontal(|ui| {
         ui.color_edit_button_srgb(&mut comfort.background);
-        ui.label("Another color");
+        ui.label(tr("Another color"));
     });
 }

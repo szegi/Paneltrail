@@ -1,6 +1,9 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+use serde::{Deserialize, Serialize};
+use std::sync::{PoisonError, RwLock};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Open,
     NextPage,
@@ -31,6 +34,8 @@ pub enum Action {
     ToggleBubblePop,
     ToggleReadAloud,
     ToggleReading,
+    /// All effects and tools off.
+    PlainReading,
     Incognito,
     ToggleOverview,
     Pin,
@@ -153,7 +158,8 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleExtract,
         keys: &[egui::Key::E],
         ctrl: false,
-        description: "Extract objects: click to cut out, Shift+click to add, right-click to remove",
+        description: "Extract objects: click to cut out, Shift+click to add, right-click to remove, \
+                      Ctrl+Z to undo",
     },
     Keybind {
         action: Action::ToggleCard,
@@ -198,6 +204,12 @@ pub const KEYBINDS: &[Keybind] = &[
         description: "Depth effect: pictures get 3D layers that follow the mouse",
     },
     Keybind {
+        action: Action::PlainReading,
+        keys: &[egui::Key::O],
+        ctrl: false,
+        description: "Just the page: turn all effects and tools off",
+    },
+    Keybind {
         action: Action::ToggleOverview,
         keys: &[egui::Key::B],
         ctrl: false,
@@ -207,7 +219,8 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::Pin,
         keys: &[egui::Key::I],
         ctrl: false,
-        description: "Pin the current panel or view to the pinboard",
+        description: "Pin the current panel or view to the pinboard; with Shift, the panel under the \
+                      pointer",
     },
     Keybind {
         action: Action::TogglePinboard,
@@ -301,6 +314,110 @@ pub const KEYBINDS: &[Keybind] = &[
     },
 ];
 
+/// A shortcut the reader chose in place of the usual one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnKey {
+    /// The name of the [`Action`].
+    pub action: String,
+    pub key: String,
+    pub ctrl: bool,
+}
+
+type Chosen = (Action, egui::Key, bool);
+
+static OWN: RwLock<(Vec<OwnKey>, Vec<Chosen>)> = RwLock::new((Vec::new(), Vec::new()));
+
+/// Called every frame with what the settings say.
+pub fn set_own(own: &[OwnKey]) {
+    if OWN.read().unwrap_or_else(PoisonError::into_inner).0 == own {
+        return;
+    }
+    let read = |own: &OwnKey| {
+        let named = |kb: &&Keybind| format!("{:?}", kb.action) == own.action;
+        let action = KEYBINDS.iter().find(named)?.action;
+        let key = egui::Key::from_name(&own.key)?;
+        may_change(action).then_some((action, key, own.ctrl))
+    };
+    let chosen = own.iter().filter_map(read).collect();
+    *OWN.write().unwrap_or_else(PoisonError::into_inner) = (own.to_vec(), chosen);
+}
+
+/// Esc always leads out, and the settings stay within reach.
+pub fn may_change(action: Action) -> bool {
+    !matches!(action, Action::Escape | Action::ToggleSettings)
+}
+
+/// Whether a key can be given to an action. The others move in the pages, menus and windows, or
+/// are those of the clipboard.
+pub fn may_be_chosen(key: egui::Key, ctrl: bool) -> bool {
+    use egui::Key;
+    let moves = matches!(
+        key,
+        Key::ArrowLeft
+            | Key::ArrowRight
+            | Key::ArrowUp
+            | Key::ArrowDown
+            | Key::PageUp
+            | Key::PageDown
+            | Key::Tab
+            | Key::Enter
+            | Key::Escape
+    );
+    let taken = matches!(
+        key,
+        Key::C | Key::V | Key::X | Key::A | Key::Z | Key::F | Key::Comma
+    );
+    // egui sizes the interface with these.
+    let sizes = matches!(key, Key::Plus | Key::Minus | Key::Equals | Key::Num0);
+    !moves && !(ctrl && (taken || sizes))
+}
+
+/// The keys of an action: the reader's own one, or the usual ones that no other action has now.
+fn keys_of(kb: &Keybind) -> Vec<(egui::Key, bool)> {
+    let own = OWN.read().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, key, ctrl)) = own.1.iter().find(|(action, ..)| *action == kb.action) {
+        return vec![(*key, *ctrl)];
+    }
+    let taken = |key| {
+        own.1
+            .iter()
+            .any(|(_, k, ctrl)| (*k, *ctrl) == (key, kb.ctrl))
+    };
+    let usual = kb.keys.iter().copied().filter(|key| !taken(*key));
+    usual.map(|key| (key, kb.ctrl)).collect()
+}
+
+/// Gives a key to an action. One that had it before gets the key this action had.
+pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool) {
+    set_own(own);
+    let of = |action| KEYBINDS.iter().find(|kb: &&Keybind| kb.action == action);
+    let before = of(action).and_then(|kb| keys_of(kb).first().copied());
+    let had = KEYBINDS
+        .iter()
+        .find(|kb| keys_of(kb).contains(&(key, ctrl)));
+    let mut give = |action: Action, (key, ctrl): (egui::Key, bool)| {
+        let name = format!("{action:?}");
+        own.retain(|own| own.action != name);
+        let kb = of(action);
+        let usual = kb.is_some_and(|kb| kb.ctrl == ctrl && kb.keys.first() == Some(&key));
+        if !usual {
+            own.push(OwnKey {
+                action: name,
+                key: key.name().to_owned(),
+                ctrl,
+            });
+        }
+    };
+    if let (Some(had), Some(before)) = (had, before)
+        && had.action != action
+        && keys_of(had).len() == 1
+    {
+        give(had.action, before);
+    }
+    give(action, (key, ctrl));
+    set_own(own);
+}
+
 /// What the key that egui calls `command` is named: on a Mac, Ctrl and a click is a right click.
 pub const CTRL: &str = if cfg!(target_os = "macos") {
     "Cmd"
@@ -353,12 +470,13 @@ fn action_of(
     if held.alt || (kept && has_widget_focus) {
         return None;
     }
-    if key == Key::N && held.shift && !held.command {
+    let mut keybinds = KEYBINDS.iter();
+    let found = keybinds.find(|kb| keys_of(kb).contains(&(key, held.command)));
+    let action = found.map(|kb| kb.action);
+    if action == Some(Action::NextComic) && held.shift && !held.command {
         return Some(Action::PreviousComic);
     }
-    let mut keybinds = KEYBINDS.iter();
-    let found = keybinds.find(|kb| kb.ctrl == held.command && kb.keys.contains(&key));
-    found.map(|kb| kb.action)
+    action
 }
 
 /// Pressed twice within one frame, these count twice.
@@ -402,15 +520,13 @@ pub fn poll_actions(ctx: &egui::Context, rtl_mode: bool) -> Vec<Action> {
 /// Returns the primary key label for a given action (e.g., "Ctrl+O", "F", "Esc") for toolbar buttons.
 pub fn primary_label(action: Action) -> String {
     if action == Action::PreviousComic {
-        return "Shift+N".into();
+        return format!("Shift+{}", primary_label(Action::NextComic));
     }
     let Some(kb) = KEYBINDS.iter().find(|kb| kb.action == action) else {
         return String::new();
     };
-    let Some(&first) = kb.keys.first() else {
-        return String::new();
-    };
-    format_key(first, kb.ctrl)
+    let first = keys_of(kb).first().copied();
+    first.map_or_else(String::new, |(key, ctrl)| format_key(key, ctrl))
 }
 
 /// Builds the complete hotkey reference list for the About dialog.
@@ -421,10 +537,9 @@ pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static st
     )];
 
     for kb in KEYBINDS {
-        let keys = kb
-            .keys
-            .iter()
-            .map(|&k| format_key(k, kb.ctrl))
+        let keys = keys_of(kb)
+            .into_iter()
+            .map(|(key, ctrl)| format_key(key, ctrl))
             .collect::<Vec<_>>()
             .join(" / ");
         rows.push((keys, kb.description));
@@ -560,6 +675,40 @@ mod tests {
         let mut output = ctx.run_ui(input, |ui| actions = poll_actions(ui.ctx(), false));
         output.textures_delta.clear();
         assert!(actions == [Action::ToggleDevices]);
+    }
+
+    #[test]
+    fn an_own_key_changes_places_with_the_one_that_had_it() {
+        // Not through the settings of all: other tests run beside this one.
+        let mut own = Vec::new();
+        let named = |own: &[OwnKey], action: Action| {
+            let name = format!("{action:?}");
+            own.iter()
+                .find(|own| own.action == name)
+                .map(|own| own.key.clone())
+        };
+        choose(&mut own, Action::ToggleHud, egui::Key::F9, false);
+        assert_eq!(named(&own, Action::ToggleHud).as_deref(), Some("F9"));
+        assert_eq!(primary_label(Action::ToggleHud), "F9");
+        choose(&mut own, Action::ToggleHud, egui::Key::H, false);
+        assert!(own.is_empty());
+        choose(&mut own, Action::ToggleHud, egui::Key::F1, false);
+        assert_eq!(named(&own, Action::ToggleAbout).as_deref(), Some("H"));
+        set_own(&[]);
+        assert_eq!(primary_label(Action::ToggleHud), "H");
+        assert!(!may_be_chosen(egui::Key::ArrowLeft, false));
+        assert!(!may_be_chosen(egui::Key::C, true) && may_be_chosen(egui::Key::C, false));
+    }
+
+    #[test]
+    fn no_key_is_usual_for_two_actions() {
+        let mut all: Vec<(egui::Key, bool)> = Vec::new();
+        for kb in KEYBINDS {
+            for key in kb.keys {
+                assert!(!all.contains(&(*key, kb.ctrl)), "{key:?}");
+                all.push((*key, kb.ctrl));
+            }
+        }
     }
 
     #[test]

@@ -15,7 +15,8 @@ use std::sync::mpsc::{self, Receiver};
 /// Words in front of a number that are not part of the series' name.
 const MARKERS: &[&str] = &[
     "v", "vol", "volume", "t", "tom", "tome", "band", "no", "nr", "issue", "part", "pt", "ch",
-    "chapter", "zeszyt", "numer", "ep", "episode", "ksiega",
+    "chapter", "zeszyt", "zesz", "numer", "ep", "episode", "ksiega", "ks", "czesc", "cz",
+    "odcinek",
 ];
 /// File names a model gets at once. Small models lose count in longer lists.
 const BATCH: usize = 20;

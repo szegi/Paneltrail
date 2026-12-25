@@ -1,5 +1,6 @@
 //! What is in the settings window: which option is on which tab, and how it is found by typing.
 
+use crate::lang::tr;
 use crate::library::fold;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -72,6 +73,7 @@ pub enum Item {
     BubblePop,
     Background,
     Dim,
+    Language,
     InterfaceSize,
     HighContrast,
     Pacing,
@@ -86,6 +88,7 @@ pub enum Item {
     Extraction,
     Xray,
     Models,
+    Lock,
 }
 
 pub struct Entry {
@@ -218,7 +221,7 @@ pub const ENTRIES: &[Entry] = &[
         "Shortcuts",
         "keys keyboard hotkeys shortcuts rotate turn page back jump full screen fullscreen \
          statistics incognito private \
-         skróty klawisze klawiatura obrót obróć powrót skok",
+         skróty skrótów klawisze klawiszy klawiatura zmień własne change remap rebind own obrót obróć powrót skok",
     ),
     entry(
         Item::Colors,
@@ -276,8 +279,15 @@ pub const ENTRIES: &[Entry] = &[
         Item::Dim,
         Tab::Look,
         "Brightness",
-        "dim darker night dark evening bed bright \
-         jasność przyciemnij ciemniej noc wieczór",
+        "dim darker night mode dark evening bed bright warm warmth blue light orange amber sleep \
+         jasność jaśniej przyciemnij ciemniej noc nocny tryb wieczór ciepłe ciepło niebieskie światło sen",
+    ),
+    entry(
+        Item::Language,
+        Tab::Look,
+        "Interface",
+        "language english polish menus translation of the program \
+         język polski angielski po polsku menu tłumaczenie programu",
     ),
     entry(
         Item::InterfaceSize,
@@ -290,8 +300,8 @@ pub const ENTRIES: &[Entry] = &[
         Item::HighContrast,
         Tab::Look,
         "Interface",
-        "high contrast theme black white yellow outline accessibility low vision dark mode night \
-         wysoki kontrast motyw czarny biały żółty obramowanie dostępność słaby wzrok",
+        "high contrast theme black white yellow outline accessibility low vision dark light mode night theme \
+         wysoki kontrast motyw jasny ciemny tryb czarny biały żółty obramowanie dostępność słaby wzrok",
     ),
     entry(
         Item::Pacing,
@@ -327,7 +337,7 @@ pub const ENTRIES: &[Entry] = &[
         "Translation",
         "translate language reader engine model balloons api key server url offline ollama claude \
          gemini openai deepl google microsoft mymemory libretranslate japanese ocr \
-         tłumaczenie tłumacz język dymki klucz serwer adres japoński",
+         tłumaczenie tłumaczenia tłumacz tłumaczyć przetłumacz translator język polski angielski dymki klucz serwer adres japoński",
     ),
     entry(
         Item::ReadAloud,
@@ -341,7 +351,7 @@ pub const ENTRIES: &[Entry] = &[
         Tab::Library,
         "Comics folders",
         "library folder folders several add remove covers flat choose directory \
-         biblioteka katalog katalogi foldery kilka dodaj usuń okładki wybierz komiksy płaski",
+         biblioteka kolekcja półka katalog katalogi foldery kilka dodaj usuń okładki wybierz komiksy płaski",
     ),
     entry(
         Item::Series,
@@ -372,6 +382,14 @@ pub const ENTRIES: &[Entry] = &[
          rentgen opisz rozpoznaj wyszukiwanie klucz",
     ),
     entry(
+        Item::Lock,
+        Tab::Tools,
+        "Child lock",
+        "child children kid kids parent parental lock code pin block online internet download \
+         family safe school \
+         blokada rodzicielska rodzic dziecko dzieci kod zablokuj internet pobieranie szkoła",
+    ),
+    entry(
         Item::Models,
         Tab::Models,
         "Downloaded models",
@@ -380,18 +398,75 @@ pub const ENTRIES: &[Entry] = &[
     ),
 ];
 
+/// All words an option is found by, also those of its heading as it is on screen.
+fn text_of(entry: &Entry) -> String {
+    let (heading, tab) = (entry.heading, entry.tab.label());
+    let words = entry.words;
+    fold(&format!(
+        "{heading} {tab} {words} {} {}",
+        tr(heading),
+        tr(tab)
+    ))
+}
+
 /// The options that fit what was typed: the beginning of every word of it has to be there.
 pub fn search(typed: &str) -> Vec<&'static Entry> {
     let typed = fold(typed);
     let typed: Vec<&str> = typed.split_whitespace().collect();
     let fits = |entry: &&Entry| {
-        let text = format!("{} {} {}", entry.heading, entry.tab.label(), entry.words);
-        let text = fold(&text);
+        let text = text_of(entry);
         typed
             .iter()
             .all(|begin| text.split_whitespace().any(|word| word.starts_with(begin)))
     };
-    ENTRIES.iter().filter(fits).collect()
+    let found: Vec<_> = ENTRIES.iter().filter(fits).collect();
+    if !found.is_empty() {
+        return found;
+    }
+    // Nothing is written so: another ending of the word, or a slip of the finger.
+    let nearly = |entry: &&Entry| {
+        let text = text_of(entry);
+        let near = |typed: &&str| text.split_whitespace().any(|word| is_near(typed, word));
+        typed.iter().all(near)
+    };
+    ENTRIES.iter().filter(nearly).collect()
+}
+
+/// Whether a word was meant that begins like `typed`, with a letter or two wrong, missing,
+/// too many or changed around, or with another ending.
+fn is_near(typed: &str, word: &str) -> bool {
+    let typed: Vec<char> = typed.chars().collect();
+    let word: Vec<char> = word.chars().collect();
+    let slips = match typed.len() {
+        0..=3 => return typed == word,
+        4..=7 => 1,
+        _ => 2,
+    };
+    let stem = typed.iter().zip(&word).take_while(|(a, b)| a == b).count();
+    if stem >= 5 && stem + 3 >= typed.len() && stem + 3 >= word.len() {
+        return true;
+    }
+    let shortest = typed.len().saturating_sub(slips);
+    let longest = (typed.len() + slips).min(word.len());
+    (shortest..=longest).any(|end| slips_between(&typed, &word[..end]) <= slips)
+}
+
+/// How many letters are to be changed, put in, left out or changed around.
+fn slips_between(a: &[char], b: &[char]) -> usize {
+    let mut rows = vec![(0..=b.len()).collect::<Vec<usize>>()];
+    for (i, x) in a.iter().enumerate() {
+        let mut row = vec![i + 1];
+        for (j, y) in b.iter().enumerate() {
+            let same = usize::from(x != y);
+            let mut least = (rows[i][j] + same).min(rows[i][j + 1] + 1).min(row[j] + 1);
+            if i > 0 && j > 0 && a[i - 1] == *y && b[j - 1] == *x {
+                least = least.min(rows[i - 1][j - 1] + 1);
+            }
+            row.push(least);
+        }
+        rows.push(row);
+    }
+    rows[a.len()][b.len()]
 }
 
 /// Whether anything was typed that can be looked for.
@@ -425,6 +500,17 @@ mod tests {
         assert_eq!(found("protan"), [Item::Colors]);
         assert_eq!(found("api key"), [Item::Translation, Item::Xray]);
         assert!(found("no such option").is_empty());
+    }
+
+    #[test]
+    fn a_slip_of_the_finger_finds_the_option_all_the_same() {
+        assert_eq!(found("cursro"), [Item::AutoHide]);
+        assert_eq!(found("dymkek"), [Item::BubblePop]);
+        assert!(found("tlumacze").contains(&Item::Translation));
+        assert!(found("tlumaczneie").contains(&Item::Translation));
+        assert!(found("skrotow").contains(&Item::Keys));
+        assert_eq!(found("rodzicielski"), [Item::Lock]);
+        assert!(found("qqqq").is_empty() && found("xy").is_empty());
     }
 
     #[test]

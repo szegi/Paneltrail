@@ -3,9 +3,10 @@
 use super::Part;
 use crate::geometry::NormRect;
 use crate::trim;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spot {
     pub comic: PathBuf,
     /// Finds the comic if its file was renamed.

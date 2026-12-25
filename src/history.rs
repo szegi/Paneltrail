@@ -163,12 +163,33 @@ impl History {
         self.entries.truncate(MOST_COMICS);
     }
 
-    /// Takes a comic off the list.
-    pub fn forget(&mut self, index: usize) {
-        if index < self.entries.len() {
-            let entry = self.entries.remove(index);
-            self.forgotten.push(entry.id);
+    /// Takes a comic off the list. Gives it back for [`History::remember`].
+    pub fn forget(&mut self, index: usize) -> Option<(usize, Entry)> {
+        if index >= self.entries.len() {
+            return None;
         }
+        let entry = self.entries.remove(index);
+        self.forgotten.push(entry.id.clone());
+        Some((index, entry))
+    }
+
+    /// Puts comics taken off the list back where they were, from the top down. One that was
+    /// opened again since then stays as it is.
+    pub fn remember(&mut self, forgotten: Vec<(usize, Entry)>) {
+        for (index, entry) in forgotten {
+            self.forgotten.retain(|id| *id != entry.id);
+            if self.entries.iter().all(|e| e.id != entry.id) {
+                self.entries.insert(index.min(self.entries.len()), entry);
+            }
+        }
+    }
+
+    /// The entries of these comics and where they are in the list, for [`History::remember`].
+    pub fn entries_of(&self, ids: &[String]) -> Vec<(usize, Entry)> {
+        let all = self.entries.iter().enumerate();
+        all.filter(|(_, entry)| ids.contains(&entry.id))
+            .map(|(index, entry)| (index, entry.clone()))
+            .collect()
     }
 
     /// Takes comics off the list by their ids. Returns where their
@@ -363,6 +384,27 @@ mod tests {
         history.visit(Path::new("a/two.cbz"), 7, 30, false);
         // Moved to another folder.
         assert_eq!(history.page_of(Path::new("b/two.cbz")), 7);
+    }
+
+    #[test]
+    fn a_comic_taken_off_by_mistake_comes_back_to_its_place() {
+        let mut history = History::default();
+        for name in ["a/one.cbz", "a/two.cbz", "a/three.cbz"] {
+            history.visit(Path::new(name), 4, 20, false);
+        }
+        let before = history.entries.clone();
+        let taken = history.forget(1).unwrap();
+        assert!(history.forget(2).is_none());
+        history.remember(vec![taken]);
+        assert_eq!(history.entries, before);
+        let ids = [comic_id(Path::new("a/one.cbz")), before[1].id.clone()];
+        let taken = history.entries_of(&ids);
+        history.forget_comics(&ids);
+        // Opened again before the way back was taken: that place counts.
+        history.visit(Path::new("a/one.cbz"), 9, 20, false);
+        history.remember(taken);
+        assert_eq!(history.entries.len(), 3);
+        assert_eq!(history.page_of(Path::new("a/one.cbz")), 9);
     }
 
     #[test]

@@ -16,6 +16,8 @@ pub(super) enum PickTool {
     Clip,
     /// Cuts panels apart that were taken for one.
     Cut,
+    /// Pins a panel.
+    Pin,
 }
 
 impl PickTool {

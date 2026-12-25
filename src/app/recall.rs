@@ -50,9 +50,29 @@ impl CbzApp {
     }
 
     pub(super) fn switch_direction(&mut self) {
+        let panel = self.panel_being_read();
         if let Some(usual) = self.direction.toggle() {
             self.settings.comfort.usual_view.rtl = usual;
         }
+        // The panels are counted the other way now: the reader stays at the one on screen.
+        if let (Some(panel), Some(stops)) = (panel, self.stops_for(self.book.page)) {
+            let shared = |i: &usize| crate::pins::overlap(&stops[*i], &panel);
+            let same = (0..stops.len()).max_by(|a, b| shared(a).total_cmp(&shared(b)));
+            if let Some(same) = same {
+                self.guide.place = crate::guided::Place::Panel(same);
+            }
+        }
+    }
+
+    /// The panel the guided view is on.
+    pub(super) fn panel_being_read(&self) -> Option<crate::geometry::NormRect> {
+        let crate::guided::Place::Panel(at) = self.guide.place else {
+            return None;
+        };
+        if !self.guide.on || self.guide.pending_stop.is_some() {
+            return None;
+        }
+        self.stops_for(self.book.page)?.get(at).copied()
     }
 
     /// Notes how large the window is, for the next start.

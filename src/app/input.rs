@@ -18,6 +18,9 @@ impl CbzApp {
             dropped.iter().map(|f| f.path().to_path_buf()).collect(),
         );
 
+        if self.take_own_key(ctx) {
+            return;
+        }
         if self.pins.typing() || self.slider.typed.is_some() {
             // Keys are letters of a note, or a page to go to.
             return;
@@ -25,6 +28,14 @@ impl CbzApp {
         // A key does what it is for as well.
         if self.is_introducing() {
             self.close_introduction(ctx);
+        }
+        if self.pick.tool == PickTool::Extract && !ctx.text_edit_focused() {
+            let press = |key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key));
+            if press(egui::Key::Z) {
+                self.studios.cutouts.undo();
+            } else if press(egui::Key::Y) {
+                self.studios.cutouts.redo();
+            }
         }
         let mut actions = hotkeys::poll_actions(ctx, self.direction.rtl());
         if actions.contains(&Action::Quit) {
@@ -39,7 +50,6 @@ impl CbzApp {
             take_escape(ctx);
             return;
         }
-
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
             self.keys_in_dialog(ctx, &actions);
@@ -87,6 +97,7 @@ impl CbzApp {
             }
         }
         let in_overview = self.overview.is_open();
+        self.pick_by_keys(ctx, in_overview);
         if !in_overview {
             self.riffle_keys(ctx);
             self.riffle_on(ctx);
@@ -119,8 +130,38 @@ impl CbzApp {
 
         let zoom_delta = ctx.input(|i| i.zoom_delta());
         if !in_overview && (zoom_delta - 1.0).abs() > f32::EPSILON {
-            self.apply_zoom(zoom_delta);
+            self.zoom_at_pointer(ctx, zoom_delta);
         }
+    }
+
+    /// Nothing lies over the page or changes it, and a click turns it.
+    pub(super) fn is_plain(&self) -> bool {
+        !self.settings.has_effects()
+            && !self.settings.cleanup.colorize
+            && !self.overlays.translation
+            && !self.overlays.panel_map
+            && !self.guide.on
+            && !self.pick.is_on()
+    }
+
+    /// Turns everything off that changes the page or what a click on it does.
+    pub(super) fn read_plainly(&mut self, ctx: &egui::Context) {
+        if self.is_plain() {
+            self.say_briefly(ctx, "No effects or tools are on");
+            return;
+        }
+        if self.settings.speech.on {
+            self.toggle_read_aloud();
+        }
+        self.settings.turn_effects_off();
+        self.overlays.translation = false;
+        self.overlays.panel_map = false;
+        self.pick.tool = PickTool::None;
+        self.drop_xray_answer();
+        if self.guide.on {
+            self.exit_guided();
+        }
+        self.say_briefly(ctx, "All effects and tools are off");
     }
 
     fn say_switched(&mut self, ctx: &egui::Context, what: &str, on: bool) {
@@ -296,7 +337,9 @@ impl CbzApp {
             Action::ToggleAbout => self.toggle_dialog(Dialog::About),
             Action::Incognito => self.toggle_incognito(ctx),
             Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
+            Action::PlainReading => self.read_plainly(ctx),
             Action::ToggleOverview => self.toggle_overview(),
+            Action::Pin if ctx.input(|i| i.modifiers.shift) => self.ask_for_pin_under(ctx),
             Action::Pin => self.ask_for_pin(),
             Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),

@@ -6,6 +6,7 @@ use super::groups::SpreadMode;
 use super::tool::PickTool;
 use crate::comfort;
 use crate::hotkeys::{self, Action, CTRL};
+use crate::lang::tr;
 
 impl CbzApp {
     /// The toolbar, docked or floating, the docked slider, or a button to bring them back.
@@ -34,11 +35,11 @@ impl CbzApp {
                 .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-10.0, 10.0))
                 .show(ctx, |ui| {
                     if ui
-                        .button("Show toolbar")
-                        .on_hover_text(format!(
+                        .button(tr("Show toolbar"))
+                        .on_hover_text(tr(format!(
                             "Bring the buttons back ({})",
                             hotkeys::primary_label(Action::ToggleHud)
-                        ))
+                        )))
                         .clicked()
                     {
                         self.chrome.hud = true;
@@ -150,7 +151,7 @@ impl CbzApp {
                 .and_then(|n| n.to_str())
             {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(name);
+                    ui.label(tr(name));
                 });
             } */
         });
@@ -170,7 +171,8 @@ impl CbzApp {
                     self.open_library(ctx);
                 }
             }
-            Click::Spread => self.toggle_spread_mode(),
+            // As its key, which tells what the guided view does with pages.
+            Click::Spread => self.do_action(ctx, Action::ToggleSpread, Self::now(ctx)),
             Click::Overview => {
                 if self.overview.is_open() {
                     self.leave_overview(self.book.page);
@@ -179,6 +181,7 @@ impl CbzApp {
                 }
             }
             Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
+            Click::PinTool => self.toggle_pin_tool(),
             Click::Reel => self.start_reel(ctx),
             Click::CutPanels => self.toggle_cutting(Self::now(ctx)),
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
@@ -190,21 +193,21 @@ impl CbzApp {
     /// Opening comics, the library, history, contents, pins and stats.
     fn draw_comic_buttons(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
-            .button("Open")
-            .on_hover_text(format!(
+            .button(tr("Open"))
+            .on_hover_text(tr(format!(
                 "Open comic archive ({})",
                 hotkeys::primary_label(Action::Open)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::Open));
         }
         if ui
-            .selectable_label(self.library.is_open(), "Library")
-            .on_hover_text(format!(
+            .selectable_label(self.library.is_open(), tr("Library"))
+            .on_hover_text(tr(format!(
                 "Covers of all comics in a folder ({})",
                 hotkeys::primary_label(Action::ToggleLibrary)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Library);
@@ -212,20 +215,20 @@ impl CbzApp {
         // Named so while it is on, so that it is not forgotten. A button more would not fit.
         let private = self.incognito.on;
         let name = if private { "Incognito" } else { "History" };
-        lasting_menu(egui::Button::new(name).selected(private))
+        lasting_menu(egui::Button::new(tr(name)).selected(private))
             .ui(ui, |ui| {
                 let mut on = private;
                 let label = format!("Incognito ({})", hotkeys::primary_label(Action::Incognito));
                 if ui
-                    .checkbox(&mut on, label)
-                    .on_hover_text(INCOGNITO)
+                    .checkbox(&mut on, tr(label))
+                    .on_hover_text(tr(INCOGNITO))
                     .changed()
                 {
                     clicks.push(Click::Key(Action::Incognito));
                 }
                 ui.separator();
                 if self.history.recent().next().is_none() {
-                    ui.label("Comics you read will be listed here.");
+                    ui.label(tr("Comics you read will be listed here."));
                 }
                 let picked = egui::ScrollArea::vertical()
                     .max_height(400.0)
@@ -235,11 +238,11 @@ impl CbzApp {
                 }
             })
             .0
-            .on_hover_text("Comics you read and where you stopped");
+            .on_hover_text(tr("Comics you read and where you stopped"));
         if !self.comic.bookmarks.is_empty() {
-            let (button, list) = egui::containers::menu::MenuButton::new("Contents")
+            let (button, list) = egui::containers::menu::MenuButton::new(tr("Contents"))
                 .ui(ui, |ui| self.draw_contents(ui));
-            button.on_hover_text("Chapters marked in this comic");
+            button.on_hover_text(tr("Chapters marked in this comic"));
             if list.is_none() {
                 self.chrome.contents_placed = false;
             }
@@ -251,13 +254,11 @@ impl CbzApp {
                 n => format!("Pins ({n})"),
             };
             if ui
-                .button(label)
-                .on_hover_text(format!(
-                    "Pictures of what you pinned, to jump back to ({}). \
-                     {} pins the panel or view on screen",
-                    hotkeys::primary_label(Action::TogglePinboard),
-                    hotkeys::primary_label(Action::Pin)
-                ))
+                .button(tr(label))
+                .on_hover_text(tr(format!(
+                    "Pictures of what you pinned, to jump back to, copy or share ({})",
+                    hotkeys::primary_label(Action::TogglePinboard)
+                )))
                 .clicked()
             {
                 clicks.push(Click::Key(Action::TogglePinboard));
@@ -265,11 +266,11 @@ impl CbzApp {
         }
 
         if ui
-            .button("Stats")
-            .on_hover_text(format!(
+            .button(tr("Stats"))
+            .on_hover_text(tr(format!(
                 "Time left, bedtime and reading calendar ({})",
                 hotkeys::primary_label(Action::ToggleReading)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::ToggleReading));
@@ -285,12 +286,12 @@ impl CbzApp {
             SpreadMode::Scroll => "Scroll",
         };
         if ui
-            .button(spread_label)
-            .on_hover_text(format!(
+            .button(tr(spread_label))
+            .on_hover_text(tr(format!(
                 "One page, two pages side by side, or all pages in one strip to \
                  scroll through, as webtoons are read ({})",
                 hotkeys::primary_label(Action::ToggleSpread)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Spread);
@@ -298,23 +299,23 @@ impl CbzApp {
 
         let rtl_label = if self.direction.rtl() { "RTL" } else { "LTR" };
         if ui
-            .button(rtl_label)
-            .on_hover_text(format!(
+            .button(tr(rtl_label))
+            .on_hover_text(tr(format!(
                 "Toggle Manga Right-to-Left ({})",
                 hotkeys::primary_label(Action::ToggleRtl)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::ToggleRtl));
         }
 
         if ui
-            .add_enabled(comic, egui::Button::selectable(self.guide.on, "Guided"))
-            .on_disabled_hover_text(NO_COMIC)
-            .on_hover_text(format!(
+            .add_enabled(comic, egui::Button::selectable(self.guide.on, tr("Guided")))
+            .on_disabled_hover_text(tr(NO_COMIC))
+            .on_hover_text(tr(format!(
                 "Panel-by-panel guided view ({})",
                 hotkeys::primary_label(Action::ToggleGuided)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::ToggleGuided));
@@ -324,14 +325,14 @@ impl CbzApp {
                 comic,
                 egui::Button::selectable(
                     self.overview.is_open() || self.windows.overview.is_open(),
-                    "Overview",
+                    tr("Overview"),
                 ),
             )
-            .on_disabled_hover_text(NO_COMIC)
-            .on_hover_text(format!(
+            .on_disabled_hover_text(tr(NO_COMIC))
+            .on_hover_text(tr(format!(
                 "Bird's-eye view of all pages ({})",
                 hotkeys::primary_label(Action::ToggleOverview)
-            ))
+            )))
             .clicked()
             && self.book.pages > 0
         {
@@ -340,13 +341,13 @@ impl CbzApp {
         if ui
             .add_enabled(
                 comic,
-                egui::Button::selectable(self.overlays.panel_map, "Panels"),
+                egui::Button::selectable(self.overlays.panel_map, tr("Panels")),
             )
-            .on_disabled_hover_text(NO_COMIC)
-            .on_hover_text(format!(
+            .on_disabled_hover_text(tr(NO_COMIC))
+            .on_hover_text(tr(format!(
                 "Panel map: see the panels and click one to jump to it ({})",
                 hotkeys::primary_label(Action::TogglePanelMap)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::TogglePanelMap));
@@ -359,42 +360,50 @@ impl CbzApp {
         if ui
             .add_enabled(
                 comic,
-                egui::Button::selectable(self.overlays.translation, "Translate"),
+                egui::Button::selectable(self.overlays.translation, tr("Translate")),
             )
-            .on_disabled_hover_text(NO_COMIC)
-            .on_hover_text(format!(
+            .on_disabled_hover_text(tr(NO_COMIC))
+            .on_hover_text(tr(format!(
                 "Overlay a translation of every balloon ({})",
                 hotkeys::primary_label(Action::ToggleTranslation)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::ToggleTranslation));
         }
         let menu =
-            lasting_menu(egui::Button::new("...")).ui(ui, |ui| self.draw_translation_menu(ui));
+            lasting_menu(egui::Button::new(tr("..."))).ui(ui, |ui| self.draw_translation_menu(ui));
         if menu
             .0
-            .on_hover_text("Translate the whole comic or one page again")
+            .on_hover_text(tr("Translate the whole comic or one page again"))
             .clicked()
         {
             clicks.push(Click::Retranslate);
         }
         self.draw_picture_tools(ui, clicks);
-        let effects = self.settings.bubble_pop
-            || self.settings.speech.on
-            || self.settings.cover_unread
-            || self.settings.depth_effect
-            || self.settings.comfort.dim > 0.0
-            || self.settings.color_filter != crate::colorfilter::ColorFilter::Off;
-        lasting_menu(egui::Button::new("Effects").selected(effects))
+        lasting_menu(egui::Button::new(tr("Effects")).selected(self.settings.has_effects()))
             .ui(ui, |ui| self.draw_effects_menu(ui))
             .0
-            .on_hover_text(format!(
+            .on_hover_text(tr(format!(
                 "Spoiler cover ({}), depth effect ({}) and color filters ({})",
                 hotkeys::primary_label(Action::ToggleCover),
                 hotkeys::primary_label(Action::ToggleDepth),
                 hotkeys::primary_label(Action::NextColorFilter)
-            ));
+            )));
+        // Only while there is something to turn off, so that nobody wonders what changed the page.
+        if comic && !self.is_plain() {
+            let about = format!(
+                "Something changes the page or what a click does. Turn it all off ({})",
+                hotkeys::primary_label(Action::PlainReading)
+            );
+            if ui
+                .button(tr("Just the page"))
+                .on_hover_text(tr(about))
+                .clicked()
+            {
+                clicks.push(Click::Key(Action::PlainReading));
+            }
+        }
     }
 
     /// The tools that clicks on the page go to, in a menu named after the one that is on.
@@ -427,14 +436,18 @@ impl CbzApp {
         ];
         let on = tools.iter().find(|(tool, ..)| *tool == self.pick.tool);
         let cutting = self.pick.tool == PickTool::Cut;
-        let otherwise = if cutting { "Cut panels" } else { "Tools" };
+        let otherwise = match self.pick.tool {
+            PickTool::Cut => "Cut panels",
+            PickTool::Pin => "Pin",
+            _ => "Tools",
+        };
         let name = on.map_or(otherwise, |(_, name, ..)| name);
-        let button = egui::Button::new(name).selected(self.pick.is_on());
+        let button = egui::Button::new(tr(name)).selected(self.pick.is_on());
         let cutouts = &self.studios.cutouts;
         // The cut-outs and what else was made can be looked at without a comic too.
         if !self.has_comic() && cutouts.items.is_empty() {
             ui.add_enabled(false, button)
-                .on_disabled_hover_text(NO_COMIC);
+                .on_disabled_hover_text(tr(NO_COMIC));
             return;
         }
         {
@@ -442,80 +455,90 @@ impl CbzApp {
                 .ui(ui, |ui| {
                     for (tool, name, action, about) in tools {
                         let label = format!("{name} ({})", hotkeys::primary_label(action));
-                        let entry = egui::Button::selectable(self.pick.tool == tool, label);
+                        let entry = egui::Button::selectable(self.pick.tool == tool, tr(label));
                         let entry = ui.add_enabled(self.has_comic(), entry);
-                        if entry.on_hover_text(about).clicked() {
+                        if entry.on_hover_text(tr(about)).clicked() {
                             clicks.push(Click::Key(action));
                         }
                     }
-                    let reel = ui.add_enabled(self.has_comic(), egui::Button::new("Panel reel..."));
+                    let pin = egui::Button::selectable(self.pick.tool == PickTool::Pin, tr("Pin"));
+                    let about = "Click a panel, or drag over an area, to pin it";
+                    let pin = ui.add_enabled(self.has_comic(), pin);
+                    if pin.on_hover_text(tr(about)).clicked() {
+                        clicks.push(Click::PinTool);
+                    }
+                    let reel =
+                        ui.add_enabled(self.has_comic(), egui::Button::new(tr("Panel reel...")));
                     let about = "A 15 to 60 second video from this page on, with the camera \
                                  going from panel to panel";
-                    if reel.on_hover_text(about).clicked() {
+                    if reel.on_hover_text(tr(about)).clicked() {
                         clicks.push(Click::Reel);
                     }
-                    let cut = egui::Button::selectable(cutting, "Cut panels...");
+                    let cut = egui::Button::selectable(cutting, tr("Cut panels..."));
                     let about = "Where several panels were taken for one, cut them apart by hand";
                     let cut = ui.add_enabled(self.has_comic(), cut);
-                    if cut.on_hover_text(about).clicked() {
+                    if cut.on_hover_text(tr(about)).clicked() {
                         clicks.push(Click::CutPanels);
                     }
                     if !cutouts.items.is_empty() {
                         ui.separator();
                         let label = format!("Cut-outs ({})", cutouts.items.len());
-                        let entry = ui.selectable_label(cutouts.open, label);
-                        if entry.on_hover_text("Show the cut-outs window").clicked() {
+                        let entry = ui.selectable_label(cutouts.open, tr(label));
+                        if entry
+                            .on_hover_text(tr("Show the cut-outs window"))
+                            .clicked()
+                        {
                             clicks.push(Click::Cutouts);
                         }
                     }
                 })
                 .0
-                .on_hover_text(
+                .on_hover_text(tr(
                     "Cut out objects, make cards and clips, or ask what is in the picture",
-                );
+                ));
         }
     }
 
     /// Zoom out, reset, zoom in.
     fn draw_zoom_buttons(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         if ui
-            .button("-")
-            .on_hover_text(format!(
+            .button(tr("-"))
+            .on_hover_text(tr(format!(
                 "Zoom out ({}, or {CTRL} + Scroll)",
                 hotkeys::primary_label(Action::ZoomOut)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Zoom(0.8));
         }
         let zoom_pct = format!("{}%", (self.camera.zoom * 100.0).round() as u32);
         if ui
-            .button(zoom_pct)
-            .on_hover_text(format!(
+            .button(tr(zoom_pct))
+            .on_hover_text(tr(format!(
                 "Reset zoom and pan ({} or {})",
                 hotkeys::primary_label(Action::WholePage),
                 hotkeys::primary_label(Action::Escape)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::ResetView);
         }
         if ui
-            .button("+")
-            .on_hover_text(format!(
+            .button(tr("+"))
+            .on_hover_text(tr(format!(
                 "Zoom in ({}, or {CTRL} + Scroll)",
                 hotkeys::primary_label(Action::ZoomIn)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Zoom(1.25));
         }
         if ui
-            .selectable_label(self.settings.comfort.fit_width, "Width")
-            .on_hover_text(format!(
+            .selectable_label(self.settings.comfort.fit_width, tr("Width"))
+            .on_hover_text(tr(format!(
                 "Fit pages to the width of the window ({})",
                 hotkeys::primary_label(Action::ToggleFit)
-            ))
+            )))
             .clicked()
         {
             clicks.push(Click::Key(Action::ToggleFit));
@@ -527,10 +550,10 @@ impl CbzApp {
 enum Click {
     Key(Action),
     Library,
-    /// Unlike the key, also in the guided view.
     Spread,
     Overview,
     Retranslate,
+    PinTool,
     Reel,
     CutPanels,
     Cutouts,
@@ -541,44 +564,44 @@ enum Click {
 /// Full screen, hiding the toolbar, Settings and About.
 fn draw_window_buttons(ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
     if ui
-        .button("Full")
-        .on_hover_text(format!(
+        .button(tr("Full"))
+        .on_hover_text(tr(format!(
             "Toggle fullscreen ({})",
             hotkeys::primary_label(Action::ToggleFullscreen)
-        ))
+        )))
         .clicked()
     {
         clicks.push(Click::Key(Action::ToggleFullscreen));
     }
 
     if ui
-        .button("Hide")
-        .on_hover_text(format!(
+        .button(tr("Hide"))
+        .on_hover_text(tr(format!(
             "Hide toolbar ({})",
             hotkeys::primary_label(Action::ToggleHud)
-        ))
+        )))
         .clicked()
     {
         clicks.push(Click::Key(Action::ToggleHud));
     }
 
     if ui
-        .button("Settings")
-        .on_hover_text(format!(
+        .button(tr("Settings"))
+        .on_hover_text(tr(format!(
             "Open settings ({})",
             hotkeys::primary_label(Action::ToggleSettings)
-        ))
+        )))
         .clicked()
     {
         clicks.push(Click::Key(Action::ToggleSettings));
     }
 
     if ui
-        .button("About")
-        .on_hover_text(format!(
+        .button(tr("About"))
+        .on_hover_text(tr(format!(
             "About Paneltrail & hotkeys ({})",
             hotkeys::primary_label(Action::ToggleAbout)
-        ))
+        )))
         .clicked()
     {
         clicks.push(Click::Key(Action::ToggleAbout));

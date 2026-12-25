@@ -1,26 +1,27 @@
 //! Searching all sources at once, and the language of the sources.
 
 use super::{GLOBAL_SHOWN, Online, bidi, source};
+use crate::lang::tr;
 
 impl Online {
     pub(super) fn draw_search_all(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.installed.is_empty() {
-            ui.label("Install a source first, from the Sources tab.");
+            ui.label(tr("Install a source first, from the Sources tab."));
             return;
         }
         let mut go = false;
         ui.horizontal(|ui| {
             let field = ui.add(
                 egui::TextEdit::singleline(&mut self.global_query)
-                    .hint_text("A title, in every installed source")
+                    .hint_text(tr("A title, in every installed source"))
                     .desired_width(320.0),
             );
             go |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            go |= ui.button("Search all").clicked();
+            go |= ui.button(tr("Search all")).clicked();
             if self.global_running {
                 ui.spinner();
                 let done = self.global.iter().filter(|(_, r)| r.is_some()).count();
-                ui.label(format!("{done} of {} sources", self.global.len()));
+                ui.label(tr(format!("{done} of {} sources", self.global.len())));
             }
         });
         if go {
@@ -47,18 +48,18 @@ impl Online {
                     let languages = source.info.languages.iter().take(3).cloned();
                     let languages: Vec<String> = languages.collect();
                     ui.horizontal(|ui| {
-                        ui.strong(&source.info.name);
-                        ui.label(egui::RichText::new(languages.join(", ")).weak());
+                        ui.strong(tr(&source.info.name));
+                        ui.label(egui::RichText::new(tr(languages.join(", "))).weak());
                         match result {
                             None => {
                                 ui.spinner();
                             }
                             Some(Ok(found)) => {
                                 let more = if found.has_next_page { "+" } else { "" };
-                                ui.label(format!("{}{more} found", found.entries.len()));
+                                ui.label(tr(format!("{}{more} found", found.entries.len())));
                             }
                             Some(Err(e)) => {
-                                ui.label(egui::RichText::new(e.to_string()).weak());
+                                ui.label(egui::RichText::new(tr(e.to_string())).weak());
                             }
                         }
                     });
@@ -122,10 +123,13 @@ impl Online {
         };
         let mut picked = None;
         egui::ComboBox::from_id_salt("online_language")
-            .selected_text(&now)
+            .selected_text(tr(&now))
             .show_ui(ui, |ui| {
                 for language in &source.info.languages {
-                    if ui.selectable_label(*language == now, language).clicked() {
+                    if ui
+                        .selectable_label(*language == now, tr(language))
+                        .clicked()
+                    {
                         picked = Some(language.clone());
                     }
                 }

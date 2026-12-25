@@ -4,7 +4,7 @@
 use crate::geometry::NormRect;
 
 /// Name of the font family used inside balloons.
-const LETTERING_FONT: &str = "lettering";
+use crate::fonts::LETTERING as LETTERING_FONT;
 
 /// A balloon of the comic with its lettering removed.
 pub(super) struct BlankBalloon {

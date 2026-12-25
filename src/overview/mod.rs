@@ -1,6 +1,7 @@
 //! Bird's-eye view: all pages of the comic as one big sheet that can be zoomed and moved, with a
 //! strip below to slide through it.
 
+use crate::lang::tr;
 use crate::thumbs::{Edges, Thumb, Thumbs};
 use egui::{Color32, Pos2, Rect, Stroke, StrokeKind, TextureHandle};
 use egui::{pos2, vec2};
@@ -488,9 +489,9 @@ impl Overview {
     }
 
     fn describe(&self, ui: &mut egui::Ui, page: usize) {
-        ui.strong(format!("Page {}", page + 1));
+        ui.strong(tr(format!("Page {}", page + 1)));
         let Some(small) = self.small.get(&page) else {
-            ui.label("Loading...");
+            ui.label(tr("Loading..."));
             return;
         };
         let size = small.texture.size_vec2();
@@ -500,10 +501,10 @@ impl Overview {
             0 | 1 => "No separate panels found".to_owned(),
             n => format!("{n} panels"),
         };
-        ui.label(match small.edges {
+        ui.label(tr(match small.edges {
             Edges::Dark => format!("{panels}, black edges"),
             _ => panels,
-        });
+        }));
     }
 
     /// Moves to a page, and closer if the pages are tiny.

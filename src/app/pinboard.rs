@@ -7,6 +7,8 @@ use super::dialogs::Dialog;
 use super::drawing::ACCENT;
 use super::drawing::to_page;
 use super::groups::StopTarget;
+use super::tool::PickTool;
+use crate::cards;
 use crate::geometry::NormRect;
 use crate::guided;
 use crate::pins;
@@ -17,7 +19,14 @@ impl CbzApp {
     pub(super) fn ask_for_pin(&mut self) {
         if self.book.pages > 0 && !self.overview.is_open() {
             self.pin_jump.asked = Some(self.book.page);
+            self.pin_jump.under = None;
         }
+    }
+
+    /// Pins the panel under the pointer.
+    pub(super) fn ask_for_pin_under(&mut self, ctx: &egui::Context) {
+        self.ask_for_pin();
+        self.pin_jump.under = ctx.input(|i| i.pointer.hover_pos());
     }
 
     /// Opens or closes the pinboard: in a window of its own if the reader chose that, else
@@ -64,10 +73,28 @@ impl CbzApp {
         if drawn.is_empty() || (self.guide.on && self.guide.pending_stop.is_some()) {
             return;
         }
-        let Some(parts) = self.parts_on_screen(canvas, drawn, now) else {
+        // What is covered is not pinned by pointing at it.
+        let under = self.pin_jump.under.filter(|_| !self.covering());
+        if let Some((page, ..)) = under.and_then(|pos| self.panel_under(pos, drawn))
+            && !(self.comic.analysis.panels).contains_key(&(page, self.settings.detector))
+        {
+            // Its panels are being looked for.
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
             return;
+        }
+        let under = under.and_then(|pos| self.panel_under(pos, drawn));
+        let parts = match under {
+            Some((page, area, _)) => Some(vec![pins::Part { page, area }]),
+            None => self.parts_on_screen(canvas, drawn, now),
         };
+        let Some(parts) = parts else { return };
         self.pin_jump.asked = None;
+        self.pin_jump.under = None;
+        self.pin_parts(ctx, parts);
+    }
+
+    /// Pins parts of the pages as they are shown.
+    pub(super) fn pin_parts(&mut self, ctx: &egui::Context, parts: Vec<pins::Part>) {
         // Width by height, with the heights made equal.
         let shape: f32 = parts
             .iter()
@@ -223,6 +250,33 @@ impl CbzApp {
         }
     }
 
+    /// Puts what a pin shows into the clip.
+    fn add_pin_to_clip(&mut self, pin: &pins::Pin) {
+        let Some(comic) = self.book.path.clone() else {
+            return;
+        };
+        let title = self.comic.title.as_deref();
+        for part in &pin.parts {
+            let pick = cards::Pick::Area(self.part_on_page(part));
+            let there = (self.studios.collected.of(&comic))
+                .any(|(_, page, known)| page == part.page && known == pick);
+            if !there {
+                let name = || cards::comic_name(title, &comic);
+                self.studios.collected.toggle(&comic, name, part.page, pick);
+            }
+        }
+        if self.pick.tool != PickTool::Clip {
+            self.toggle_clip();
+        }
+    }
+
+    fn make_card_of_pin(&mut self, pin: &pins::Pin) {
+        if let Some(part) = pin.parts.first() {
+            let pick = cards::Pick::Area(self.part_on_page(part));
+            self.make_card(part.page, pick, egui::Pos2::ZERO, pin.note().to_owned());
+        }
+    }
+
     /// Frames the pin the reader jumped to for a moment.
     pub(super) fn frame_pin(
         &mut self,
@@ -237,10 +291,16 @@ impl CbzApp {
         let areas: Vec<NormRect> = shown.map_or_else(Vec::new, |(parts, _)| {
             parts.iter().map(|part| self.part_on_page(part)).collect()
         });
+        // Its page is still being loaded into the strip.
+        let coming = self.in_strip()
+            && shown.is_some_and(|(parts, _)| {
+                let loaded = |part: &pins::Part| self.comic.textures.contains_key(&part.page);
+                parts.first().is_some_and(|part| !loaded(part))
+            });
         let Some((parts, since)) = &mut self.pin_jump.shown else {
             return;
         };
-        if drawn.is_empty() {
+        if drawn.is_empty() || coming {
             return;
         }
         let first = since.is_none();
@@ -376,11 +436,13 @@ impl CbzApp {
                 self.filter_colors(painter, area);
                 self.dim(painter, area);
             };
+            // Escape closes an open menu first, and only then the window.
+            let menu = egui::Popup::is_any_open(ui.ctx());
             let choice = board.show_outside(ui, can_add, back.as_deref(), &filter);
             let pressed = |key| ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::J);
             let typing = typing || ui.memory(|m| m.focused().is_some());
-            (choice, close && !typing && !board.typing_outside())
+            (choice, close && !menu && !typing && !board.typing_outside())
         });
         self.pins = board;
         self.windows.pins = window;
@@ -388,6 +450,7 @@ impl CbzApp {
         match shown {
             None | Some((None, true)) => self.close_pins_window(),
             Some((None, false)) => {}
+            Some((Some(choice), _)) if !choice.leaves() => self.act_on_pins(ctx, Some(choice)),
             Some((choice, _)) => {
                 self.library.close();
                 self.act_on_pins(ctx, choice);
@@ -407,6 +470,11 @@ impl CbzApp {
             }
             Some(pins::Choice::Jump(pin)) => self.jump_to_parts(pin.page(), &pin.parts),
             Some(pins::Choice::Open(spot)) => self.go_to_spot(ctx, spot),
+            Some(pins::Choice::Card(pin)) => self.make_card_of_pin(&pin),
+            Some(pins::Choice::Clip(pin)) => self.add_pin_to_clip(&pin),
+            Some(pins::Choice::SaveEach(kind)) => {
+                self.pins.save_each(ctx, kind, &self.settings.card);
+            }
             Some(pins::Choice::Add) => self.ask_for_pin(),
             Some(pins::Choice::Back) => {
                 self.go_back_from_pin();

@@ -51,6 +51,25 @@ impl CbzApp {
         }
     }
 
+    /// Writes changed settings soon, so they survive a crash.
+    pub(super) fn save_settings(&mut self, ctx: &egui::Context) {
+        const EVERY: f64 = 2.0;
+        let now = Self::now(ctx);
+        // Not in the middle of a drag or a word.
+        let busy = ctx.input(|i| i.pointer.any_down()) || ctx.text_edit_focused();
+        if busy || now - self.chrome.saved_settings.1 < EVERY {
+            return;
+        }
+        self.chrome.saved_settings.1 = now;
+        let Ok(text) = serde_json::to_string(&self.settings) else {
+            return;
+        };
+        let before = std::mem::replace(&mut self.chrome.saved_settings.0, text);
+        if !before.is_empty() && before != self.chrome.saved_settings.0 {
+            self.save_state();
+        }
+    }
+
     /// Writes the reading place a moment after a page turn, so it survives a crash.
     pub(super) fn save_place(&mut self, ctx: &egui::Context) {
         /// While a strip is scrolled the place changes all the time.
@@ -78,6 +97,14 @@ impl CbzApp {
     /// Forgets that comics were read and where reading stopped. The stats keep what they counted.
     /// The open comic goes back to its first page: its old place would be saved again otherwise.
     pub(super) fn mark_unread(&mut self, ctx: &egui::Context, ids: &[String]) {
+        let taken = self.history.entries_of(ids);
+        if !taken.is_empty() {
+            let text = match &taken[..] {
+                [(_, one)] => format!("{} counts as unread.", one.name()),
+                many => format!("{} comics count as unread.", many.len()),
+            };
+            self.offer_undo(ctx, text, super::losing::Lost::Comics(taken));
+        }
         let paths = self.history.forget_comics(ids);
         let here = self.book.path.as_deref();
         if here.is_some_and(|here| ids.contains(&comic_id(here))) {

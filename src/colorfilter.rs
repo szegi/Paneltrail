@@ -129,6 +129,13 @@ fn build(cell: impl Fn(usize, usize) -> f32) -> Matrix {
     std::array::from_fn(|row| std::array::from_fn(|column| cell(row, column)))
 }
 
+/// Takes blue and some green out, as a lamp in the evening does. What is black stays black.
+fn warmed(matrix: &Matrix, warmth: f32) -> Matrix {
+    /// Shares of red, green and blue that go at full warmth, in linear light.
+    const TAKEN: [f32; 3] = [0.0, 0.42, 0.82];
+    build(|row, column| matrix[row][column] * (1.0 - TAKEN[row] * warmth))
+}
+
 const FRAGMENT: &str = "
 uniform sampler2D u_picture;
 uniform vec2 u_origin;
@@ -174,11 +181,14 @@ impl Renderer {
         area: egui::Rect,
         filter: ColorFilter,
         strength: f32,
+        warmth: f32,
     ) {
-        if filter == ColorFilter::Off || strength <= 0.0 {
+        let filters = filter != ColorFilter::Off && strength > 0.0;
+        if !filters && warmth <= 0.0 {
             return;
         }
-        let (matrix, contrast) = (filter.matrix(strength), filter.contrast(strength));
+        let matrix = warmed(&filter.matrix(strength), warmth);
+        let contrast = filter.contrast(strength);
         self.0.add(painter, area, move |pass| {
             pass.matrix("u_colors", &matrix);
             pass.number("u_contrast", contrast);
@@ -209,6 +219,13 @@ mod tests {
                 ((c + 0.055) / 1.055).powf(2.4)
             }
         })
+    }
+
+    #[test]
+    fn warm_pages_lose_blue_and_keep_red() {
+        let [red, green, blue] = times(&warmed(&IDENTITY, 1.0), [1.0; 3]);
+        assert!(red == 1.0 && green < red && blue < green && blue > 0.0);
+        assert_eq!(warmed(&IDENTITY, 0.0), IDENTITY);
     }
 
     /// How different two colours look (CIE 1976).

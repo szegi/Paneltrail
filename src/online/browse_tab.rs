@@ -3,6 +3,7 @@
 use super::types::{Chapter, Manga, SourceId};
 use super::worker::FollowAsk;
 use super::{Online, bidi, follow, source};
+use crate::lang::tr;
 
 /// What a click in the Browse tab asks for, done once the tab is drawn.
 enum Browse {
@@ -16,7 +17,7 @@ enum Browse {
 impl Online {
     pub(super) fn draw_browse(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.installed.is_empty() {
-            ui.label("Install a source first, from the Sources tab.");
+            ui.label(tr("Install a source first, from the Sources tab."));
             return;
         }
         let chosen = ui.horizontal(|ui| self.draw_source_bar(ui, ctx)).inner;
@@ -39,11 +40,11 @@ impl Online {
                         }
                     });
                 ui.horizontal(|ui| {
-                    if ui.button("Apply").clicked() {
+                    if ui.button(tr("Apply")).clicked() {
                         self.listing = None;
                         find_again = true;
                     }
-                    if ui.button("Reset").clicked() {
+                    if ui.button(tr("Reset")).clicked() {
                         self.filters.reset();
                     }
                 });
@@ -74,21 +75,21 @@ impl Online {
             .current_source()
             .map_or("Pick a source".to_string(), |s| s.info.name);
         egui::ComboBox::from_id_salt("online_source")
-            .selected_text(name)
+            .selected_text(tr(name))
             .show_ui(ui, |ui| {
                 for source in &self.installed {
                     let on = self.current.as_ref() == Some(&source.info.id);
-                    if ui.selectable_label(on, &source.info.name).clicked() {
+                    if ui.selectable_label(on, tr(&source.info.name)).clicked() {
                         chosen = Some(source.info.id.clone());
                     }
                 }
             });
         self.draw_language(ui, ctx);
-        ui.label("Saved to");
+        ui.label(tr("Saved to"));
         let folder = self.config.folder();
         if ui
             .link(folder.display().to_string())
-            .on_hover_text("Choose another folder")
+            .on_hover_text(tr("Choose another folder"))
             .clicked()
             && let Some(picked) = rfd::FileDialog::new().set_directory(&folder).pick_folder()
         {
@@ -113,14 +114,14 @@ impl Online {
         }
         let field = ui.add(
             egui::TextEdit::singleline(&mut self.query)
-                .hint_text("Search")
+                .hint_text(tr("Search"))
                 .desired_width(200.0),
         );
         if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             self.listing = None;
             find_again = true;
         }
-        if ui.button("Search").clicked() {
+        if ui.button(tr("Search")).clicked() {
             self.listing = None;
             find_again = true;
         }
@@ -131,7 +132,7 @@ impl Online {
             } else {
                 "Filters".to_string()
             };
-            if ui.selectable_label(self.show_filters, text).clicked() {
+            if ui.selectable_label(self.show_filters, tr(text)).clicked() {
                 self.show_filters = !self.show_filters;
             }
         }
@@ -169,8 +170,8 @@ impl Online {
                 if self.finding {
                     ui.spinner();
                 } else if self.results.is_empty() {
-                    ui.label(egui::RichText::new("Nothing found.").weak());
-                } else if self.has_next && ui.button("More").clicked() {
+                    ui.label(egui::RichText::new(tr("Nothing found.")).weak());
+                } else if self.has_next && ui.button(tr("More")).clicked() {
                     *act = Some(Browse::More);
                 }
             });
@@ -179,7 +180,7 @@ impl Online {
     /// The manga picked: its cover, description and chapters.
     fn draw_manga(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, act: &mut Option<Browse>) {
         let Some(manga) = self.picked.clone() else {
-            ui.label(egui::RichText::new("Pick a title to see its chapters.").weak());
+            ui.label(egui::RichText::new(tr("Pick a title to see its chapters.")).weak());
             return;
         };
         ui.horizontal(|ui| self.draw_manga_head(ui, ctx, &manga));
@@ -241,11 +242,11 @@ impl Online {
         readable: &[Chapter],
         act: &mut Option<Browse>,
     ) {
-        ui.strong(format!("{count} chapters"));
+        ui.strong(tr(format!("{count} chapters")));
         if !readable.is_empty()
             && ui
-                .button("Save all")
-                .on_hover_text("Save every chapter as a CBZ file")
+                .button(tr("Save all"))
+                .on_hover_text(tr("Save every chapter as a CBZ file"))
                 .clicked()
         {
             *act = Some(Browse::Save(readable.to_vec()));
@@ -254,8 +255,8 @@ impl Online {
             match self.following.find(id, &manga.key) {
                 Some(index) => {
                     if ui
-                        .button("Following ✔")
-                        .on_hover_text("Stop following this series")
+                        .button(tr("Following ✔"))
+                        .on_hover_text(tr("Stop following this series"))
                         .clicked()
                     {
                         *act = Some(Browse::Follow(FollowAsk::Unfollow(index)));
@@ -263,11 +264,9 @@ impl Online {
                 }
                 None => {
                     if ui
-                        .button("Follow")
-                        .on_hover_text(
-                            "Look for new chapters now and then, without \
-                             saving any",
-                        )
+                        .button(tr("Follow"))
+                        .on_hover_text(tr("Look for new chapters now and then, without \
+                             saving any"))
                         .clicked()
                     {
                         *act = Some(Browse::Follow(FollowAsk::Follow));
@@ -280,11 +279,9 @@ impl Online {
                     if let Some(from) = elsewhere
                         && let Some(old) = self.following.items.get(from)
                         && ui
-                            .button(format!("Follow here instead of {}", old.source_name))
-                            .on_hover_text(
-                                "Move the series to this source. Chapters up \
-                                 to the last one seen there count as seen here.",
-                            )
+                            .button(tr(format!("Follow here instead of {}", old.source_name)))
+                            .on_hover_text(tr("Move the series to this source. Chapters up \
+                                 to the last one seen there count as seen here."))
                             .clicked()
                     {
                         *act = Some(Browse::Follow(FollowAsk::MoveHere(from)));
@@ -302,17 +299,17 @@ impl Online {
         });
         let free = !chapter.locked && !queued;
         if ui
-            .add_enabled(!chapter.locked, egui::Button::new("Read").small())
-            .on_hover_text(
+            .add_enabled(!chapter.locked, egui::Button::new(tr("Read now")).small())
+            .on_hover_text(tr(
                 "Open the chapter at once; its pages arrive while you read, \
                      and it is saved when all are in",
-            )
+            ))
             .clicked()
         {
             *act = Some(Browse::Read(chapter.clone()));
         }
         if ui
-            .add_enabled(free, egui::Button::new("Save").small())
+            .add_enabled(free, egui::Button::new(tr("Save")).small())
             .clicked()
         {
             *act = Some(Browse::Save(vec![chapter.clone()]));
@@ -329,7 +326,7 @@ impl Online {
             extra.push("locked".into());
         }
         if !extra.is_empty() {
-            ui.label(egui::RichText::new(extra.join(" · ")).weak());
+            ui.label(egui::RichText::new(tr(extra.join(" · "))).weak());
         }
     }
 
