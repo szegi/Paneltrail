@@ -578,7 +578,13 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
     let Some(text) = folders_label(settings) else {
         return;
     };
-    ui.menu_button(text, |ui| draw_folders(ui, &settings.folders, outcome))
+    let menu = |ui: &mut egui::Ui| {
+        draw_folders(ui, &settings.folders, outcome);
+        if outcome.add_folders {
+            ui.close();
+        }
+    };
+    ui.menu_button(text, menu)
         .response
         .on_hover_text("Add folders to the library, or take some out");
 }

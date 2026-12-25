@@ -20,6 +20,7 @@ mod pictures;
 mod plan;
 mod studio;
 mod studio_pictures;
+pub mod unfinished;
 pub use collection::{Collection, MOST_PANELS};
 pub use pictures::PictureSettings;
 pub use studio::{Make, Studio};
@@ -307,9 +308,11 @@ fn moment(time: f32, panels: usize, settings: &ClipSettings) -> Moment {
 struct Film {
     scenes: Vec<Scene>,
     settings: ClipSettings,
-    line: Option<cards::Line>,
+    line: Option<(cards::Line, cards::Spot)>,
     /// In relation to the full size of a card.
     scale: f32,
+    /// The highest and the lowest row any panel gets to; the citation keeps clear of them.
+    reach: Option<[f32; 2]>,
 }
 
 impl Film {
@@ -318,13 +321,19 @@ impl Film {
         size: [u32; 2],
         settings: &ClipSettings,
         rtl: bool,
-        line: Option<cards::Line>,
+        line: Option<(cards::Line, cards::Spot)>,
     ) -> Self {
         let [w, h] = size;
         let scene =
             |(at, panel): (usize, &Arc<RgbaImage>)| Scene::new(panel, at, w, h, settings, rtl);
+        let scenes: Vec<Scene> = panels.iter().enumerate().map(scene).collect();
+        let sides = scenes.iter().flat_map(|scene| [scene.from, scene.to]);
+        let reach = sides
+            .map(|[_, top, _, high]| [top, top + high])
+            .reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])]);
         Self {
-            scenes: panels.iter().enumerate().map(scene).collect(),
+            scenes,
+            reach,
             settings: settings.clone(),
             line,
             scale: scale_of(size, settings.shape),
@@ -359,12 +368,13 @@ impl Film {
                 }),
             }
         }
-        if let Some(line) = &self.line {
+        if let Some((line, spot)) = &self.line {
             let format = match self.settings.shape {
                 Shape::Tall => Format::Tall,
-                Shape::Square | Shape::Wide => Format::Wide,
+                Shape::Square => Format::Square,
+                Shape::Wide => Format::Wide,
             };
-            cards::write_line(&mut frame, line, format, self.scale);
+            cards::write_line(&mut frame, line, format, *spot, self.scale, self.reach);
         }
         frame
     }
@@ -479,6 +489,7 @@ impl Drop for Export {
 pub(crate) fn write_file(film: &impl Recording, path: &Path, progress: &Progress) -> Written {
     let ending = path.extension().unwrap_or_default().to_string_lossy();
     let draft = path.with_extension(format!("unfinished.{ending}"));
+    let _note = unfinished::Note::new(&draft);
     let result = guarded(|| film.write(&draft, progress)).and_then(|finished| {
         if !finished {
             return Ok(None);

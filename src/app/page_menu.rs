@@ -172,7 +172,7 @@ impl CbzApp {
 
     /// Shows a comic's file in its folder.
     pub(super) fn show_file(&mut self, path: &std::path::Path) {
-        if let Err(message) = crate::cutouts::show_in_folder(path) {
+        if let Err(message) = crate::naming::show_in_folder(path) {
             self.chrome.notice = Some(message);
         }
     }
@@ -253,10 +253,8 @@ impl CbzApp {
         let saved = file.and_then(|(bytes, ending)| {
             let comic = self.book.path.as_ref().and_then(|path| path.file_stem());
             let comic = comic.unwrap_or_default().to_string_lossy();
-            let place = rfd::FileDialog::new()
-                .set_file_name(format!("{comic} - page {}.{ending}", page + 1))
-                .add_filter("Picture", &[ending])
-                .save_file();
+            let name = format!("{comic} - page {:03}", page + 1);
+            let place = crate::naming::ask(&name, ending, &[("Picture", &[ending])]);
             let Some(place) = place else { return Ok(None) };
             let place = crate::cards::with_ending(place, &[ending, "png", "jpg", "jpeg", "webp"])?;
             // Another ending asks for another kind of picture.

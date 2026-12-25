@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use super::CbzApp;
 use super::groups::StopTarget;
+use super::losing::Lost;
 use super::settings_models::{ModelList, model_picker};
 use crate::analysis::Downloadable;
 use crate::guided;
@@ -258,8 +259,16 @@ impl CbzApp {
                     ui.horizontal(|ui| {
                         ui.menu_button("Reset Defaults", |ui| {
                             ui.label("Every option goes back to what it was at first.");
-                            ui.weak("The folders of the library and your API keys stay.");
+                            ui.weak(
+                                "The folders of the library, your API keys and the language \
+                                 comics are translated into stay. You can undo it afterwards.",
+                            );
                             if ui.button("Yes, reset all options").clicked() {
+                                self.offer_undo(
+                                    ctx,
+                                    "All options are as they were at first.",
+                                    Lost::Settings(Box::new(self.settings.clone())),
+                                );
                                 self.settings.reset();
                                 ui.close();
                             }

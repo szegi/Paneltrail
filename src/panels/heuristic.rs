@@ -13,6 +13,16 @@ const CONTRAST: u8 = 42;
 const STAINS: f32 = 0.025;
 /// Narrowest strip, as a share of the page's long side.
 const STRIP: f32 = 0.004;
+/// Share of a strip between two frames that something may cross: a balloon, or a figure that
+/// steps out of its panel.
+const CROSSED: f32 = 0.35;
+/// Share of the line right beside such a strip that has to be drawn, on both sides: the frames.
+const FRAMED: f32 = 0.7;
+/// Widest strip of that kind, as a share of the page's long side.
+const WIDEST_CROSSED: f32 = 0.05;
+/// Panels cut apart along such a strip are at least this share of the page's side: lines in a
+/// drawing part off slivers.
+const CROSSED_SIDE: f32 = 0.13;
 /// Smallest panel, as shares of the page's side and area.
 const PANEL_SIDE: f32 = 0.05;
 const PANEL_AREA: f32 = 0.015;
@@ -93,6 +103,11 @@ impl Ink {
 
     /// Whether row or column `at` of `part` is bare paper.
     fn is_bare(&self, part: &Part, line: Line, at: u32) -> bool {
+        self.share(part, line, at) <= STAINS
+    }
+
+    /// How much of row or column `at` of `part` is drawn.
+    fn share(&self, part: &Part, line: Line, at: u32) -> f32 {
         let (one, length) = match line {
             Line::Row => (
                 Part {
@@ -109,7 +124,48 @@ impl Ink {
                 part.y.1 - part.y.0,
             ),
         };
-        self.drawn(&one) as f32 <= length as f32 * STAINS
+        self.drawn(&one) as f32 / length.max(1) as f32
+    }
+
+    /// The widest strip across `part` that something crosses, but that has the frames of panels
+    /// on both sides.
+    fn crossed_strip(&self, part: &Part, line: Line, narrowest: u32) -> Option<(u32, u32)> {
+        let (from, to) = match line {
+            Line::Row => part.y,
+            Line::Column => part.x,
+        };
+        let widest = (self.width.max(self.height) as f32 * WIDEST_CROSSED) as u32;
+        let side = match line {
+            Line::Row => self.height,
+            Line::Column => self.width,
+        };
+        let smallest = (side as f32 * CROSSED_SIDE) as usize;
+        let shares: Vec<f32> = (from..to).map(|at| self.share(part, line, at)).collect();
+        // The frame may be a little askew or soft.
+        let framed = |lines: &[f32]| lines.iter().any(|share| *share >= FRAMED);
+        let mut found: Option<(u32, u32)> = None;
+        let mut start = 0;
+        while start < shares.len() {
+            let open = shares[start..]
+                .iter()
+                .take_while(|s| **s <= CROSSED)
+                .count();
+            let end = start + open;
+            let before = &shares[start.saturating_sub(4)..start];
+            let after = &shares[end..(end + 4).min(shares.len())];
+            let wide = open as u32;
+            if (narrowest..=widest).contains(&wide)
+                && start >= smallest
+                && shares.len() - end >= smallest
+                && framed(before)
+                && framed(after)
+                && found.is_none_or(|(a, b)| wide > b - a)
+            {
+                found = Some((from + start as u32, from + end as u32));
+            }
+            start = end + 1;
+        }
+        found
     }
 
     /// The stretches of bare lines across `part`.
@@ -147,6 +203,16 @@ pub fn detect(page: &RgbaImage) -> Vec<NormRect> {
 }
 
 fn panels_in(ink: &Ink) -> Vec<NormRect> {
+    let panels = find(ink, true);
+    if panels.is_empty() {
+        // Columns of text can fall apart into crumbs.
+        return find(ink, false);
+    }
+    panels
+}
+
+/// `crossed` also looks for strips that something crosses.
+fn find(ink: &Ink, crossed: bool) -> Vec<NormRect> {
     let narrowest = ((ink.width.max(ink.height) as f32 * STRIP) as u32).max(2);
     let mut parts = vec![Part {
         x: (0, ink.width),
@@ -154,7 +220,7 @@ fn panels_in(ink: &Ink) -> Vec<NormRect> {
     }];
     let mut panels = Vec::new();
     while let Some(part) = parts.pop() {
-        match cut(ink, part, narrowest) {
+        match cut(ink, part, narrowest, crossed) {
             Cut::Empty => {}
             Cut::Two(a, b) => parts.extend([a, b]),
             Cut::Whole(panel) => {
@@ -186,7 +252,7 @@ enum Cut {
     Whole(Part),
 }
 
-fn cut(ink: &Ink, mut part: Part, narrowest: u32) -> Cut {
+fn cut(ink: &Ink, mut part: Part, narrowest: u32, crossed: bool) -> Cut {
     // Taking paper off one side can bare a line on another, so until nothing changes.
     loop {
         let (rows, columns) = (
@@ -209,7 +275,14 @@ fn cut(ink: &Ink, mut part: Part, narrowest: u32) -> Cut {
                 .max_by_key(width)
                 .map(|s| (width(&s), s))
         };
-        let (row, column) = (widest(rows), widest(columns));
+        let (mut row, mut column) = (widest(rows), widest(columns));
+        if crossed && row.is_none() && column.is_none() {
+            let crossed = |line| {
+                let strip = ink.crossed_strip(&part, line, narrowest)?;
+                Some((strip.1 - strip.0, strip))
+            };
+            (row, column) = (crossed(Line::Row), crossed(Line::Column));
+        }
         return match (row, column) {
             (Some((high, (from, to))), other) if other.is_none_or(|(wide, _)| high >= wide) => {
                 let (top, bottom) = ((part.y.0, from), (to, part.y.1));
@@ -281,6 +354,22 @@ mod tests {
     }
 
     #[test]
+    fn frames_part_panels_even_if_a_large_balloon_crosses_the_gap() {
+        let mut panels = vec![(20, 20, 480, 340), (20, 355, 480, 680)];
+        panels.push((100, 300, 220, 400));
+        assert_eq!(detect(&page(250, &panels)).len(), 2);
+        // A pale band in a drawing has no frames beside it.
+        let drawing = RgbaImage::from_fn(500, 700, |x, y| {
+            let edge = x < 6 || y < 6 || x > 493 || y > 693;
+            let pale = (330..350).contains(&y) && x > 150;
+            let dots = (x / 5 + y / 5) % 2 == 0;
+            let v = if edge || pale || dots { 250 } else { 60 };
+            image::Rgba([v, v, v, 255])
+        });
+        assert!(detect(&drawing).len() <= 1);
+    }
+
+    #[test]
     fn nothing_is_found_on_empty_paper_or_in_a_small_drawing() {
         assert!(detect(&page(250, &[])).is_empty());
         assert!(detect(&page(250, &[(100, 100, 250, 250)])).is_empty());
@@ -343,5 +432,42 @@ mod tests {
             each(fast)
         );
         assert_eq!(other, 0);
+    }
+
+    /// Pages on which strips that something crosses make a difference, with the panels drawn on.
+    /// `PANELTRAIL_TEST_COMIC=comic.cbz cargo test panels_of_real_pages -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn panels_of_real_pages() {
+        let Ok(comic) = std::env::var("PANELTRAIL_TEST_COMIC") else {
+            return;
+        };
+        let comic = std::path::PathBuf::from(comic);
+        let out = std::env::temp_dir().join("paneltrail_panels");
+        std::fs::create_dir_all(&out).unwrap();
+        let archive = crate::archive::ComicArchive::open(&comic).unwrap();
+        for number in 0..archive.page_count() {
+            let page = archive.load_page(number).unwrap();
+            let (before, after) = (find(&Ink::of(&page), false), detect(&page));
+            println!("page {}: {} -> {}", number + 1, before.len(), after.len());
+            if before.len() == after.len() {
+                continue;
+            }
+            let (w, h) = (600, 600 * page.height() / page.width());
+            let mut small = imageops::thumbnail(&page, w, h);
+            for panel in &after {
+                let at = |x: f32, y: f32| ((x * w as f32) as u32, (y * h as f32) as u32);
+                let ((x0, y0), (x1, y1)) = (at(panel.x0, panel.y0), at(panel.x1, panel.y1));
+                for (x, y, pixel) in small.enumerate_pixels_mut() {
+                    let inside = |m: u32| x >= x0 + m && x + m < x1 && y >= y0 + m && y + m < y1;
+                    if inside(0) && !inside(5) {
+                        *pixel = image::Rgba([255, 0, 0, 255]);
+                    }
+                }
+            }
+            let name = comic.file_stem().unwrap().to_string_lossy();
+            let path = out.join(format!("{name}-{}.png", number + 1));
+            small.save(path).unwrap();
+        }
     }
 }

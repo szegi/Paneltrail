@@ -33,16 +33,21 @@ pub(super) fn pressed(ui: &egui::Ui, active: bool) -> Vec<Move> {
         .collect()
 }
 
-/// The cover chosen after a move, among `count` covers laid out `columns` to a row.
+/// The cover chosen after a move, among `count` covers laid out `columns` to a row. Up and down
+/// stay in their column; only a last row that ends before it takes them to its last cover.
 pub(super) fn moved(selected: usize, step: Move, columns: usize, count: usize) -> usize {
     let last = count.saturating_sub(1);
-    let by = match step {
-        Move::By(n) => n,
-        Move::Rows(rows) => rows * columns.max(1) as isize,
-        Move::First => return 0,
-        Move::Last => return last,
-    };
-    (selected as isize + by).clamp(0, last as isize) as usize
+    let columns = columns.max(1);
+    match step {
+        Move::By(n) => (selected as isize + n).clamp(0, last as isize) as usize,
+        Move::Rows(rows) => {
+            let row = (selected / columns) as isize + rows;
+            let row = row.clamp(0, (last / columns) as isize) as usize;
+            (row * columns + selected % columns).min(last)
+        }
+        Move::First => 0,
+        Move::Last => last,
+    }
 }
 
 #[cfg(test)]
@@ -66,9 +71,15 @@ mod tests {
     #[test]
     fn the_choice_stops_at_both_ends() {
         assert_eq!(moved(0, Move::By(-1), 4, 20), 0);
-        assert_eq!(moved(1, Move::Rows(-1), 4, 20), 0);
+        assert_eq!(moved(1, Move::Rows(-1), 4, 20), 1);
         assert_eq!(moved(19, Move::By(1), 4, 20), 19);
-        assert_eq!(moved(17, Move::Rows(3), 4, 20), 19);
+        assert_eq!(moved(17, Move::Rows(3), 4, 20), 17);
+    }
+
+    #[test]
+    fn down_reaches_a_last_row_that_is_not_full() {
+        assert_eq!(moved(7, Move::Rows(1), 4, 10), 9);
+        assert_eq!(moved(9, Move::Rows(1), 4, 10), 9);
     }
 
     #[test]

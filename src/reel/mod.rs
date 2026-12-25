@@ -4,6 +4,7 @@
 
 use crate::geometry::NormRect;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 mod camera;
 mod film;
@@ -118,8 +119,7 @@ pub fn shots(stops_of_pages: &[Vec<NormRect>], overview: bool) -> Vec<Shot> {
 
 /// Where a reel of `seconds` can be made to end: the shots that fit into it, without the wholes of
 /// pages that it goes on into.
-pub fn ends(stops_of_pages: &[Vec<NormRect>], overview: bool, seconds: f32) -> Vec<Shot> {
-    let shots = shots(stops_of_pages, overview);
+pub fn ends(shots: &[Shot], seconds: f32) -> Vec<Shot> {
     let opens = |i: usize| {
         let next = shots.get(i + 1);
         shots[i].stop == NormRect::FULL && next.is_some_and(|next| next.page == shots[i].page)
@@ -129,8 +129,59 @@ pub fn ends(stops_of_pages: &[Vec<NormRect>], overview: bool, seconds: f32) -> V
     ends.map(|i| shots[i]).collect()
 }
 
+/// The same without what the reader left out, given as page and number of the stop on it. A page
+/// that nothing is left of is not shown whole either.
+pub fn chosen_shots(
+    stops_of_pages: &[Vec<NormRect>],
+    skipped: &HashSet<(usize, usize)>,
+    overview: bool,
+) -> Vec<Shot> {
+    let mut left = Vec::new();
+    for (page, stops) in stops_of_pages.iter().enumerate() {
+        // A page without panels is one stop.
+        let count = stops.len().max(1);
+        if (0..count).all(|i| skipped.contains(&(page, i))) {
+            continue;
+        }
+        let kept = (stops.iter().enumerate())
+            .filter(|(i, _)| !skipped.contains(&(page, *i)))
+            .map(|(_, &stop)| stop)
+            .collect();
+        let on_page = shots(&[kept], overview);
+        left.extend(on_page.into_iter().map(|shot| Shot { page, ..shot }));
+    }
+    left
+}
+
 /// At most this many shots fit into a reel of `seconds`.
 pub fn most_shots(seconds: f32) -> usize {
     (((seconds + camera::MOVE_SECONDS) / (camera::SHORTEST_REST + camera::MOVE_SECONDS)) as usize)
         .max(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panels_can_be_left_out() {
+        let top = NormRect::new(0.0, 0.0, 1.0, 0.5);
+        let bottom = NormRect::new(0.0, 0.5, 1.0, 1.0);
+        let pages = vec![vec![top, bottom], Vec::new(), vec![top, bottom]];
+        let places = |skipped: &[(usize, usize)]| {
+            let skipped = skipped.iter().copied().collect();
+            let shots = chosen_shots(&pages, &skipped, true);
+            shots.iter().map(|s| (s.page, s.stop)).collect::<Vec<_>>()
+        };
+        let all = shots(&pages, true)
+            .iter()
+            .map(|s| (s.page, s.stop))
+            .collect::<Vec<_>>();
+        assert_eq!(places(&[]), all);
+        let full = NormRect::FULL;
+        assert_eq!(
+            places(&[(0, 0), (1, 0), (2, 0), (2, 1)]),
+            [(0, full), (0, bottom)]
+        );
+    }
 }

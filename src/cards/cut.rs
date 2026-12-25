@@ -96,10 +96,37 @@ pub(super) fn tidy(page: &RgbaImage, panel: &NormRect) -> NormRect {
     NormRect::new(x0 as f32 / w, y0 as f32 / h, x1 as f32 / w, y1 as f32 / h)
 }
 
-/// Cuts a balloon out along its drawn outline; `None` when it has no closed shape.
+/// Cuts a balloon out along its drawn outline; `None` when it has no closed shape, or when it is
+/// a narration box without a frame that runs on into its neighbour.
 pub(super) fn cut_balloon(page: &RgbaImage, rect: &NormRect) -> Option<RgbaImage> {
-    let (cut, _, _) = cut_balloon_in_place(page, rect)?;
-    Some(cut)
+    let (cut, area, _) = cut_balloon_in_place(page, rect)?;
+    (!runs_on(page, rect, &cut, &area)).then_some(cut)
+}
+
+/// Whether `cut` fills all of the detected box, corners too, and has a lot more on one side only.
+/// Balloons are round, or stand out evenly around a box that was drawn tight.
+fn runs_on(page: &RgbaImage, rect: &NormRect, cut: &RgbaImage, area: &NormRect) -> bool {
+    /// This much of the box is covered when it has square corners.
+    const SQUARE: f32 = 0.95;
+    /// As shares of the box: what is stuck to one side, and what may be on the opposite one.
+    const STUCK: f32 = 0.2;
+    const EVEN: f32 = 0.05;
+
+    let [x0, y0, w, h] = pixels(page, rect);
+    let [left, top, _, _] = pixels(page, area);
+    let mut inside = 0u32;
+    let mut beyond = [0u32; 4];
+    for (x, y, _) in cut.enumerate_pixels().filter(|(_, _, p)| p.0[3] > 0) {
+        let (x, y) = (left + x, top + y);
+        let sides = [x < x0, x >= x0 + w, y < y0, y >= y0 + h];
+        inside += u32::from(!sides.contains(&true));
+        for (count, there) in beyond.iter_mut().zip(sides) {
+            *count += u32::from(there);
+        }
+    }
+    let share = |count: u32| count as f32 / (w * h) as f32;
+    let lopsided = |a: u32, b: u32| share(a.max(b)) > STUCK && share(a.min(b)) < EVEN;
+    share(inside) > SQUARE && (lopsided(beyond[0], beyond[1]) || lopsided(beyond[2], beyond[3]))
 }
 
 /// Cuts out all balloons of a page whole, each with its exact place. Balloons that are joined

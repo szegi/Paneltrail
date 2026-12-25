@@ -1,7 +1,28 @@
-//! Drawing the pinboard: the cards in rows, their pictures and notes, and the popup that asks for a note.
+//! Drawing the pinboard: the cards in rows, their pictures and notes, and the popup that confirms a pin.
 
 use super::others::Others;
-use super::{CAPTION, Choice, GAP, Pin, Pinboard, Popup, ROW_HEIGHT, SHAPES};
+use super::share::{Done, Kind};
+use super::{CAPTION, Choice, GAP, Pin, Pinboard, Place, Popup, ROW_HEIGHT, SHAPES};
+use crate::hotkeys::{self, Action, CTRL};
+use crate::naming;
+
+/// How long the popup stays when nobody touches it, in seconds.
+const POPUP_SECONDS: f64 = 12.0;
+
+/// What was asked of one pin.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Wish {
+    Go,
+    Copy,
+    Save,
+    Card,
+    Clip,
+    Remove,
+    /// In front of the card at this place.
+    Move(usize),
+}
+
+pub(super) type Filter<'a> = &'a dyn Fn(&egui::Painter, egui::Rect);
 
 impl Pinboard {
     /// Draws the picture of a pin into `frame`. `filter` changes its colors as on the pages.
@@ -10,7 +31,7 @@ impl Pinboard {
         painter: &egui::Painter,
         pin: &Pin,
         frame: egui::Rect,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
+        filter: Filter<'_>,
     ) {
         painter.rect_filled(frame, 4.0, egui::Color32::from_gray(20));
         let message = match self.pictures.get(&pin.id) {
@@ -48,14 +69,19 @@ impl Pinboard {
             Some((id, draft)) if *id == pin.id => draft.clone(),
             _ => pin.note.clone(),
         };
-        let mut field = egui::TextEdit::singleline(&mut text)
+        let new_row = egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, egui::Key::Enter);
+        let field = egui::TextEdit::multiline(&mut text)
             .id(egui::Id::unique(("pin_note", pin.id, framed)))
-            .hint_text("Add a note")
+            .hint_text("Write a note: click here or press Enter")
+            .desired_rows(2)
+            .return_key(new_row)
             .desired_width(width);
-        if !framed {
-            field = field.frame(egui::Frame::NONE);
-        }
         let response = ui.add(field);
+        // Enter ends the note, and Shift+Enter starts a new row in it.
+        let enter = |i: &egui::InputState| i.key_pressed(egui::Key::Enter) && !i.modifiers.shift;
+        if response.has_focus() && !response.gained_focus() && ui.input(enter) {
+            response.surrender_focus();
+        }
         if response.has_focus() || response.lost_focus() {
             if self.draft.as_ref().is_some_and(|(id, _)| *id != pin.id) {
                 self.keep_note();
@@ -69,23 +95,62 @@ impl Pinboard {
         response
     }
 
-    /// The window after pinning something. `top` is where the page area begins.
-    pub fn show_popup(
-        &mut self,
-        ctx: &egui::Context,
-        top: f32,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
-    ) {
+    /// The note under a card: one row of it, and all of it while the reader writes.
+    fn note_line(&mut self, ui: &mut egui::Ui, pin: &Pin, frame: egui::Rect) {
+        let writing = self.draft.as_ref().is_some_and(|(id, _)| *id == pin.id);
+        let in_popup = self.popup.as_ref().is_some_and(|popup| popup.id == pin.id);
+        if !writing || in_popup {
+            let row = pin.note.split_whitespace().collect::<Vec<_>>().join(" ");
+            let text = if row.is_empty() {
+                egui::RichText::new("Add a note").weak()
+            } else {
+                egui::RichText::new(row)
+            };
+            let label = egui::Label::new(text).truncate().selectable(false);
+            let line = ui
+                .add(label.sense(egui::Sense::click()))
+                .on_hover_cursor(egui::CursorIcon::Text);
+            if line.clicked() {
+                self.keep_note();
+                self.draft = Some((pin.id, pin.note.clone()));
+                self.draft_outside = ui.ctx().viewport_id() != egui::ViewportId::ROOT;
+                ui.ctx().request_repaint();
+            }
+            if !pin.note.is_empty() {
+                line.on_hover_text(&pin.note);
+            }
+            return;
+        }
+        // Over the other cards, as a note can have many rows.
+        egui::Area::new(egui::Id::unique(("pin_note_area", pin.id)))
+            .order(egui::Order::Tooltip)
+            .fixed_pos(ui.next_widget_position() - egui::vec2(6.0, 8.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    let field = self.note_field(ui, pin, frame.width().max(220.0), false);
+                    if !field.has_focus() && !field.lost_focus() {
+                        field.request_focus();
+                    }
+                    ui.weak("Enter: done · Shift+Enter: new row");
+                });
+            });
+    }
+
+    /// The window after pinning something. It leaves the keys to the page until the reader wants
+    /// to write a note, and goes away by itself. `top` is where the page area begins.
+    pub fn show_popup(&mut self, ctx: &egui::Context, top: f32, filter: Filter<'_>) {
         self.take_pictures(ctx);
-        let Some(Popup { id, fresh }) = self.popup else {
+        let Some(Popup { id, until }) = self.popup else {
             return;
         };
         let Some(pin) = self.pins.iter().find(|pin| pin.id == id).cloned() else {
             self.close_popup();
             return;
         };
+        let now = ctx.input(|i| i.time);
         let mut done = false;
         let mut remove = false;
+        let mut writing = false;
         let shown = egui::Area::new(egui::Id::unique("pinned"))
             .order(egui::Order::Foreground)
             .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-14.0, top + 12.0))
@@ -98,14 +163,18 @@ impl Pinboard {
                         self.draw_picture(ui.painter(), &pin, frame, filter);
                         ui.vertical(|ui| {
                             ui.strong(format!("{}: on the pinboard", pin.title()));
-                            let field = self.note_field(ui, &pin, 230.0, true);
-                            if fresh {
-                                // Takes effect in the next frame, so that the key that pinned
-                                // does not end up in the note.
-                                field.request_focus();
-                            }
+                            let nothing = ui.memory(|m| m.focused().is_none());
                             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            let field = self.note_field(ui, &pin, 230.0, true);
+                            writing = field.has_focus();
                             done = field.lost_focus() && enter;
+                            if enter && nothing && !done && until.is_some() {
+                                field.request_focus();
+                                writing = true;
+                            }
+                            if writing {
+                                ui.weak("Enter: done · Shift+Enter: new row");
+                            }
                             ui.horizontal(|ui| {
                                 done |= ui.button("Done").clicked();
                                 remove = ui.button("Remove").clicked();
@@ -117,10 +186,19 @@ impl Pinboard {
         if remove {
             self.remove(id);
         }
-        if done || remove || (!fresh && shown.response.clicked_elsewhere()) {
+        let first = until.is_none();
+        let hovered = shown.response.contains_pointer();
+        let until = match until {
+            Some(until) if !writing && !hovered => until,
+            _ => now + POPUP_SECONDS,
+        };
+        let elsewhere = !first && shown.response.clicked_elsewhere();
+        if done || remove || elsewhere || now >= until {
             self.close_popup();
         } else {
-            self.popup = Some(Popup { id, fresh: false });
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(until - now));
+            let until = Some(until);
+            self.popup = Some(Popup { id, until });
         }
     }
 
@@ -130,7 +208,7 @@ impl Pinboard {
         ctx: &egui::Context,
         can_add: bool,
         back: Option<&str>,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
+        filter: Filter<'_>,
     ) -> Option<Choice> {
         if !self.open {
             return None;
@@ -144,12 +222,14 @@ impl Pinboard {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            // Above the status line at the edge of the page.
+            .order(egui::Order::Foreground)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 ui.set_width(width);
                 choice = self.contents(ui, width, height, can_add, back, filter);
             });
-        if !open || choice.is_some() {
+        if !open || choice.as_ref().is_some_and(Choice::leaves) {
             self.close();
         }
         choice
@@ -161,7 +241,7 @@ impl Pinboard {
         ui: &mut egui::Ui,
         can_add: bool,
         back: Option<&str>,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
+        filter: Filter<'_>,
     ) -> Option<Choice> {
         let margin = egui::Frame::new().inner_margin(10.0);
         let board = margin.show(ui, |ui| {
@@ -179,65 +259,23 @@ impl Pinboard {
         height: f32,
         can_add: bool,
         back: Option<&str>,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
+        filter: Filter<'_>,
     ) -> Option<Choice> {
+        self.take_errands(ui.ctx());
+        if !ui.ctx().text_edit_focused()
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z))
+        {
+            self.put_back();
+        }
         let mut choice = None;
         ui.horizontal_wrapped(|ui| {
-            let mut all = self.others.is_some();
-            ui.add_enabled_ui(self.place.is_some(), |ui| {
-                ui.selectable_value(&mut all, false, "This comic");
-            });
-            ui.selectable_value(&mut all, true, "All comics")
-                .on_hover_text("The pins of every comic, to go to the comic they are from");
-            if all != self.others.is_some() {
-                self.keep_note();
-                self.others = all.then_some(Others::Wanted);
-                ui.ctx().request_repaint();
-            }
-            ui.separator();
-            let key = crate::hotkeys::primary_label(crate::hotkeys::Action::Pin);
-            ui.label(match self.pins.len() {
-                _ if all => "Click a pin to open its comic there.".into(),
-                0 => format!(
-                    "Nothing pinned in this comic yet. Press {key} while reading to pin \
-                             the panel or view on screen."
-                ),
-                1 => "1 pin. Click it to go there.".into(),
-                n => format!("{n} pins. Click one to go there."),
-            });
-            if can_add && ui.button("Pin this view").clicked() {
-                choice = Some(Choice::Add);
-            }
-            if let Some(back) = back
-                && ui.button(back).clicked()
-            {
-                choice = Some(Choice::Back);
-            }
-            if let Some(pin) = &self.removed {
-                let undo = format!("Put {} back", pin.title().to_lowercase());
-                if ui.button(undo).clicked() {
-                    self.put_back();
-                }
-            }
-            let (text, hint) = if self.outside {
-                (
-                    "Back to the main window",
-                    "Show the pins in the main window again",
-                )
-            } else {
-                (
-                    "Own window",
-                    "Keep the pins in a window of their own, for example on a second monitor",
-                )
-            };
-            if ui.button(text).on_hover_text(hint).clicked() {
-                choice = Some(Choice::Switch);
-            }
+            choice = self.draw_buttons(ui, can_add, back);
         });
+        ui.horizontal(|ui| self.draw_message(ui));
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
-            .max_height(height)
-            .min_scrolled_height(height)
+            .max_height(height - 22.0)
+            .min_scrolled_height(height - 22.0)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 // Leaves room for the scroll bar.
@@ -247,39 +285,298 @@ impl Pinboard {
                     if let Some(spot) = self.draw_others(ui, room, filter) {
                         choice = Some(Choice::Open(spot));
                     }
-                } else if let Some(pin) = self.draw_cards(ui, room, filter) {
-                    choice = Some(Choice::Jump(pin));
+                } else {
+                    choice = self.draw_own(ui, room, filter).or(choice.take());
                 }
             });
         choice
     }
 
-    fn draw_cards(
+    fn draw_buttons(
+        &mut self,
+        ui: &mut egui::Ui,
+        can_add: bool,
+        back: Option<&str>,
+    ) -> Option<Choice> {
+        let mut choice = None;
+        let mut all = self.others.is_some();
+        ui.add_enabled_ui(self.place.is_some(), |ui| {
+            ui.selectable_value(&mut all, false, "This comic");
+        });
+        ui.selectable_value(&mut all, true, "All comics")
+            .on_hover_text("The pins of every comic, to go to the comic they are from");
+        if all != self.others.is_some() {
+            self.keep_note();
+            self.others = all.then_some(Others::Wanted);
+            ui.ctx().request_repaint();
+        }
+        ui.separator();
+        if can_add && ui.button("Pin this view").clicked() {
+            choice = Some(Choice::Add);
+        }
+        if let Some(back) = back
+            && ui.button(back).clicked()
+        {
+            choice = Some(Choice::Back);
+        }
+        if let Some(pin) = self.removed.last() {
+            let undo = format!("Undo: put {} back", pin.title().to_lowercase());
+            let more = match self.removed.len() {
+                1 => String::new(),
+                n => format!(" (and {} more after it)", n - 1),
+            };
+            let hint = format!("{CTRL}+Z{more}");
+            if ui.button(undo).on_hover_text(hint).clicked() {
+                self.put_back();
+            }
+        }
+        if self.others.is_none() && self.is_sorted_by_hand() {
+            let sort = ui
+                .button("Sort by page")
+                .on_hover_text("Forget the order you dragged the cards into");
+            if sort.clicked() {
+                self.sort_by_page();
+            }
+        } else if self.others.is_none() && !self.unsorted.is_empty() {
+            let back = ui
+                .button("Back to my order")
+                .on_hover_text("As you had dragged the cards before they were sorted by page");
+            if back.clicked() {
+                self.unsort();
+            }
+        }
+        ui.add_enabled_ui(!self.is_bare(), |ui| {
+            ui.menu_button("Save…", |ui| {
+                if ui
+                    .button("All on one picture…")
+                    .on_hover_text("All pins shown here with their notes")
+                    .clicked()
+                {
+                    ui.close();
+                    self.save_poster(ui.ctx());
+                }
+                if self.others.is_some() || self.pins.is_empty() {
+                    return;
+                }
+                if ui
+                    .button("Each as a card…")
+                    .on_hover_text("With the shape and the caption the last card had")
+                    .clicked()
+                {
+                    ui.close();
+                    choice = Some(Choice::SaveEach(Kind::Card));
+                }
+                if ui.button("Each as a picture…").clicked() {
+                    ui.close();
+                    choice = Some(Choice::SaveEach(Kind::Picture));
+                }
+            });
+        });
+        let (text, hint) = if self.outside {
+            (
+                "Back to the main window",
+                "Show the pins in the main window again",
+            )
+        } else {
+            (
+                "Own window",
+                "Keep the pins in a window of their own, for example on a second monitor",
+            )
+        };
+        if ui.button(text).on_hover_text(hint).clicked() {
+            choice = Some(Choice::Switch);
+        }
+        choice
+    }
+
+    /// Nothing is shown.
+    fn is_bare(&self) -> bool {
+        match &self.others {
+            None => self.pins.is_empty(),
+            Some(Others::Found(groups)) => groups.is_empty(),
+            Some(_) => true,
+        }
+    }
+
+    fn draw_message(&mut self, ui: &mut egui::Ui) {
+        let count = self.pins.len();
+        let text = match &self.message {
+            _ if self.errands.running > 0 => "One moment...".into(),
+            Some(message) => message.clone(),
+            None if self.others.is_some() => "Click a pin to open its comic there.".into(),
+            None if count == 0 => format!(
+                "Nothing pinned in this comic yet. Press {} while reading to pin the panel or view \
+                 on screen, or use the Pin button to click a panel.",
+                hotkeys::primary_label(Action::Pin)
+            ),
+            None => {
+                let pins = if count == 1 { "pin" } else { "pins" };
+                format!(
+                    "{count} {pins}. Click one to go there, drag it to another place, right-click \
+                     it to copy, save or share it."
+                )
+            }
+        };
+        ui.label(egui::RichText::new(text).weak());
+        let saved = |message: &String| message.starts_with("Saved");
+        if self.message.as_ref().is_some_and(saved)
+            && let Some(path) = self.errands.written.clone()
+            && ui.small_button("Show in folder").clicked()
+            && let Err(message) = naming::show_in_folder(&path)
+        {
+            self.message = Some(message);
+        }
+    }
+
+    fn take_errands(&mut self, ctx: &egui::Context) {
+        while let Some(done) = self.errands.next() {
+            self.message = Some(match done {
+                Done::Copied(picture) => {
+                    ctx.copy_image(crate::cutouts::to_color_image(&picture));
+                    let (w, h) = picture.dimensions();
+                    format!("Copied to the clipboard ({w} × {h}).")
+                }
+                Done::Saved(path) => {
+                    let message = format!("Saved {}", path.display());
+                    self.errands.written = Some(path);
+                    message
+                }
+                Done::SavedAll(count, folder) => {
+                    let message = format!("Saved {count} pictures to {}", folder.display());
+                    self.errands.written = Some(folder);
+                    message
+                }
+                Done::Failed(message) => message,
+            });
+        }
+    }
+
+    fn save_poster(&mut self, ctx: &egui::Context) {
+        let mut groups = match &self.place {
+            _ if self.others.is_some() => self.shown_of_others(),
+            Some(place) => {
+                let name = crate::cards::comic_name(None, &place.comic);
+                vec![(name, place.clone(), self.pins.clone())]
+            }
+            None => Vec::new(),
+        };
+        groups.retain(|(_, _, pins)| !pins.is_empty());
+        let name = match groups.as_slice() {
+            [(name, ..)] => format!("{name} pins"),
+            _ => "All pins".into(),
+        };
+        let kinds: [(&str, &[&str]); 2] =
+            [("PNG image", &["png"]), ("JPEG image", &["jpg", "jpeg"])];
+        if let Some(path) = naming::ask(&crate::cards::plain_name(&name), "png", &kinds) {
+            self.message = None;
+            self.errands.save_poster(ctx, groups, path);
+        }
+    }
+
+    fn draw_own(&mut self, ui: &mut egui::Ui, width: f32, filter: Filter<'_>) -> Option<Choice> {
+        let place = self.place.clone()?;
+        let pins = self.pins.clone();
+        let (pin, wish) = self.draw_cards(ui, width, &place, &pins, true, filter)?;
+        match wish {
+            Wish::Go => return Some(Choice::Jump(pin)),
+            Wish::Card => return Some(Choice::Card(pin)),
+            Wish::Clip => return Some(Choice::Clip(pin)),
+            Wish::Remove => self.remove(pin.id),
+            Wish::Move(to) => self.move_to(pin.id, to),
+            Wish::Copy | Wish::Save => self.run_errand(ui.ctx(), &place, pin, wish),
+        }
+        None
+    }
+
+    /// Saves every pin of the open comic as a file of its own in a folder the reader chooses.
+    pub fn save_each(
+        &mut self,
+        ctx: &egui::Context,
+        kind: Kind,
+        cards: &crate::cards::CardSettings,
+    ) {
+        let Some(place) = self.place.clone() else {
+            return;
+        };
+        if let Some(folder) = naming::ask_folder() {
+            self.message = None;
+            let pins = self.pins.clone();
+            self.errands
+                .save_each(ctx, place, pins, kind, cards, folder);
+        }
+    }
+
+    pub(super) fn run_errand(&mut self, ctx: &egui::Context, place: &Place, pin: Pin, wish: Wish) {
+        self.message = None;
+        match wish {
+            Wish::Copy => self.errands.copy(ctx, place.clone(), pin),
+            Wish::Save => {
+                let comic = crate::cards::comic_name(None, &place.comic);
+                let name = format!("{comic} p{:03} {}", pin.page() + 1, pin.note);
+                let name = crate::cards::plain_name(&name);
+                let kinds: [(&str, &[&str]); 2] =
+                    [("PNG image", &["png"]), ("JPEG image", &["jpg", "jpeg"])];
+                if let Some(path) = naming::ask(&name, "png", &kinds) {
+                    self.errands.save(ctx, place.clone(), pin, path);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Draws pins of one comic. `own` are those of the open one, which can be changed.
+    pub(super) fn draw_cards(
         &mut self,
         ui: &mut egui::Ui,
         width: f32,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
-    ) -> Option<Pin> {
-        let pins = self.pins.clone();
+        place: &Place,
+        pins: &[Pin],
+        own: bool,
+        filter: Filter<'_>,
+    ) -> Option<(Pin, Wish)> {
         let shape = |pin: &Pin| pin.shape.clamp(*SHAPES.start(), *SHAPES.end());
         let shapes: Vec<f32> = pins.iter().map(shape).collect();
-        let (frames, height) = lay_out(&shapes, width);
+        let (frames, height) = lay_out(&shapes, width, CAPTION);
         let (area, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
-        let (mut picked, mut removed) = (None, None);
-        for (pin, frame) in pins.into_iter().zip(frames) {
-            let frame = frame.translate(area.min.to_vec2());
+        let frames: Vec<egui::Rect> = frames
+            .into_iter()
+            .map(|frame| frame.translate(area.min.to_vec2()))
+            .collect();
+        let mut wish = None;
+        for (pin, &frame) in pins.iter().zip(&frames) {
             if ui.is_rect_visible(frame) {
-                self.want(ui.ctx(), &pin);
-                self.draw_picture(ui.painter(), &pin, frame, filter);
+                self.want(ui.ctx(), place, pin);
+                self.draw_picture(ui.painter(), pin, frame, filter);
             }
+            let sense = if own {
+                egui::Sense::click_and_drag()
+            } else {
+                egui::Sense::click()
+            };
             let id = ui.scope_id().with(("pin", pin.id));
             let card = ui
-                .interact(frame, id, egui::Sense::click())
+                .interact(frame, id, sense)
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-            if card.hovered() {
+            if card.hovered() || card.dragged() {
                 let stroke = egui::Stroke::new(3.0, ui.visuals().selection.bg_fill);
                 let kind = egui::StrokeKind::Outside;
                 ui.painter().rect_stroke(frame, 4.0, stroke, kind);
+            }
+            let mut asked = None;
+            card.context_menu(|ui| draw_menu(ui, pin, own, &mut asked));
+            if card.clicked() {
+                asked = Some(Wish::Go);
+            }
+            if (card.dragged() || card.drag_stopped())
+                && let Some(at) = card.interact_pointer_pos()
+                && let Some((to, line)) = drop_place(&frames, at)
+            {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                let stroke = egui::Stroke::new(4.0, ui.visuals().selection.bg_fill);
+                ui.painter().line_segment(line, stroke);
+                if card.drag_stopped() {
+                    asked = Some(Wish::Move(to));
+                }
             }
             let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption_of(frame)));
             ui.spacing_mut().item_spacing.y = 2.0;
@@ -287,27 +584,53 @@ impl Pinboard {
                 ui.strong(pin.title());
                 let right = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(right, |ui| {
-                    if ui
-                        .small_button("x")
-                        .on_hover_text("Take it off the pinboard")
-                        .clicked()
+                    if own
+                        && ui
+                            .small_button("x")
+                            .on_hover_text("Take it off the pinboard")
+                            .clicked()
                     {
-                        removed = Some(pin.id);
+                        asked = Some(Wish::Remove);
                     }
+                    ui.spacing_mut().button_padding.y = 0.0;
+                    ui.menu_button("...", |ui| draw_menu(ui, pin, own, &mut asked))
+                        .response
+                        .on_hover_text("Copy, save or share it");
                 });
             });
-            let field = self.note_field(&mut ui, &pin, frame.width(), false);
-            if !pin.note.is_empty() && !field.has_focus() {
-                field.on_hover_text(&pin.note);
+            if own {
+                self.note_line(&mut ui, pin, frame);
+            } else if !pin.note.is_empty() {
+                let row = pin.note.split_whitespace().collect::<Vec<_>>().join(" ");
+                ui.add(egui::Label::new(row).truncate())
+                    .on_hover_text(&pin.note);
             }
-            if card.clicked() {
-                picked = Some(pin);
+            if let Some(asked) = asked {
+                wish = Some((pin.clone(), asked));
             }
         }
-        if let Some(id) = removed {
-            self.remove(id);
+        wish
+    }
+}
+
+/// What can be done with a pin.
+fn draw_menu(ui: &mut egui::Ui, pin: &Pin, own: bool, wish: &mut Option<Wish>) {
+    let mut entries = vec![
+        (Wish::Copy, "Copy picture"),
+        (Wish::Save, "Save picture..."),
+    ];
+    if own {
+        if pin.parts.len() == 1 {
+            entries.push((Wish::Card, "Make a card..."));
         }
-        picked
+        entries.push((Wish::Clip, "Add to clip"));
+        entries.push((Wish::Remove, "Take off the pinboard"));
+    }
+    for (chosen, label) in entries {
+        if ui.button(label).clicked() {
+            *wish = Some(chosen);
+            ui.close();
+        }
     }
 }
 
@@ -319,9 +642,25 @@ pub(super) fn caption_of(frame: egui::Rect) -> egui::Rect {
     )
 }
 
+/// Where a card let go of at `at` goes: in front of which one, and a line to mark that.
+fn drop_place(frames: &[egui::Rect], at: egui::Pos2) -> Option<(usize, [egui::Pos2; 2])> {
+    let away = |frame: &egui::Rect| frame.distance_sq_to_pos(at);
+    let nearest =
+        |a: &(usize, &egui::Rect), b: &(usize, &egui::Rect)| away(a.1).total_cmp(&away(b.1));
+    let (index, frame) = frames.iter().enumerate().min_by(nearest)?;
+    let after = at.x > frame.center().x;
+    let x = if after {
+        frame.right() + GAP / 2.0
+    } else {
+        frame.left() - GAP / 2.0
+    };
+    let line = [egui::pos2(x, frame.top()), egui::pos2(x, frame.bottom())];
+    Some((index + usize::from(after), line))
+}
+
 /// Places cards of these shapes in rows that fill `width`. Gives the frames of their pictures
 /// and the height of everything.
-pub(super) fn lay_out(shapes: &[f32], width: f32) -> (Vec<egui::Rect>, f32) {
+pub(super) fn lay_out(shapes: &[f32], width: f32, caption: f32) -> (Vec<egui::Rect>, f32) {
     let mut frames = Vec::with_capacity(shapes.len());
     // A window can be made narrower than the gaps.
     let room = |cards: usize| (width - GAP * cards as f32).max(1.0);
@@ -348,7 +687,7 @@ pub(super) fn lay_out(shapes: &[f32], width: f32) -> (Vec<egui::Rect>, f32) {
             frames.push(egui::Rect::from_min_size(egui::pos2(left, top), size));
             left += size.x + GAP;
         }
-        top += height + CAPTION + GAP;
+        top += height + caption + GAP;
         start = end;
     }
     (frames, top)

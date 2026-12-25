@@ -9,9 +9,11 @@ use super::{
     Change, ClipSettings, Export, Film, Kind, MOST_IN_CLIP, Movement, PREVIEW, Progress, Shape,
     scale_of, write_file,
 };
-use crate::cards;
+use crate::cards::{self, CardSettings, Origin};
 use crate::cutouts::{open_path, to_color_image};
+use crate::leave::Leaving;
 use crate::loader::guarded;
+use crate::naming;
 use crate::pins::Spot;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -65,8 +67,13 @@ pub struct Studio {
     kept: Option<Kept>,
     /// A picture for the clipboard, being made.
     pub(super) copying: Option<Receiver<Option<egui::ColorImage>>>,
-    /// A text was being typed in the last frame: Esc only ends that.
-    typing: bool,
+    /// The order of the panels or the text was changed, and not saved.
+    touched: bool,
+    leaving: Leaving,
+    /// What was asked for while a file is written or something is not saved.
+    waiting: Option<(Make, Collection, bool)>,
+    /// How captions look and what they say, as chosen for cards.
+    pub(super) look: CardSettings,
 }
 
 /// Work in the window that comes back with the same panels.
@@ -78,7 +85,16 @@ struct Kept {
 
 impl Studio {
     /// Opens the window with the picked panels, which are cut out in the background.
+    /// What is being written there, or was changed and not saved, stays until the reader has
+    /// decided about it.
     pub fn start(&mut self, ctx: &egui::Context, make: Make, panels: &Collection, rtl: bool) {
+        let others = panels.0 != self.panels.picks();
+        if self.open && (self.export.is_some() || (self.touched && others)) {
+            self.waiting = Some((make, panels.clone(), rtl));
+            ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+            return;
+        }
+        let touched = self.open && self.touched;
         let picks = panels.0.clone();
         let kept = self.keep().filter(|kept| kept.panels == picks);
         let citation = kept.as_ref().and_then(|kept| kept.citation.clone());
@@ -96,9 +112,42 @@ impl Studio {
             rtl,
             citation,
             kept,
+            touched,
+            changed: self.changed.take(),
             ..Self::default()
         };
         ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+    }
+
+    /// Work that would be lost if the program ended now. The collected panels themselves are kept.
+    pub fn has_unsaved(&self) -> bool {
+        self.open && (self.export.is_some() || self.touched)
+    }
+
+    fn ask_to_replace(&mut self, ui: &egui::Ui) {
+        if self.waiting.is_none() {
+            return;
+        }
+        let question = if self.export.is_some() {
+            "A file is still being written. Stop it and start with the panels you chose now?"
+        } else {
+            "What you made of these panels is not saved. Start with the ones you chose now?"
+        };
+        let Some(replace) = crate::leave::ask_to_replace(ui, question) else {
+            return;
+        };
+        let waiting = self.waiting.take();
+        if let Some((make, panels, rtl)) = waiting.filter(|_| replace) {
+            self.stop_writing();
+            self.touched = false;
+            self.start(ui.ctx(), make, &panels, rtl);
+        }
+    }
+
+    fn stop_writing(&mut self) {
+        if let Some(export) = self.export.take() {
+            export.progress.stop.store(true, Ordering::Relaxed);
+        }
     }
 
     /// What to bring back when the same panels are shown again.
@@ -122,10 +171,16 @@ impl Studio {
         egui::ViewportId::from_hash_of("paneltrail_clip")
     }
 
-    pub fn show_window(&mut self, ctx: &egui::Context, settings: &mut ClipSettings) {
+    pub fn show_window(
+        &mut self,
+        ctx: &egui::Context,
+        settings: &mut ClipSettings,
+        look: &mut CardSettings,
+    ) {
         if !self.open {
             return;
         }
+        self.look.clone_from(look);
         self.receive(ctx);
         let closed = ctx.show_viewport_immediate(
             Self::viewport(),
@@ -134,9 +189,18 @@ impl Studio {
                 .with_inner_size([900.0, 760.0]),
             |ui, _| {
                 self.ui(ui, settings);
-                crate::cards::asks_to_close(ui, &mut self.typing, self.export.is_some())
+                self.ask_to_replace(ui);
+                let at_stake = if self.export.is_some() {
+                    Some("The file is still being written. Stop it and close?")
+                } else if self.touched {
+                    Some("What you made of these panels is not saved. Close it?")
+                } else {
+                    None
+                };
+                self.leaving.check(ui, at_stake)
             },
         );
+        look.clone_from(&self.look);
         if closed {
             // This also stops what is being written.
             *self = Self {
@@ -184,6 +248,7 @@ impl Studio {
                     let size = bytes as f32 / 1_048_576.0;
                     let message = format!("Saved {} ({size:.1} MB)", path.display());
                     self.written = Some(path);
+                    self.touched = false;
                     message
                 }
                 Ok(None) => "Stopped.".into(),
@@ -197,8 +262,14 @@ impl Studio {
         self.panels.citation()
     }
 
+    /// The same in the reader's wording.
+    fn caption(&self) -> String {
+        let origin = Origin::of_citation(&self.own_citation());
+        cards::wording(&origin, self.look.wording.as_deref())
+    }
+
     pub(super) fn line_text(&self, settings: &ClipSettings) -> Option<String> {
-        let text = self.citation.clone().unwrap_or_else(|| self.own_citation());
+        let text = self.citation.clone().unwrap_or_else(|| self.caption());
         let text = text.trim();
         (settings.citation && !text.is_empty()).then(|| text.to_owned())
     }
@@ -206,8 +277,10 @@ impl Studio {
     fn film(&self, ctx: &egui::Context, settings: &ClipSettings, size: [u32; 2]) -> Film {
         let scale = scale_of(size, settings.shape);
         let line = self.line_text(settings).and_then(|text| {
-            cards::draw_line(ctx, &text, cards::LINE_SIZE * scale, size[0] as f32 * 0.8)
+            let letters = cards::LINE_SIZE * self.look.size * scale;
+            cards::draw_line(ctx, &text, letters, size[0] as f32 * 0.8)
         });
+        let line = line.map(|line| (line, self.look.spot));
         let panels = self.panels.iter().take(MOST_IN_CLIP);
         let panels: Vec<_> = panels.map(|p| p.image.clone()).collect();
         Film::new(&panels, size, settings, self.rtl, line)
@@ -310,14 +383,21 @@ impl Studio {
                 egui::Checkbox::new(&mut settings.citation, "Citation:"),
             )
             .on_hover_text("Write the comic and the pages on it");
-            let mut text = self.citation.clone().unwrap_or_else(|| self.own_citation());
+            let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
             let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
             if ui
                 .add_enabled(settings.citation && has_line, edit)
                 .changed()
             {
                 self.citation = Some(text);
+                self.touched = true;
             }
+            ui.add_enabled_ui(settings.citation && has_line, |ui| {
+                if self.look.draw_place_menu(ui) {
+                    self.preview = None;
+                    self.sheet = None;
+                }
+            });
             ui.separator();
             if let Some(export) = &self.export {
                 let share = export.progress.done.load(Ordering::Relaxed) as f32 / 1000.0;
@@ -356,7 +436,7 @@ impl Studio {
                 }
                 if let Some(path) = &self.written
                     && ui.button("Show in folder").clicked()
-                    && let Err(message) = crate::cutouts::show_in_folder(path)
+                    && let Err(message) = naming::show_in_folder(path)
                 {
                     self.message = Some(message);
                 }
@@ -442,6 +522,7 @@ impl Studio {
             None => return,
         }
         self.changed.get_or_insert_default().order = self.panels.picks();
+        self.touched = true;
         self.preview = None;
         self.sheet = None;
     }
@@ -594,12 +675,10 @@ impl Studio {
             Kind::Video => ("MP4 video", "mp4"),
             Kind::Gif => ("Animated GIF", "gif"),
         };
-        let name = cards::plain_name(&self.own_citation());
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(about, &[ending])
-            .set_file_name(format!("{name}.{ending}"))
-            .save_file()
-        else {
+        let label = Shape::ALL.iter().find(|(s, ..)| *s == settings.shape);
+        let shape = label.map_or("", |(_, label, _)| label).replace(':', "x");
+        let name = cards::plain_name(&format!("{} clip {shape}", self.own_citation()));
+        let Some(path) = naming::ask(&name, ending, &[(about, &[ending])]) else {
             return;
         };
         let path = match cards::with_ending(path, &[ending]) {

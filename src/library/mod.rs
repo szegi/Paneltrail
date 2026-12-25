@@ -667,7 +667,6 @@ pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcom
     }
     if ui.button("Add folders...").clicked() {
         outcome.add_folders = true;
-        ui.close();
     }
 }
 

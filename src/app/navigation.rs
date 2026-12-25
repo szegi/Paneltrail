@@ -242,6 +242,12 @@ impl CbzApp {
     }
 
     pub(super) fn toggle_spread_mode(&mut self) {
+        if self.in_strip() {
+            let (page, part) = (self.book.page, self.part_of_page());
+            let shown = self.page_in_view();
+            self.book.page = shown;
+            self.scroll.left = Some((page, part, shown));
+        }
         self.spread_mode = match self.spread_mode {
             SpreadMode::Single => SpreadMode::Double,
             SpreadMode::Double => SpreadMode::Scroll,
@@ -253,6 +259,35 @@ impl CbzApp {
         self.book.page = self.normalize_page(self.book.page);
         self.see_new_page();
         self.camera.zoom = 1.0;
+        if self.spread_mode == SpreadMode::Scroll
+            && let Some((page, part, shown)) = self.scroll.left.take()
+        {
+            // With two pages side by side, it may be the right one of them.
+            let here = self.book.page;
+            if here == shown || self.comic.pairs.start_of(shown) == here {
+                self.book.page = page;
+                self.scroll.part = Some(part);
+            }
+        }
+    }
+
+    /// The page that takes up most of the window in the scroll view.
+    fn page_in_view(&self) -> usize {
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, self.page_area);
+        let width = self.scroll_width(area);
+        let mut page = self.book.page;
+        let mut top = -self.part_of_page() * self.scroll_height(page, width);
+        let mut best = (0.0, page);
+        while page < self.book.pages && top < area.height() {
+            let bottom = top + self.scroll_height(page, width);
+            let seen = bottom.min(area.height()) - top.max(0.0);
+            if seen > best.0 + 1.0 {
+                best = (seen, page);
+            }
+            top = bottom;
+            page += 1;
+        }
+        best.1
     }
 
     pub(super) fn go_to_page(&mut self, page: usize) {
@@ -290,6 +325,7 @@ impl CbzApp {
         comfort::Spot {
             page: self.book.page,
             panel,
+            part: self.in_strip().then(|| self.part_of_page()),
         }
     }
 
@@ -307,6 +343,9 @@ impl CbzApp {
         self.go_to_page(spot.page);
         if let Some(panel) = spot.panel.filter(|_| self.guide.on) {
             self.guide.pending_stop = Some(StopTarget::Panel(panel));
+        }
+        if self.in_strip() {
+            self.scroll.part = spot.part;
         }
     }
 
@@ -536,13 +575,27 @@ impl CbzApp {
     }
 
     pub(super) fn apply_zoom(&mut self, zoom_delta: f32) {
+        self.zoom_towards(zoom_delta, egui::Vec2::ZERO);
+    }
+
+    /// Zooms with the wheel or two fingers: what is under the pointer stays under it.
+    pub(super) fn zoom_at_pointer(&mut self, ctx: &egui::Context, zoom_delta: f32) {
+        let pointer = ctx.input(|i| i.pointer.latest_pos());
+        let at = match (pointer, self.page_middle) {
+            (Some(pointer), Some(middle)) if !self.in_strip() => pointer - middle,
+            _ => egui::Vec2::ZERO,
+        };
+        self.zoom_towards(zoom_delta, at);
+    }
+
+    fn zoom_towards(&mut self, zoom_delta: f32, at: egui::Vec2) {
         let scaled = zoom_delta.powf(self.settings.zoom_sensitivity);
         if scaled < 1.0 && self.camera.zoom <= MIN_ZOOM {
             // Even further away there are the other pages.
             self.open_overview = true;
             return;
         }
-        self.camera.zoom_by(scaled);
+        self.camera.zoom_at(scaled, at);
     }
 
     pub(super) fn is_fullscreen(&self, ctx: &egui::Context) -> bool {

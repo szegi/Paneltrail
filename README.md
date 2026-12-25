@@ -307,7 +307,7 @@ Press `X` and click anything in the picture, or drag over an area. A vision mode
 
 ![Cutting two figures out of a drawing and arranging them](docs/media/extract.gif)
 
-Press `E` and click an object to cut it out with a transparent background. Shift+click adds more of the object, a right click removes a part. The cut-outs collect in their own window, where you can move, resize, flip and stack them, remove one with `Delete`, and paste a picture with `Ctrl+V`. "Go to" opens the page an object is from. Export the composition or single objects as PNG, copy them, or open them in your image editor. Uses MobileSAM (44 MB download) on the CPU.
+Press `E` and click an object to cut it out with a transparent background. Rest the pointer on an object first to see its outline. Shift+click adds more to the selected object, a right click removes a part, and `Ctrl+Z` and `Ctrl+Y` undo and redo. The cut-outs collect in their own window, where you can move, resize, turn, flip and stack them, give them a white outline like a sticker, rub parts out and bring them back, remove one with `Delete`, and paste a picture with `Ctrl+V`. "Go to" opens the page an object is from. Export the whole canvas, only the part with objects on it, or a 512 × 512 sticker, save single objects as PNG, copy them, or open them in your image editor. The cut-outs are still there after a restart. Uses MobileSAM (44 MB download) on the CPU.
 
 On Windows you can drag a cut-out from the list, or from the canvas over the edge of the window, onto the desktop or into a messenger or image editor. It arrives as a PNG file with a transparent background.
 
@@ -315,7 +315,7 @@ On Windows you can drag a cut-out from the list, or from the canvas over the edg
 
 ![Making a card from a speech balloon](docs/media/card.gif)
 
-Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080), 1:1 (1080 × 1080) or 9:16 (1080 × 1920) on a blurred background. An optional line says which comic and page it is from. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
+Press `K` and click a speech balloon or a panel, or drag over an area, to get a finished picture in 16:9 (1920 × 1080), 1:1 (1080 × 1080), 4:5 or 9:16 (1080 × 1920) on a blurred background. You can write text of your own on it. An optional line says which comic and page it is from; its place, size and wording can be changed, and clips and reels use the same. Save it, copy it, or open it in your image editor. Cards are never posted anywhere.
 
 **A cut-out on a card**: a figure is cut out, then moved and flipped on the card.
 
@@ -408,7 +408,7 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
-Press `I` to keep a picture of the current panel, or of the part of the page you see, with a short note if you like. `J` shows everything pinned in the comic; click a picture to go there. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a note if you like. `Shift + I` pins the panel under the pointer. `J` shows everything pinned in the comic; click a picture to go there, or drag it to another place. A right click copies or saves the picture, or makes a card or a clip of it. "Save…" puts all pins on one poster or saves each as a card or a picture, and `Ctrl+Z` brings a removed pin back. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
 
 **All comics**: the pinboard shows the pins of every comic, and a click opens another comic at the pinned panel.
 
@@ -481,7 +481,7 @@ In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previo
 | **Read Aloud** (then Ctrl+click a balloon) | `W` |
 | **Depth Effect** (3D layers) | `Z` |
 | **Bird's-Eye View** | `B` |
-| **Pin the Panel or View** | `I` |
+| **Pin the Panel or View** (with `Shift`: the panel under the pointer) | `I` |
 | **Pinboard** | `J` |
 | **Library** | `L` |
 | **Read on Other Devices** | `Ctrl + D` |

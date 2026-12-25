@@ -34,12 +34,14 @@ mod http;
 mod identity;
 mod jpeg;
 mod lan;
+mod leave;
 mod lettering;
 mod library;
 mod likeness;
 mod loader;
 mod merge;
 mod models;
+mod naming;
 #[cfg(feature = "online")]
 mod online;
 mod options;

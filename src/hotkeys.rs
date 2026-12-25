@@ -153,7 +153,8 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleExtract,
         keys: &[egui::Key::E],
         ctrl: false,
-        description: "Extract objects: click to cut out, Shift+click to add, right-click to remove",
+        description: "Extract objects: click to cut out, Shift+click to add, right-click to remove, \
+                      Ctrl+Z to undo",
     },
     Keybind {
         action: Action::ToggleCard,
@@ -207,7 +208,8 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::Pin,
         keys: &[egui::Key::I],
         ctrl: false,
-        description: "Pin the current panel or view to the pinboard",
+        description: "Pin the current panel or view to the pinboard; with Shift, the panel under the \
+                      pointer",
     },
     Keybind {
         action: Action::TogglePinboard,

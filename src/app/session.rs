@@ -91,13 +91,16 @@ pub(super) struct PageAnalysis {
 pub(super) struct PagePicks {
     /// The card being cut: its page and where it was asked for.
     pub(super) card_pending: Option<(usize, egui::Pos2)>,
+    /// The note of the pin the card is made from.
+    pub(super) card_note: String,
     pub(super) pops: pop::Pops,
     /// Where the cover was wiped off, for the panels found by the detector.
     pub(super) scratches: HashMap<(usize, DetectorKind), fog::Scratches>,
     /// The pointer is wiping; where it was in the last frame.
     pub(super) wiping: Option<egui::Pos2>,
     pub(super) xray_popup: Option<XrayPopup>,
-    pub(super) extract_pending: Option<Extracting>,
+    /// In the order of the clicks.
+    pub(super) extract_pending: Vec<Extracting>,
 }
 
 /// An extraction in flight.
@@ -106,10 +109,31 @@ pub(super) struct Extracting {
     pub(super) page: usize,
     /// The clicks so far.
     pub(super) prompts: Vec<crate::extract::Prompt>,
-    /// The object it refines.
-    pub(super) replace: Option<u64>,
+    pub(super) target: Target,
     /// Where the last click was, marked until the cutout arrives.
     pub(super) spot: egui::Pos2,
+}
+
+/// What the picture of an extraction becomes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Target {
+    New,
+    /// It refines an object on the board.
+    Item(u64),
+    /// It refines the object that an earlier request is still working on.
+    Request(u64),
+}
+
+impl PagePicks {
+    /// An extraction came to its end: what waited for it learns which object that was, if any.
+    pub(super) fn extracted(&mut self, request: u64, item: Option<u64>) {
+        let target = item.map_or(Target::New, Target::Item);
+        for waiting in &mut self.extract_pending {
+            if waiting.target == Target::Request(request) {
+                waiting.target = target;
+            }
+        }
+    }
 }
 
 impl PageAnalysis {
@@ -156,11 +180,11 @@ mod tests {
     fn a_cutout_on_its_way_is_forgotten_with_the_places() {
         let mut comic = ComicSession::default();
         let spot = egui::pos2(10.0, 20.0);
-        comic.picks.extract_pending = Some(Extracting {
+        comic.picks.extract_pending.push(Extracting {
             request: 7,
             page: 3,
             prompts: Vec::new(),
-            replace: None,
+            target: Target::New,
             spot,
         });
         comic
@@ -169,9 +193,32 @@ mod tests {
             .insert((3, DetectorKind::Heuristic));
         comic.title = Some("Kept".into());
         comic.forget_places();
-        assert!(comic.picks.extract_pending.is_none());
+        assert!(comic.picks.extract_pending.is_empty());
         assert!(comic.analysis.panels_requested.is_empty());
         assert_eq!(comic.title.as_deref(), Some("Kept"));
+    }
+
+    #[test]
+    fn clicks_that_were_too_quick_find_their_object() {
+        let waiting = |request, target| Extracting {
+            request,
+            page: 0,
+            prompts: Vec::new(),
+            target,
+            spot: egui::Pos2::ZERO,
+        };
+        let mut picks = PagePicks {
+            extract_pending: vec![
+                waiting(2, Target::Request(1)),
+                waiting(3, Target::New),
+                waiting(4, Target::Request(3)),
+            ],
+            ..PagePicks::default()
+        };
+        picks.extracted(1, Some(9));
+        picks.extracted(3, None);
+        let targets: Vec<Target> = picks.extract_pending.iter().map(|e| e.target).collect();
+        assert_eq!(targets, [Target::Item(9), Target::New, Target::New]);
     }
 
     #[test]

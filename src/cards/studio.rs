@@ -1,11 +1,16 @@
 //! The card studio: the window where a pick becomes a card, with its text and look.
 
+use super::caption::{Origin, wording};
+use super::words::{COLORS, Reach, SIZES, Words};
 use super::{
-    CardSettings, Format, LINE_SIZE, Layout, Source, ZOOM, compose, draw_line, file_name, filling,
+    CardSettings, Format, LINE_SIZE, Layout, Source, Spot, ZOOM, compose, draw_line, file_name,
+    filling,
 };
 use crate::cutouts::{Board, Item, open_path, save_temp, to_color_image};
+use crate::leave::Leaving;
+use crate::naming;
 use image::{RgbaImage, imageops};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// A cut-out object on the card.
 pub(super) struct Figure {
@@ -23,13 +28,16 @@ struct Look {
     layout: Layout,
     balloon: bool,
     figures: Vec<(u64, bool, Layout)>,
-    line: Option<String>,
+    words: Vec<Words>,
+    line: Option<(String, Spot, f32)>,
     scale: f32,
 }
 
 struct Preview {
     look: Look,
     texture: egui::TextureHandle,
+    /// How far the words reach.
+    words: Vec<Reach>,
 }
 
 /// The window where a card is finished, saved and copied.
@@ -44,39 +52,98 @@ pub struct Studio {
     layout: Option<Layout>,
     /// In front of it, the last one foremost.
     pub(super) figures: Vec<Figure>,
+    /// In front of everything.
+    words: Vec<Words>,
+    /// Numbers figures and words.
     next_figure: u64,
-    /// The figure being changed; otherwise the panel or balloon is.
+    /// The figure or words being changed; otherwise the panel or balloon is.
     pub(super) active: Option<u64>,
+    origin: Origin,
     preview: Option<Preview>,
     message: Option<String>,
-    typing: bool,
-    /// Names cards were saved under, so that the next one of a page gets another.
-    saved: Vec<String>,
+    /// The card as it was when it was opened, saved or copied last.
+    settled: Option<Look>,
+    /// It was changed after that.
+    changed: bool,
+    /// What was picked while this card was not saved yet.
+    waiting: Option<(Source, Origin)>,
+    /// The wording for every card, while the reader looks at it.
+    pattern: Option<String>,
+    written: Option<PathBuf>,
+    leaving: Leaving,
 }
 
 impl Studio {
-    /// Starts a new card; the window opens, or comes to the front.
-    pub fn start(&mut self, ctx: &egui::Context, source: Source, citation: String) {
+    /// Starts a new card; the window opens, or comes to the front. A card that is not saved yet
+    /// stays until the reader has decided about it.
+    pub fn start(
+        &mut self,
+        ctx: &egui::Context,
+        source: Source,
+        origin: Origin,
+        settings: &CardSettings,
+    ) {
         if self.open {
             ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+            if self.changed {
+                self.waiting = Some((source, origin));
+                return;
+            }
         }
         *self = Self {
             open: true,
             balloon: source.balloon.is_some(),
             source: Some(source),
-            citation,
-            saved: std::mem::take(&mut self.saved),
+            citation: wording(&origin, settings.wording.as_deref()),
+            origin,
             ..Self::default()
         };
     }
 
+    /// Work that would be lost if the program ended now.
+    pub fn has_unsaved(&self) -> bool {
+        self.open && self.changed
+    }
+
+    /// Asks what becomes of the open card when something else was picked.
+    fn ask_to_replace(&mut self, ui: &egui::Ui, settings: &CardSettings) {
+        if self.waiting.is_none() {
+            return;
+        }
+        let (mut keep, mut replace) = (false, false);
+        let mut save = false;
+        egui::Modal::new(egui::Id::unique("replace_card")).show(ui.ctx(), |ui| {
+            ui.set_max_width(380.0);
+            ui.label("This card is not saved yet. Start a new one with what you picked?");
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                keep = ui.button("Keep this card").clicked();
+                save = ui.button("Save it first...").clicked();
+                replace = ui.button("Start the new one").clicked();
+            });
+        });
+        let escape = egui::Modifiers::NONE;
+        if keep || ui.input_mut(|i| i.consume_key(escape, egui::Key::Escape)) {
+            self.waiting = None;
+        }
+        if save {
+            self.save(ui.ctx(), settings);
+            replace = self.settled.as_ref() == Some(&self.look(settings, 0.0));
+        }
+        if replace && let Some((source, origin)) = self.waiting.take() {
+            self.changed = false;
+            self.start(ui.ctx(), source, origin, settings);
+            ui.ctx().request_repaint();
+        }
+    }
+
     /// Puts a cut-out object on the open card, or on a new one of its own.
-    pub fn add_cutout(&mut self, ctx: &egui::Context, item: &Item) {
+    pub fn add_cutout(&mut self, ctx: &egui::Context, item: &Item, settings: &CardSettings) {
         /// Leaves something to see of the picture behind it.
         const BESIDE: f32 = 0.7;
 
         if !self.open {
-            self.start(ctx, Source::behind(item), item.citation.clone());
+            self.start(ctx, Source::behind(item), item.card_origin(), settings);
         } else {
             ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
         }
@@ -84,7 +151,7 @@ impl Studio {
         self.next_figure += 1;
         self.figures.push(Figure {
             id: self.next_figure,
-            image: item.cutout.image.clone(),
+            image: item.as_shown().into_owned(),
             flipped: false,
             layout: Layout {
                 zoom: if alone { 1.0 } else { BESIDE },
@@ -100,8 +167,21 @@ impl Studio {
         self.figures.iter_mut().find(|f| f.id == id)
     }
 
+    fn active_words(&mut self) -> Option<&mut Words> {
+        let id = self.active?;
+        self.words.iter_mut().find(|w| w.id == id)
+    }
+
+    fn add_words(&mut self) {
+        self.next_figure += 1;
+        self.words.push(Words::new(self.next_figure));
+        self.active = Some(self.next_figure);
+    }
+
+    /// Takes a figure or words off the card.
     pub(super) fn remove_figure(&mut self, id: u64) {
         self.figures.retain(|f| f.id != id);
+        self.words.retain(|w| w.id != id);
         self.active = None;
     }
 
@@ -136,7 +216,14 @@ impl Studio {
                 .with_inner_size([980.0, 680.0]),
             |ui, _| {
                 self.ui(ui, settings, cutouts);
-                super::asks_to_close(ui, &mut self.typing, false)
+                self.changed = self
+                    .settled
+                    .as_ref()
+                    .is_some_and(|settled| *settled != self.look(settings, 0.0));
+                self.ask_to_replace(ui, settings);
+                let question = "This card is not saved. Close it and lose the changes?";
+                let at_stake = self.changed.then_some(question);
+                self.leaving.check(ui, at_stake)
             },
         );
         if closed {
@@ -145,7 +232,29 @@ impl Studio {
             self.source = None;
             self.figures.clear();
             self.preview = None;
+            self.settled = None;
         }
+    }
+
+    fn look(&self, settings: &CardSettings, scale: f32) -> Look {
+        Look {
+            format: settings.format,
+            layout: self.layout.unwrap_or(Layout::START),
+            balloon: self.balloon,
+            figures: (self.figures.iter())
+                .map(|f| (f.id, f.flipped, f.layout))
+                .collect(),
+            words: self.words.clone(),
+            line: self
+                .line_text(settings)
+                .map(|text| (text, settings.spot, settings.size)),
+            scale,
+        }
+    }
+
+    /// Nothing is lost now if the window is closed.
+    fn settle(&mut self, settings: &CardSettings) {
+        self.settled = Some(self.look(settings, 0.0));
     }
 
     /// The panel or balloon.
@@ -193,19 +302,41 @@ impl Studio {
         ctx: &egui::Context,
         settings: &CardSettings,
         scale: f32,
-    ) -> Option<RgbaImage> {
+    ) -> Option<(RgbaImage, Vec<Reach>)> {
         let widest = settings.format.size()[0] as f32 * 0.8 * scale;
         let line = self
             .line_text(settings)
-            .and_then(|text| draw_line(ctx, &text, LINE_SIZE * scale, widest));
+            .and_then(|text| draw_line(ctx, &text, LINE_SIZE * settings.size * scale, widest));
         let source = self.source.as_ref()?;
-        Some(compose(
+        let mut card = compose(
             &self.pictures(),
             &source.panel,
             settings.format,
             scale,
-            line.as_ref(),
-        ))
+            line.as_ref().map(|line| (line, settings.spot)),
+        );
+        let words = self.words.iter();
+        let reach = words
+            .filter_map(|words| words.draw(ctx, &mut card, settings.format, scale))
+            .collect();
+        Some((card, reach))
+    }
+
+    fn render_whole(&self, ctx: &egui::Context, settings: &CardSettings) -> Option<RgbaImage> {
+        Some(self.render(ctx, settings, 1.0)?.0)
+    }
+
+    /// The words at a point of the card.
+    fn words_at(&self, x: f32, y: f32) -> Option<u64> {
+        let reach = &self.preview.as_ref()?.words;
+        let found = self.words.iter().rev().find(|words| {
+            let Some(reach) = reach.iter().find(|reach| reach.id == words.id) else {
+                return false;
+            };
+            let away = |i: usize, v: f32| (v - reach.middle[i]).abs() <= reach.half[i];
+            away(0, x) && away(1, y)
+        });
+        found.map(|words| words.id)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings, cutouts: &mut Board) {
@@ -219,12 +350,13 @@ impl Studio {
         egui::Panel::top("card_toolbar").show(ui, |ui| {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| self.draw_look_row(ui, settings, cutouts));
+            ui.horizontal_wrapped(|ui| self.draw_words_row(ui));
             ui.horizontal_wrapped(|ui| self.draw_output_row(ui, &ctx, settings));
             let message = self.message.as_deref();
-            let hint = if self.figures.is_empty() {
+            let hint = if self.figures.is_empty() && self.words.is_empty() {
                 "Drag the picture to move it, scroll to resize it."
             } else {
-                "Click a cut-out to select it. Drag to move, scroll to resize, Delete removes it."
+                "Click a cut-out or a text to select it. Drag to move, scroll to resize, Delete removes it."
             };
             ui.label(super::message_text(ui, message.unwrap_or(hint)));
         });
@@ -241,13 +373,9 @@ impl Studio {
         cutouts: &mut Board,
     ) {
         for format in Format::ALL {
-            let choice = ui.selectable_value(&mut settings.format, format, format.label());
-            if choice.on_hover_text(format.description()).clicked() {
-                self.layout = None;
-                for figure in &mut self.figures {
-                    figure.layout.offset = [0.0; 2];
-                }
-            }
+            // Places and sizes are shares of the card, so they fit the other shape too.
+            ui.selectable_value(&mut settings.format, format, format.label())
+                .on_hover_text(format.description());
         }
         ui.separator();
         if self.source.as_ref().is_some_and(|s| s.balloon.is_some()) {
@@ -260,11 +388,14 @@ impl Studio {
             ui.separator();
         }
         self.draw_size(ui, settings.format);
-        self.figure_buttons(ui, cutouts);
+        self.figure_buttons(ui, cutouts, settings);
     }
 
     /// The size slider, with buttons to fit the picture or fill the card.
     fn draw_size(&mut self, ui: &mut egui::Ui, format: Format) {
+        if self.active_words().is_some() {
+            return;
+        }
         ui.add(
             egui::Slider::new(&mut self.layout_mut().zoom, ZOOM)
                 .logarithmic(true)
@@ -299,6 +430,122 @@ impl Studio {
         }
     }
 
+    /// Adding words, and what the selected ones say and look like.
+    fn draw_words_row(&mut self, ui: &mut egui::Ui) {
+        if ui
+            .button("Add text")
+            .on_hover_text("Large words of your own, to be moved about on the card")
+            .clicked()
+        {
+            self.add_words();
+        }
+        let Some(words) = self.active_words() else {
+            return;
+        };
+        ui.add(
+            egui::TextEdit::multiline(&mut words.text)
+                .id(egui::Id::unique(("card_words", words.id)))
+                .desired_rows(1)
+                .desired_width(260.0),
+        );
+        ui.add(
+            egui::Slider::new(&mut words.size, SIZES)
+                .logarithmic(true)
+                .fixed_decimals(0)
+                .text("Size"),
+        );
+        for (color, name) in COLORS {
+            let [r, g, b] = color;
+            let button = egui::Button::new("    ")
+                .fill(egui::Color32::from_rgb(r, g, b))
+                .selected(false)
+                .stroke(if words.color == color {
+                    egui::Stroke::new(2.5, egui::Color32::from_rgb(255, 170, 40))
+                } else {
+                    egui::Stroke::new(1.0, egui::Color32::GRAY)
+                });
+            if ui.add(button).on_hover_text(name).clicked() {
+                words.color = color;
+            }
+        }
+        ui.color_edit_button_srgb(&mut words.color)
+            .on_hover_text("Any other color");
+        ui.checkbox(&mut words.outline, "Outline");
+        ui.checkbox(&mut words.comic, "Comic letters");
+        let id = words.id;
+        if ui
+            .button("Remove text")
+            .on_hover_text("Delete key")
+            .clicked()
+        {
+            self.remove_figure(id);
+        }
+    }
+
+    /// Where the caption goes, its size, and ready wordings for it.
+    fn draw_caption_menu(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings) {
+        settings.draw_place(ui);
+        ui.separator();
+        ui.label("Wording");
+        let usual = self.origin.usual();
+        let note = self.origin.note.clone();
+        let both = format!("{note} · {usual}");
+        let mut ready = vec![usual];
+        if !note.is_empty() {
+            ready.extend([note, both]);
+        }
+        for text in ready.iter().filter(|text| !text.trim().is_empty()) {
+            if ui.button(text).clicked() {
+                self.citation.clone_from(text);
+                ui.close();
+            }
+        }
+        ui.separator();
+        self.draw_pattern(ui, settings);
+        if settings.wording.is_some() && ui.button("Go back to the usual wording").clicked() {
+            settings.wording = None;
+            self.citation = self.origin.usual();
+            ui.close();
+        }
+    }
+
+    /// A wording for every card. It is shown before it is kept.
+    fn draw_pattern(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings) {
+        let Some(mut pattern) = self.pattern.take() else {
+            if ui
+                .button("Use this wording for every card...")
+                .on_hover_text("Also for clips, pictures and reels. You see it before it is kept")
+                .clicked()
+            {
+                self.pattern = Some(self.origin.as_wording(&self.citation));
+            }
+            return;
+        };
+        ui.label("Every card, clip and reel will say:");
+        ui.add(egui::TextEdit::singleline(&mut pattern).desired_width(300.0));
+        ui.weak("{comic}, {page} and {note} are filled in for each picture.");
+        if !pattern.contains("{comic}") {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                "There is no {comic} in it, so all of them will name the same comic or none.",
+            );
+        }
+        let this = wording(&self.origin, Some(&pattern));
+        ui.label(format!("This card: {this}"));
+        let (mut keep, mut cancel) = (false, false);
+        ui.horizontal(|ui| {
+            keep = ui.button("Use it").clicked();
+            cancel = ui.button("Cancel").clicked();
+        });
+        if keep {
+            settings.wording = Some(pattern);
+            self.citation = this;
+            ui.close();
+        } else if !cancel {
+            self.pattern = Some(pattern);
+        }
+    }
+
     /// The citation, and saving or copying the card.
     fn draw_output_row(
         &mut self,
@@ -310,8 +557,17 @@ impl Studio {
             .on_hover_text("Write the comic and the page on the card");
         ui.add_enabled(
             settings.citation,
-            egui::TextEdit::singleline(&mut self.citation).desired_width(320.0),
+            egui::TextEdit::singleline(&mut self.citation).desired_width(300.0),
         );
+        ui.add_enabled_ui(settings.citation, |ui| {
+            let menu = egui::containers::menu::MenuButton::new("Caption...").config(
+                egui::containers::menu::MenuConfig::new()
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+            );
+            menu.ui(ui, |ui| self.draw_caption_menu(ui, settings))
+                .0
+                .on_hover_text("Its place, its size, and a wording to keep");
+        });
         ui.separator();
         if ui.button("Save...").clicked() {
             self.save(ctx, settings);
@@ -320,16 +576,17 @@ impl Studio {
             .button("Copy")
             .on_hover_text("Copy to the clipboard as an image")
             .clicked()
-            && let Some(card) = self.render(ctx, settings, 1.0)
+            && let Some(card) = self.render_whole(ctx, settings)
         {
             ctx.copy_image(to_color_image(&card));
+            self.settle(settings);
             self.message = Some("Card copied to the clipboard.".into());
         }
         if ui
             .button("Open in image editor")
             .on_hover_text("Saves a PNG and opens it with your default image app")
             .clicked()
-            && let Some(card) = self.render(ctx, settings, 1.0)
+            && let Some(card) = self.render_whole(ctx, settings)
         {
             let opened = save_temp(&card, "card").and_then(|path| open_path(&path));
             self.message = Some(match opened {
@@ -337,9 +594,15 @@ impl Studio {
                 Err(message) => message,
             });
         }
+        if let Some(path) = &self.written
+            && ui.button("Show in folder").clicked()
+            && let Err(message) = naming::show_in_folder(path)
+        {
+            self.message = Some(message);
+        }
     }
 
-    fn figure_buttons(&mut self, ui: &mut egui::Ui, cutouts: &mut Board) {
+    fn figure_buttons(&mut self, ui: &mut egui::Ui, cutouts: &mut Board, settings: &CardSettings) {
         if cutouts.items.is_empty() && self.figures.is_empty() {
             return;
         }
@@ -358,7 +621,7 @@ impl Studio {
                             let label = format!("#{} · {}", item.id, item.origin());
                             let button = egui::Button::image_and_text(picture, label);
                             if ui.add(button).clicked() {
-                                self.add_cutout(&ctx, item);
+                                self.add_cutout(&ctx, item, settings);
                                 ui.close();
                             }
                         }
@@ -367,7 +630,9 @@ impl Studio {
             .response
             .on_hover_text("Put an object you extracted (E) in front of the picture");
         });
-        let Some(id) = self.active else { return };
+        let Some(id) = self.active_figure().map(|figure| figure.id) else {
+            return;
+        };
         if ui.button("Flip").clicked()
             && let Some(figure) = self.active_figure()
         {
@@ -403,12 +668,17 @@ impl Studio {
             && let Some(at) = pressed.or(response.interact_pointer_pos())
         {
             let at = (at - frame.min) / frame.size();
-            self.active = self.figure_at(settings.format, at.x, at.y);
+            self.active = self
+                .words_at(at.x, at.y)
+                .or_else(|| self.figure_at(settings.format, at.x, at.y));
         }
         if response.dragged() {
             let moved = response.drag_delta() / frame.size();
             // Its middle stays on the card, so it cannot get lost.
-            let offset = &mut self.layout_mut().offset;
+            let offset = match self.active_words() {
+                Some(words) => &mut words.offset,
+                None => &mut self.layout_mut().offset,
+            };
             offset[0] = (offset[0] + moved.x).clamp(-0.5, 0.5);
             offset[1] = (offset[1] + moved.y).clamp(-0.5, 0.5);
         }
@@ -416,35 +686,50 @@ impl Studio {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             let scroll = ui.input(|i| i.smooth_scroll_delta().y);
             if scroll != 0.0 {
-                let zoom = &mut self.layout_mut().zoom;
-                *zoom = (*zoom * (scroll * 0.002).exp()).clamp(*ZOOM.start(), *ZOOM.end());
+                let (size, range) = match self.active_words() {
+                    Some(words) => (&mut words.size, SIZES),
+                    None => (&mut self.layout_mut().zoom, ZOOM),
+                };
+                *size = (*size * (scroll * 0.002).exp()).clamp(*range.start(), *range.end());
             }
         }
 
         let scale = (points * ctx.pixels_per_point()).min(1.0);
-        let look = Look {
-            format: settings.format,
-            layout: self.layout.unwrap_or(Layout::START),
-            balloon: self.balloon,
-            figures: (self.figures.iter())
-                .map(|f| (f.id, f.flipped, f.layout))
-                .collect(),
-            line: self.line_text(settings),
-            scale,
-        };
+        let look = self.look(settings, scale);
+        if self.settled.is_none() {
+            self.settle(settings);
+        }
         let current = self.preview.as_ref().is_some_and(|p| p.look == look);
-        if !current && let Some(card) = self.render(&ctx, settings, scale) {
+        if !current && let Some((card, words)) = self.render(&ctx, settings, scale) {
             let texture = ctx.load_texture(
                 "card_preview",
                 to_color_image(&card),
                 egui::TextureOptions::LINEAR,
             );
-            self.preview = Some(Preview { look, texture });
+            self.preview = Some(Preview {
+                look,
+                texture,
+                words,
+            });
         }
         if let Some(preview) = &self.preview {
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter()
                 .image(preview.texture.id(), frame, uv, egui::Color32::WHITE);
+        }
+        let words = self.preview.as_ref().map(|preview| preview.words.iter());
+        let reach = words.and_then(|mut words| words.find(|w| Some(w.id) == self.active));
+        if let Some(Reach { middle, half, .. }) = reach {
+            let area = egui::Rect::from_center_size(
+                frame.min + egui::Vec2::from(*middle) * frame.size(),
+                egui::Vec2::from(*half) * 2.0 * frame.size(),
+            );
+            ui.painter_at(frame).rect_stroke(
+                area,
+                0.0,
+                egui::Stroke::new(1.5, egui::Color32::from_rgb(255, 170, 40)),
+                egui::StrokeKind::Inside,
+            );
         }
         if let Some(figure) = self.active_figure() {
             let size = frame.size();
@@ -471,13 +756,18 @@ impl Studio {
         } else {
             &self.citation
         };
-        let name = unused_name(&file_name(name, settings.format), &self.saved);
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter("PNG image", &["png"])
-            .add_filter("JPEG image", &["jpg", "jpeg"])
-            .set_file_name(&name)
-            .save_file()
-        else {
+        let what = self
+            .source
+            .as_ref()
+            .map_or("", |s| match (s.what, self.balloon) {
+                // The panel of a balloon was chosen instead.
+                ("balloon", false) => "panel",
+                (what, _) => what,
+            });
+        let name = file_name(&format!("{} {what}", name.trim()), settings.format);
+        let kinds: [(&str, &[&str]); 2] =
+            [("PNG image", &["png"]), ("JPEG image", &["jpg", "jpeg"])];
+        let Some(path) = naming::ask(&name, "png", &kinds) else {
             return;
         };
         let path = match super::with_ending(path, &["png", "jpg", "jpeg"]) {
@@ -487,12 +777,13 @@ impl Studio {
                 return;
             }
         };
-        let Some(card) = self.render(ctx, settings, 1.0) else {
+        let Some(card) = self.render_whole(ctx, settings) else {
             return;
         };
         self.message = Some(match write_card(&card, &path) {
             Ok(()) => {
-                self.saved.push(name);
+                self.settle(settings);
+                self.written = Some(path.clone());
                 format!("Saved {}", path.display())
             }
             Err(e) => format!("Could not save {}: {e}", path.display()),
@@ -501,7 +792,7 @@ impl Studio {
 }
 
 /// Saves as the file's extension says. Cards have no transparent parts.
-fn write_card(card: &RgbaImage, path: &Path) -> Result<(), String> {
+pub fn write_card(card: &RgbaImage, path: &Path) -> Result<(), String> {
     let card = image::DynamicImage::ImageRgba8(card.clone()).into_rgb8();
     let extension = path
         .extension()
@@ -515,27 +806,4 @@ fn write_card(card: &RgbaImage, path: &Path) -> Result<(), String> {
             .map_err(|e| e.to_string());
     }
     card.save(path).map_err(|e| e.to_string())
-}
-
-/// A name with a number behind it, if cards were saved under it before: "Saga p4 (2).png".
-fn unused_name(name: &str, used: &[String]) -> String {
-    let (stem, ending) = name.rsplit_once('.').unwrap_or((name, "png"));
-    let numbered = (2..).map(|number| format!("{stem} ({number}).{ending}"));
-    let mut names = std::iter::once(name.to_owned()).chain(numbered);
-    names.find(|name| !used.contains(name)).unwrap_or_default()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::unused_name;
-
-    #[test]
-    fn a_second_card_of_a_page_gets_a_number() {
-        let mut used = Vec::new();
-        for expected in ["a p4.png", "a p4 (2).png", "a p4 (3).png"] {
-            let name = unused_name("a p4.png", &used);
-            assert_eq!(name, expected);
-            used.push(name);
-        }
-    }
 }

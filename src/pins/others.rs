@@ -1,7 +1,7 @@
 //! The pins of all comics on one board: finding them and drawing them, comic by comic.
 
-use super::board::{caption_of, lay_out};
-use super::{Pin, Pinboard, Place, SHAPES, Spot};
+use super::board::{Filter, Wish};
+use super::{Pin, Pinboard, Place, Spot};
 use crate::history::History;
 use crate::library::fold;
 use crate::{cards, identity, patient, streamed};
@@ -75,7 +75,7 @@ impl Pinboard {
         &mut self,
         ui: &mut egui::Ui,
         width: f32,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
+        filter: Filter<'_>,
     ) -> Option<Spot> {
         let Some(Others::Found(groups)) = self.others.take_if(|o| matches!(o, Others::Found(_)))
         else {
@@ -101,60 +101,42 @@ impl Pinboard {
                     ui.weak("Its file is not there now.");
                 }
             });
-            let pin = self.draw_group(ui, group, &pins, width, filter);
-            chosen = chosen.or(pin.map(|pin| Spot {
-                comic: group.place.comic.clone(),
-                id: group.id.clone(),
-                parts: pin.parts.clone(),
-            }));
+            let pins: Vec<Pin> = pins.into_iter().cloned().collect();
+            let asked = ui.push_id(&group.id, |ui| {
+                self.draw_cards(ui, width, &group.place, &pins, false, filter)
+            });
+            match asked.inner {
+                Some((pin, Wish::Go)) if group.there => {
+                    chosen = Some(Spot {
+                        comic: group.place.comic.clone(),
+                        id: group.id.clone(),
+                        parts: pin.parts,
+                    });
+                }
+                Some((_, Wish::Go)) => {
+                    let message = "This comic is not where it was. Open it once, and its pins \
+                                   will find it again.";
+                    self.message = Some(message.into());
+                }
+                Some((pin, wish)) => self.run_errand(ui.ctx(), &group.place, pin, wish),
+                None => {}
+            }
         }
         self.others = Some(Others::Found(groups));
         chosen
     }
 
-    fn draw_group<'a>(
-        &mut self,
-        ui: &mut egui::Ui,
-        group: &Group,
-        pins: &[&'a Pin],
-        width: f32,
-        filter: &dyn Fn(&egui::Painter, egui::Rect),
-    ) -> Option<&'a Pin> {
-        let shape = |pin: &Pin| pin.shape.clamp(*SHAPES.start(), *SHAPES.end());
-        let shapes: Vec<f32> = pins.iter().map(|pin| shape(pin)).collect();
-        let (frames, height) = lay_out(&shapes, width);
-        let (area, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
-        let mut chosen = None;
-        for (pin, frame) in pins.iter().copied().zip(frames) {
-            let frame = frame.translate(area.min.to_vec2());
-            let whole = frame.union(caption_of(frame));
-            if !ui.is_rect_visible(whole) {
-                continue;
-            }
-            self.want_from(ui.ctx(), &group.place, pin);
-            self.draw_picture(ui.painter(), pin, frame, filter);
-            if group.there {
-                let id = ui.scope_id().with(("other_pin", &group.id, pin.id));
-                let card = ui
-                    .interact(frame, id, egui::Sense::click())
-                    .on_hover_cursor(egui::CursorIcon::PointingHand);
-                if card.hovered() {
-                    let stroke = egui::Stroke::new(3.0, ui.visuals().selection.bg_fill);
-                    let kind = egui::StrokeKind::Outside;
-                    ui.painter().rect_stroke(frame, 4.0, stroke, kind);
-                }
-                if card.clicked() {
-                    chosen = Some(pin);
-                }
-            }
-            let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption_of(frame)));
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.strong(pin.title());
-            if !pin.note.is_empty() {
-                ui.add(egui::Label::new(&pin.note).truncate());
-            }
-        }
-        chosen
+    /// The pins that are drawn now, comic by comic.
+    pub(super) fn shown_of_others(&self) -> Vec<(String, Place, Vec<Pin>)> {
+        let Some(Others::Found(groups)) = &self.others else {
+            return Vec::new();
+        };
+        let shown = chosen_of(groups, &self.find, self.newest_first);
+        let whole = |(group, pins): (&Group, Vec<&Pin>)| {
+            let pins = pins.into_iter().cloned().collect();
+            (group.name.clone(), group.place.clone(), pins)
+        };
+        shown.into_iter().map(whole).collect()
     }
 }
 
@@ -249,6 +231,7 @@ mod tests {
                 area: NormRect::FULL,
             }],
             shape: 1.0,
+            rank: None,
             note: note.into(),
         };
         let group = |name: &str, pins: Vec<Pin>| Group {

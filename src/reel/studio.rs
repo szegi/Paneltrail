@@ -2,15 +2,17 @@
 
 use super::film::{Reel, Source};
 use super::render::Page;
-use super::{Container, LENGTHS, ReelSettings, Shape, Shot, ends, most_shots, shots};
+use super::{Container, LENGTHS, ReelSettings, Shape, Shot, chosen_shots, ends, most_shots, shots};
 use crate::archive::ComicArchive;
-use crate::cards;
+use crate::cards::{self, CardSettings, Origin};
 use crate::clips::{Export, Progress, write_file};
 use crate::cutouts::{open_path, to_color_image};
 use crate::geometry::NormRect;
+use crate::leave::Leaving;
 use crate::loader::guarded;
+use crate::naming;
 use crate::panels::{DetectorKind, PanelDetectors};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -24,6 +26,8 @@ const END_SHOWN: f32 = 2.5;
 const MOST_PAGES: usize = 16;
 /// Pages are made smaller than this on their longer side; more is never seen.
 const LARGEST_PAGE: u32 = 3200;
+/// Height of the small pictures of the panels.
+const THUMB: u32 = 92;
 
 /// What the reel is made of, as the reader's window knows it.
 #[derive(Clone)]
@@ -81,7 +85,17 @@ pub struct Studio {
     export: Option<Export>,
     written: Option<PathBuf>,
     message: Option<String>,
-    typing: bool,
+    /// Panels left out: the loaded page and the stop on it.
+    skipped: HashSet<(usize, usize)>,
+    /// Small pictures of the panels, by the same numbers.
+    thumbs: Vec<((usize, usize), egui::TextureHandle)>,
+    /// The choice of panels or the text was changed, and not saved.
+    touched: bool,
+    leaving: Leaving,
+    /// Another reel asked for while this one is written or not saved.
+    waiting: Option<Box<Job>>,
+    /// How captions look and what they say, as chosen for cards.
+    look: CardSettings,
 }
 
 /// The depth effect needs its model.
@@ -91,13 +105,45 @@ fn depth_ready() -> bool {
 
 impl Studio {
     /// Opens the window and starts to load the pages from `job.first_page` on.
+    /// A reel that is being written, or was changed and not saved, stays until the reader has
+    /// decided about it.
     pub fn start(&mut self, ctx: &egui::Context, job: Job, settings: &ReelSettings) {
+        if self.has_unsaved() {
+            self.waiting = Some(Box::new(job));
+            ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+            return;
+        }
         *self = Self {
             open: true,
             ..Self::default()
         };
         self.load(ctx, job, settings.depth && depth_ready());
         ctx.send_viewport_cmd_to(Self::viewport(), egui::ViewportCommand::Focus);
+    }
+
+    /// Work that would be lost if the program ended now.
+    pub fn has_unsaved(&self) -> bool {
+        self.open && (self.export.is_some() || self.touched)
+    }
+
+    fn ask_to_replace(&mut self, ui: &egui::Ui, settings: &ReelSettings) {
+        if self.waiting.is_none() {
+            return;
+        }
+        let question = if self.export.is_some() {
+            "The reel is still being written. Stop it and start a new one?"
+        } else {
+            "This reel is not saved. Start a new one from the page you are on?"
+        };
+        let Some(replace) = crate::leave::ask_to_replace(ui, question) else {
+            return;
+        };
+        if let Some(job) = self.waiting.take().filter(|_| replace) {
+            // Dropping it stops the writing.
+            self.export = None;
+            self.touched = false;
+            self.start(ui.ctx(), *job, settings);
+        }
     }
 
     fn load(&mut self, ctx: &egui::Context, job: Job, depth: bool) {
@@ -126,11 +172,17 @@ impl Studio {
         egui::ViewportId::from_hash_of("paneltrail_reel")
     }
 
-    pub fn show_window(&mut self, ctx: &egui::Context, settings: &mut ReelSettings) {
+    pub fn show_window(
+        &mut self,
+        ctx: &egui::Context,
+        settings: &mut ReelSettings,
+        look: &mut CardSettings,
+    ) {
         if !self.open {
             return;
         }
-        self.receive();
+        self.look.clone_from(look);
+        self.receive(ctx);
         // Depth maps are found only when they are wanted.
         if settings.depth
             && !self.with_depth
@@ -147,23 +199,43 @@ impl Studio {
                 .with_inner_size([820.0, 860.0]),
             |ui, _| {
                 self.ui(ui, settings);
-                crate::cards::asks_to_close(ui, &mut self.typing, self.export.is_some())
+                self.ask_to_replace(ui, settings);
+                let at_stake = if self.export.is_some() {
+                    Some("The reel is still being written. Stop it and close?")
+                } else if self.touched {
+                    Some("This reel is not saved. Close it and lose the changes?")
+                } else {
+                    None
+                };
+                self.leaving.check(ui, at_stake)
             },
         );
+        look.clone_from(&self.look);
         if closed {
             // This also stops loading and writing.
             *self = Self::default();
         }
     }
 
-    fn receive(&mut self) {
+    fn receive(&mut self, ctx: &egui::Context) {
         if let Some(loaded) = self.loading.as_ref().and_then(|l| l.result.try_recv().ok()) {
             self.loading = None;
             match loaded {
                 Ok(source) if source.pages.is_empty() => {
                     self.message = Some("There are no pages from here on.".into());
                 }
-                Ok(source) => self.source = Some(Arc::new(source)),
+                Ok(source) => {
+                    self.thumbs.clear();
+                    for (page, thumbs) in source.thumbs.iter().enumerate() {
+                        for (stop, thumb) in thumbs.iter().enumerate() {
+                            let options = egui::TextureOptions::LINEAR;
+                            let picture = to_color_image(thumb);
+                            let texture = ctx.load_texture("reel_panel", picture, options);
+                            self.thumbs.push(((page, stop), texture));
+                        }
+                    }
+                    self.source = Some(Arc::new(source));
+                }
                 Err(message) => self.message = Some(format!("Could not load the pages: {message}")),
             }
         }
@@ -174,6 +246,7 @@ impl Studio {
                     let size = bytes as f32 / 1_048_576.0;
                     let message = format!("Saved {} ({size:.1} MB)", path.display());
                     self.written = Some(path);
+                    self.touched = false;
                     message
                 }
                 Ok(None) => "Stopped.".into(),
@@ -192,8 +265,14 @@ impl Studio {
         }
     }
 
+    /// The same in the reader's wording.
+    fn caption(&self) -> String {
+        let origin = Origin::of_citation(&self.own_citation());
+        cards::wording(&origin, self.look.wording.as_deref())
+    }
+
     fn line_text(&self, settings: &ReelSettings) -> Option<String> {
-        let text = self.citation.clone().unwrap_or_else(|| self.own_citation());
+        let text = self.citation.clone().unwrap_or_else(|| self.caption());
         let text = text.trim();
         (settings.citation && !text.is_empty()).then(|| text.to_owned())
     }
@@ -207,12 +286,22 @@ impl Studio {
     ) -> Reel {
         let scale = size[0] as f32 / settings.shape.size()[0] as f32;
         let line = self.line_text(settings).and_then(|text| {
-            cards::draw_line(ctx, &text, cards::LINE_SIZE * scale, size[0] as f32 * 0.8)
+            let letters = cards::LINE_SIZE * self.look.size * scale;
+            cards::draw_line(ctx, &text, letters, size[0] as f32 * 0.8)
         });
+        let line = line.map(|line| (line, self.look.spot));
         let mut settings = settings.clone();
         settings.depth &= self.with_depth;
         let strength = self.job.as_ref().map_or(0.5, |job| job.strength);
-        Reel::new(source, size, &settings, strength, line, self.end)
+        Reel::new(
+            source,
+            &self.skipped,
+            size,
+            &settings,
+            strength,
+            line,
+            self.end,
+        )
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
@@ -223,9 +312,82 @@ impl Studio {
             self.draw_saving(ui, settings);
             ui.add_space(2.0);
         });
+        if self.source.is_some() {
+            egui::Panel::bottom("reel_panels")
+                .resizable(false)
+                .show(ui, |ui| self.draw_panels(ui));
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
             .show(ui, |ui| self.draw_preview(ui, settings));
+    }
+
+    /// The panels to choose from. A click leaves one out or takes it back in.
+    fn draw_panels(&mut self, ui: &mut egui::Ui) {
+        let Some(source) = self.source.clone() else {
+            return;
+        };
+        let left = self.thumbs.len() - self.skipped.len();
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label(format!("{left} of {} panels", self.thumbs.len()));
+            ui.weak("Click one to leave it out. The first ones that fit into the time are shown.");
+            let all = egui::Button::new("Take all").small();
+            if ui.add_enabled(!self.skipped.is_empty(), all).clicked() {
+                self.skipped.clear();
+                self.touched = true;
+                self.preview = None;
+            }
+        });
+        let mut clicked = None;
+        egui::ScrollArea::horizontal().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let mut last_page = None;
+                for (key, texture) in &self.thumbs {
+                    if last_page.replace(key.0) != Some(key.0) {
+                        let number = source.numbers.get(key.0).map_or(0, |n| n + 1);
+                        ui.weak(format!("p. {number}"));
+                    }
+                    let skipped = self.skipped.contains(key);
+                    let tint = if skipped {
+                        egui::Color32::from_white_alpha(60)
+                    } else {
+                        egui::Color32::WHITE
+                    };
+                    let image = egui::Image::new((texture.id(), texture.size_vec2()))
+                        .tint(tint)
+                        .sense(egui::Sense::click());
+                    let response = ui.add(image);
+                    if skipped {
+                        let rect = response.rect;
+                        let stroke = egui::Stroke::new(3.0, egui::Color32::from_rgb(230, 70, 60));
+                        ui.painter()
+                            .line_segment([rect.left_top(), rect.right_bottom()], stroke);
+                    }
+                    if response
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        clicked = Some(*key);
+                    }
+                }
+            });
+            ui.add_space(8.0);
+        });
+        let Some(key) = clicked.filter(|_| self.export.is_none()) else {
+            return;
+        };
+        if !self.skipped.remove(&key) {
+            // A reel needs something to show.
+            if left <= 1 {
+                self.message = Some("The last panel has to stay.".into());
+                return;
+            }
+            self.skipped.insert(key);
+        }
+        self.message = None;
+        self.touched = true;
+        self.preview = None;
     }
 
     fn draw_choices(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
@@ -268,7 +430,8 @@ impl Studio {
         let Some(source) = self.source.clone() else {
             return;
         };
-        let ends = ends(&source.stops, settings.overview, settings.seconds as f32);
+        let shots = chosen_shots(&source.stops, &self.skipped, settings.overview);
+        let ends = ends(&shots, settings.seconds as f32);
         let name = |end: &Shot| {
             let page = source.numbers[end.page] + 1;
             let stops = &source.stops[end.page];
@@ -318,11 +481,17 @@ impl Studio {
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut settings.citation, "Citation:")
                 .on_hover_text("Write the comic and the pages on the reel");
-            let mut text = self.citation.clone().unwrap_or_else(|| self.own_citation());
+            let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
             let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
             if ui.add_enabled(settings.citation, edit).changed() {
                 self.citation = Some(text);
+                self.touched = true;
             }
+            ui.add_enabled_ui(settings.citation, |ui| {
+                if self.look.draw_place_menu(ui) {
+                    self.preview = None;
+                }
+            });
             ui.separator();
             if let Some(export) = &self.export {
                 let share = export.progress.done.load(Ordering::Relaxed) as f32 / 1000.0;
@@ -350,6 +519,12 @@ impl Studio {
                         .on_hover_text("With the app that plays such files")
                         .clicked()
                     && let Err(message) = open_path(path)
+                {
+                    self.message = Some(message);
+                }
+                if let Some(path) = &self.written
+                    && ui.button("Show in folder").clicked()
+                    && let Err(message) = naming::show_in_folder(path)
                 {
                     self.message = Some(message);
                 }
@@ -467,12 +642,11 @@ impl Studio {
             return;
         };
         let ending = settings.container.ending();
-        let name = cards::plain_name(&self.own_citation());
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(settings.container.about(), &[ending])
-            .set_file_name(format!("{name} reel.{ending}"))
-            .save_file()
-        else {
+        let label = Shape::ALL.iter().find(|(s, ..)| *s == settings.shape);
+        let shape = label.map_or("", |(_, label, _)| label).replace(':', "x");
+        let name = cards::plain_name(&format!("{} reel {shape}", self.own_citation()));
+        let kinds = [(settings.container.about(), &[ending][..])];
+        let Some(path) = naming::ask(&name, ending, &kinds) else {
             return;
         };
         let path = match cards::with_ending(path, &[ending]) {
@@ -516,6 +690,7 @@ fn load_pages(
         pages: Vec::new(),
         numbers: Vec::new(),
         stops: Vec::new(),
+        thumbs: Vec::new(),
         rtl: job.rtl,
     };
     let last = job.pages.min(job.first_page + MOST_PAGES);
@@ -557,6 +732,17 @@ fn load_pages(
         } else {
             image
         };
+        let thumb = |stop: &NormRect| {
+            let part = cards::cut_panel(&image, &cards::Pick::Area(*stop));
+            let (w, h) = (part.width() as f32, part.height().max(1) as f32);
+            let wide = (w / h * THUMB as f32).clamp(24.0, 260.0) as u32;
+            image::imageops::thumbnail(&part, wide, THUMB)
+        };
+        source.thumbs.push(if stops.is_empty() {
+            vec![thumb(&NormRect::FULL)]
+        } else {
+            stops.iter().map(thumb).collect()
+        });
         source.pages.push(Page::new(image, map));
         source.numbers.push(number);
         source.stops.push(stops);
@@ -610,7 +796,15 @@ mod tests {
                 citation: false,
                 ..ReelSettings::default()
             };
-            let reel = Reel::new(source.clone(), shape.size(), &settings, 0.5, None, None);
+            let reel = Reel::new(
+                source.clone(),
+                &HashSet::new(),
+                shape.size(),
+                &settings,
+                0.5,
+                None,
+                None,
+            );
             let started = std::time::Instant::now();
             let written = write_file(&reel, &out.join(name), &Progress::default());
             println!("{name}: {written:?} in {:?}", started.elapsed());

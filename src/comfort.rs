@@ -179,10 +179,12 @@ impl Glide {
 // ---- The way back ------------------------------------------------------------------------
 
 /// A page and, in the guided view, the panel on it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
     pub page: usize,
     pub panel: Option<usize>,
+    /// How far down the page, from 0 to 1, in the scroll view.
+    pub part: Option<f32>,
 }
 
 const MOST_JUMPS: usize = 50;
@@ -617,7 +619,11 @@ mod tests {
 
     #[test]
     fn jumps_can_be_taken_back_and_again() {
-        let spot = |page| Spot { page, panel: None };
+        let spot = |page| Spot {
+            page,
+            panel: None,
+            part: None,
+        };
         let mut jumps = Jumps::default();
         assert_eq!(jumps.back(spot(11)), None);
         jumps.leave(spot(11));

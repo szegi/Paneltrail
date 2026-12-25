@@ -186,6 +186,16 @@ impl AppSettings {
 }
 
 impl AppSettings {
+    /// Something changes how pages look or what a click on them does.
+    pub fn has_effects(&self) -> bool {
+        self.bubble_pop
+            || self.speech.on
+            || self.cover_unread
+            || self.depth_effect
+            || self.comfort.dim > 0.0
+            || self.color_filter != crate::colorfilter::ColorFilter::Off
+    }
+
     /// Puts all options back. What the reader gave the program, and what it has already told
     /// them, are no options.
     pub fn reset(&mut self) {
@@ -193,6 +203,7 @@ impl AppSettings {
         self.library.folders = old.library.folders;
         self.library.private = old.library.private;
         self.translation.keys = old.translation.keys;
+        self.translation.target_language = old.translation.target_language;
         self.xray.brave_key = old.xray.brave_key;
         self.track_reading = old.track_reading;
         self.window.size = old.window.size;

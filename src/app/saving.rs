@@ -78,6 +78,14 @@ impl CbzApp {
     /// Forgets that comics were read and where reading stopped. The stats keep what they counted.
     /// The open comic goes back to its first page: its old place would be saved again otherwise.
     pub(super) fn mark_unread(&mut self, ctx: &egui::Context, ids: &[String]) {
+        let taken = self.history.entries_of(ids);
+        if !taken.is_empty() {
+            let text = match &taken[..] {
+                [(_, one)] => format!("{} counts as unread.", one.name()),
+                many => format!("{} comics count as unread.", many.len()),
+            };
+            self.offer_undo(ctx, text, super::losing::Lost::Comics(taken));
+        }
         let paths = self.history.forget_comics(ids);
         let here = self.book.path.as_deref();
         if here.is_some_and(|here| ids.contains(&comic_id(here))) {

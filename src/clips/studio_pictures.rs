@@ -269,8 +269,7 @@ impl Studio {
 
     fn save_folder(&mut self, ctx: &egui::Context, pictures: Vec<Named>) {
         let name = cards::plain_name(&self.own_citation());
-        let dialog = rfd::FileDialog::new().set_title("Where to make a folder for the pictures");
-        if let Some(parent) = dialog.pick_folder() {
+        if let Some(parent) = crate::naming::ask_folder() {
             self.export_with(ctx, move |progress| {
                 write_files(&pictures, &parent, &name, progress)
             });
@@ -279,12 +278,11 @@ impl Studio {
 
     fn save_sheet(&mut self, ctx: &egui::Context, sheet: Sheet) {
         let name = cards::plain_name(&self.own_citation());
-        let Some(mut path) = rfd::FileDialog::new()
-            .add_filter("PNG picture", &["png"])
-            .add_filter("JPEG picture", &["jpg", "jpeg"])
-            .set_file_name(format!("{name}.png"))
-            .save_file()
-        else {
+        let kinds: [(&str, &[&str]); 2] = [
+            ("PNG picture", &["png"]),
+            ("JPEG picture", &["jpg", "jpeg"]),
+        ];
+        let Some(mut path) = crate::naming::ask(&name, "png", &kinds) else {
             return;
         };
         let is_png = path

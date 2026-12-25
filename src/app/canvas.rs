@@ -8,7 +8,6 @@ use super::dialogs::Dialog;
 use super::drawing::ACCENT;
 use super::drawing::{draw_tool_hint, to_page};
 use super::groups::SpreadMode;
-use super::session::Extracting;
 use super::tool::PickTool;
 use crate::geometry::NormRect;
 use crate::hotkeys::{self, Action, CTRL};
@@ -20,6 +19,7 @@ const MIDDLE_ZOOM: f32 = 2.0;
 impl CbzApp {
     pub(super) fn draw_canvas(&mut self, ui: &mut egui::Ui) {
         self.page_area = ui.max_rect().size();
+        self.page_middle = Some(ui.max_rect().center());
         self.open_beside();
         if !self.library.is_open() {
             // Here Esc is looked after with the other keys.
@@ -360,7 +360,7 @@ impl CbzApp {
             // In X-ray and card mode a plain drag selects an area, so panning needs Ctrl.
             _ if matches!(
                 self.pick.tool,
-                PickTool::Xray | PickTool::Card | PickTool::Clip
+                PickTool::Xray | PickTool::Card | PickTool::Clip | PickTool::Pin
             ) =>
             {
                 ctrl_held
@@ -490,24 +490,15 @@ impl CbzApp {
         if self.pick.tool == PickTool::Cut {
             self.handle_cuts(ui, painter, response, drawn);
         }
+        if self.pick.tool == PickTool::Pin {
+            self.handle_pin_clicks(ui, painter, response, drawn, can_pan);
+        }
         if self.pick.tool == PickTool::Extract {
-            self.handle_extract_clicks(ui, response, drawn, can_pan);
-            let comic = self
-                .book
-                .path
-                .as_deref()
-                .unwrap_or(std::path::Path::new(""));
-            for &(page, page_rect) in drawn {
-                self.studios
-                    .cutouts
-                    .draw_on_page(ui.ctx(), painter, comic, page, page_rect);
-            }
-            if let Some(Extracting { spot, .. }) = self.comic.picks.extract_pending {
-                painter.circle_filled(spot, 6.0, ACCENT);
-                ui.ctx().request_repaint();
-            }
+            self.handle_extract_clicks(ui, painter, response, drawn, can_pan);
             let hint = self.pick.extract_error.clone().unwrap_or_else(|| {
-                "Extract: click an object · Shift+click adds to it · right-click removes a part · Esc to stop".into()
+                "Extract: rest the pointer on an object to see its outline, click to cut it out · \
+                 Shift+click adds to it · right-click removes a part · Esc to stop"
+                    .into()
             });
             draw_tool_hint(painter, rect, &hint, self.pick.extract_error.is_some());
         }

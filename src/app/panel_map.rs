@@ -6,6 +6,7 @@ use super::arrival::Start;
 use super::drawing::{ACCENT, MAP_DIM};
 use super::drawing::{dim_outside, fit_size};
 use super::groups::StopTarget;
+use super::losing::Lost;
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::panels::DetectorKind;
@@ -65,7 +66,10 @@ impl CbzApp {
             });
         }
         if let Some(i) = forget {
-            self.history.forget(i);
+            if let Some(taken) = self.history.forget(i) {
+                let text = format!("{} is out of the history.", taken.1.name());
+                self.offer_undo(ui.ctx(), text, Lost::Comics(vec![taken]));
+            }
             self.save_state();
         }
         if let Some(path) = show {

@@ -26,6 +26,14 @@ impl CbzApp {
         if self.is_introducing() {
             self.close_introduction(ctx);
         }
+        if self.pick.tool == PickTool::Extract && !ctx.text_edit_focused() {
+            let press = |key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key));
+            if press(egui::Key::Z) {
+                self.studios.cutouts.undo();
+            } else if press(egui::Key::Y) {
+                self.studios.cutouts.redo();
+            }
+        }
         let mut actions = hotkeys::poll_actions(ctx, self.direction.rtl());
         if actions.contains(&Action::Quit) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -39,7 +47,6 @@ impl CbzApp {
             take_escape(ctx);
             return;
         }
-
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
             self.keys_in_dialog(ctx, &actions);
@@ -119,7 +126,7 @@ impl CbzApp {
 
         let zoom_delta = ctx.input(|i| i.zoom_delta());
         if !in_overview && (zoom_delta - 1.0).abs() > f32::EPSILON {
-            self.apply_zoom(zoom_delta);
+            self.zoom_at_pointer(ctx, zoom_delta);
         }
     }
 
@@ -297,6 +304,7 @@ impl CbzApp {
             Action::Incognito => self.toggle_incognito(ctx),
             Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
             Action::ToggleOverview => self.toggle_overview(),
+            Action::Pin if ctx.input(|i| i.modifiers.shift) => self.ask_for_pin_under(ctx),
             Action::Pin => self.ask_for_pin(),
             Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),

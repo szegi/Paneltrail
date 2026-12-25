@@ -179,6 +179,7 @@ impl CbzApp {
                 }
             }
             Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
+            Click::PinTool => self.toggle_pin_tool(),
             Click::Reel => self.start_reel(ctx),
             Click::CutPanels => self.toggle_cutting(Self::now(ctx)),
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
@@ -253,10 +254,8 @@ impl CbzApp {
             if ui
                 .button(label)
                 .on_hover_text(format!(
-                    "Pictures of what you pinned, to jump back to ({}). \
-                     {} pins the panel or view on screen",
-                    hotkeys::primary_label(Action::TogglePinboard),
-                    hotkeys::primary_label(Action::Pin)
+                    "Pictures of what you pinned, to jump back to, copy or share ({})",
+                    hotkeys::primary_label(Action::TogglePinboard)
                 ))
                 .clicked()
             {
@@ -380,13 +379,7 @@ impl CbzApp {
             clicks.push(Click::Retranslate);
         }
         self.draw_picture_tools(ui, clicks);
-        let effects = self.settings.bubble_pop
-            || self.settings.speech.on
-            || self.settings.cover_unread
-            || self.settings.depth_effect
-            || self.settings.comfort.dim > 0.0
-            || self.settings.color_filter != crate::colorfilter::ColorFilter::Off;
-        lasting_menu(egui::Button::new("Effects").selected(effects))
+        lasting_menu(egui::Button::new("Effects").selected(self.settings.has_effects()))
             .ui(ui, |ui| self.draw_effects_menu(ui))
             .0
             .on_hover_text(format!(
@@ -427,7 +420,11 @@ impl CbzApp {
         ];
         let on = tools.iter().find(|(tool, ..)| *tool == self.pick.tool);
         let cutting = self.pick.tool == PickTool::Cut;
-        let otherwise = if cutting { "Cut panels" } else { "Tools" };
+        let otherwise = match self.pick.tool {
+            PickTool::Cut => "Cut panels",
+            PickTool::Pin => "Pin",
+            _ => "Tools",
+        };
         let name = on.map_or(otherwise, |(_, name, ..)| name);
         let button = egui::Button::new(name).selected(self.pick.is_on());
         let cutouts = &self.studios.cutouts;
@@ -447,6 +444,12 @@ impl CbzApp {
                         if entry.on_hover_text(about).clicked() {
                             clicks.push(Click::Key(action));
                         }
+                    }
+                    let pin = egui::Button::selectable(self.pick.tool == PickTool::Pin, "Pin");
+                    let about = "Click a panel, or drag over an area, to pin it";
+                    let pin = ui.add_enabled(self.has_comic(), pin);
+                    if pin.on_hover_text(about).clicked() {
+                        clicks.push(Click::PinTool);
                     }
                     let reel = ui.add_enabled(self.has_comic(), egui::Button::new("Panel reel..."));
                     let about = "A 15 to 60 second video from this page on, with the camera \
@@ -531,6 +534,7 @@ enum Click {
     Spread,
     Overview,
     Retranslate,
+    PinTool,
     Reel,
     CutPanels,
     Cutouts,

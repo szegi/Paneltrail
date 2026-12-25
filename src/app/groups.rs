@@ -180,12 +180,12 @@ impl ZoomPan {
         self.glide.jump(self.zoom, self.pan);
     }
 
-    /// Zooms in or out, as far as the limits allow. What is in the middle of the window stays
-    /// there.
-    pub(super) fn zoom_by(&mut self, factor: f32) {
+    /// Zooms in or out, as far as the limits allow. What is at `at`, seen from the middle of the
+    /// window, stays there.
+    pub(super) fn zoom_at(&mut self, factor: f32, at: egui::Vec2) {
         let before = self.zoom;
         self.zoom = (before * factor).clamp(super::navigation::MIN_ZOOM, 5.0);
-        self.pan *= self.zoom / before;
+        self.pan = at - (at - self.pan) * (self.zoom / before);
         self.smaller |= factor < 1.0;
     }
 
@@ -248,6 +248,7 @@ pub(super) struct Picking {
     pub(super) cut_way: crate::cuts::Way,
     /// The panels cut by hand on a page before each cut, if there were any.
     pub(super) cuts_before: Vec<(usize, Option<Vec<NormRect>>)>,
+    pub(super) preview: super::objects::Preview,
 }
 
 impl Picking {
@@ -268,6 +269,7 @@ impl Picking {
         self.area_start = None;
         self.extract_error = None;
         self.cuts_before.clear();
+        self.preview.clear();
     }
 }
 
@@ -280,6 +282,7 @@ impl Default for Picking {
             extract_error: Default::default(),
             cut_way: Default::default(),
             cuts_before: Default::default(),
+            preview: Default::default(),
         }
     }
 }
@@ -399,6 +402,9 @@ pub(super) struct Chrome {
     pub(super) notice: Option<String>,
     /// Said for a moment, and until when: that something was done which does not show.
     pub(super) toast: Option<(String, std::time::Instant)>,
+    /// The way back from what was just taken away or put back to the start.
+    pub(super) undo: Option<super::losing::Undo>,
+    pub(super) quitting: super::losing::Quitting,
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -413,6 +419,8 @@ impl Default for Chrome {
         Self {
             hud: true,
             toast: Default::default(),
+            undo: Default::default(),
+            quitting: Default::default(),
             about: Default::default(),
             status: Default::default(),
             notice: Default::default(),
@@ -431,6 +439,9 @@ pub(super) struct ScrollView {
     pub(super) offset: f32,
     /// How far down the page to go, from 0 to 1, once its height is known.
     pub(super) part: Option<f32>,
+    /// Where the strip was when another layout was chosen, and the page shown then: back in the
+    /// scroll view, reading goes on there unless a page was turned meanwhile.
+    pub(super) left: Option<(usize, f32, usize)>,
     /// Pages the scroll view drew last.
     pub(super) shown: Vec<usize>,
     /// Height of the reading area at the last frame, for scrolling by keys.
@@ -447,6 +458,7 @@ impl ScrollView {
     pub(super) fn forget_comic(&mut self) {
         self.offset = 0.0;
         self.part = None;
+        self.left = None;
         self.shown.clear();
         self.guesses.clear();
     }
@@ -457,6 +469,7 @@ impl Default for ScrollView {
         Self {
             offset: Default::default(),
             part: Default::default(),
+            left: Default::default(),
             shown: Default::default(),
             view_height: 600.0,
             checked: Default::default(),
@@ -521,6 +534,8 @@ impl Direction {
 pub(super) struct PinJump {
     /// The page to pin as soon as it is known what is on screen.
     pub(super) asked: Option<usize>,
+    /// Where the pointer was, if the panel under it is to be pinned.
+    pub(super) under: Option<egui::Pos2>,
     /// The pin just jumped to, framed on the page for a moment, and since when it shows.
     pub(super) shown: Option<(Vec<pins::Part>, Option<f64>)>,
     /// The page the reader left for a pin.

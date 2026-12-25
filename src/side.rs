@@ -111,6 +111,23 @@ pub fn focus_reader(ctx: &egui::Context) {
     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
 }
 
+/// Writes a hint on a dark plate, so that it can be read on any picture.
+pub fn draw_hint(
+    painter: &egui::Painter,
+    at: egui::Pos2,
+    anchor: egui::Align2,
+    text: impl Into<String>,
+    color: egui::Color32,
+) {
+    let width = (painter.clip_rect().width() - 40.0).max(80.0);
+    let font = egui::FontId::proportional(14.0);
+    let text = painter.layout(text.into(), font, color, width);
+    let place = anchor.anchor_size(at, text.size());
+    let plate = place.expand2(egui::vec2(10.0, 5.0));
+    painter.rect_filled(plate, 6.0, egui::Color32::from_black_alpha(190));
+    painter.galley(place.min, text, color);
+}
+
 /// Whether the top of a window at this place could be seen: the monitor may have been unplugged.
 #[cfg(windows)]
 fn is_on_a_monitor([x, y]: [f32; 2], scale: f32) -> bool {

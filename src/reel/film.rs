@@ -2,11 +2,12 @@
 
 use super::camera::{Lens, Path};
 use super::render::{self, Page};
-use super::{Container, ReelSettings, Shape, Shot, shots};
+use super::{Container, ReelSettings, Shape, Shot, chosen_shots};
 use crate::cards::{self, Format};
 use crate::clips::{Progress, Recording};
 use crate::geometry::NormRect;
 use image::RgbaImage;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 pub const FRAMES_PER_SECOND: u32 = 30;
@@ -21,6 +22,8 @@ pub struct Source {
     pub pages: Vec<Page>,
     pub numbers: Vec<usize>,
     pub stops: Vec<Vec<NormRect>>,
+    /// Small pictures of the stops, one of the page if it has none.
+    pub thumbs: Vec<Vec<RgbaImage>>,
     pub rtl: bool,
 }
 
@@ -30,7 +33,7 @@ pub struct Reel {
     backs: Vec<RgbaImage>,
     path: Path,
     settings: ReelSettings,
-    line: Option<cards::Line>,
+    line: Option<(cards::Line, cards::Spot)>,
     size: [u32; 2],
     /// How far near things sway, in frame pixels; 0 without the depth effect.
     sway: f32,
@@ -39,10 +42,11 @@ pub struct Reel {
 impl Reel {
     pub fn new(
         source: Arc<Source>,
+        skipped: &HashSet<(usize, usize)>,
         size: [u32; 2],
         settings: &ReelSettings,
         strength: f32,
-        line: Option<cards::Line>,
+        line: Option<(cards::Line, cards::Spot)>,
         end: Option<Shot>,
     ) -> Self {
         let [w, h] = size;
@@ -51,7 +55,7 @@ impl Reel {
             scale: w as f32 / settings.shape.size()[0] as f32,
             rtl: source.rtl,
         };
-        let mut shots = shots(&source.stops, settings.overview);
+        let mut shots = chosen_shots(&source.stops, skipped, settings.overview);
         let end = end.and_then(|end| shots.iter().position(|shot| *shot == end));
         if let Some(end) = end {
             shots.truncate(end + 1);
@@ -116,13 +120,13 @@ impl Reel {
         if let Some((page, view, share)) = moment.fading_in {
             render::blend(&mut frame, &draw(page, view), share);
         }
-        if let Some(line) = &self.line {
+        if let Some((line, spot)) = &self.line {
             let format = match self.settings.shape {
                 Shape::Tall => Format::Tall,
                 Shape::Wide => Format::Wide,
             };
             let scale = self.size[0] as f32 / self.settings.shape.size()[0] as f32;
-            cards::write_line(&mut frame, line, format, scale);
+            cards::write_line(&mut frame, line, format, *spot, scale, None);
         }
         frame
     }
@@ -185,6 +189,7 @@ mod tests {
         Arc::new(Source {
             pages: vec![page([250, 20, 20]), page([20, 20, 250])],
             numbers: vec![4, 5],
+            thumbs: Vec::new(),
             stops: vec![vec![top, bottom], vec![top, bottom]],
             rtl: false,
         })
@@ -197,26 +202,33 @@ mod tests {
             citation: false,
             ..ReelSettings::default()
         };
-        let reel = Reel::new(source(), [108, 192], &settings, 0.5, None, None);
+        let none = HashSet::new();
+        let reel = Reel::new(source(), &none, [108, 192], &settings, 0.5, None, None);
         assert!((reel.seconds() - 15.0).abs() < 0.01);
         assert_eq!(reel.page_numbers(), Some((5, 6)));
         let red = |frame: &RgbaImage| frame.get_pixel(54, 96).0[0] > 100;
         assert!(red(&reel.frame(0.0)));
         assert!(!red(&reel.frame(14.9)));
+        // Without the first page it begins on the second.
+        let skipped = HashSet::from([(0, 0), (0, 1)]);
+        let reel = Reel::new(source(), &skipped, [108, 192], &settings, 0.5, None, None);
+        assert_eq!(reel.page_numbers(), Some((6, 6)));
+        assert!(!red(&reel.frame(0.0)));
     }
 
     #[test]
     fn the_reel_ends_where_it_was_told_to() {
         let source = source();
         let settings = ReelSettings::default();
-        let ends = crate::reel::ends(&source.stops, true, 30.0);
+        let ends = crate::reel::ends(&crate::reel::shots(&source.stops, true), 30.0);
         let places: Vec<usize> = ends.iter().map(|end| end.page).collect();
         assert_eq!(
             places,
             [0, 0, 1, 1],
             "not on the whole of a page it goes into"
         );
-        let reel = |end| Reel::new(source.clone(), [108, 192], &settings, 0.5, None, end);
+        let none = HashSet::new();
+        let reel = |end| Reel::new(source.clone(), &none, [108, 192], &settings, 0.5, None, end);
         let short = reel(Some(ends[1]));
         assert_eq!((short.shots(), short.page_numbers()), (3, Some((5, 5))));
         assert!(short.seconds() < reel(None).seconds());
@@ -240,7 +252,8 @@ mod tests {
             citation: false,
             ..ReelSettings::default()
         };
-        let reel = Reel::new(source(), [108, 192], &settings, 0.5, None, None);
+        let none = HashSet::new();
+        let reel = Reel::new(source(), &none, [108, 192], &settings, 0.5, None, None);
         let path =
             std::env::temp_dir().join(format!("paneltrail-reel-{}.webm", std::process::id()));
         let written = write_file(&reel, &path, &Progress::default())
