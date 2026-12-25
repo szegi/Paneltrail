@@ -158,26 +158,8 @@ Została mniej niż minuta
 {} · dwie strony w jednej
 {} · pinned
 {} · przypięta
-Those chapters are in the queue already.
-Te rozdziały już są w kolejce.
-1 chapter added to Downloads.
-Dodano 1 rozdział do Pobierania.
-{} chapters added to Downloads.
-Rozdziały dodane do Pobierania: {}.
-Opening {}…
-Otwieram {}…
 Online
 Przez internet
-Browse
-Przeglądaj
-Following
-Obserwowane
-Downloads
-Pobieranie
-Sources
-Źródła
-Repositories
-Listy źródeł
 Following ({} new)
 Obserwowane (nowe: {})
 Read on another device
@@ -248,8 +230,6 @@ Czytanie bez internetu wymaga Paneltrail zbudowanego z dodatkiem `onnx`.
 Zostało {}
 What to read
 Co czytać
-Read now
-Czytaj
 Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect in the cut-outs window, where you can arrange, export, copy or open them in your image editor.
 Naciśnij {} (lub Wytnij) i klikaj obiekty, żeby je wyciąć modelem MobileSAM. Zbierają się w oknie wycinków, gdzie możesz je układać, eksportować, kopiować lub otwierać w edytorze obrazków.
 Could not save {}: {}
@@ -310,28 +290,8 @@ videos need ffmpeg. Install it, or save a GIF
 filmy wymagają ffmpeg. Zainstaluj go albo zapisz GIF
 this Windows has no video encoder. Install the Media Feature Pack, or save a GIF
 ten Windows nie umie zapisywać filmów. Zainstaluj Media Feature Pack albo zapisz GIF
-{} is installed.
-Zainstalowano: {}.
-Cannot install: {}
-Nie można zainstalować: {}
 Cannot read {}
 Nie można odczytać {}
-Cannot save {}
-Nie można zapisać {}
-The chapter has no pictures that can be saved
-Ten rozdział nie ma obrazków, które można zapisać
-The chapter has no pictures that can be shown
-Ten rozdział nie ma obrazków, które można pokazać
-The site sent something that is not a picture
-Strona przysłała coś, co nie jest obrazkiem
-The site answered {}
-Strona odpowiedziała: {}
-Cannot reach {}: {}
-Nie można połączyć się z {}: {}
-A repository address starts with https://
-Adres listy źródeł zaczyna się od https://
-{} is not a list of Aidoku sources: {}
-{} to nie lista źródeł Aidoku: {}
 For Shorts, Reels and TikTok
 Na Shorts, Reels i TikTok
 For YouTube and screens
@@ -380,8 +340,6 @@ NEW
 NOWE
 locked
 płatny
-waiting
-czeka
 to
 do
 issues
@@ -804,10 +762,6 @@ Other devices...
 Inne urządzenia...
 Read your comics on a TV, tablet, phone or e-reader at home
 Czytaj swoje komiksy na telewizorze, tablecie, telefonie lub czytniku w domu
-Online...
-Przez internet...
-Find manga through Aidoku sources and save chapters to read
-Szukaj mangi w źródłach Aidoku i zapisuj rozdziały do czytania
 Recently read
 Ostatnio czytane
 Page {}: {}
@@ -2500,156 +2454,36 @@ Add folders...
 Dodaj foldery...
 Show all comics
 Pokaż wszystkie komiksy
-Find manga through Aidoku sources from repositories you add, and save chapters here to read
-Szukaj mangi w dodanych przez siebie źródłach Aidoku i zapisuj tu rozdziały do czytania
 Read these comics on a TV, tablet, phone or e-reader at home, in its browser ({})
 Czytaj te komiksy na telewizorze, tablecie, telefonie lub czytniku w domu, w jego przeglądarce ({})
 Add folders to the library, or take some out
 Dodaj foldery do biblioteki albo usuń któreś
-Online... ({} new)
-Przez internet... (nowe: {})
 {} folders
 Foldery: {}
 
 ## online/browse_tab.rs
-Install a source first, from the Sources tab.
-Najpierw zainstaluj źródło w zakładce Źródła.
-Apply
-Zastosuj
-Pick a source
-Wybierz źródło
-Saved to
-Zapisane w
-Choose another folder
-Wybierz inny folder
 Search
 Szukaj
-Filters ({})
-Filtry ({})
-Filters
-Filtry
-Nothing found.
-Nic nie znaleziono.
-Pick a title to see its chapters.
-Wybierz tytuł, żeby zobaczyć jego rozdziały.
-{} chapters
-Rozdziały: {}
 Save all
 Zapisz wszystkie
-Save every chapter as a CBZ file
-Zapisz każdy rozdział jako plik CBZ
-Following ✔
-Obserwujesz ✔
-Stop following this series
-Przestań obserwować tę serię
-Follow
-Obserwuj
-Look for new chapters now and then, without saving any
-Szukaj od czasu do czasu nowych rozdziałów, bez zapisywania
-Follow here instead of {}
-Obserwuj tutaj zamiast w {}
-Move the series to this source. Chapters up to the last one seen there count as seen here.
-Przenieś serię do tego źródła. Rozdziały do ostatniego widzianego tam liczą się tu jako widziane.
-Open the chapter at once; its pages arrive while you read, and it is saved when all are in
-Otwórz rozdział od razu; strony dochodzą podczas czytania, a gdy będą wszystkie, rozdział się zapisze
 Save
 Zapisz
-{} is now followed in {}.
-{} jest teraz obserwowane w {}.
 
 ## online/downloads_tab.rs
-Chapters you save wait here, and are saved one after another.
-Zapisywane rozdziały czekają tutaj i zapisują się jeden po drugim.
-Resume
-Wznów
-Pause
-Wstrzymaj
-The chapter being saved is finished first
-Najpierw kończy się rozdział, który jest zapisywany
-Retry failed
-Ponów nieudane
-Clear saved
-Wyczyść zapisane
-Paused
-Wstrzymano
-Take it out of the queue
-Usuń z kolejki
-✔ saved, {}
-✔ zapisano, {}
 
 ## online/filters.rs
-A filter of an unknown kind: {}
-Nieznany rodzaj filtra: {}
-Default
-Domyślnie
-Ascending
-Rosnąco
 Any
 Dowolne
-Click once to include, twice to exclude.
-Kliknij raz, żeby dołączyć, dwa razy, żeby wykluczyć.
 
 ## online/following_tab.rs
-Open a series in Browse and press Follow to hear of its new chapters.
-Otwórz serię w Przeglądaj i naciśnij Obserwuj, żeby wiedzieć o nowych rozdziałach.
-Looking for new chapters, {} to go…
-Szukam nowych rozdziałów, zostało: {}…
-Check now
-Sprawdź teraz
-just now
-przed chwilą
-{} min ago
-{} min temu
-{} h ago
-{} godz. temu
-Last checked {}; again every 6 hours.
-Ostatnio sprawdzono {}; ponownie co 6 godzin.
-{} new
-nowe: {}
-Find elsewhere
-Znajdź gdzie indziej
-Search every source for this title, to move the series to one that works better
-Szukaj tego tytułu we wszystkich źródłach, żeby przenieść serię do lepszego
-Unfollow
-Nie obserwuj
 
 ## online/search_tab.rs
-A title, in every installed source
-Tytuł, we wszystkich zainstalowanych źródłach
-Search all
-Szukaj wszędzie
-{} of {} sources
-Źródła: {} z {}
 
 ## online/sources_tab.rs
-Paneltrail comes with no repositories. Add the address of an Aidoku source list you trust (its index.min.json, or the folder it is in). Many sources lead to sites that publish comics without permission, so choose with care.
-Paneltrail nie ma w sobie żadnych źródeł. Dodaj adres listy źródeł Aidoku, której ufasz (jej index.min.json albo folder, w którym leży). Wiele źródeł prowadzi do stron, które publikują komiksy bez pozwolenia, więc wybieraj uważnie.
 Add
 Dodaj
-{} ({} sources)
-{} (źródła: {})
-Add a repository first.
-Najpierw dodaj listę źródeł.
-Installing {}…
-Instaluję {}…
-Find a source or language
-Znajdź źródło lub język
-Show 18+ sources
-Pokaż źródła 18+
-Reload lists
-Odśwież listy
 Test
 Sprawdź
-Update
-Aktualizuj
-Install
-Zainstaluj
-Trying the source…
-Sprawdzam źródło…
-The source works.
-Źródło działa.
-The site may have changed. Look for an update of the source, or find the title in another source.
-Strona mogła się zmienić. Poszukaj aktualizacji źródła albo znajdź tytuł w innym.
 
 ## overview/footer.rs
 {} of {} pages loaded

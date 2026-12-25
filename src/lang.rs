@@ -77,9 +77,23 @@ fn system_name() -> String {
     names.into_iter().find_map(set).unwrap_or_default()
 }
 
+/// The texts of reading online, which a build without it does not hold.
+#[cfg(feature = "online")]
+macro_rules! online_list {
+    () => {
+        include_str!("lang/pl_online.txt")
+    };
+}
+#[cfg(not(feature = "online"))]
+macro_rules! online_list {
+    () => {
+        ""
+    };
+}
+
 /// English and Polish, one below the other. `{}` stands for what changes, such as a number or a
 /// name; in Polish `{1}` and `{2}` put them in another order.
-const LIST: &str = include_str!("lang/pl.txt");
+const LIST: &str = concat!(include_str!("lang/pl.txt"), "\n", online_list!());
 
 struct Pattern {
     /// What stands before, between and after the places that change.
