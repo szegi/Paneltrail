@@ -5,6 +5,7 @@ use super::{
     ACCENT, BACKGROUND, COVER_PIXELS, Comic, EMPTY_COVER, FOLDER, Folder, GAP, Item, LEAF_AFTER,
     LEAF_SECONDS, Library, LibrarySettings, MOST_LEAVES, MOST_TEXTURES, Outcome, Sheet, Stack,
 };
+use crate::lang::tr;
 use egui::{Align2, Color32, FontId, Rect, Stroke, StrokeKind, Vec2, pos2, vec2};
 use std::collections::HashSet;
 use std::path::Path;
@@ -217,7 +218,11 @@ impl Library {
         if part > 0 {
             let (page, _) = &leaves.pages[part - 1];
             let font = FontId::proportional(12.0);
-            let text = painter.layout_no_wrap(format!("Page {}", page + 1), font, Color32::WHITE);
+            let text = painter.layout_no_wrap(
+                crate::lang::tr(format!("Page {}", page + 1)),
+                font,
+                Color32::WHITE,
+            );
             let size = text.size() + vec2(10.0, 4.0);
             let badge = Align2::RIGHT_TOP.align_size_within_rect(size, place.shrink(6.0));
             painter.rect_filled(badge, 4.0, Color32::from_black_alpha(190));
@@ -448,42 +453,42 @@ fn describe_folder(ui: &mut egui::Ui, folder: &Folder) {
     ui.strong(printable(ui.ctx(), &folder.name));
     let comics = folder.comics.len();
     let noun = if comics == 1 { "comic" } else { "comics" };
-    ui.label(format!("{comics} {noun}, {} finished", folder.finished));
-    ui.weak(super::menu::HINT);
+    ui.label(tr(format!("{comics} {noun}, {} finished", folder.finished)));
+    ui.weak(tr(super::menu::HINT));
 }
 
 fn describe_stack(ui: &mut egui::Ui, stack: &Stack) {
     ui.set_max_width(420.0);
     ui.strong(printable(ui.ctx(), &stack.name));
-    ui.label(format!(
+    ui.label(tr(format!(
         "{} comics, {} finished, {} started, {:.0}% read",
         stack.comics.len(),
         stack.finished,
         stack.started,
         stack.read * 100.0
-    ));
-    ui.weak(super::menu::HINT);
+    )));
+    ui.weak(tr(super::menu::HINT));
 }
 
 fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Option<&String>) {
     ui.set_max_width(420.0);
     ui.strong(&comic.title);
     if !comic.folder.as_os_str().is_empty() {
-        ui.label(format!("In {}", comic.folder.display()));
+        ui.label(tr(format!("In {}", comic.folder.display())));
     }
     let read = match progress {
         None => "not read yet".to_owned(),
         Some(p) if p >= 1.0 => "finished".to_owned(),
         Some(p) => format!("{:.0}% read", (p * 100.0).max(1.0)),
     };
-    ui.label(format!("{:.0} MB, {read}", comic.size as f64 / 1e6));
+    ui.label(tr(format!("{:.0} MB, {read}", comic.size as f64 / 1e6)));
     if !comic.copies.is_empty() {
         let copies = comic.copies.len();
         let noun = if copies == 1 { "copy" } else { "copies" };
-        ui.label(format!("{copies} more {noun} in other folders"));
+        ui.label(tr(format!("{copies} more {noun} in other folders")));
     }
     if let Some(failure) = failure {
-        ui.label(failure);
+        ui.label(tr(failure));
     }
-    ui.weak(super::menu::HINT);
+    ui.weak(tr(super::menu::HINT));
 }

@@ -7,6 +7,7 @@ use super::arrival::Start;
 use super::dialogs::Dialog;
 use crate::accordion;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::library;
 use crate::state::{PageNavMode, PanMode};
 
@@ -130,7 +131,7 @@ impl CbzApp {
         let mut open = self.chrome.about;
         let mut close_clicked = false;
 
-        egui::Window::new("About Paneltrail")
+        egui::Window::new(tr("About Paneltrail"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -141,38 +142,38 @@ impl CbzApp {
                 // All of it scrolls: with large letters it is higher than the window.
                 let height = (ui.ctx().content_rect().height() - 110.0).max(100.0);
                 egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
-                ui.heading("Paneltrail");
+                ui.heading(tr("Paneltrail"));
                 ui.horizontal(|ui| {
-                    ui.strong(format!("Version {}", env!("CARGO_PKG_VERSION")));
+                    ui.strong(tr(format!("Version {}", env!("CARGO_PKG_VERSION"))));
                 });
                 ui.add_space(4.0);
                 ui.label(
-                    "A lightweight, native comic reader (CBZ, CBR, CB7, PDF and EPUB) built with Rust and egui.",
+                    tr("A lightweight, native comic reader (CBZ, CBR, CB7, PDF and EPUB) built with Rust and egui."),
                 );
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    ui.label("Find Paneltrail useful? Consider leaving a star on");
-                    ui.hyperlink_to("GitHub", GITHUB_URL);
-                    ui.label("!");
+                    ui.label(tr("Find Paneltrail useful? Consider leaving a star on"));
+                    ui.hyperlink_to(tr("GitHub"), GITHUB_URL);
+                    ui.label(tr("!"));
                 });
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    ui.label("Based on");
-                    ui.hyperlink_to("Komaz", "https://github.com/foxdie987/komaz");
-                    ui.label("by foxdie987, changed and extended. An independent project under the");
-                    ui.hyperlink_to("Apache License 2.0", format!("{GITHUB_URL}/blob/main/LICENSE"));
-                    ui.label("without any warranty.");
-                    ui.label("Opens RAR archives with UnRAR by Alexander Roshal.");
+                    ui.label(tr("Based on"));
+                    ui.hyperlink_to(tr("Komaz"), "https://github.com/foxdie987/komaz");
+                    ui.label(tr("by foxdie987, changed and extended. An independent project under the"));
+                    ui.hyperlink_to(tr("Apache License 2.0"), format!("{GITHUB_URL}/blob/main/LICENSE"));
+                    ui.label(tr("without any warranty."));
+                    ui.label(tr("Opens RAR archives with UnRAR by Alexander Roshal."));
                     ui.hyperlink_to(
-                        "All libraries and licences",
+                        tr("All libraries and licences"),
                         format!("{GITHUB_URL}/blob/main/THIRD-PARTY-LICENSES.md"),
                     );
                 });
 
                 ui.separator();
-                ui.strong("Hotkeys");
+                ui.strong(tr("Hotkeys"));
                 ui.add_space(4.0);
 
                 let descriptions = (ui.available_width() * 0.62).max(120.0);
@@ -186,8 +187,8 @@ impl CbzApp {
                         let click_zones =
                             self.settings.page_nav_mode == PageNavMode::ClickZones;
                         for (key, desc) in hotkeys::about_rows(ctrl_pan, click_zones) {
-                            ui.add(egui::Label::new(egui::RichText::new(key).monospace()).wrap());
-                            ui.add(egui::Label::new(desc).wrap());
+                            ui.add(egui::Label::new(egui::RichText::new(tr(key)).monospace()).wrap());
+                            ui.add(egui::Label::new(tr(desc)).wrap());
                             ui.end_row();
                         }
                     });
@@ -196,10 +197,10 @@ impl CbzApp {
                 ui.add_space(8.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .button(format!(
+                        .button(tr(format!(
                             "Close ({})",
                             hotkeys::primary_label(Action::Escape)
-                        ))
+                        )))
                         .clicked()
                     {
                         close_clicked = true;
@@ -310,7 +311,7 @@ impl CbzApp {
             let shown = self.accordion.opening();
             let font = egui::FontId::proportional(15.0);
             let color = egui::Color32::WHITE.gamma_multiply(shown);
-            let galley = painter.layout_no_wrap(text, font, color);
+            let galley = painter.layout_no_wrap(tr(text), font, color);
             let half = galley.size().x / 2.0 + 10.0;
             let x = center
                 .x

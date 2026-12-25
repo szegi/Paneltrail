@@ -8,6 +8,7 @@ use super::studio::Studio;
 use super::{ClipSettings, Progress, write_file};
 use crate::cards;
 use crate::cutouts::to_color_image;
+use crate::lang::tr;
 
 /// The pictures as they will be saved, only smaller.
 pub(super) struct SheetPreview {
@@ -36,14 +37,14 @@ impl Studio {
     ) {
         ui.horizontal_wrapped(|ui| {
             for (arrangement, label, about) in Arrangement::ALL {
-                ui.selectable_value(&mut settings.arrangement, arrangement, label)
-                    .on_hover_text(about);
+                ui.selectable_value(&mut settings.arrangement, arrangement, tr(label))
+                    .on_hover_text(tr(about));
             }
             ui.separator();
             ui.add_enabled_ui(settings.arrangement != Arrangement::Files, |ui| {
-                ui.label("Background:");
-                ui.selectable_value(&mut settings.paper, Paper::White, "White");
-                ui.selectable_value(&mut settings.paper, Paper::Black, "Black");
+                ui.label(tr("Background:"));
+                ui.selectable_value(&mut settings.paper, Paper::White, tr("White"));
+                ui.selectable_value(&mut settings.paper, Paper::Black, tr("Black"));
             });
         });
         if settings.arrangement == Arrangement::Page {
@@ -61,25 +62,27 @@ impl Studio {
                 }
             }
             ui.separator();
-            ui.selectable_value(&mut settings.fit, Fit::Whole, "Whole panels")
-                .on_hover_text(
+            ui.selectable_value(&mut settings.fit, Fit::Whole, tr("Whole panels"))
+                .on_hover_text(tr(
                     "Each panel is as large as its frame allows, and all of it is there",
-                );
-            ui.selectable_value(&mut settings.fit, Fit::Fill, "Fill the frames")
-                .on_hover_text(
+                ));
+            ui.selectable_value(&mut settings.fit, Fit::Fill, tr("Fill the frames"))
+                .on_hover_text(tr(
                     "Each panel fills its frame, and what sticks out is cut off. Nothing is \
                      stretched.",
-                );
-            ui.checkbox(&mut settings.outlines, "Draw the frames");
+                ));
+            ui.checkbox(&mut settings.outlines, tr("Draw the frames"));
             if ui
-                .button("Put in order")
-                .on_hover_text("Fill the frames in the order of the list again")
+                .button(tr("Put in order"))
+                .on_hover_text(tr("Fill the frames in the order of the list again"))
                 .clicked()
             {
                 self.slots = Slots::in_order(self.panels.len());
             }
         });
-        ui.label("Drag a panel into a frame, from the list or from another frame.");
+        ui.label(tr(
+            "Drag a panel into a frame, from the list or from another frame.",
+        ));
     }
 
     /// The citation as it is written on a sheet; separate files are the bare panels.
@@ -215,10 +218,10 @@ impl Studio {
             Arrangement::Page => self.slots.pages(settings.pictures.template.count()) == 1,
             _ => true,
         };
-        let button = ui.add_enabled(one && self.copying.is_none(), egui::Button::new("Copy"));
+        let button = ui.add_enabled(one && self.copying.is_none(), egui::Button::new(tr("Copy")));
         if !button
-            .on_hover_text("Put the picture on the clipboard")
-            .on_disabled_hover_text("Only one picture at a time can be copied")
+            .on_hover_text(tr("Put the picture on the clipboard"))
+            .on_disabled_hover_text(tr("Only one picture at a time can be copied"))
             .clicked()
         {
             return;
@@ -323,5 +326,5 @@ fn template_button(
         let frame = egui::Rect::from_min_size(corner, egui::vec2(w, h) * WIDE);
         painter.rect_filled(frame, 0.0, visuals.text_color());
     }
-    response.on_hover_text(name)
+    response.on_hover_text(tr(name))
 }

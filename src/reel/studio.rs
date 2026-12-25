@@ -8,6 +8,7 @@ use crate::cards::{self, CardSettings, Origin};
 use crate::clips::{Export, Progress, write_file};
 use crate::cutouts::{open_path, to_color_image};
 use crate::geometry::NormRect;
+use crate::lang::tr;
 use crate::leave::Leaving;
 use crate::loader::guarded;
 use crate::naming;
@@ -195,7 +196,7 @@ impl Studio {
         let closed = ctx.show_viewport_immediate(
             Self::viewport(),
             egui::ViewportBuilder::default()
-                .with_title("Paneltrail — panel reel")
+                .with_title(tr("Paneltrail — panel reel"))
                 .with_inner_size([820.0, 860.0]),
             |ui, _| {
                 self.ui(ui, settings);
@@ -330,9 +331,11 @@ impl Studio {
         let left = self.thumbs.len() - self.skipped.len();
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label(format!("{left} of {} panels", self.thumbs.len()));
-            ui.weak("Click one to leave it out. The first ones that fit into the time are shown.");
-            let all = egui::Button::new("Take all").small();
+            ui.label(tr(format!("{left} of {} panels", self.thumbs.len())));
+            ui.weak(tr(
+                "Click one to leave it out. The first ones that fit into the time are shown.",
+            ));
+            let all = egui::Button::new(tr("Take all")).small();
             if ui.add_enabled(!self.skipped.is_empty(), all).clicked() {
                 self.skipped.clear();
                 self.touched = true;
@@ -346,7 +349,7 @@ impl Studio {
                 for (key, texture) in &self.thumbs {
                     if last_page.replace(key.0) != Some(key.0) {
                         let number = source.numbers.get(key.0).map_or(0, |n| n + 1);
-                        ui.weak(format!("p. {number}"));
+                        ui.weak(tr(format!("p. {number}")));
                     }
                     let skipped = self.skipped.contains(key);
                     let tint = if skipped {
@@ -394,22 +397,24 @@ impl Studio {
         ui.horizontal_wrapped(|ui| {
             for (shape, label, use_for) in Shape::ALL {
                 let [w, h] = shape.size();
-                ui.selectable_value(&mut settings.shape, shape, label)
-                    .on_hover_text(format!("{w} × {h}. {use_for}"));
+                ui.selectable_value(&mut settings.shape, shape, tr(label))
+                    .on_hover_text(tr(format!("{w} × {h}. {use_for}")));
             }
             ui.separator();
-            ui.selectable_value(&mut settings.container, Container::Mp4, "MP4")
-                .on_hover_text("H.264, plays everywhere");
-            ui.selectable_value(&mut settings.container, Container::Webm, "WebM")
-                .on_hover_text("VP9, for the web. Needs ffmpeg to be installed");
+            ui.selectable_value(&mut settings.container, Container::Mp4, tr("MP4"))
+                .on_hover_text(tr("H.264, plays everywhere"));
+            ui.selectable_value(&mut settings.container, Container::Webm, tr("WebM"))
+                .on_hover_text(tr("VP9, for the web. Needs ffmpeg to be installed"));
             ui.separator();
             for seconds in LENGTHS {
-                ui.selectable_value(&mut settings.seconds, seconds, format!("{seconds} s"));
+                ui.selectable_value(&mut settings.seconds, seconds, tr(format!("{seconds} s")));
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut settings.overview, "Whole page first")
-                .on_hover_text("Shows each page whole before the camera goes to its first panel");
+            ui.checkbox(&mut settings.overview, tr("Whole page first"))
+                .on_hover_text(tr(
+                    "Shows each page whole before the camera goes to its first panel",
+                ));
             let ready = depth_ready();
             let hint = if ready {
                 "Characters sway gently against the background"
@@ -418,10 +423,10 @@ impl Studio {
             };
             ui.add_enabled(
                 ready,
-                egui::Checkbox::new(&mut settings.depth, "Depth effect"),
+                egui::Checkbox::new(&mut settings.depth, tr("Depth effect")),
             )
-            .on_hover_text(hint)
-            .on_disabled_hover_text(hint);
+            .on_hover_text(tr(hint))
+            .on_disabled_hover_text(tr(hint));
         });
     }
 
@@ -444,7 +449,7 @@ impl Studio {
         };
         let mut chosen = self.end;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Ends with:");
+            ui.label(tr("Ends with:"));
             let auto = format!("As much as fits into {} s", settings.seconds);
             let shown = match &self.end {
                 Some(end) if ends.contains(end) => name(end),
@@ -452,17 +457,17 @@ impl Studio {
                 None => auto.clone(),
             };
             egui::ComboBox::from_id_salt("reel_end")
-                .selected_text(shown)
+                .selected_text(tr(shown))
                 .width(220.0)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut chosen, None, auto);
+                    ui.selectable_value(&mut chosen, None, tr(auto));
                     for end in &ends {
-                        ui.selectable_value(&mut chosen, Some(*end), name(end));
+                        ui.selectable_value(&mut chosen, Some(*end), tr(name(end)));
                     }
                 });
-            let here = ui.add_enabled(self.preview.is_some(), egui::Button::new("End here"));
+            let here = ui.add_enabled(self.preview.is_some(), egui::Button::new(tr("End here")));
             if here
-                .on_hover_text("The panel in the preview becomes the last one")
+                .on_hover_text(tr("The panel in the preview becomes the last one"))
                 .clicked()
                 && let Some(preview) = &self.preview
             {
@@ -479,8 +484,8 @@ impl Studio {
 
     fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut settings.citation, "Citation:")
-                .on_hover_text("Write the comic and the pages on the reel");
+            ui.checkbox(&mut settings.citation, tr("Citation:"))
+                .on_hover_text(tr("Write the comic and the pages on the reel"));
             let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
             let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
             if ui.add_enabled(settings.citation, edit).changed() {
@@ -500,7 +505,7 @@ impl Studio {
                         .desired_width(160.0)
                         .show_percentage(),
                 );
-                if ui.button("Stop").clicked() {
+                if ui.button(tr("Stop")).clicked() {
                     export.progress.stop.store(true, Ordering::Relaxed);
                 }
                 ui.ctx()
@@ -508,22 +513,22 @@ impl Studio {
             } else {
                 let ready = self.source.is_some();
                 if ui
-                    .add_enabled(ready, egui::Button::new("Save..."))
+                    .add_enabled(ready, egui::Button::new(tr("Save...")))
                     .clicked()
                 {
                     self.save(ui.ctx(), settings);
                 }
                 if let Some(path) = &self.written
                     && ui
-                        .button("Open")
-                        .on_hover_text("With the app that plays such files")
+                        .button(tr("Open"))
+                        .on_hover_text(tr("With the app that plays such files"))
                         .clicked()
                     && let Err(message) = open_path(path)
                 {
                     self.message = Some(message);
                 }
                 if let Some(path) = &self.written
-                    && ui.button("Show in folder").clicked()
+                    && ui.button(tr("Show in folder")).clicked()
                     && let Err(message) = naming::show_in_folder(path)
                 {
                     self.message = Some(message);
@@ -608,11 +613,11 @@ impl Studio {
         if response.clicked() {
             self.paused = !self.paused;
         }
-        response.on_hover_text(if self.paused {
+        response.on_hover_text(tr(if self.paused {
             "Click to play"
         } else {
             "Click to stop"
-        });
+        }));
         let Some(preview) = &mut self.preview else {
             return;
         };

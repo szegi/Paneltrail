@@ -3,6 +3,7 @@
 
 use super::CbzApp;
 use crate::history::Entry;
+use crate::lang::tr;
 use crate::state::AppSettings;
 use std::time::{Duration, Instant};
 
@@ -59,9 +60,9 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((ctx.content_rect().width() - 40.0).clamp(160.0, 560.0));
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(&undo.text);
-                        back = ui.button("Undo").clicked();
-                        done = ui.button("OK").clicked();
+                        ui.label(tr(&undo.text));
+                        back = ui.button(tr("Undo")).clicked();
+                        done = ui.button(tr("OK")).clicked();
                     });
                 });
             });
@@ -120,13 +121,15 @@ impl CbzApp {
         egui::Modal::new(egui::Id::unique("quit_question")).show(ctx, |ui| {
             ui.set_max_width(380.0);
             let what = at_stake.join(" and ");
-            ui.label(format!("Not saved yet: {what}. Close Paneltrail anyway?"));
+            ui.label(tr(format!(
+                "Not saved yet: {what}. Close Paneltrail anyway?"
+            )));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Go back and save").clicked() {
+                if ui.button(tr("Go back and save")).clicked() {
                     answer = Some(Quitting::No);
                 }
-                if ui.button("Close without saving").clicked() {
+                if ui.button(tr("Close without saving")).clicked() {
                     answer = Some(Quitting::Agreed);
                 }
             });

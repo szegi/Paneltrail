@@ -41,7 +41,9 @@ impl CbzApp {
         if step || at.is_none() {
             let first = self.panel_being_read().and_then(|read| {
                 let page = self.book.page;
-                all.iter().position(|(p, r)| *p == page && r.contains_point(read.center().0, read.center().1))
+                all.iter().position(|(p, r)| {
+                    *p == page && r.contains_point(read.center().0, read.center().1)
+                })
             });
             let next = match (at, back) {
                 (None, true) => all.len().saturating_sub(1),

@@ -3,6 +3,7 @@
 use super::board::{Filter, Wish};
 use super::{Pin, Pinboard, Place, Spot};
 use crate::history::History;
+use crate::lang::tr;
 use crate::library::fold;
 use crate::{cards, identity, patient, streamed};
 use std::path::{Path, PathBuf};
@@ -58,14 +59,16 @@ impl Pinboard {
     pub(super) fn draw_search(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             let field = egui::TextEdit::singleline(&mut self.find)
-                .hint_text("Find in notes and names")
+                .hint_text(tr("Find in notes and names"))
                 .desired_width(240.0);
             ui.add(field);
-            if !self.find.is_empty() && ui.button("Clear").clicked() {
+            if !self.find.is_empty() && ui.button(tr("Clear")).clicked() {
                 self.find.clear();
             }
-            ui.checkbox(&mut self.newest_first, "Newest first")
-                .on_hover_text("The comics with the latest pins at the top, and those pins first");
+            ui.checkbox(&mut self.newest_first, tr("Newest first"))
+                .on_hover_text(tr(
+                    "The comics with the latest pins at the top, and those pins first",
+                ));
         });
         ui.add_space(4.0);
     }
@@ -79,26 +82,26 @@ impl Pinboard {
     ) -> Option<Spot> {
         let Some(Others::Found(groups)) = self.others.take_if(|o| matches!(o, Others::Found(_)))
         else {
-            ui.weak("Looking for pins...");
+            ui.weak(tr("Looking for pins..."));
             return None;
         };
         if groups.is_empty() {
             let key = crate::hotkeys::primary_label(crate::hotkeys::Action::Pin);
-            ui.weak(format!(
+            ui.weak(tr(format!(
                 "Nothing is pinned yet. Press {key} while reading to pin the panel or view on \
                  screen."
-            ));
+            )));
         }
         let shown = chosen_of(&groups, &self.find, self.newest_first);
         if shown.is_empty() && !groups.is_empty() {
-            ui.weak("No pin has that in its note, and no comic in its name.");
+            ui.weak(tr("No pin has that in its note, and no comic in its name."));
         }
         let mut chosen = None;
         for (group, pins) in shown {
             ui.horizontal(|ui| {
                 ui.strong(&group.name);
                 if !group.there {
-                    ui.weak("Its file is not there now.");
+                    ui.weak(tr("Its file is not there now."));
                 }
             });
             let pins: Vec<Pin> = pins.into_iter().cloned().collect();

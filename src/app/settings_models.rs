@@ -1,6 +1,7 @@
 // Based on a file of Komaz (https://github.com/foxdie987/komaz), changed for Paneltrail.
 //! Settings for translation and the models it needs: downloads and lists of models.
 
+use crate::lang::tr;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -81,16 +82,16 @@ impl CbzApp {
             }
             _ => "Hy-MT2 (Tencent): a translation model for 33 languages, built-in llama.cpp.",
         };
-        ui.label(egui::RichText::new(note).small());
+        ui.label(egui::RichText::new(tr(note)).small());
         egui::Grid::new("offline_translators")
             .num_columns(2)
             .spacing([12.0, 4.0])
             .show(ui, |ui| {
                 for pack in packs {
-                    ui.label(pack.label());
+                    ui.label(tr(pack.label()));
                     let item = Downloadable::Translator(pack);
                     if item.is_installed() {
-                        ui.label(egui::RichText::new("Downloaded").small().weak());
+                        ui.label(egui::RichText::new(tr("Downloaded")).small().weak());
                     } else {
                         self.draw_download_button(ui, item);
                     }
@@ -105,21 +106,21 @@ impl CbzApp {
             Some(DownloadState::Running { received, total }) => {
                 ui.add(
                     egui::ProgressBar::new(*received as f32 / (*total).max(1) as f32)
-                        .text(format!("Downloading {megabytes} MB..."))
+                        .text(tr(format!("Downloading {megabytes} MB...")))
                         .animate(true),
                 );
             }
             _ if crate::lock::is_locked() => {
-                ui.label(super::locking::LOCKED);
+                ui.label(tr(super::locking::LOCKED));
             }
             state => {
                 if let Some(DownloadState::Failed(message)) = state {
-                    ui.colored_label(ui.visuals().error_fg_color, message);
+                    ui.colored_label(ui.visuals().error_fg_color, tr(message));
                 }
                 let sources: Vec<String> = item.packs().iter().map(|p| p.url()).collect();
                 if ui
-                    .button(format!("Download ({megabytes} MB)"))
-                    .on_hover_text(sources.join("\n"))
+                    .button(tr(format!("Download ({megabytes} MB)")))
+                    .on_hover_text(tr(sources.join("\n")))
                     .clicked()
                 {
                     self.start_download(item);
@@ -187,11 +188,11 @@ impl CbzApp {
         }
         ui.label(
             egui::RichText::new(
-                "Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline \
+                tr("Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline \
                  reader) and any of the offline translators, which handle \
                  many languages. The Refresh \
                  button lists the models your key or server offers. Translations are cached per comic, \
-                 so each page is only sent once. Keys are kept in your own user folder, not beside the program.",
+                 so each page is only sent once. Keys are kept in your own user folder, not beside the program."),
             )
             .small()
             .weak(),
@@ -215,7 +216,7 @@ impl CbzApp {
         ] {
             let installed = item.is_installed();
             let state = if installed { " (downloaded)" } else { "" };
-            ui.label(egui::RichText::new(format!("{name}{state}: {note}")).small());
+            ui.label(egui::RichText::new(tr(format!("{name}{state}: {note}"))).small());
             if !installed {
                 self.draw_download_button(ui, item);
             }
@@ -230,34 +231,37 @@ fn reader_rows(
     lists: &HashMap<ModelSource, ModelList>,
     fetch: &mut Option<ModelSource>,
 ) {
-    ui.label("Translate into:");
+    ui.label(tr("Translate into:"));
     egui::ComboBox::from_id_salt("target_language")
-        .selected_text(&t.target_language)
+        .selected_text(tr(&t.target_language))
         .show_ui(ui, |ui| {
             for (name, _, _) in translate::LANGUAGES {
                 if translate::READ_ONLY_LANGUAGES.contains(name) {
                     continue;
                 }
-                ui.selectable_value(&mut t.target_language, name.to_string(), *name);
+                ui.selectable_value(&mut t.target_language, name.to_string(), tr(*name));
             }
         });
     ui.end_row();
 
-    ui.label("Read balloons with:")
-        .on_hover_text("Finds each balloon and transcribes its text.");
+    ui.label(tr("Read balloons with:"))
+        .on_hover_text(tr("Finds each balloon and transcribes its text."));
     let before = t.reader;
     egui::ComboBox::from_id_salt("reader")
         .width(250.0)
         .truncate()
-        .selected_text(t.reader.label())
+        .selected_text(tr(t.reader.label()))
         .show_ui(ui, |ui| {
             for kind in Kind::ALL {
-                let mut of_kind = Reader::ALL.into_iter().filter(|r| r.kind() == kind).peekable();
+                let mut of_kind = Reader::ALL
+                    .into_iter()
+                    .filter(|r| r.kind() == kind)
+                    .peekable();
                 if of_kind.peek().is_some() {
-                    ui.strong(kind.label());
+                    ui.strong(tr(kind.label()));
                 }
                 for reader in of_kind {
-                    ui.selectable_value(&mut t.reader, reader, reader.label());
+                    ui.selectable_value(&mut t.reader, reader, tr(reader.label()));
                 }
             }
         });
@@ -271,7 +275,7 @@ fn reader_rows(
     ui.end_row();
 
     if let Some(source) = t.reader.model_source() {
-        ui.label("Reader model:");
+        ui.label(tr("Reader model:"));
         if model_picker(
             ui,
             "reader_model",
@@ -292,21 +296,21 @@ fn engine_rows(
     lists: &HashMap<ModelSource, ModelList>,
     fetch: &mut Option<ModelSource>,
 ) {
-    ui.label("Translate with:");
+    ui.label(tr("Translate with:"));
     let before = t.engine;
     egui::ComboBox::from_id_salt("engine")
         .width(250.0)
         .truncate()
-        .selected_text(t.engine.label())
+        .selected_text(tr(t.engine.label()))
         .show_ui(ui, |ui| {
             let reads_only = t.reader == Reader::LocalManga;
             for kind in Kind::ALL {
                 if kind == Kind::SameAsReader && reads_only {
                     continue;
                 }
-                ui.strong(kind.label());
+                ui.strong(tr(kind.label()));
                 for engine in Engine::ALL.into_iter().filter(|e| e.kind() == kind) {
-                    ui.selectable_value(&mut t.engine, engine, engine.label());
+                    ui.selectable_value(&mut t.engine, engine, tr(engine.label()));
                 }
             }
         });
@@ -316,9 +320,9 @@ fn engine_rows(
     ui.end_row();
 
     if t.needs_source_language() {
-        ui.label("Comic language:").on_hover_text(
+        ui.label(tr("Comic language:")).on_hover_text(tr(
             "The offline reader and translators use it. Set it if detection gets it wrong.",
-        );
+        ));
         let auto = "Detect automatically";
         let selected = if translate::iso_code(&t.source_language).is_some() {
             t.source_language.clone()
@@ -326,18 +330,18 @@ fn engine_rows(
             auto.to_string()
         };
         egui::ComboBox::from_id_salt("source_language")
-            .selected_text(selected)
+            .selected_text(tr(selected))
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut t.source_language, String::new(), auto);
+                ui.selectable_value(&mut t.source_language, String::new(), tr(auto));
                 for (name, _, _) in translate::LANGUAGES {
-                    ui.selectable_value(&mut t.source_language, name.to_string(), *name);
+                    ui.selectable_value(&mut t.source_language, name.to_string(), tr(*name));
                 }
             });
         ui.end_row();
     }
 
     if let Some(source) = t.engine.model_source() {
-        ui.label("Translation model:");
+        ui.label(tr("Translation model:"));
         if model_picker(
             ui,
             "engine_model",
@@ -355,13 +359,13 @@ fn engine_rows(
 fn server_rows(ui: &mut egui::Ui, t: &mut TranslationSettings) {
     let uses = |r: Reader, e: Engine| t.reader == r || t.engine == e;
     if uses(Reader::OpenAiCompatible, Engine::OpenAiCompatible) {
-        ui.label("Server URL:");
+        ui.label(tr("Server URL:"));
         ui.vertical(|ui| {
             ui.add(egui::TextEdit::singleline(&mut t.openai_base_url).desired_width(260.0));
             ui.horizontal_wrapped(|ui| {
                 ui.set_max_width(300.0);
                 for (name, url) in translate::OPENAI_COMPATIBLE_PRESETS {
-                    if ui.small_button(*name).on_hover_text(*url).clicked() {
+                    if ui.small_button(tr(*name)).on_hover_text(*url).clicked() {
                         t.openai_base_url = url.to_string();
                     }
                 }
@@ -370,16 +374,16 @@ fn server_rows(ui: &mut egui::Ui, t: &mut TranslationSettings) {
         ui.end_row();
     }
     if t.engine == Engine::LibreTranslate {
-        ui.label("LibreTranslate URL:");
+        ui.label(tr("LibreTranslate URL:"));
         ui.add(egui::TextEdit::singleline(&mut t.libretranslate_url).desired_width(260.0));
         ui.end_row();
     }
     let key_row = |ui: &mut egui::Ui, label: &str, key: &mut String, env: &str| {
-        ui.label(label);
+        ui.label(tr(label));
         ui.add(
             egui::TextEdit::singleline(key)
                 .password(true)
-                .hint_text(format!("or set {env}")),
+                .hint_text(tr(format!("or set {env}"))),
         );
         ui.end_row();
     };
@@ -432,9 +436,9 @@ fn free_web_note(ui: &mut egui::Ui, engine: Engine) {
         "Sends the balloons' text to the service the browser's page translation uses. It is \
              unofficial: it can stop working or refuse requests for a while."
     };
-    ui.weak(format!(
+    ui.weak(tr(format!(
         "{note} To stay within its limits, only the page you read and the next one are translated."
-    ));
+    )));
 }
 
 /// A model name field with a pick list (fetched from the provider when available) and a
@@ -450,7 +454,7 @@ pub(super) fn model_picker(
     ui.vertical(|ui| {
         ui.horizontal(|ui| {
             ui.add(egui::TextEdit::singleline(model).desired_width(220.0));
-            ui.menu_button("...", |ui| {
+            ui.menu_button(tr("..."), |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt(id)
                     .max_height(320.0)
@@ -462,7 +466,7 @@ pub(super) fn model_picker(
                             _ => suggested.to_vec(),
                         };
                         for name in names {
-                            if ui.selectable_label(model == name, name).clicked() {
+                            if ui.selectable_label(model == name, tr(name)).clicked() {
                                 *model = name.to_string();
                                 ui.close();
                             }
@@ -470,22 +474,22 @@ pub(super) fn model_picker(
                     });
             })
             .response
-            .on_hover_text("Pick a model");
+            .on_hover_text(tr("Pick a model"));
             fetch = ui
-                .small_button("Refresh")
-                .on_hover_text("Ask the provider which models are available")
+                .small_button(tr("Refresh"))
+                .on_hover_text(tr("Ask the provider which models are available"))
                 .clicked();
         });
         match fetched {
             Some(ModelList::Loading) => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(egui::RichText::new("Fetching models...").small());
+                    ui.label(egui::RichText::new(tr("Fetching models...")).small());
                 });
             }
             Some(ModelList::Ready(names)) => {
                 ui.label(
-                    egui::RichText::new(format!("{} models available", names.len()))
+                    egui::RichText::new(tr(format!("{} models available", names.len())))
                         .small()
                         .weak(),
                 );
@@ -493,7 +497,7 @@ pub(super) fn model_picker(
             Some(ModelList::Failed(message)) => {
                 ui.colored_label(
                     ui.visuals().error_fg_color,
-                    egui::RichText::new(message).small(),
+                    egui::RichText::new(tr(message)).small(),
                 );
             }
             None => {}

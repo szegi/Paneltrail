@@ -4,6 +4,7 @@ use super::others::Others;
 use super::share::{Done, Kind};
 use super::{CAPTION, Choice, GAP, Pin, Pinboard, Place, Popup, ROW_HEIGHT, SHAPES};
 use crate::hotkeys::{self, Action, CTRL};
+use crate::lang::tr;
 use crate::naming;
 
 /// How long the popup stays when nobody touches it, in seconds.
@@ -52,7 +53,7 @@ impl Pinboard {
         };
         let font = egui::FontId::proportional(12.0);
         let width = (frame.width() - 12.0).max(20.0);
-        let text = painter.layout(message.to_owned(), font, egui::Color32::GRAY, width);
+        let text = painter.layout(tr(message), font, egui::Color32::GRAY, width);
         let corner = frame.center() - text.size() / 2.0;
         painter.galley(corner, text, egui::Color32::GRAY);
     }
@@ -72,7 +73,7 @@ impl Pinboard {
         let new_row = egui::KeyboardShortcut::new(egui::Modifiers::SHIFT, egui::Key::Enter);
         let field = egui::TextEdit::multiline(&mut text)
             .id(egui::Id::unique(("pin_note", pin.id, framed)))
-            .hint_text("Write a note: click here or press Enter")
+            .hint_text(tr("Write a note: click here or press Enter"))
             .desired_rows(2)
             .return_key(new_row)
             .desired_width(width);
@@ -102,7 +103,7 @@ impl Pinboard {
         if !writing || in_popup {
             let row = pin.note.split_whitespace().collect::<Vec<_>>().join(" ");
             let text = if row.is_empty() {
-                egui::RichText::new("Add a note").weak()
+                egui::RichText::new(tr("Add a note")).weak()
             } else {
                 egui::RichText::new(row)
             };
@@ -131,7 +132,7 @@ impl Pinboard {
                     if !field.has_focus() && !field.lost_focus() {
                         field.request_focus();
                     }
-                    ui.weak("Enter: done · Shift+Enter: new row");
+                    ui.weak(tr("Enter: done · Shift+Enter: new row"));
                 });
             });
     }
@@ -162,7 +163,7 @@ impl Pinboard {
                         let (frame, _) = ui.allocate_exact_size(size, egui::Sense::hover());
                         self.draw_picture(ui.painter(), &pin, frame, filter);
                         ui.vertical(|ui| {
-                            ui.strong(format!("{}: on the pinboard", pin.title()));
+                            ui.strong(tr(format!("{}: on the pinboard", pin.title())));
                             let nothing = ui.memory(|m| m.focused().is_none());
                             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
                             let field = self.note_field(ui, &pin, 230.0, true);
@@ -173,11 +174,11 @@ impl Pinboard {
                                 writing = true;
                             }
                             if writing {
-                                ui.weak("Enter: done · Shift+Enter: new row");
+                                ui.weak(tr("Enter: done · Shift+Enter: new row"));
                             }
                             ui.horizontal(|ui| {
-                                done |= ui.button("Done").clicked();
-                                remove = ui.button("Remove").clicked();
+                                done |= ui.button(tr("Done")).clicked();
+                                remove = ui.button(tr("Remove")).clicked();
                             });
                         });
                     });
@@ -218,7 +219,7 @@ impl Pinboard {
         let height = (screen.height() - 130.0).max(150.0);
         let mut open = true;
         let mut choice = None;
-        egui::Window::new("Pinboard")
+        egui::Window::new(tr("Pinboard"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -302,21 +303,23 @@ impl Pinboard {
         let mut choice = None;
         let mut all = self.others.is_some();
         ui.add_enabled_ui(self.place.is_some(), |ui| {
-            ui.selectable_value(&mut all, false, "This comic");
+            ui.selectable_value(&mut all, false, tr("This comic"));
         });
-        ui.selectable_value(&mut all, true, "All comics")
-            .on_hover_text("The pins of every comic, to go to the comic they are from");
+        ui.selectable_value(&mut all, true, tr("All comics"))
+            .on_hover_text(tr(
+                "The pins of every comic, to go to the comic they are from",
+            ));
         if all != self.others.is_some() {
             self.keep_note();
             self.others = all.then_some(Others::Wanted);
             ui.ctx().request_repaint();
         }
         ui.separator();
-        if can_add && ui.button("Pin this view").clicked() {
+        if can_add && ui.button(tr("Pin this view")).clicked() {
             choice = Some(Choice::Add);
         }
         if let Some(back) = back
-            && ui.button(back).clicked()
+            && ui.button(tr(back)).clicked()
         {
             choice = Some(Choice::Back);
         }
@@ -327,30 +330,30 @@ impl Pinboard {
                 n => format!(" (and {} more after it)", n - 1),
             };
             let hint = format!("{CTRL}+Z{more}");
-            if ui.button(undo).on_hover_text(hint).clicked() {
+            if ui.button(tr(undo)).on_hover_text(tr(hint)).clicked() {
                 self.put_back();
             }
         }
         if self.others.is_none() && self.is_sorted_by_hand() {
             let sort = ui
-                .button("Sort by page")
-                .on_hover_text("Forget the order you dragged the cards into");
+                .button(tr("Sort by page"))
+                .on_hover_text(tr("Forget the order you dragged the cards into"));
             if sort.clicked() {
                 self.sort_by_page();
             }
         } else if self.others.is_none() && !self.unsorted.is_empty() {
-            let back = ui
-                .button("Back to my order")
-                .on_hover_text("As you had dragged the cards before they were sorted by page");
+            let back = ui.button(tr("Back to my order")).on_hover_text(tr(
+                "As you had dragged the cards before they were sorted by page",
+            ));
             if back.clicked() {
                 self.unsort();
             }
         }
         ui.add_enabled_ui(!self.is_bare(), |ui| {
-            ui.menu_button("Save…", |ui| {
+            ui.menu_button(tr("Save…"), |ui| {
                 if ui
-                    .button("All on one picture…")
-                    .on_hover_text("All pins shown here with their notes")
+                    .button(tr("All on one picture…"))
+                    .on_hover_text(tr("All pins shown here with their notes"))
                     .clicked()
                 {
                     ui.close();
@@ -360,14 +363,14 @@ impl Pinboard {
                     return;
                 }
                 if ui
-                    .button("Each as a card…")
-                    .on_hover_text("With the shape and the caption the last card had")
+                    .button(tr("Each as a card…"))
+                    .on_hover_text(tr("With the shape and the caption the last card had"))
                     .clicked()
                 {
                     ui.close();
                     choice = Some(Choice::SaveEach(Kind::Card));
                 }
-                if ui.button("Each as a picture…").clicked() {
+                if ui.button(tr("Each as a picture…")).clicked() {
                     ui.close();
                     choice = Some(Choice::SaveEach(Kind::Picture));
                 }
@@ -384,7 +387,7 @@ impl Pinboard {
                 "Keep the pins in a window of their own, for example on a second monitor",
             )
         };
-        if ui.button(text).on_hover_text(hint).clicked() {
+        if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
             choice = Some(Choice::Switch);
         }
         choice
@@ -418,11 +421,11 @@ impl Pinboard {
                 )
             }
         };
-        ui.label(egui::RichText::new(text).weak());
+        ui.label(egui::RichText::new(tr(text)).weak());
         let saved = |message: &String| message.starts_with("Saved");
         if self.message.as_ref().is_some_and(saved)
             && let Some(path) = self.errands.written.clone()
-            && ui.small_button("Show in folder").clicked()
+            && ui.small_button(tr("Show in folder")).clicked()
             && let Err(message) = naming::show_in_folder(&path)
         {
             self.message = Some(message);
@@ -587,23 +590,23 @@ impl Pinboard {
                 ui.with_layout(right, |ui| {
                     if own
                         && ui
-                            .small_button("x")
-                            .on_hover_text("Take it off the pinboard")
+                            .small_button(tr("x"))
+                            .on_hover_text(tr("Take it off the pinboard"))
                             .clicked()
                     {
                         asked = Some(Wish::Remove);
                     }
                     ui.spacing_mut().button_padding.y = 0.0;
-                    ui.menu_button("...", |ui| draw_menu(ui, pin, own, &mut asked))
+                    ui.menu_button(tr("..."), |ui| draw_menu(ui, pin, own, &mut asked))
                         .response
-                        .on_hover_text("Copy, save or share it");
+                        .on_hover_text(tr("Copy, save or share it"));
                 });
             });
             if own {
                 self.note_line(&mut ui, pin, frame);
             } else if !pin.note.is_empty() {
                 let row = pin.note.split_whitespace().collect::<Vec<_>>().join(" ");
-                ui.add(egui::Label::new(row).truncate())
+                ui.add(egui::Label::new(tr(row)).truncate())
                     .on_hover_text(&pin.note);
             }
             if let Some(asked) = asked {
@@ -628,7 +631,7 @@ fn draw_menu(ui: &mut egui::Ui, pin: &Pin, own: bool, wish: &mut Option<Wish>) {
         entries.push((Wish::Remove, "Take off the pinboard"));
     }
     for (chosen, label) in entries {
-        if ui.button(label).clicked() {
+        if ui.button(tr(label)).clicked() {
             *wish = Some(chosen);
             ui.close();
         }

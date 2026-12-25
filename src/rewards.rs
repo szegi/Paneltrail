@@ -465,10 +465,12 @@ mod tests {
     fn only_beaten_records_are_new() {
         let mut log = log(&[(2, 30, 0)]);
         session(&mut log, 2, 23 * 60 + 50, 24 * 60);
+        log.days.entry(day(2)).or_default().seconds = 600.0;
         assert_eq!(look_back(&mut log, None, noon(3)), News::default());
         // Goes on past midnight.
         session(&mut log, 3, 0, 20);
-        log.days.entry(day(3)).or_default().pages = 30;
+        let third = log.days.entry(day(3)).or_default();
+        (third.pages, third.seconds) = (30, 1200.0);
         let news = look_back(&mut log, None, noon(3));
         assert!(news.longest_session && !news.best_day);
         let seen = log.seen_bests.unwrap();
@@ -476,6 +478,9 @@ mod tests {
         assert_eq!(look_back(&mut log, None, noon(3)), News::default());
         log.days.entry(day(3)).or_default().pages = 31;
         assert!(look_back(&mut log, None, noon(3)).best_day);
+        // Pauses are no reading.
+        log.days.entry(day(3)).or_default().seconds = 60.0;
+        assert_eq!(bests(&log).session, 660);
     }
 
     #[test]

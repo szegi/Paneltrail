@@ -4,6 +4,7 @@
 use super::{Library, progress};
 use crate::archive::{ComicArchive, ComicInfo};
 use crate::history::History;
+use crate::lang::tr;
 use crate::own_details::{self, OwnDetails};
 use crate::patient;
 use egui::{Key, Modifiers};
@@ -106,8 +107,8 @@ impl Details {
             .spacing([16.0, 6.0])
             .show(ui, |ui| {
                 for (name, value) in rows {
-                    ui.weak(name);
-                    ui.add(egui::Label::new(value).wrap());
+                    ui.weak(tr(name));
+                    ui.add(egui::Label::new(tr(value)).wrap());
                     ui.end_row();
                 }
             });
@@ -115,18 +116,18 @@ impl Details {
             ui.separator();
             egui::ScrollArea::vertical()
                 .max_height(200.0)
-                .show(ui, |ui| ui.add(egui::Label::new(summary).wrap()));
+                .show(ui, |ui| ui.add(egui::Label::new(tr(summary)).wrap()));
         }
         draw_own(ui, &mut self.own);
         match inside {
             None => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Reading the file...");
+                    ui.label(tr("Reading the file..."));
                 });
             }
             Some(Err(message)) => {
-                ui.colored_label(ui.visuals().error_fg_color, message);
+                ui.colored_label(ui.visuals().error_fg_color, tr(message));
             }
             Some(Ok(_)) => {}
         }
@@ -148,17 +149,17 @@ impl Details {
 /// The fields for what the reader writes about the comic.
 fn draw_own(ui: &mut egui::Ui, own: &mut OwnDetails) {
     ui.separator();
-    ui.strong("Your own details for captions");
-    ui.label(
+    ui.strong(tr("Your own details for captions"));
+    ui.label(tr(
         "For cards, pins, clips and cut-outs of this comic. An empty field is left out; the file \
          itself stays as it is.",
-    );
+    ));
     egui::Grid::new("own_details")
         .num_columns(2)
         .spacing([16.0, 6.0])
         .show(ui, |ui| {
             let mut row = |name: &str, text: &mut String| {
-                let label = ui.label(name);
+                let label = ui.label(tr(name));
                 let field = egui::TextEdit::singleline(text).desired_width(260.0);
                 ui.add(field).labelled_by(label.id);
                 ui.end_row();
@@ -169,7 +170,7 @@ fn draw_own(ui: &mut egui::Ui, own: &mut OwnDetails) {
             row("Year", &mut own.year);
         });
     if let Some(name) = own.name("...") {
-        ui.weak(format!("In captions: {name}"));
+        ui.weak(tr(format!("In captions: {name}")));
     }
 }
 

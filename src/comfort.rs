@@ -485,7 +485,13 @@ impl ThumbMenu {
                     );
                     if grown > 0.6 {
                         let font = FontId::proportional(13.0);
-                        painter.text(place, Align2::CENTER_CENTER, label, font, text);
+                        painter.text(
+                            place,
+                            Align2::CENTER_CENTER,
+                            crate::lang::tr(label),
+                            font,
+                            text,
+                        );
                     }
                 }
             });

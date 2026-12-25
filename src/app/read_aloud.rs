@@ -2,6 +2,7 @@
 //! from reading the page for the translation; a page not read yet is read first.
 
 use super::CbzApp;
+use crate::lang::tr;
 use crate::speech::{self, Speaker, Text};
 use crate::translate;
 
@@ -131,29 +132,29 @@ impl CbzApp {
         let was_on = self.settings.speech.on;
         ui.checkbox(
             &mut self.settings.speech.on,
-            format!(
+            tr(format!(
                 "Ctrl+click a balloon to hear it ({})",
                 crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleReadAloud)
-            ),
+            )),
         );
         if was_on && !self.settings.speech.on {
             self.settings.speech.on = true;
             self.toggle_read_aloud();
         }
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "The text comes from reading the page for the translation, so the reader chosen \
                  above has to work. Ctrl+click beside the balloons, or Esc, stops the voice.",
-            )
+            ))
             .small()
             .weak(),
         );
         let settings = &mut self.settings.speech;
         egui::ComboBox::from_label("Voice")
-            .selected_text(settings.voice.label())
+            .selected_text(tr(settings.voice.label()))
             .show_ui(ui, |ui| {
                 for voice in speech::Voice::ALL {
-                    ui.selectable_value(&mut settings.voice, voice, voice.label());
+                    ui.selectable_value(&mut settings.voice, voice, tr(voice.label()));
                 }
             });
         let note = match settings.voice {
@@ -174,10 +175,10 @@ impl CbzApp {
                  the languages you read. Its pace cannot be changed."
             }
         };
-        ui.label(egui::RichText::new(note).small());
+        ui.label(egui::RichText::new(tr(note)).small());
         if settings.voice == speech::Voice::Supertonic {
             egui::ComboBox::from_label("Speaker")
-                .selected_text(settings.speaker.as_str())
+                .selected_text(tr(settings.speaker.as_str()))
                 .show_ui(ui, |ui| {
                     for speaker in speech::SUPERTONIC_SPEAKERS {
                         let name = if speaker.starts_with('F') {
@@ -188,7 +189,7 @@ impl CbzApp {
                         ui.selectable_value(
                             &mut settings.speaker,
                             speaker.to_string(),
-                            format!("{speaker} ({name})"),
+                            tr(format!("{speaker} ({name})")),
                         );
                     }
                 });
@@ -198,12 +199,12 @@ impl CbzApp {
                 egui::Slider::new(&mut settings.speed, 0.5..=2.0)
                     .fixed_decimals(2)
                     .suffix("x")
-                    .text("Pace"),
+                    .text(tr("Pace")),
             );
         }
-        ui.label("Read");
+        ui.label(tr("What to read"));
         for text in Text::ALL {
-            ui.radio_value(&mut settings.text, text, text.label());
+            ui.radio_value(&mut settings.text, text, tr(text.label()));
         }
         let voice = settings.voice;
         self.draw_voice_downloads(ui, voice);
@@ -224,7 +225,7 @@ impl CbzApp {
         });
         let sample = language.and_then(|l| Some((l, sample(l)?)));
         if let Some((language, sample)) = sample
-            && ui.button("Try the voice").clicked()
+            && ui.button(tr("Try the voice")).clicked()
         {
             self.say_aloud(ui.ctx(), sample, language);
         }
@@ -245,7 +246,7 @@ impl CbzApp {
                     translate::iso_code(&self.settings.translation.target_language),
                     translate::iso_code(&self.settings.translation.source_language),
                 ];
-                ui.label("Languages (delete them in the Models tab):");
+                ui.label(tr("Languages (delete them in the Models tab):"));
                 egui::ScrollArea::vertical()
                     .id_salt("voice_languages")
                     .max_height(200.0)
@@ -256,14 +257,14 @@ impl CbzApp {
                             .show(ui, |ui| {
                                 for pack in packs {
                                     let name = speech::language_name(pack.language());
-                                    let text = egui::RichText::new(name);
+                                    let text = egui::RichText::new(tr(name));
                                     if wanted.contains(&Some(pack.language())) {
                                         ui.label(text.strong());
                                     } else {
                                         ui.label(text);
                                     }
                                     if pack.is_installed() {
-                                        ui.weak("downloaded");
+                                        ui.weak(tr("downloaded"));
                                     } else {
                                         let item = crate::analysis::Downloadable::Voice(pack);
                                         self.draw_download_button(ui, item);
@@ -295,7 +296,7 @@ impl CbzApp {
         if self.speech.waiting.is_some() {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Reading the text of the page...");
+                ui.label(tr("Reading the text of the page..."));
             });
             return;
         }
@@ -304,13 +305,13 @@ impl CbzApp {
             speech::State::Preparing => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Preparing the voice...");
+                    ui.label(tr("Preparing the voice..."));
                 });
             }
             speech::State::Speaking(_) => {
                 ui.horizontal(|ui| {
-                    ui.label("🔊 Reading aloud");
-                    if ui.small_button("Stop").clicked() {
+                    ui.label(tr("🔊 Reading aloud"));
+                    if ui.small_button(tr("Stop")).clicked() {
                         self.speech.speaker.stop();
                     }
                 });
@@ -318,13 +319,13 @@ impl CbzApp {
                     .request_repaint_after(std::time::Duration::from_millis(250));
             }
             speech::State::Failed(message) => {
-                ui.colored_label(ui.visuals().error_fg_color, message);
+                ui.colored_label(ui.visuals().error_fg_color, tr(message));
                 let voice = self.settings.speech.voice;
                 let missing = self.speech.language.and_then(|l| voice.pack_for(l));
                 if let Some(pack) = missing.filter(|p| !p.is_installed()) {
                     self.draw_download_button(ui, crate::analysis::Downloadable::Voice(pack));
                 }
-                if ui.small_button("OK").clicked() {
+                if ui.small_button(tr("OK")).clicked() {
                     self.speech.speaker.forget_error();
                 }
             }

@@ -11,6 +11,7 @@ use super::groups::SpreadMode;
 use super::tool::PickTool;
 use crate::geometry::NormRect;
 use crate::hotkeys::{self, Action, CTRL};
+use crate::lang::tr;
 use crate::state::{PageNavMode, PanMode, ResumeMode};
 
 /// How close the middle mouse button brings a page.
@@ -169,7 +170,7 @@ impl CbzApp {
                 )
             });
             ui.label(
-                egui::RichText::new(msg)
+                egui::RichText::new(tr(msg))
                     .size(18.0)
                     .color(egui::Color32::LIGHT_GRAY),
             );
@@ -187,7 +188,10 @@ impl CbzApp {
                     hotkeys::primary_label(Action::NextComic)
                 );
                 ui.add_space(12.0);
-                if ui.button(egui::RichText::new(next).size(15.0)).clicked() {
+                if ui
+                    .button(egui::RichText::new(tr(next)).size(15.0))
+                    .clicked()
+                {
                     self.open_next_comic();
                 }
             }
@@ -203,7 +207,7 @@ impl CbzApp {
                 let next = self.shelf.following(&path).filter(|_| finished);
                 if let Some(next) = next.map(std::path::Path::to_owned) {
                     let name = next.file_stem().unwrap_or_default().to_string_lossy();
-                    let button = egui::RichText::new(format!("Next: {name}")).size(15.0);
+                    let button = egui::RichText::new(tr(format!("Next: {name}"))).size(15.0);
                     let button = egui::Button::new(button).min_size(egui::vec2(0.0, 34.0));
                     ui.add_space(16.0);
                     let button = ui.add(button).on_hover_text(next.display().to_string());
@@ -219,11 +223,11 @@ impl CbzApp {
 
                 ui.add_space(16.0);
                 let btn = egui::Button::new(
-                    egui::RichText::new(if finished {
+                    egui::RichText::new(tr(if finished {
                         format!("Read again: {name}")
                     } else {
                         format!("Continue reading: {name} (Page {})", page + 1)
-                    })
+                    }))
                     .size(15.0),
                 )
                 .min_size(egui::vec2(0.0, 34.0));
@@ -243,10 +247,10 @@ impl CbzApp {
             let first = !going_on;
             let open = format!("Open a comic... ({})", hotkeys::primary_label(Action::Open));
             let open = if first {
-                let text = egui::RichText::new(open).size(18.0).strong();
+                let text = egui::RichText::new(tr(open)).size(18.0).strong();
                 egui::Button::new(text).min_size(egui::vec2(260.0, 48.0))
             } else {
-                egui::Button::new(open)
+                egui::Button::new(tr(open))
             };
             if ui.add(open).clicked() || (first && enter) {
                 self.pick_file();
@@ -256,16 +260,18 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleLibrary)
             );
             if ui
-                .button(library)
-                .on_hover_text("Covers of all comics in your folders")
+                .button(tr(library))
+                .on_hover_text(tr("Covers of all comics in your folders"))
                 .clicked()
             {
                 self.open_library(ui.ctx());
             }
             if !self.settings.library.folders.is_empty()
                 && ui
-                    .button("Other devices...")
-                    .on_hover_text("Read your comics on a TV, tablet, phone or e-reader at home")
+                    .button(tr("Other devices..."))
+                    .on_hover_text(tr(
+                        "Read your comics on a TV, tablet, phone or e-reader at home",
+                    ))
                     .clicked()
             {
                 self.toggle_devices(ui.ctx());
@@ -273,15 +279,17 @@ impl CbzApp {
             #[cfg(feature = "online")]
             if !crate::lock::is_locked()
                 && ui
-                    .button("Online...")
-                    .on_hover_text("Find manga through Aidoku sources and save chapters to read")
+                    .button(tr("Online..."))
+                    .on_hover_text(tr(
+                        "Find manga through Aidoku sources and save chapters to read",
+                    ))
                     .clicked()
             {
                 self.open_dialog(Dialog::Online);
             }
             if self.history.recent().next().is_some() {
                 ui.add_space(20.0);
-                ui.label(egui::RichText::new("Recently read").color(egui::Color32::GRAY));
+                ui.label(egui::RichText::new(tr("Recently read")).color(egui::Color32::GRAY));
                 // As wide as the longest name, so the list as a whole is centred.
                 let width_id = egui::Id::unique("recent_list_width");
                 let width = ui.data(|d| d.get_temp(width_id)).unwrap_or(400.0_f32);
@@ -320,11 +328,14 @@ impl CbzApp {
             ui.add_space((rect.height() * 0.42).max(20.0));
             for &idx in &failed {
                 if let Some(err) = self.comic.page_errors.get(&idx) {
-                    ui.colored_label(egui::Color32::LIGHT_RED, format!("Page {}: {err}", idx + 1));
+                    ui.colored_label(
+                        egui::Color32::LIGHT_RED,
+                        tr(format!("Page {}: {err}", idx + 1)),
+                    );
                 }
             }
             ui.add_space(8.0);
-            if ui.button("Retry").clicked() {
+            if ui.button(tr("Retry")).clicked() {
                 for &idx in &failed {
                     self.comic.page_errors.remove(&idx);
                 }
@@ -663,7 +674,7 @@ fn draw_turned_note(painter: &egui::Painter, rect: egui::Rect) {
 
 pub(super) fn draw_loading(painter: &egui::Painter, rect: egui::Rect) {
     let font = egui::FontId::proportional(16.0);
-    let galley = painter.layout_no_wrap("Loading page...".into(), font, egui::Color32::GRAY);
+    let galley = painter.layout_no_wrap(tr("Loading page..."), font, egui::Color32::GRAY);
     // Legible on any color around the page.
     let size = galley.size() + egui::vec2(20.0, 10.0);
     let place = egui::Align2::CENTER_CENTER.anchor_size(rect.center(), size);

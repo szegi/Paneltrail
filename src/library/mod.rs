@@ -3,6 +3,7 @@
 
 use crate::history::History;
 use crate::identity;
+use crate::lang::tr;
 use crate::patient;
 use crate::series::order::next_in_folder;
 use crate::series::{Asking, Named, Names};
@@ -658,8 +659,8 @@ impl Library {
 pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcome) {
     for folder in folders {
         ui.horizontal(|ui| {
-            let remove = ui.small_button("Remove");
-            let remove = remove.on_hover_text("Only from the library. The files stay");
+            let remove = ui.small_button(tr("Remove"));
+            let remove = remove.on_hover_text(tr("Only from the library. The files stay"));
             if remove.clicked() {
                 outcome.remove_folder = Some(folder.clone());
             }
@@ -675,7 +676,7 @@ pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcom
             }
         });
     }
-    if ui.button("Add folders...").clicked() {
+    if ui.button(tr("Add folders...")).clicked() {
         outcome.add_folders = true;
     }
 }

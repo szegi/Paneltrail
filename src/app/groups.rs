@@ -632,21 +632,23 @@ mod tests {
     }
 
     #[test]
-    fn zooming_keeps_what_is_in_the_middle_of_the_window() {
-        // Fitted to the width, with the top of the page in the window.
-        let mut camera = ZoomPan {
-            zoom: 2.0,
-            pan: egui::vec2(-30.0, 400.0),
-            ..ZoomPan::default()
-        };
-        let in_the_middle = |camera: &ZoomPan| -camera.pan / camera.zoom;
-        let before = in_the_middle(&camera);
-        for factor in [1.25, 1.25, 0.8, 100.0] {
-            camera.zoom_by(factor);
-            let moved = (in_the_middle(&camera) - before).length();
-            assert!(moved < 0.01, "moved by {moved} at {}", camera.zoom);
+    fn zooming_keeps_what_is_under_the_pointer() {
+        for at in [egui::Vec2::ZERO, egui::vec2(200.0, -150.0)] {
+            // Fitted to the width, with the top of the page in the window.
+            let mut camera = ZoomPan {
+                zoom: 2.0,
+                pan: egui::vec2(-30.0, 400.0),
+                ..ZoomPan::default()
+            };
+            let there = |camera: &ZoomPan| (at - camera.pan) / camera.zoom;
+            let before = there(&camera);
+            for factor in [1.25, 1.25, 0.8, 100.0] {
+                camera.zoom_at(factor, at);
+                let moved = (there(&camera) - before).length();
+                assert!(moved < 0.01, "moved by {moved} at {}", camera.zoom);
+            }
+            assert_eq!(camera.zoom, 5.0, "stopped at the limit");
         }
-        assert_eq!(camera.zoom, 5.0, "stopped at the limit");
     }
 
     #[test]

@@ -4,6 +4,7 @@ use super::CbzApp;
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::patient;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -100,14 +101,14 @@ impl CbzApp {
             .open_memory(asked.map(|_| egui::SetOpenCommand::Bool(true)))
             .at_pointer_fixed()
             .show(|ui| {
-                ui.weak(format!("Page {}", page + 1));
+                ui.weak(tr(format!("Page {}", page + 1)));
                 for (at, group) in groups.into_iter().enumerate() {
                     if at > 0 {
                         ui.separator();
                     }
                     for (label, choice) in group {
                         let of_panel = matches!(choice, Choice::PinPanel | Choice::CopyPanel);
-                        let button = egui::Button::new(label);
+                        let button = egui::Button::new(tr(label));
                         if ui
                             .add_enabled(!of_panel || panel.is_some(), button)
                             .clicked()

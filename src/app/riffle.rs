@@ -3,6 +3,7 @@
 //! Chapters, pins and spreads brake the pages, so that they are seen.
 
 use super::CbzApp;
+use crate::lang::tr;
 use crate::riffle::{Hand, Release, Way};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -187,7 +188,7 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     // On one line: an area keeps the width it had in the first frame.
-                    ui.add(egui::Label::new(egui::RichText::new(text).heading()).extend());
+                    ui.add(egui::Label::new(egui::RichText::new(tr(text)).heading()).extend());
                 });
             });
     }

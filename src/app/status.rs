@@ -9,6 +9,7 @@ use super::tool::PickTool;
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::options::Tab;
 use crate::panels::DetectorKind;
 use std::time::{Duration, Instant};
@@ -18,7 +19,7 @@ impl CbzApp {
     pub(super) fn say_briefly(&mut self, ctx: &egui::Context, text: impl Into<String>) {
         const SHOWN: Duration = Duration::from_millis(1500);
         // Not the clock of the frame: a file dialog may have been open since that began.
-        self.chrome.toast = Some((text.into(), Instant::now() + SHOWN));
+        self.chrome.toast = Some((tr(text.into()), Instant::now() + SHOWN));
         ctx.request_repaint();
     }
 
@@ -38,7 +39,8 @@ impl CbzApp {
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.add(
-                        egui::Label::new(egui::RichText::new(text).size(15.0).strong()).extend(),
+                        egui::Label::new(egui::RichText::new(tr(text)).size(15.0).strong())
+                            .extend(),
                     );
                 });
             });
@@ -58,8 +60,8 @@ impl CbzApp {
                 egui::Frame::popup(ui.style())
                     .show(ui, |ui| {
                         ui.set_max_width((ctx.content_rect().width() - 40.0).clamp(160.0, 560.0));
-                        ui.label(notice);
-                        ui.button("OK").clicked()
+                        ui.label(tr(notice));
+                        ui.button(tr("OK")).clicked()
                     })
                     .inner
             })
@@ -143,32 +145,35 @@ impl CbzApp {
                         self.draw_missing_detector(ui, &mut open_settings);
                     }
                     if balloon_model_missing {
-                        ui.label("Finding speech balloons needs a small model, once:");
+                        ui.label(tr("Finding speech balloons needs a small model, once:"));
                         ui.horizontal_wrapped(|ui| {
                             self.draw_download_button(ui, Downloadable::BalloonFinder);
-                            if ui.button("Not now").clicked() {
+                            if ui.button(tr("Not now")).clicked() {
                                 self.settings.bubble_pop = false;
                                 self.chrome.no_finder_wanted = true;
                             }
                         });
                     } else if let Some(message) = &pop_failed {
-                        ui.colored_label(ui.visuals().error_fg_color, message);
+                        ui.colored_label(ui.visuals().error_fg_color, tr(message));
                     }
                     if let Some(message) = depth_failed {
-                        ui.colored_label(ui.visuals().error_fg_color, message);
+                        ui.colored_label(ui.visuals().error_fg_color, tr(message));
                     } else if depth && !depth_model {
-                        ui.label("The depth effect needs a small model, once:");
+                        ui.label(tr("The depth effect needs a small model, once:"));
                         ui.horizontal_wrapped(|ui| {
                             self.draw_download_button(ui, Downloadable::DepthModel);
-                            let off = ui.button("Not now");
-                            if off.on_hover_text("Turns the depth effect off").clicked() {
+                            let off = ui.button(tr("Not now"));
+                            if off
+                                .on_hover_text(tr("Turns the depth effect off"))
+                                .clicked()
+                            {
                                 self.settings.depth_effect = false;
                             }
                         });
                     } else if measuring {
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label("Finding out what is near and far...");
+                            ui.label(tr("Finding out what is near and far..."));
                         });
                     }
                     if self.overlays.translation {
@@ -203,20 +208,20 @@ impl CbzApp {
         ui.horizontal(|ui| match self.stops_for(self.book.page) {
             None => {
                 ui.spinner();
-                ui.label(format!(
+                ui.label(tr(format!(
                     "Detecting panels ({})...",
                     self.settings.detector.label()
-                ));
+                )));
             }
             Some(stops) => {
                 let page = self.book.page + 1;
-                ui.label(match self.guide.place {
+                ui.label(tr(match self.guide.place {
                     guided::Place::Panel(i) if !self.guide.whole_page => {
                         let panel = (i + 1).min(stops.len());
                         format!("Page {page} · Panel {panel} / {}", stops.len())
                     }
                     _ => format!("Page {page} · Whole page"),
-                });
+                }));
                 // Panels that touch or lie at an angle are often taken for one.
                 let one = stops.len() == 1
                     && self.quarters(self.book.page) == 0
@@ -224,19 +229,19 @@ impl CbzApp {
                 if one
                     && self.settings.detector == DetectorKind::Heuristic
                     && ui
-                        .small_button("Another finder...")
-                        .on_hover_text(
+                        .small_button(tr("Another finder..."))
+                        .on_hover_text(tr(
                             "No separate panels were found on this page. The finders in the \
                              settings may see them",
-                        )
+                        ))
                         .clicked()
                 {
                     *open_settings = Some(Tab::Panels);
                 }
                 if one
                     && ui
-                        .small_button("Cut panels...")
-                        .on_hover_text("Cut the page into its panels by hand")
+                        .small_button(tr("Cut panels..."))
+                        .on_hover_text(tr("Cut the page into its panels by hand"))
                         .clicked()
                 {
                     *cut_panels = true;
@@ -247,8 +252,8 @@ impl CbzApp {
                     .panels
                     .get(&(self.book.page, self.settings.detector))
                 {
-                    ui.colored_label(ui.visuals().error_fg_color, message)
-                        .on_hover_text("Reading the page whole instead");
+                    ui.colored_label(ui.visuals().error_fg_color, tr(message))
+                        .on_hover_text(tr("Reading the page whole instead"));
                 }
             }
         });
@@ -300,21 +305,21 @@ impl CbzApp {
         ui.horizontal(|ui| {
             if waiting > 0 {
                 ui.spinner();
-                ui.label(format!(
+                ui.label(tr(format!(
                     "Translating {waiting} of {} pages in view...",
                     pages.len()
-                ));
+                )));
             } else if untouched == pages.len() {
-                ui.label(format!(
+                ui.label(tr(format!(
                     "Already in {}",
                     self.settings.translation.target_language
-                ));
+                )));
             } else {
-                ui.label(format!(
+                ui.label(tr(format!(
                     "{balloons} balloon{} translated to {}",
                     if balloons == 1 { "" } else { "s" },
                     self.settings.translation.target_language
-                ));
+                )));
             }
         });
         failed.into_iter().collect()
@@ -337,26 +342,26 @@ impl CbzApp {
             {
                 None => {
                     ui.spinner();
-                    ui.label(format!("Translating page {}...", page + 1));
+                    ui.label(tr(format!("Translating page {}...", page + 1)));
                 }
                 Some(Ok(t)) if t.untouched => {
-                    ui.label(format!(
+                    ui.label(tr(format!(
                         "Page {}: already in {}",
                         page + 1,
                         self.settings.translation.target_language
-                    ));
+                    )));
                 }
                 Some(Ok(t)) => {
-                    ui.label(format!(
+                    ui.label(tr(format!(
                         "Page {}: {} balloon{} translated to {}",
                         page + 1,
                         t.bubbles.len(),
                         if t.bubbles.len() == 1 { "" } else { "s" },
                         self.settings.translation.target_language
-                    ));
+                    )));
                     if ui
-                        .small_button("Retranslate")
-                        .on_hover_text("Translate only this page again")
+                        .small_button(tr("Retranslate"))
+                        .on_hover_text(tr("Translate only this page again"))
                         .clicked()
                     {
                         *retry_page = Some(page);
@@ -364,14 +369,14 @@ impl CbzApp {
                 }
                 Some(Err(message)) => {
                     // First, so a long message cannot push it out of reach.
-                    if ui.small_button("Retry").clicked() {
+                    if ui.small_button(tr("Retry")).clicked() {
                         *retry_page = Some(page);
                     }
                     // The fix is nearly always a setting: one click away.
                     if message.contains("Settings")
                         && ui
-                            .small_button("Open Settings")
-                            .on_hover_text("Open the settings this message names")
+                            .small_button(tr("Open Settings"))
+                            .on_hover_text(tr("Open the settings this message names"))
                             .clicked()
                     {
                         *open_settings = Some(if message.contains("Settings > Models") {
@@ -382,7 +387,7 @@ impl CbzApp {
                     }
                     ui.add(
                         egui::Label::new(
-                            egui::RichText::new(format!("Page {}: {message}", page + 1))
+                            egui::RichText::new(tr(format!("Page {}: {message}", page + 1)))
                                 .color(ui.visuals().error_fg_color),
                         )
                         .wrap(),
@@ -404,13 +409,13 @@ impl CbzApp {
         if !failed || !missing {
             return;
         }
-        ui.label(format!(
+        ui.label(tr(format!(
             "{} is not downloaded, so every page counts as one panel.",
             kind.label()
-        ));
+        )));
         ui.horizontal_wrapped(|ui| {
             self.draw_download_button(ui, Downloadable::Detector(kind));
-            if ui.button("Another finder...").clicked() {
+            if ui.button(tr("Another finder...")).clicked() {
                 *open_settings = Some(Tab::Panels);
             }
         });
@@ -423,17 +428,17 @@ impl CbzApp {
             let Some(panels) = panels else {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(format!(
+                    ui.label(tr(format!(
                         "Detecting panels ({})...",
                         self.settings.detector.label()
-                    ));
+                    )));
                 });
                 return;
             };
             clear += self.comic.progress.clear(page, panels);
             all += panels;
         }
-        ui.label(format!("Panel {clear} / {all}"));
+        ui.label(tr(format!("Panel {clear} / {all}")));
     }
 
     /// Offers the next comic once the reader tries to go on after the last page.
@@ -453,11 +458,11 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((ctx.content_rect().width() - 40.0).max(160.0));
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(if self.comic.next_comic.is_some() {
+                        ui.label(tr(if self.comic.next_comic.is_some() {
                             "This is the last page. Press once more to go on."
                         } else {
                             "This is the last page."
-                        });
+                        }));
                         if let Some((path, _)) = &self.comic.next_comic {
                             const MOST_LETTERS: usize = 45;
                             let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -467,10 +472,10 @@ impl CbzApp {
                                 name.push('…');
                             }
                             let key = hotkeys::primary_label(Action::NextComic);
-                            open = ui.button(format!("Next: {name} ({key})")).clicked();
+                            open = ui.button(tr(format!("Next: {name} ({key})"))).clicked();
                         }
                         let key = hotkeys::primary_label(Action::ToggleLibrary);
-                        library = ui.button(format!("Library ({key})")).clicked();
+                        library = ui.button(tr(format!("Library ({key})"))).clicked();
                     });
                 });
             });
@@ -518,7 +523,7 @@ impl CbzApp {
             return;
         }
         let galley = painter.layout_no_wrap(
-            self.settings.color_filter.label().to_owned(),
+            tr(self.settings.color_filter.label()),
             egui::FontId::proportional(18.0),
             egui::Color32::WHITE,
         );
@@ -539,13 +544,14 @@ impl CbzApp {
     pub(super) fn draw_color_filter_choice(&mut self, ui: &mut egui::Ui, describe: bool) {
         use crate::colorfilter::ColorFilter;
         for filter in ColorFilter::ALL {
-            let choice = ui.radio_value(&mut self.settings.color_filter, filter, filter.label());
+            let choice =
+                ui.radio_value(&mut self.settings.color_filter, filter, tr(filter.label()));
             if describe {
                 ui.indent(("color_filter", filter as u8), |ui| {
-                    ui.label(egui::RichText::new(filter.description()).small().weak());
+                    ui.label(egui::RichText::new(tr(filter.description())).small().weak());
                 });
             } else {
-                choice.on_hover_text(filter.description());
+                choice.on_hover_text(tr(filter.description()));
             }
         }
         ui.add_enabled(
@@ -555,7 +561,9 @@ impl CbzApp {
         if let Some(error) = self.effects.color_filters.error() {
             ui.colored_label(
                 ui.visuals().error_fg_color,
-                format!("Color filters do not work on this computer: {error}"),
+                tr(format!(
+                    "Color filters do not work on this computer: {error}"
+                )),
             );
         }
     }

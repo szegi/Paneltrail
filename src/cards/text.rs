@@ -219,12 +219,19 @@ pub fn draw_line(ctx: &egui::Context, text: &str, size: f32, widest: f32) -> Opt
     draw_text(ctx, text, &letters)
 }
 
+/// Without the signs that only change the emoji before them: its color, or the tone of its skin.
+/// The fonts have one look for each, and would draw these as empty boxes.
+fn plain_emoji(text: &str) -> String {
+    let changes = |c: &char| matches!(c, '\u{fe0e}' | '\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}');
+    text.chars().filter(|c| !changes(c)).collect()
+}
+
 /// Draws text with the fonts of the window.
 pub fn draw_text(ctx: &egui::Context, text: &str, letters: &Letters) -> Option<Line> {
     let density = ctx.pixels_per_point();
     let font = egui::FontId::new(letters.size / density, letters.font.clone());
     let mut job = egui::text::LayoutJob::simple(
-        text.to_owned(),
+        plain_emoji(text),
         font,
         egui::Color32::WHITE,
         letters.widest / density,
@@ -272,6 +279,14 @@ pub fn draw_text(ctx: &egui::Context, text: &str, letters: &Letters) -> Option<L
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn emoji_lose_what_only_colors_them() {
+        assert_eq!(
+            super::plain_emoji("Hej ❤\u{fe0f} 👍\u{1f3fd}!"),
+            "Hej ❤ 👍!"
+        );
+    }
+
     use super::*;
 
     fn block(width: u32, height: u32) -> Line {

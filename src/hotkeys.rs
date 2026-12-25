@@ -378,7 +378,11 @@ fn keys_of(kb: &Keybind) -> Vec<(egui::Key, bool)> {
     if let Some((_, key, ctrl)) = own.1.iter().find(|(action, ..)| *action == kb.action) {
         return vec![(*key, *ctrl)];
     }
-    let taken = |key| own.1.iter().any(|(_, k, ctrl)| (*k, *ctrl) == (key, kb.ctrl));
+    let taken = |key| {
+        own.1
+            .iter()
+            .any(|(_, k, ctrl)| (*k, *ctrl) == (key, kb.ctrl))
+    };
     let usual = kb.keys.iter().copied().filter(|key| !taken(*key));
     usual.map(|key| (key, kb.ctrl)).collect()
 }
@@ -388,7 +392,9 @@ pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool)
     set_own(own);
     let of = |action| KEYBINDS.iter().find(|kb: &&Keybind| kb.action == action);
     let before = of(action).and_then(|kb| keys_of(kb).first().copied());
-    let had = KEYBINDS.iter().find(|kb| keys_of(kb).contains(&(key, ctrl)));
+    let had = KEYBINDS
+        .iter()
+        .find(|kb| keys_of(kb).contains(&(key, ctrl)));
     let mut give = |action: Action, (key, ctrl): (egui::Key, bool)| {
         let name = format!("{action:?}");
         own.retain(|own| own.action != name);
@@ -677,7 +683,9 @@ mod tests {
         let mut own = Vec::new();
         let named = |own: &[OwnKey], action: Action| {
             let name = format!("{action:?}");
-            own.iter().find(|own| own.action == name).map(|own| own.key.clone())
+            own.iter()
+                .find(|own| own.action == name)
+                .map(|own| own.key.clone())
         };
         choose(&mut own, Action::ToggleHud, egui::Key::F9, false);
         assert_eq!(named(&own, Action::ToggleHud).as_deref(), Some("F9"));

@@ -3,25 +3,26 @@
 use super::repo::{self, Listed};
 use super::worker::Job;
 use super::{Health, Online, health, installed_sources};
+use crate::lang::tr;
 use std::collections::HashMap;
 
 impl Online {
     pub(super) fn draw_repos(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(
+        ui.label(tr(
             "Paneltrail comes with no repositories. Add the address of an Aidoku source list \
              you trust (its index.min.json, or the folder it is in). Many sources lead to sites \
              that publish comics without permission, so choose with care.",
-        );
+        ));
         ui.add_space(4.0);
         let mut changed = false;
         ui.horizontal(|ui| {
             let field = ui.add(
                 egui::TextEdit::singleline(&mut self.repo_input)
-                    .hint_text("https://…/index.min.json")
+                    .hint_text(tr("https://…/index.min.json"))
                     .desired_width(420.0),
             );
             let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (ui.button("Add").clicked() || entered) && !self.repo_input.trim().is_empty() {
+            if (ui.button(tr("Add")).clicked() || entered) && !self.repo_input.trim().is_empty() {
                 let url = self.repo_input.trim().to_string();
                 if !self.config.repos.contains(&url) {
                     self.config.repos.push(url);
@@ -34,21 +35,25 @@ impl Online {
         let mut remove = None;
         for (index, url) in self.config.repos.iter().enumerate() {
             ui.horizontal(|ui| {
-                if ui.small_button("Remove").clicked() {
+                if ui.small_button(tr("Remove")).clicked() {
                     remove = Some(index);
                 }
                 let state = self.repos.iter().find(|(u, _)| u == url).map(|(_, r)| r);
                 match state {
                     Some(Ok(repo)) => {
-                        ui.label(format!("{} ({} sources)", repo.name, repo.sources.len()))
-                            .on_hover_text(url);
+                        ui.label(tr(format!(
+                            "{} ({} sources)",
+                            repo.name,
+                            repo.sources.len()
+                        )))
+                        .on_hover_text(tr(url));
                     }
                     Some(Err(e)) => {
-                        ui.label(url.as_str());
-                        ui.colored_label(ui.visuals().error_fg_color, e.to_string());
+                        ui.label(tr(url.as_str()));
+                        ui.colored_label(ui.visuals().error_fg_color, tr(e.to_string()));
                     }
                     None => {
-                        ui.label(url.as_str());
+                        ui.label(tr(url.as_str()));
                     }
                 }
             });
@@ -71,7 +76,7 @@ impl Online {
 
     pub(super) fn draw_sources(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.config.repos.is_empty() && self.installed.is_empty() {
-            ui.label("Add a repository first.");
+            ui.label(tr("Add a repository first."));
             return;
         }
         if self.repos.is_empty() && !self.repos_loading && !self.config.repos.is_empty() {
@@ -93,7 +98,7 @@ impl Online {
                     .collect();
                 for (_, repo) in &self.repos {
                     let Ok(repo) = repo else { continue };
-                    ui.strong(&repo.name);
+                    ui.strong(tr(&repo.name));
                     for listed in &repo.sources {
                         if listed.rating() >= 2 && !self.config.show_adult {
                             continue;
@@ -138,16 +143,16 @@ impl Online {
     fn draw_sources_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.add(
             egui::TextEdit::singleline(&mut self.source_filter)
-                .hint_text("Find a source or language")
+                .hint_text(tr("Find a source or language"))
                 .desired_width(240.0),
         );
         if ui
-            .checkbox(&mut self.config.show_adult, "Show 18+ sources")
+            .checkbox(&mut self.config.show_adult, tr("Show 18+ sources"))
             .changed()
         {
             self.config.save();
         }
-        if ui.button("Reload lists").clicked() {
+        if ui.button(tr("Reload lists")).clicked() {
             self.refresh_repos(ctx);
         }
         if self.repos_loading {
@@ -194,25 +199,25 @@ fn draw_listed(
     let mut act = None;
     match have {
         Some(version) if version >= listed.version => {
-            if ui.small_button("Remove").clicked() {
+            if ui.small_button(tr("Remove")).clicked() {
                 act = Some(SourceAct::Remove);
             }
-            if ui.small_button("Test").clicked() {
+            if ui.small_button(tr("Test")).clicked() {
                 act = Some(SourceAct::Test);
             }
         }
         Some(_) => {
-            if ui.small_button("Update").clicked() {
+            if ui.small_button(tr("Update")).clicked() {
                 act = Some(SourceAct::Install);
             }
         }
         None => {
-            if ui.small_button("Install").clicked() {
+            if ui.small_button(tr("Install")).clicked() {
                 act = Some(SourceAct::Install);
             }
         }
     }
-    ui.label(&listed.name);
+    ui.label(tr(&listed.name));
     let mut details = format!("v{}", listed.version);
     if !languages.is_empty() {
         let shown: Vec<_> = languages.iter().take(4).cloned().collect();
@@ -224,7 +229,7 @@ fn draw_listed(
     if listed.rating() >= 2 {
         details.push_str(" · 18+");
     }
-    ui.label(egui::RichText::new(details).weak());
+    ui.label(egui::RichText::new(tr(details)).weak());
     act
 }
 
@@ -235,7 +240,7 @@ fn draw_health(ui: &mut egui::Ui, state: Option<&Health>) {
         Some(Health::Running) => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Trying the source…");
+                ui.label(tr("Trying the source…"));
             });
         }
         Some(Health::Done(report)) => {
@@ -249,22 +254,25 @@ fn draw_report(ui: &mut egui::Ui, report: &health::Report) {
         let seconds = check.took.as_secs_f32();
         match &check.result {
             Ok(said) => {
-                ui.label(format!("✔ {}: {said} ({seconds:.1} s)", check.step.label()));
+                ui.label(tr(format!(
+                    "✔ {}: {said} ({seconds:.1} s)",
+                    check.step.label()
+                )));
             }
             Err(e) => {
                 let text = format!("✘ {}: {e} ({seconds:.1} s)", check.step.label());
-                ui.colored_label(ui.visuals().error_fg_color, text);
+                ui.colored_label(ui.visuals().error_fg_color, tr(text));
             }
         }
     }
     if report.healthy() {
-        ui.label(egui::RichText::new("The source works.").strong());
+        ui.label(egui::RichText::new(tr("The source works.")).strong());
     } else if report.failure().is_some() {
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "The site may have changed. Look for an update of the source, or find the \
                  title in another source.",
-            )
+            ))
             .weak(),
         );
     }

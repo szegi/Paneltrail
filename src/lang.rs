@@ -2,6 +2,7 @@
 //! gives it in the reader's language, from a list of texts in `lang/pl.txt`. A text that is not
 //! in the list stays in English.
 
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -116,7 +117,8 @@ fn read(list: &'static str) -> List {
     }
     // The ones that say most first: "Page {} of {}" before "Page {}".
     let said = |pattern: &Pattern| pattern.parts.iter().map(|part| part.len()).sum::<usize>();
-    all.patterns.sort_by_key(|pattern| std::cmp::Reverse(said(pattern)));
+    all.patterns
+        .sort_by_key(|pattern| std::cmp::Reverse(said(pattern)));
     all
 }
 
@@ -132,6 +134,13 @@ impl Pattern {
             left = &left[at + part.len()..];
         }
         found.push(left.strip_suffix(last)?);
+        // "{} left" is about a time or a number, not about any words that end so.
+        let letters = |part: &&str| part.chars().filter(|c| c.is_alphabetic()).count();
+        let said: usize = self.parts.iter().map(letters).sum();
+        let counts = found[0].starts_with(|c: char| c.is_ascii_digit() || "~<".contains(c));
+        if first.is_empty() && said < 10 && !counts {
+            return None;
+        }
         let mut polish = self.polish.clone();
         for (at, value) in found.iter().enumerate() {
             let value = translated(value).unwrap_or_else(|| (*value).to_owned());
@@ -185,6 +194,76 @@ pub fn tr(text: impl AsRef<str>) -> String {
     given
 }
 
+const MONTHS: [(&str, &str, &str); 12] = [
+    ("styczeń", "stycznia", "sty"),
+    ("luty", "lutego", "lut"),
+    ("marzec", "marca", "mar"),
+    ("kwiecień", "kwietnia", "kwi"),
+    ("maj", "maja", "maj"),
+    ("czerwiec", "czerwca", "cze"),
+    ("lipiec", "lipca", "lip"),
+    ("sierpień", "sierpnia", "sie"),
+    ("wrzesień", "września", "wrz"),
+    ("październik", "października", "paź"),
+    ("listopad", "listopada", "lis"),
+    ("grudzień", "grudnia", "gru"),
+];
+const DAYS: [&str; 7] = [
+    "poniedziałek",
+    "wtorek",
+    "środa",
+    "czwartek",
+    "piątek",
+    "sobota",
+    "niedziela",
+];
+
+fn month_of(date: NaiveDate) -> Option<(&'static str, &'static str, &'static str)> {
+    let polish = POLISH.load(Ordering::Relaxed);
+    polish.then(|| MONTHS[date.month0() as usize])
+}
+
+/// "3 May 2026"
+pub fn day(date: NaiveDate) -> String {
+    match month_of(date) {
+        Some((_, month, _)) => format!("{} {month} {}", date.day(), date.year()),
+        None => date.format("%-d %B %Y").to_string(),
+    }
+}
+
+/// "3 May"
+pub fn day_short(date: NaiveDate) -> String {
+    match month_of(date) {
+        Some((_, _, month)) => format!("{} {month}", date.day()),
+        None => date.format("%-d %b").to_string(),
+    }
+}
+
+/// "Sunday, 3 May 2026"
+pub fn day_long(date: NaiveDate) -> String {
+    let weekday = date.weekday().num_days_from_monday() as usize;
+    match month_of(date) {
+        Some(_) => format!("{}, {}", DAYS[weekday], day(date)),
+        None => date.format("%A, %-d %B %Y").to_string(),
+    }
+}
+
+/// "May 2026"
+pub fn month_long(date: NaiveDate) -> String {
+    match month_of(date) {
+        Some((month, ..)) => format!("{month} {}", date.year()),
+        None => date.format("%B %Y").to_string(),
+    }
+}
+
+/// "May"
+pub fn month_short(date: NaiveDate) -> String {
+    match month_of(date) {
+        Some((_, _, month)) => month.to_owned(),
+        None => date.format("%b").to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,7 +277,9 @@ mod tests {
         let fill = |text| list.patterns.iter().find_map(|p| p.fill(text));
         assert_eq!(fill("Page 3 of 20").as_deref(), Some("Strona 3 z 20"));
         assert_eq!(fill("Page 3").as_deref(), Some("Strona 3"));
-        assert_eq!(fill("two in ten").as_deref(), Some("W ten jest two"));
+        assert_eq!(fill("2 in ten").as_deref(), Some("W ten jest 2"));
+        // Too little is said here to tell a text of the program from a name.
+        assert_eq!(fill("Death in Venice"), None);
         assert_eq!(fill("nothing"), None);
         assert_eq!(translated("Close (Esc)").as_deref(), Some("Zamknij (Esc)"));
     }
@@ -206,15 +287,23 @@ mod tests {
     #[test]
     fn the_list_is_whole() {
         let holes = |text: &str| {
-            text.matches("{}").count() + (1..5).filter(|n| text.contains(&format!("{{{n}}}"))).count()
+            text.matches("{}").count()
+                + (1..5)
+                    .filter(|n| text.contains(&format!("{{{n}}}")))
+                    .count()
         };
         let mut seen = std::collections::HashSet::new();
         for (english, polish) in pairs(LIST) {
             assert!(seen.insert(english), "twice: {english}");
             assert_eq!(holes(english), holes(polish), "{english}\n{polish}");
-            assert!(english.trim() == english && polish.trim() == polish, "{english}");
+            assert!(
+                english.trim() == english && polish.trim() == polish,
+                "{english}"
+            );
         }
-        let lines = LIST.lines().filter(|l| !l.trim().is_empty() && !l.starts_with("##"));
+        let lines = LIST
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with("##"));
         assert_eq!(lines.count() % 2, 0);
     }
 

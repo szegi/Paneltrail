@@ -11,6 +11,7 @@ use super::{
 };
 use crate::cards::{self, CardSettings, Origin};
 use crate::cutouts::{open_path, to_color_image};
+use crate::lang::tr;
 use crate::leave::Leaving;
 use crate::loader::guarded;
 use crate::naming;
@@ -185,7 +186,7 @@ impl Studio {
         let closed = ctx.show_viewport_immediate(
             Self::viewport(),
             egui::ViewportBuilder::default()
-                .with_title("Paneltrail — collected panels")
+                .with_title(tr("Paneltrail — collected panels"))
                 .with_inner_size([900.0, 760.0]),
             |ui, _| {
                 self.ui(ui, settings);
@@ -290,14 +291,14 @@ impl Studio {
         egui::Panel::top("clip_toolbar").show(ui, |ui| {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.label("Make:");
+                ui.label(tr("Make:"));
                 let before = self.make;
-                ui.selectable_value(&mut self.make, Make::Pictures, "Pictures")
-                    .on_hover_text(
+                ui.selectable_value(&mut self.make, Make::Pictures, tr("Pictures"))
+                    .on_hover_text(tr(
                         "All panels in one picture, on pages with frames, or each in its own",
-                    );
-                ui.selectable_value(&mut self.make, Make::Clip, "Clip")
-                    .on_hover_text("A video or GIF that shows one panel after the other");
+                    ));
+                ui.selectable_value(&mut self.make, Make::Clip, tr("Clip"))
+                    .on_hover_text(tr("A video or GIF that shows one panel after the other"));
                 if self.make != before && self.export.is_none() {
                     // That was about the other one.
                     self.message = None;
@@ -326,27 +327,29 @@ impl Studio {
 
     fn draw_choices(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut settings.kind, Kind::Video, "Video")
-                .on_hover_text("An MP4 without sound, in full size and with movement");
-            ui.selectable_value(&mut settings.kind, Kind::Gif, "GIF")
-                .on_hover_text("Plays by itself everywhere. Smaller, and each panel stands still");
+            ui.selectable_value(&mut settings.kind, Kind::Video, tr("Video"))
+                .on_hover_text(tr("An MP4 without sound, in full size and with movement"));
+            ui.selectable_value(&mut settings.kind, Kind::Gif, tr("GIF"))
+                .on_hover_text(tr(
+                    "Plays by itself everywhere. Smaller, and each panel stands still",
+                ));
             ui.separator();
             for (shape, label, use_for) in Shape::ALL {
                 let [w, h] = shape.size(settings.kind);
-                ui.selectable_value(&mut settings.shape, shape, label)
-                    .on_hover_text(format!("{w} × {h}. {use_for}"));
+                ui.selectable_value(&mut settings.shape, shape, tr(label))
+                    .on_hover_text(tr(format!("{w} × {h}. {use_for}")));
             }
             ui.separator();
             ui.add(
                 egui::Slider::new(&mut settings.seconds, 1.0..=8.0)
                     .step_by(0.5)
                     .suffix(" s")
-                    .text("per panel"),
+                    .text(tr("per panel")),
             );
         });
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(settings.kind == Kind::Video, |ui| {
-                ui.label("Movement:");
+                ui.label(tr("Movement:"));
                 let choices = [
                     (Movement::Still, "None", "The panels stand still"),
                     (
@@ -361,15 +364,15 @@ impl Studio {
                     ),
                 ];
                 for (movement, label, about) in choices {
-                    ui.selectable_value(&mut settings.movement, movement, label)
-                        .on_hover_text(about);
+                    ui.selectable_value(&mut settings.movement, movement, tr(label))
+                        .on_hover_text(tr(about));
                 }
             });
             ui.separator();
-            ui.label("Next panel:");
-            ui.selectable_value(&mut settings.change, Change::Slide, "Slides in");
-            ui.selectable_value(&mut settings.change, Change::Fade, "Fades in");
-            ui.selectable_value(&mut settings.change, Change::Cut, "At once");
+            ui.label(tr("Next panel:"));
+            ui.selectable_value(&mut settings.change, Change::Slide, tr("Slides in"));
+            ui.selectable_value(&mut settings.change, Change::Fade, tr("Fades in"));
+            ui.selectable_value(&mut settings.change, Change::Cut, tr("At once"));
         });
     }
 
@@ -380,9 +383,9 @@ impl Studio {
                 || settings.pictures.arrangement != super::pictures::Arrangement::Files;
             ui.add_enabled(
                 has_line,
-                egui::Checkbox::new(&mut settings.citation, "Citation:"),
+                egui::Checkbox::new(&mut settings.citation, tr("Citation:")),
             )
-            .on_hover_text("Write the comic and the pages on it");
+            .on_hover_text(tr("Write the comic and the pages on it"));
             let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
             let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
             if ui
@@ -406,7 +409,7 @@ impl Studio {
                         .desired_width(160.0)
                         .show_percentage(),
                 );
-                if ui.button("Stop").clicked() {
+                if ui.button(tr("Stop")).clicked() {
                     export.progress.stop.store(true, Ordering::Relaxed);
                 }
                 ui.ctx()
@@ -414,7 +417,7 @@ impl Studio {
             } else {
                 let ready = !self.panels.is_empty() && !self.too_many();
                 if ui
-                    .add_enabled(ready, egui::Button::new("Save..."))
+                    .add_enabled(ready, egui::Button::new(tr("Save...")))
                     .clicked()
                 {
                     match self.make {
@@ -427,15 +430,15 @@ impl Studio {
                 }
                 if let Some(path) = &self.written
                     && ui
-                        .button("Open")
-                        .on_hover_text("With the app for such files")
+                        .button(tr("Open"))
+                        .on_hover_text(tr("With the app for such files"))
                         .clicked()
                     && let Err(message) = open_path(path)
                 {
                     self.message = Some(message);
                 }
                 if let Some(path) = &self.written
-                    && ui.button("Show in folder").clicked()
+                    && ui.button(tr("Show in folder")).clicked()
                     && let Err(message) = naming::show_in_folder(path)
                 {
                     self.message = Some(message);
@@ -476,9 +479,13 @@ impl Studio {
             for (i, panel) in self.panels.iter().enumerate() {
                 ui.push_id(i, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(format!("{}. page {}", i + 1, panel.page + 1));
+                        ui.label(tr(format!("{}. page {}", i + 1, panel.page + 1)));
                         let about = format!("Open the page it is from in {}", panel.comic.name);
-                        if ui.small_button("Go to").on_hover_text(about).clicked() {
+                        if ui
+                            .small_button(tr("Go to"))
+                            .on_hover_text(tr(about))
+                            .clicked()
+                        {
                             go_to = Some(panel.spot());
                         }
                     });
@@ -493,15 +500,15 @@ impl Studio {
                     ui.add(picture.sense(egui::Sense::drag()))
                         .dnd_set_drag_payload(Dragged::Panel(i));
                     ui.horizontal(|ui| {
-                        let up = egui::Button::new("Up").small();
+                        let up = egui::Button::new(tr("Up")).small();
                         if ui.add_enabled(i > 0, up).clicked() {
                             order = Some(Order::Swap(i, i - 1));
                         }
-                        let down = egui::Button::new("Down").small();
+                        let down = egui::Button::new(tr("Down")).small();
                         if ui.add_enabled(i + 1 < count, down).clicked() {
                             order = Some(Order::Swap(i, i + 1));
                         }
-                        if ui.small_button("Remove").clicked() {
+                        if ui.small_button(tr("Remove")).clicked() {
                             order = Some(Order::Remove(i));
                         }
                     });
@@ -536,8 +543,8 @@ impl Studio {
             .collect();
         let before = hidden.clone();
         ui.horizontal(|ui| {
-            ui.strong("From these comics:");
-            let all = egui::Button::new("All").small();
+            ui.strong(tr("From these comics:"));
+            let all = egui::Button::new(tr("All")).small();
             if ui.add_enabled(!hidden.is_empty(), all).clicked() {
                 hidden.clear();
             }
@@ -558,7 +565,10 @@ impl Studio {
                         let name = egui::Label::new(name).truncate();
                         if ui
                             .add(name.sense(egui::Sense::click()))
-                            .on_hover_text(format!("{}\nClick to use only this comic", comic.name))
+                            .on_hover_text(tr(format!(
+                                "{}\nClick to use only this comic",
+                                comic.name
+                            )))
                             .clicked()
                         {
                             let others = comics.iter().filter(|(other, _)| other != comic);
@@ -634,11 +644,11 @@ impl Studio {
         if response.clicked() {
             self.paused = !self.paused;
         }
-        response.on_hover_text(if self.paused {
+        response.on_hover_text(tr(if self.paused {
             "Click to play"
         } else {
             "Click to stop"
-        });
+        }));
         let Some(preview) = &mut self.preview else {
             return;
         };

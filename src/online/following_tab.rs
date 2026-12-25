@@ -3,6 +3,7 @@
 use super::types::{self, Manga};
 use super::worker::{Checked, spawn_checker};
 use super::{Installed, Online, Settings, Tab, bidi, follow, source};
+use crate::lang::tr;
 
 impl Online {
     /// Starts a check for new chapters when one is due, and takes in what it found.
@@ -61,9 +62,9 @@ impl Online {
         ui.separator();
         if self.following.items.is_empty() {
             ui.label(
-                egui::RichText::new(
+                egui::RichText::new(tr(
                     "Open a series in Browse and press Follow to hear of its new chapters.",
-                )
+                ))
                 .weak(),
             );
             return;
@@ -122,14 +123,14 @@ impl Online {
     fn draw_check_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.checker.is_some() {
             ui.spinner();
-            ui.label(format!(
+            ui.label(tr(format!(
                 "Looking for new chapters, {} to go…",
                 self.checking
-            ));
+            )));
         } else if ui
             .add_enabled(
                 !self.following.items.is_empty(),
-                egui::Button::new("Check now"),
+                egui::Button::new(tr("Check now")),
             )
             .clicked()
         {
@@ -143,7 +144,7 @@ impl Online {
                 _ => format!("{} h ago", minutes / 60),
             };
             ui.label(
-                egui::RichText::new(format!("Last checked {ago}; again every 6 hours.")).weak(),
+                egui::RichText::new(tr(format!("Last checked {ago}; again every 6 hours."))).weak(),
             );
         }
     }
@@ -185,7 +186,7 @@ fn draw_followed(
             ));
             if followed.new > 0 {
                 ui.label(
-                    egui::RichText::new(format!("{} new", followed.new))
+                    egui::RichText::new(tr(format!("{} new", followed.new)))
                         .color(ui.visuals().warn_fg_color)
                         .strong(),
                 );
@@ -198,28 +199,26 @@ fn draw_followed(
         if installed.is_none() {
             about.push_str(" · source not installed");
         }
-        ui.label(egui::RichText::new(about).weak());
+        ui.label(egui::RichText::new(tr(about)).weak());
         if let Some(error) = &followed.error {
-            ui.colored_label(ui.visuals().error_fg_color, error);
+            ui.colored_label(ui.visuals().error_fg_color, tr(error));
         }
         ui.horizontal(|ui| {
             if ui
-                .add_enabled(installed.is_some(), egui::Button::new("Open"))
+                .add_enabled(installed.is_some(), egui::Button::new(tr("Open")))
                 .clicked()
             {
                 act = Some(FollowedAct::Open);
             }
             if ui
-                .button("Find elsewhere")
-                .on_hover_text(
-                    "Search every source for this title, to move the \
-                         series to one that works better",
-                )
+                .button(tr("Find elsewhere"))
+                .on_hover_text(tr("Search every source for this title, to move the \
+                         series to one that works better"))
                 .clicked()
             {
                 act = Some(FollowedAct::Elsewhere);
             }
-            if ui.button("Unfollow").clicked() {
+            if ui.button(tr("Unfollow")).clicked() {
                 act = Some(FollowedAct::Unfollow);
             }
         });

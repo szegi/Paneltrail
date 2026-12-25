@@ -7,6 +7,7 @@ use super::{
     filling,
 };
 use crate::cutouts::{Board, Item, open_path, save_temp, to_color_image};
+use crate::lang::tr;
 use crate::leave::Leaving;
 use crate::naming;
 use image::{RgbaImage, imageops};
@@ -114,12 +115,14 @@ impl Studio {
         let mut save = false;
         egui::Modal::new(egui::Id::unique("replace_card")).show(ui.ctx(), |ui| {
             ui.set_max_width(380.0);
-            ui.label("This card is not saved yet. Start a new one with what you picked?");
+            ui.label(tr(
+                "This card is not saved yet. Start a new one with what you picked?",
+            ));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                keep = ui.button("Keep this card").clicked();
-                save = ui.button("Save it first...").clicked();
-                replace = ui.button("Start the new one").clicked();
+                keep = ui.button(tr("Keep this card")).clicked();
+                save = ui.button(tr("Save it first...")).clicked();
+                replace = ui.button(tr("Start the new one")).clicked();
             });
         });
         let escape = egui::Modifiers::NONE;
@@ -212,7 +215,7 @@ impl Studio {
         let closed = ctx.show_viewport_immediate(
             Self::viewport(),
             egui::ViewportBuilder::default()
-                .with_title("Paneltrail — card")
+                .with_title(tr("Paneltrail — card"))
                 .with_inner_size([980.0, 680.0]),
             |ui, _| {
                 self.ui(ui, settings, cutouts);
@@ -374,14 +377,14 @@ impl Studio {
     ) {
         for format in Format::ALL {
             // Places and sizes are shares of the card, so they fit the other shape too.
-            ui.selectable_value(&mut settings.format, format, format.label())
-                .on_hover_text(format.description());
+            ui.selectable_value(&mut settings.format, format, tr(format.label()))
+                .on_hover_text(tr(format.description()));
         }
         ui.separator();
         if self.source.as_ref().is_some_and(|s| s.balloon.is_some()) {
             let before = self.balloon;
-            ui.selectable_value(&mut self.balloon, true, "Balloon");
-            ui.selectable_value(&mut self.balloon, false, "Whole panel");
+            ui.selectable_value(&mut self.balloon, true, tr("Balloon"));
+            ui.selectable_value(&mut self.balloon, false, tr("Whole panel"));
             if before != self.balloon {
                 self.layout = None;
             }
@@ -403,18 +406,18 @@ impl Studio {
                 .custom_parser(|s| {
                     Some(s.trim_end_matches('%').trim().parse::<f64>().ok()? / 100.0)
                 })
-                .text("Size"),
+                .text(tr("Size")),
         );
         if ui
-            .button("Fit")
-            .on_hover_text("All of the picture, on its blurred copy")
+            .button(tr("Fit"))
+            .on_hover_text(tr("All of the picture, on its blurred copy"))
             .clicked()
         {
             *self.layout_mut() = Layout::START;
         }
         if ui
-            .button("Fill")
-            .on_hover_text("Crop the picture to the shape of the card")
+            .button(tr("Fill"))
+            .on_hover_text(tr("Crop the picture to the shape of the card"))
             .clicked()
         {
             let zoom = match self.active_figure() {
@@ -433,8 +436,8 @@ impl Studio {
     /// Adding words, and what the selected ones say and look like.
     fn draw_words_row(&mut self, ui: &mut egui::Ui) {
         if ui
-            .button("Add text")
-            .on_hover_text("Large words of your own, to be moved about on the card")
+            .button(tr("Add text"))
+            .on_hover_text(tr("Large words of your own, to be moved about on the card"))
             .clicked()
         {
             self.add_words();
@@ -452,11 +455,11 @@ impl Studio {
             egui::Slider::new(&mut words.size, SIZES)
                 .logarithmic(true)
                 .fixed_decimals(0)
-                .text("Size"),
+                .text(tr("Size")),
         );
         for (color, name) in COLORS {
             let [r, g, b] = color;
-            let button = egui::Button::new("    ")
+            let button = egui::Button::new(tr("    "))
                 .fill(egui::Color32::from_rgb(r, g, b))
                 .selected(false)
                 .stroke(if words.color == color {
@@ -464,18 +467,18 @@ impl Studio {
                 } else {
                     egui::Stroke::new(1.0, egui::Color32::GRAY)
                 });
-            if ui.add(button).on_hover_text(name).clicked() {
+            if ui.add(button).on_hover_text(tr(name)).clicked() {
                 words.color = color;
             }
         }
         ui.color_edit_button_srgb(&mut words.color)
-            .on_hover_text("Any other color");
-        ui.checkbox(&mut words.outline, "Outline");
-        ui.checkbox(&mut words.comic, "Comic letters");
+            .on_hover_text(tr("Any other color"));
+        ui.checkbox(&mut words.outline, tr("Outline"));
+        ui.checkbox(&mut words.comic, tr("Comic letters"));
         let id = words.id;
         if ui
-            .button("Remove text")
-            .on_hover_text("Delete key")
+            .button(tr("Remove text"))
+            .on_hover_text(tr("Delete key"))
             .clicked()
         {
             self.remove_figure(id);
@@ -486,7 +489,7 @@ impl Studio {
     fn draw_caption_menu(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings) {
         settings.draw_place(ui);
         ui.separator();
-        ui.label("Wording");
+        ui.label(tr("Wording"));
         let usual = self.origin.usual();
         let note = self.origin.note.clone();
         let both = format!("{note} · {usual}");
@@ -495,14 +498,14 @@ impl Studio {
             ready.extend([note, both]);
         }
         for text in ready.iter().filter(|text| !text.trim().is_empty()) {
-            if ui.button(text).clicked() {
+            if ui.button(tr(text)).clicked() {
                 self.citation.clone_from(text);
                 ui.close();
             }
         }
         ui.separator();
         self.draw_pattern(ui, settings);
-        if settings.wording.is_some() && ui.button("Go back to the usual wording").clicked() {
+        if settings.wording.is_some() && ui.button(tr("Go back to the usual wording")).clicked() {
             settings.wording = None;
             self.citation = self.origin.usual();
             ui.close();
@@ -513,29 +516,33 @@ impl Studio {
     fn draw_pattern(&mut self, ui: &mut egui::Ui, settings: &mut CardSettings) {
         let Some(mut pattern) = self.pattern.take() else {
             if ui
-                .button("Use this wording for every card...")
-                .on_hover_text("Also for clips, pictures and reels. You see it before it is kept")
+                .button(tr("Use this wording for every card..."))
+                .on_hover_text(tr(
+                    "Also for clips, pictures and reels. You see it before it is kept",
+                ))
                 .clicked()
             {
                 self.pattern = Some(self.origin.as_wording(&self.citation));
             }
             return;
         };
-        ui.label("Every card, clip and reel will say:");
+        ui.label(tr("Every card, clip and reel will say:"));
         ui.add(egui::TextEdit::singleline(&mut pattern).desired_width(300.0));
-        ui.weak("{comic}, {page} and {note} are filled in for each picture.");
+        ui.weak(tr(
+            "{comic}, {page} and {note} are filled in for each picture.",
+        ));
         if !pattern.contains("{comic}") {
             ui.colored_label(
                 ui.visuals().warn_fg_color,
-                "There is no {comic} in it, so all of them will name the same comic or none.",
+                tr("There is no {comic} in it, so all of them will name the same comic or none."),
             );
         }
         let this = wording(&self.origin, Some(&pattern));
-        ui.label(format!("This card: {this}"));
+        ui.label(tr(format!("This card: {this}")));
         let (mut keep, mut cancel) = (false, false);
         ui.horizontal(|ui| {
-            keep = ui.button("Use it").clicked();
-            cancel = ui.button("Cancel").clicked();
+            keep = ui.button(tr("Use it")).clicked();
+            cancel = ui.button(tr("Cancel")).clicked();
         });
         if keep {
             settings.wording = Some(pattern);
@@ -553,28 +560,28 @@ impl Studio {
         ctx: &egui::Context,
         settings: &mut CardSettings,
     ) {
-        ui.checkbox(&mut settings.citation, "Citation:")
-            .on_hover_text("Write the comic and the page on the card");
+        ui.checkbox(&mut settings.citation, tr("Citation:"))
+            .on_hover_text(tr("Write the comic and the page on the card"));
         ui.add_enabled(
             settings.citation,
             egui::TextEdit::singleline(&mut self.citation).desired_width(300.0),
         );
         ui.add_enabled_ui(settings.citation, |ui| {
-            let menu = egui::containers::menu::MenuButton::new("Caption...").config(
+            let menu = egui::containers::menu::MenuButton::new(tr("Caption...")).config(
                 egui::containers::menu::MenuConfig::new()
                     .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
             );
             menu.ui(ui, |ui| self.draw_caption_menu(ui, settings))
                 .0
-                .on_hover_text("Its place, its size, and a wording to keep");
+                .on_hover_text(tr("Its place, its size, and a wording to keep"));
         });
         ui.separator();
-        if ui.button("Save...").clicked() {
+        if ui.button(tr("Save...")).clicked() {
             self.save(ctx, settings);
         }
         if ui
-            .button("Copy")
-            .on_hover_text("Copy to the clipboard as an image")
+            .button(tr("Copy"))
+            .on_hover_text(tr("Copy to the clipboard as an image"))
             .clicked()
             && let Some(card) = self.render_whole(ctx, settings)
         {
@@ -583,8 +590,8 @@ impl Studio {
             self.message = Some("Card copied to the clipboard.".into());
         }
         if ui
-            .button("Open in image editor")
-            .on_hover_text("Saves a PNG and opens it with your default image app")
+            .button(tr("Open in image editor"))
+            .on_hover_text(tr("Saves a PNG and opens it with your default image app"))
             .clicked()
             && let Some(card) = self.render_whole(ctx, settings)
         {
@@ -595,7 +602,7 @@ impl Studio {
             });
         }
         if let Some(path) = &self.written
-            && ui.button("Show in folder").clicked()
+            && ui.button(tr("Show in folder")).clicked()
             && let Err(message) = naming::show_in_folder(path)
         {
             self.message = Some(message);
@@ -609,7 +616,7 @@ impl Studio {
         ui.separator();
         let ctx = ui.ctx().clone();
         ui.add_enabled_ui(!cutouts.items.is_empty(), |ui| {
-            ui.menu_button("Add cut-out", |ui| {
+            ui.menu_button(tr("Add cut-out"), |ui| {
                 egui::ScrollArea::vertical()
                     .max_height(400.0)
                     .show(ui, |ui| {
@@ -628,25 +635,31 @@ impl Studio {
                     });
             })
             .response
-            .on_hover_text("Put an object you extracted (E) in front of the picture");
+            .on_hover_text(tr(
+                "Put an object you extracted (E) in front of the picture",
+            ));
         });
         let Some(id) = self.active_figure().map(|figure| figure.id) else {
             return;
         };
-        if ui.button("Flip").clicked()
+        if ui.button(tr("Flip")).clicked()
             && let Some(figure) = self.active_figure()
         {
             imageops::flip_horizontal_in_place(&mut figure.image);
             figure.flipped = !figure.flipped;
         }
         if self.figures.len() > 1
-            && ui.button("Front").clicked()
+            && ui.button(tr("Front")).clicked()
             && let Some(at) = self.figures.iter().position(|f| f.id == id)
         {
             let figure = self.figures.remove(at);
             self.figures.push(figure);
         }
-        if ui.button("Remove").on_hover_text("Delete key").clicked() {
+        if ui
+            .button(tr("Remove"))
+            .on_hover_text(tr("Delete key"))
+            .clicked()
+        {
             self.remove_figure(id);
         }
     }

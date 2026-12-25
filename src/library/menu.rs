@@ -4,6 +4,7 @@
 use super::shelf::printable;
 use super::{Item, Library, LibrarySettings, Outcome, progress};
 use crate::history::History;
+use crate::lang::tr;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -31,10 +32,10 @@ pub(super) fn read_in(history: &History) -> (HashSet<String>, HashSet<String>) {
 fn marks_all(ui: &mut egui::Ui, name: &str, comics: usize, about: &str) -> bool {
     let mut sure = false;
     ui.add_enabled_ui(comics > 0, |ui| {
-        ui.menu_button(name, |ui| {
+        ui.menu_button(tr(name), |ui| {
             let noun = if comics == 1 { "comic" } else { "comics" };
-            let yes = ui.button(format!("Yes, {comics} {noun}"));
-            sure = yes.on_hover_text(about).clicked();
+            let yes = ui.button(tr(format!("Yes, {comics} {noun}")));
+            sure = yes.on_hover_text(tr(about)).clicked();
             if sure {
                 ui.close();
             }
@@ -89,20 +90,23 @@ impl Library {
             (first, _) => first,
         };
         response.context_menu(|ui| {
-            if ui.button("Open").clicked() {
+            if ui.button(tr("Open")).clicked() {
                 outcome.enter = enter;
                 ui.close();
             }
             if let Some(comic) = go_on.map(|index| &self.comics[index])
                 && ui
-                    .button(format!("Continue: {}", printable(ui.ctx(), &comic.title)))
+                    .button(tr(format!(
+                        "Continue: {}",
+                        printable(ui.ctx(), &comic.title)
+                    )))
                     .clicked()
             {
                 outcome.open = Some(comic.path.clone());
                 ui.close();
             }
             if let Some(place) = place
-                && ui.button("Show in folder").clicked()
+                && ui.button(tr("Show in folder")).clicked()
             {
                 outcome.show_file = Some(place);
                 ui.close();
@@ -137,8 +141,8 @@ impl Library {
         let (id, path) = comic;
         response.context_menu(|ui| {
             let choice = |ui: &mut egui::Ui, enabled: bool, name: &str, about: &str| {
-                let button = ui.add_enabled(enabled, egui::Button::new(name));
-                let clicked = button.on_hover_text(about).clicked();
+                let button = ui.add_enabled(enabled, egui::Button::new(tr(name)));
+                let clicked = button.on_hover_text(tr(about)).clicked();
                 if clicked {
                     ui.close();
                 }

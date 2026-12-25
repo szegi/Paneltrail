@@ -3,6 +3,7 @@
 use super::{
     CELL, DARK_STEPS, LIGHT_STEPS, MONTHS_HEIGHT, STEP, WEEKDAYS_WIDTH, Window, duration, summary,
 };
+use crate::lang::{self, tr};
 use crate::reading::{Day, Log};
 use crate::rewards::Goal;
 use chrono::{Datelike, Days, NaiveDate};
@@ -34,7 +35,7 @@ impl Window {
             painter.text(
                 pos2(origin.x, grid.y + row as f32 * STEP + CELL / 2.0),
                 Align2::LEFT_CENTER,
-                name,
+                tr(name),
                 font.clone(),
                 ink,
             );
@@ -67,7 +68,7 @@ impl Window {
                     painter.text(
                         pos2(x, origin.y),
                         Align2::LEFT_TOP,
-                        date.format("%b").to_string(),
+                        lang::month_short(date),
                         font.clone(),
                         ink,
                     );
@@ -100,8 +101,8 @@ impl Window {
         let active = day != Day::default();
         let clicked = active && response.clicked();
         let response = response.on_hover_ui_at_pointer(|ui| {
-            ui.strong(date.format("%A, %-d %B %Y").to_string());
-            ui.label(summary(&day));
+            ui.strong(lang::day_long(date));
+            ui.label(tr(summary(&day)));
         });
         if active {
             response.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -119,7 +120,7 @@ impl Window {
                     .rect_filled(rect, 2.0, color(ui.visuals(), step));
             };
             swatch(ui, 0);
-            ui.label(RichText::new("none").small().weak());
+            ui.label(RichText::new(tr("none")).small().weak());
             for step in 1..=4 {
                 let (from, to) = range(step, top);
                 ui.add_space(6.0);
@@ -129,11 +130,11 @@ impl Window {
                     _ if from == to => from.to_string(),
                     _ => format!("{from} to {to}"),
                 };
-                ui.label(RichText::new(text).small().weak());
+                ui.label(RichText::new(tr(text)).small().weak());
             }
             ui.add_space(6.0);
             let unit = format!("{} a day", self.measure.label().to_lowercase());
-            ui.label(RichText::new(unit).small().weak());
+            ui.label(RichText::new(tr(unit)).small().weak());
         });
     }
 }
@@ -155,15 +156,15 @@ pub(super) fn draw_months(ui: &mut egui::Ui, log: &Log) {
         .spacing([24.0, 4.0])
         .show(ui, |ui| {
             for title in ["Month", "Pages", "Finished issues", "Time", "Days"] {
-                ui.strong(title);
+                ui.strong(tr(title));
             }
             ui.end_row();
             for (month, sum, days) in months {
-                ui.label(month.format("%B %Y").to_string());
-                ui.label(sum.pages.to_string());
-                ui.label(sum.issues.to_string());
-                ui.label(duration(sum.seconds));
-                ui.label(days.to_string());
+                ui.label(lang::month_long(month));
+                ui.label(tr(sum.pages.to_string()));
+                ui.label(tr(sum.issues.to_string()));
+                ui.label(tr(duration(sum.seconds)));
+                ui.label(tr(days.to_string()));
                 ui.end_row();
             }
         });

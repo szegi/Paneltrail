@@ -6,6 +6,7 @@ use super::network::{home_addresses, qr_image};
 use super::panels::Guiding;
 use super::server::{Reached, Server};
 use crate::history::History;
+use crate::lang::tr;
 use crate::library::{LibrarySettings, Order};
 use egui::RichText;
 use std::net::Ipv4Addr;
@@ -158,7 +159,7 @@ impl Window {
         let mut restart = false;
         // Beside the page, and below the toolbars.
         let corner = ctx.content_rect().right_top() + egui::vec2(-390.0, 90.0);
-        egui::Window::new("Read on another device")
+        egui::Window::new(tr("Read on another device"))
             .open(&mut open)
             .resizable(false)
             .default_pos(corner)
@@ -167,7 +168,7 @@ impl Window {
                 ui.set_width(340.0);
                 if let Some(message) = &self.error {
                     ui.colored_label(ui.visuals().error_fg_color, message);
-                    restart = ui.button("Try again").clicked();
+                    restart = ui.button(tr("Try again")).clicked();
                 } else {
                     self.draw_address(ui);
                     self.draw_devices(ui);
@@ -175,10 +176,10 @@ impl Window {
                 ui.separator();
                 draw_folders(ui, library);
                 ui.add_space(4.0);
-                ui.small(
+                ui.small(tr(
                     "Only for your home network: the connection is not encrypted. \
                      Closing this window ends it.",
-                );
+                ));
             });
         if !open {
             self.close();
@@ -236,28 +237,32 @@ impl Window {
             });
         }
         ui.vertical_centered(|ui| {
-            ui.label("Point the camera of a phone or tablet here:");
+            ui.label(tr("Point the camera of a phone or tablet here:"));
             ui.add_space(4.0);
             if let Some((_, texture)) = &self.qr {
                 ui.add(egui::Image::new(texture).fit_to_exact_size(egui::Vec2::splat(210.0)));
             }
             ui.add_space(6.0);
-            ui.label("Or open this address in the browser of a TV or e-reader:");
+            ui.label(tr(
+                "Or open this address in the browser of a TV or e-reader:",
+            ));
             let address = RichText::new(address).size(20.0).strong();
             ui.add(egui::Label::new(address).selectable(true));
             if !others.is_empty() {
-                ui.weak(format!("or {}", others.join(", ")));
+                ui.weak(tr(format!("or {}", others.join(", "))));
             }
             ui.add_space(4.0);
             let code = running.access.code.clone();
             ui.horizontal(|ui| {
-                ui.label("and type the code");
+                ui.label(tr("and type the code"));
                 let (first, last) = code.split_at(code.len() / 2);
-                let code = RichText::new(format!("{first} {last}")).size(24.0);
+                let code = RichText::new(tr(format!("{first} {last}"))).size(24.0);
                 ui.label(code.strong().monospace());
                 if ui
-                    .button("New code")
-                    .on_hover_text("Every device has to give the new code before it reads on")
+                    .button(tr("New code"))
+                    .on_hover_text(tr(
+                        "Every device has to give the new code before it reads on",
+                    ))
                     .clicked()
                 {
                     running.access = running.server.renew();
@@ -274,36 +279,36 @@ impl Window {
         let devices = running.server.devices();
         for (name, comic) in &devices {
             match comic {
-                Some(comic) => ui.label(format!("{name}: {comic}")),
-                None => ui.label(format!("{name}: in the library")),
+                Some(comic) => ui.label(tr(format!("{name}: {comic}"))),
+                None => ui.label(tr(format!("{name}: in the library"))),
             };
         }
         if !devices.is_empty() {
             return;
         }
-        ui.weak("No device is reading yet.");
+        ui.weak(tr("No device is reading yet."));
         if running.since.elapsed() < HELP_AFTER {
             return;
         }
-        ui.label(
+        ui.label(tr(
             "Does the page not open? The device has to be in the same network as this \
              computer, and not in a guest network.",
-        );
+        ));
         if cfg!(windows) {
-            ui.label(
+            ui.label(tr(
                 "The Windows firewall may also be in the way: allow Paneltrail for private \
                  networks under Windows Security → Firewall → Allow an app.",
-            );
+            ));
         }
     }
 }
 
 fn draw_folders(ui: &mut egui::Ui, library: &mut LibrarySettings) {
     if library.folders.is_empty() {
-        ui.label("Add folders to the library first.");
+        ui.label(tr("Add folders to the library first."));
         return;
     }
-    ui.label("Devices see these folders:");
+    ui.label(tr("Devices see these folders:"));
     let LibrarySettings {
         folders, private, ..
     } = library;

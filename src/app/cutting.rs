@@ -8,6 +8,7 @@ use crate::cuts::{self, Way};
 use crate::geometry::NormRect;
 use crate::guided;
 use crate::hotkeys::Action;
+use crate::lang::tr;
 
 /// What the bar was asked for.
 enum Asked {
@@ -170,30 +171,33 @@ impl CbzApp {
         };
         let hint = self.cutting_hint(&pages);
         ui.vertical_centered(|ui| {
-            ui.label(hint);
+            ui.label(tr(hint));
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Previous page").clicked() {
+                if ui.button(tr("Previous page")).clicked() {
                     asked = Some(Asked::Turn(Action::PrevPage));
                 }
-                if ui.button("Next page").clicked() {
+                if ui.button(tr("Next page")).clicked() {
                     asked = Some(Asked::Turn(Action::NextPage));
                 }
                 ui.separator();
                 let way = &mut self.pick.cut_way;
-                ui.selectable_value(way, Way::Across, "One above the other")
-                    .on_hover_text("The line goes from left to right");
-                ui.selectable_value(way, Way::Down, "Side by side")
-                    .on_hover_text("The line goes from top to bottom");
+                ui.selectable_value(way, Way::Across, tr("One above the other"))
+                    .on_hover_text(tr("The line goes from left to right"));
+                ui.selectable_value(way, Way::Down, tr("Side by side"))
+                    .on_hover_text(tr("The line goes from top to bottom"));
                 ui.separator();
                 let undo = !self.pick.cuts_before.is_empty();
-                if ui.add_enabled(undo, egui::Button::new("Undo")).clicked() {
+                if ui
+                    .add_enabled(undo, egui::Button::new(tr("Undo")))
+                    .clicked()
+                {
                     asked = Some(Asked::Undo);
                 }
-                let back = ui.add_enabled(!cut.is_empty(), egui::Button::new("As found"));
-                if back.on_hover_text(as_found).clicked() {
+                let back = ui.add_enabled(!cut.is_empty(), egui::Button::new(tr("As found")));
+                if back.on_hover_text(tr(as_found)).clicked() {
                     asked = Some(Asked::AsFound);
                 }
-                if ui.button("Close").on_hover_text("Esc").clicked() {
+                if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
                     asked = Some(Asked::Close);
                 }
             });

@@ -46,8 +46,7 @@ impl OwnDetails {
 /// By the ids of the comics, so that they are known under another name too.
 type All = BTreeMap<String, OwnDetails>;
 
-static ALL: LazyLock<Mutex<All>> =
-    LazyLock::new(|| Mutex::new(crate::state::read_json(&file())));
+static ALL: LazyLock<Mutex<All>> = LazyLock::new(|| Mutex::new(crate::state::read_json(&file())));
 
 fn file() -> PathBuf {
     let folder = crate::state::data_dir().join("config");

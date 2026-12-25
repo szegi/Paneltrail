@@ -5,6 +5,7 @@ use super::CbzApp;
 use super::tool::PickTool;
 use crate::geometry::NormRect;
 use crate::hotkeys::Action;
+use crate::lang::tr;
 
 impl CbzApp {
     // ---- Bird's-eye view ---------------------------------------------------------------
@@ -56,7 +57,7 @@ impl CbzApp {
             let pressed = |key| !menu_open && ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::B);
             if self.book.pages == 0 {
-                ui.centered_and_justified(|ui| ui.label("No comic is open."));
+                ui.centered_and_justified(|ui| ui.label(tr("No comic is open.")));
                 return (crate::overview::Outcome::default(), close);
             }
             sheet.follow(self.book.page);

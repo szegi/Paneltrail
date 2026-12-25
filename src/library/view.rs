@@ -8,6 +8,7 @@ use super::{
     LibrarySettings, Order, Outcome, SHAPE, Sheet, Shown, draw_folders, names_of,
 };
 use crate::history::History;
+use crate::lang::tr;
 use egui::{Align2, Color32, FontId, Key, Rect, vec2};
 use std::path::{Path, PathBuf};
 
@@ -267,7 +268,7 @@ impl Library {
                 }
             });
             if let Some(note) = &self.note {
-                ui.colored_label(ui.visuals().warn_fg_color, note);
+                ui.colored_label(ui.visuals().warn_fg_color, tr(note));
             }
             if (settings.by_folder || self.stack.is_some()) && !settings.folders.is_empty() {
                 self.draw_path(ui, settings);
@@ -283,7 +284,7 @@ impl Library {
         active: bool,
     ) {
         let field = egui::TextEdit::singleline(&mut self.filter)
-            .hint_text("Filter by name or folder")
+            .hint_text(tr("Filter by name or folder"))
             .desired_width(170.0);
         let field = ui.add_enabled(!settings.folders.is_empty(), field);
         if field.has_focus() && std::mem::take(&mut self.select_filter) {
@@ -304,7 +305,10 @@ impl Library {
             field.request_focus();
         }
         for (shown, label) in Shown::ALL {
-            if ui.selectable_label(self.shown == shown, label).clicked() {
+            if ui
+                .selectable_label(self.shown == shown, tr(label))
+                .clicked()
+            {
                 self.shown = shown;
                 self.selected = 0;
                 self.scroll_to_selected = true;
@@ -324,15 +328,15 @@ impl Library {
             ),
         ] {
             let picked = ui
-                .selectable_value(&mut settings.by_folder, by_folder, label)
-                .on_hover_text(about);
+                .selectable_value(&mut settings.by_folder, by_folder, tr(label))
+                .on_hover_text(tr(about));
             if picked.changed() {
                 self.go_to(PathBuf::new());
             }
         }
         let stacks = ui
-            .toggle_value(&mut settings.stacks, "Series")
-            .on_hover_text("The comics of a series lie on one stack");
+            .toggle_value(&mut settings.stacks, tr("Series"))
+            .on_hover_text(tr("The comics of a series lie on one stack"));
         if stacks.changed() {
             self.stack = None;
             self.selected = 0;
@@ -340,11 +344,11 @@ impl Library {
         }
         go_below_without(ui, 150.0);
         egui::ComboBox::from_id_salt("library_order")
-            .selected_text(settings.order.label())
+            .selected_text(tr(settings.order.label()))
             .width(120.0)
             .show_ui(ui, |ui| {
                 for order in Order::ALL {
-                    let picked = ui.selectable_value(&mut settings.order, order, order.label());
+                    let picked = ui.selectable_value(&mut settings.order, order, tr(order.label()));
                     if picked.changed() {
                         self.selected = 0;
                         self.scroll_to_selected = true;
@@ -353,10 +357,10 @@ impl Library {
             });
         go_below_without(ui, ui.spacing().slider_width + 20.0);
         let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
-        ui.add(size).on_hover_text(format!(
+        ui.add(size).on_hover_text(tr(format!(
             "Size of the covers ({} + Scroll)",
             crate::hotkeys::CTRL
-        ));
+        )));
     }
 
     /// How many comics are listed, of how many.
@@ -373,11 +377,11 @@ impl Library {
         if self.scanning.is_some() {
             count = format!("{count}, looking for more...");
         }
-        let count = ui.label(count);
+        let count = ui.label(tr(count));
         if copies > 0 {
-            count.on_hover_text(format!(
+            count.on_hover_text(tr(format!(
                 "{copies} more files are copies of these and not listed twice"
-            ));
+            )));
         }
     }
 
@@ -413,11 +417,11 @@ impl Library {
             painter.text(
                 line.left_top() - vec2(0.0, 5.0),
                 Align2::LEFT_BOTTOM,
-                if comic.total == 0 {
+                tr(if comic.total == 0 {
                     "Next issue".to_owned()
                 } else {
                     format!("Page {} of {}", comic.page + 1, comic.total)
-                },
+                }),
                 FontId::proportional(12.0),
                 Color32::from_gray(190),
             );
@@ -440,7 +444,7 @@ impl Library {
                 ui.set_max_width(420.0);
                 ui.strong(printable(ui.ctx(), &comic.title));
                 ui.label(comic.path.display().to_string());
-                ui.weak(super::menu::HINT);
+                ui.weak(tr(super::menu::HINT));
             });
         }
         self.begun = begun;
@@ -463,8 +467,8 @@ impl Library {
                 Some(_) => Some(self.at.as_path()),
                 None => self.at.parent(),
             };
-            let up = ui.add_enabled(above.is_some(), egui::Button::new("Up"));
-            if up.on_hover_text("Esc or Backspace").clicked() {
+            let up = ui.add_enabled(above.is_some(), egui::Button::new(tr("Up")));
+            if up.on_hover_text(tr("Esc or Backspace")).clicked() {
                 go = above.map(Path::to_owned);
             }
             let name = match &self.folders[..] {
@@ -486,12 +490,12 @@ impl Library {
             let here = way.len() - 1;
             for (i, (name, path)) in way.into_iter().enumerate() {
                 if i > 0 {
-                    ui.weak("/");
+                    ui.weak(tr("/"));
                 }
                 let name = printable(ui.ctx(), &name);
                 if i == here {
-                    ui.strong(name);
-                } else if ui.button(name).clicked() {
+                    ui.strong(tr(name));
+                } else if ui.button(tr(name)).clicked() {
                     go = Some(path);
                 }
             }
@@ -501,8 +505,8 @@ impl Library {
                 let issues: Vec<_> = there.map(|at| self.issue_of(at)).collect();
                 if let Some(missing) = crate::series::order::missing(&issues) {
                     ui.separator();
-                    ui.label(format!("Missing numbers: {missing}"))
-                        .on_hover_text("Between the first and the last issue you have");
+                    ui.label(tr(format!("Missing numbers: {missing}")))
+                        .on_hover_text(tr("Between the first and the last issue you have"));
                 }
             }
         });
@@ -539,18 +543,18 @@ impl Library {
         let lost = settings.folders.is_empty() || self.error.is_some();
         ui.vertical_centered(|ui| {
             ui.add_space(window.height() * 0.4);
-            let text = egui::RichText::new(text).size(18.0);
+            let text = egui::RichText::new(tr(text)).size(18.0);
             ui.label(text.color(Color32::from_gray(220)));
             ui.add_space(12.0);
-            if self.error.is_some() && ui.button("Try again (F5)").clicked() {
+            if self.error.is_some() && ui.button(tr("Try again (F5)")).clicked() {
                 outcome.refresh = true;
             }
-            if lost && ui.button("Add folders...").clicked() {
+            if lost && ui.button(tr("Add folders...")).clicked() {
                 outcome.add_folders = true;
             }
             let hidden =
                 !self.comics.is_empty() && (self.shown != Shown::All || !self.filter.is_empty());
-            if hidden && !lost && ui.button("Show all comics").clicked() {
+            if hidden && !lost && ui.button(tr("Show all comics")).clicked() {
                 outcome.show_all = true;
             }
         });
@@ -559,29 +563,29 @@ impl Library {
 
 /// Close, Online, other devices and the library folders, from the right.
 fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
-    if ui.button("Close").on_hover_text("Esc").clicked() {
+    if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
         outcome.close = true;
     }
     #[cfg(feature = "online")]
     if !crate::lock::is_locked()
         && ui
-            .button(online_label())
-            .on_hover_text(
+            .button(tr(online_label()))
+            .on_hover_text(tr(
                 "Find manga through Aidoku sources from repositories you add, \
                      and save chapters here to read",
-            )
+            ))
             .clicked()
     {
         outcome.online = true;
     }
     if !settings.folders.is_empty()
         && ui
-            .button("Other devices...")
-            .on_hover_text(format!(
+            .button(tr("Other devices..."))
+            .on_hover_text(tr(format!(
                 "Read these comics on a TV, tablet, phone or e-reader at home, \
                  in its browser ({})",
                 crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleDevices)
-            ))
+            )))
             .clicked()
     {
         outcome.devices = true;
@@ -595,9 +599,9 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
             ui.close();
         }
     };
-    ui.menu_button(text, menu)
+    ui.menu_button(tr(text), menu)
         .response
-        .on_hover_text("Add folders to the library, or take some out");
+        .on_hover_text(tr("Add folders to the library, or take some out"));
 }
 
 #[cfg(feature = "online")]
@@ -635,7 +639,7 @@ fn width_of_buttons(ui: &egui::Ui, settings: &LibrarySettings) -> f32 {
     let font = egui::TextStyle::Button.resolve(ui.style());
     let beside = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
     let width = |name: &str| {
-        let text = (name.to_owned(), font.clone(), Color32::WHITE);
+        let text = (tr(name), font.clone(), Color32::WHITE);
         let text = ui.painter().layout_no_wrap(text.0, text.1, text.2);
         text.size().x + beside
     };

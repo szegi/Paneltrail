@@ -97,6 +97,8 @@ struct Index {
     strangers: HashSet<String>,
     /// The sizes of the files opened since the program started, and of those that come next.
     sizes: HashMap<PathBuf, u64>,
+    /// Where comics were met since the program started, such as in the library, by their ids.
+    places: HashMap<String, PathBuf>,
 }
 
 impl Index {
@@ -206,10 +208,22 @@ pub fn comic_id(path: &Path) -> String {
 /// The same for a file whose name and size are known. Reads from the file only if a known comic
 /// has exactly its size.
 pub fn comic_id_of(path: &Path, name: &str, size: u64) -> String {
-    let id = id_of(name, size);
     if size == 0 {
-        return id;
+        return id_of(name, size);
     }
+    let id = recognise(path, name, size);
+    with(|index| match index.places.get_mut(&id) {
+        Some(place) if place == path => {}
+        Some(place) => path.clone_into(place),
+        None => {
+            index.places.insert(id.clone(), path.to_owned());
+        }
+    });
+    id
+}
+
+fn recognise(path: &Path, name: &str, size: u64) -> String {
+    let id = id_of(name, size);
     let (known, worth_it) = with(|index| (index.known(&id), index.has_size(size)));
     if let Some(known) = known {
         return known;
@@ -315,13 +329,25 @@ pub fn learn(comics: impl Iterator<Item = (PathBuf, u64)>) {
     }
 }
 
-/// Where a comic is now, if its file was renamed in its folder.
+/// Where a comic is now, if its file was renamed in its folder, or moved to where the library
+/// has met it.
 pub fn renamed_to(path: &Path, id: &str) -> Option<PathBuf> {
-    let files = std::fs::read_dir(path.parent()?).ok()?.flatten();
-    files
-        .map(|file| file.path())
+    let files = path
+        .parent()
+        .and_then(|folder| std::fs::read_dir(folder).ok());
+    let mut files = files
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|file| file.path());
+    let renamed = files
+        .by_ref()
         .filter(|path| crate::archive::is_supported_archive(path))
-        .find(|path| comic_id(path) == id)
+        .find(|path| comic_id(path) == id);
+    renamed.or_else(|| {
+        let place = with(|index| index.places.get(id).cloned());
+        place.filter(|place| place.is_file() && comic_id(place) == id)
+    })
 }
 
 #[cfg(test)]

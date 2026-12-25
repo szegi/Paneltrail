@@ -2,6 +2,7 @@
 
 use super::{Background, Item, THUMB, open_path, save, save_temp, to_color_image};
 use crate::dragout;
+use crate::lang::tr;
 use crate::naming;
 
 fn checkerboard(painter: &egui::Painter, rect: egui::Rect) {
@@ -140,17 +141,17 @@ pub(super) fn draw_item(
                 ctx.set_cursor_icon(egui::CursorIcon::Grab);
             }
             ui.vertical(|ui| {
-                ui.label(format!("#{} · {}", item.id, item.origin()));
+                ui.label(tr(format!("#{} · {}", item.id, item.origin())));
                 ui.label(
-                    egui::RichText::new(format!(
+                    egui::RichText::new(tr(format!(
                         "{}×{} px",
                         item.cutout.image.width(),
                         item.cutout.image.height()
-                    ))
+                    )))
                     .small()
                     .weak(),
                 );
-                ui.checkbox(&mut item.on_canvas, "On canvas");
+                ui.checkbox(&mut item.on_canvas, tr("On canvas"));
                 ui.horizontal(|ui| draw_item_buttons(ui, ctx, item, card_hint, &mut clicks));
             });
         });
@@ -165,19 +166,19 @@ fn draw_item_buttons(
     card_hint: &str,
     clicks: &mut ItemClicks,
 ) {
-    if ui.small_button("Save…").clicked()
+    if ui.small_button(tr("Save…")).clicked()
         && let Some(path) = naming::ask(&item.title(), "png", &[("PNG image", &["png"])])
     {
         clicks.message = Some(save(&item.as_shown(), &path));
         clicks.written = Some(path);
     }
-    if ui.small_button("Copy").clicked() {
+    if ui.small_button(tr("Copy")).clicked() {
         ctx.copy_image(to_color_image(&item.as_shown()));
         clicks.message = Some(format!("#{} copied.", item.id));
     }
     if ui
-        .small_button("Edit")
-        .on_hover_text("Open in your image editor")
+        .small_button(tr("Edit"))
+        .on_hover_text(tr("Open in your image editor"))
         .clicked()
     {
         clicks.message = Some(
@@ -189,18 +190,26 @@ fn draw_item_buttons(
             },
         );
     }
-    if ui.small_button("Card").on_hover_text(card_hint).clicked() {
+    if ui
+        .small_button(tr("Card"))
+        .on_hover_text(tr(card_hint))
+        .clicked()
+    {
         clicks.card = true;
     }
     if item.source.is_some()
         && ui
-            .small_button("Go to")
-            .on_hover_text(format!("Open the page it is from: {}", item.citation))
+            .small_button(tr("Go to"))
+            .on_hover_text(tr(format!("Open the page it is from: {}", item.citation)))
             .clicked()
     {
         clicks.go_to = true;
     }
-    if ui.small_button("x").on_hover_text("Remove").clicked() {
+    if ui
+        .small_button(tr("x"))
+        .on_hover_text(tr("Remove"))
+        .clicked()
+    {
         clicks.remove = true;
     }
 }
@@ -241,22 +250,22 @@ impl Control {
 pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> Option<Control> {
     let mut clicked = None;
     ui.horizontal(|ui| {
-        ui.label(format!("#{}", item.id));
+        ui.label(tr(format!("#{}", item.id)));
         let mut scale = item.scale;
         let slider = egui::Slider::new(&mut scale, 0.02..=4.0);
-        if ui.add(slider.logarithmic(true).text("size")).changed() {
+        if ui.add(slider.logarithmic(true).text(tr("size"))).changed() {
             item.set_scale(scale);
         }
         let slider = egui::Slider::new(&mut item.angle, -180.0..=180.0);
-        ui.add(slider.step_by(1.0).suffix("°").text("turn"));
-        if ui.small_button("Flip").clicked() {
+        ui.add(slider.step_by(1.0).suffix("°").text(tr("turn")));
+        if ui.small_button(tr("Flip")).clicked() {
             item.flipped = !item.flipped;
         }
         let mut rim = item.rim;
         let slider = egui::Slider::new(&mut rim, 0.0..=0.08)
             .custom_formatter(|v, _| format!("{:.1}%", v * 100.0))
             .custom_parser(|text| Some(text.trim_end_matches('%').parse::<f64>().ok()? / 100.0));
-        if ui.add(slider.text("white outline")).changed() {
+        if ui.add(slider.text(tr("white outline"))).changed() {
             item.set_rim(rim);
         }
     });
@@ -267,7 +276,11 @@ pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> 
                 Control::Double => format!("{}+D", crate::hotkeys::CTRL),
                 _ => about.to_owned(),
             };
-            if ui.small_button(label).on_hover_text(about).clicked() {
+            if ui
+                .small_button(tr(label))
+                .on_hover_text(tr(about))
+                .clicked()
+            {
                 clicked = Some(control);
             }
         }

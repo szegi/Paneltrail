@@ -11,6 +11,7 @@ use crate::cards;
 use crate::clips::Make;
 use crate::geometry::NormRect;
 use crate::hotkeys::Action;
+use crate::lang::tr;
 
 impl CbzApp {
     pub(super) fn toggle_card(&mut self) {
@@ -179,60 +180,67 @@ impl CbzApp {
         let mut turn = None;
         let mut make = None;
         ui.vertical_centered(|ui| {
-            ui.label(if count < crate::clips::MOST_PANELS {
+            ui.label(tr(if count < crate::clips::MOST_PANELS {
                 "Click panels in their order, on any pages and in any comics. \
                          Click one again to take it out. Drag over an area to take just that. \
                          Tab and Enter do it without a mouse."
             } else {
                 "No more panels fit in. Click one again to take it out."
-            });
+            }));
             if self.is_without_panels() {
                 ui.colored_label(
                     ACCENT,
-                    "No separate panels were found on this page: drag over the one you want, \
+                    tr(
+                        "No separate panels were found on this page: drag over the one you want, \
                      or cut them apart with Tools → Cut panels.",
+                    ),
                 );
             }
             if comics > 1 {
-                ui.label(format!("{count} panels from {comics} comics so far."));
+                ui.label(tr(format!("{count} panels from {comics} comics so far.")));
             }
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Previous page").clicked() {
+                if ui.button(tr("Previous page")).clicked() {
                     turn = Some(Action::PrevPage);
                 }
-                if ui.button("Next page").clicked() {
+                if ui.button(tr("Next page")).clicked() {
                     turn = Some(Action::NextPage);
                 }
                 ui.separator();
-                let pictures = egui::Button::new(format!("Save as pictures ({count})"));
+                let pictures = egui::Button::new(tr(format!("Save as pictures ({count})")));
                 if ui
                     .add_enabled(count > 0, pictures)
-                    .on_hover_text("All in one picture, on pages with frames, or each in its own")
+                    .on_hover_text(tr(
+                        "All in one picture, on pages with frames, or each in its own",
+                    ))
                     .clicked()
                 {
                     make = Some(Make::Pictures);
                 }
-                let clip = egui::Button::new(format!("Make a clip ({count})"));
+                let clip = egui::Button::new(tr(format!("Make a clip ({count})")));
                 if ui
                     .add_enabled(count > 0, clip)
-                    .on_hover_text("A video or an animated GIF")
+                    .on_hover_text(tr("A video or an animated GIF"))
                     .clicked()
                 {
                     make = Some(Make::Clip);
                 }
                 ui.separator();
                 if ui
-                    .add_enabled(count > 0, egui::Button::new("Clear"))
-                    .on_hover_text("Take all panels out, also those of other comics")
+                    .add_enabled(count > 0, egui::Button::new(tr("Clear")))
+                    .on_hover_text(tr("Take all panels out, also those of other comics"))
                     .clicked()
                 {
                     self.studios.cleared = std::mem::take(&mut self.studios.collected);
                 }
                 let cleared = self.studios.cleared.len();
-                if count == 0 && cleared > 0 && ui.button(format!("Put {cleared} back")).clicked() {
+                if count == 0
+                    && cleared > 0
+                    && ui.button(tr(format!("Put {cleared} back"))).clicked()
+                {
                     self.studios.collected = std::mem::take(&mut self.studios.cleared);
                 }
-                if ui.button("Close").on_hover_text("Esc").clicked() {
+                if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
                     self.pick.tool = PickTool::None;
                 }
             });

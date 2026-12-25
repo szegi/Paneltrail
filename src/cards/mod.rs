@@ -4,6 +4,7 @@
 
 use crate::cutouts::Item;
 use crate::geometry::NormRect;
+use crate::lang::tr;
 use cut::{crop, cut_balloon, tidy};
 pub use cut::{cut_balloons, cut_panel};
 use image::RgbaImage;
@@ -394,9 +395,9 @@ pub fn with_ending(mut path: PathBuf, endings: &[&str]) -> Result<PathBuf, Strin
 pub fn message_text(ui: &egui::Ui, text: &str) -> egui::RichText {
     let failed = text.starts_with("Could not") || text.ends_with("is already there.");
     if failed {
-        egui::RichText::new(text).color(ui.visuals().error_fg_color)
+        egui::RichText::new(tr(text)).color(ui.visuals().error_fg_color)
     } else {
-        egui::RichText::new(text).small().weak()
+        egui::RichText::new(tr(text)).small().weak()
     }
 }
 
@@ -444,25 +445,25 @@ impl CardSettings {
     /// whether something was changed.
     pub fn draw_place_menu(&mut self, ui: &mut egui::Ui) -> bool {
         let before = (self.spot, self.size);
-        let menu = egui::containers::menu::MenuButton::new("Caption...").config(
+        let menu = egui::containers::menu::MenuButton::new(tr("Caption...")).config(
             egui::containers::menu::MenuConfig::new()
                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
         );
-        menu.ui(ui, |ui| self.draw_place(ui))
-            .0
-            .on_hover_text("Its place and size, the same for cards, clips and reels");
+        menu.ui(ui, |ui| self.draw_place(ui)).0.on_hover_text(tr(
+            "Its place and size, the same for cards, clips and reels",
+        ));
         before != (self.spot, self.size)
     }
 
     fn draw_place(&mut self, ui: &mut egui::Ui) {
-        ui.label("Place");
+        ui.label(tr("Place"));
         for (spot, label) in Spot::ALL {
-            ui.radio_value(&mut self.spot, spot, label);
+            ui.radio_value(&mut self.spot, spot, tr(label));
         }
         ui.add(
             egui::Slider::new(&mut self.size, 0.6..=2.5)
                 .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                .text("Size"),
+                .text(tr("Size")),
         );
     }
 
@@ -558,6 +559,28 @@ mod tests {
         assert!(cut.pixels().any(|p| *p == BLACK));
         let red = cut.pixels().filter(|p| p.0[3] > 0 && p.0[0] == RED.0[0]);
         assert!(red.count() * 50 < (w * h) as usize);
+    }
+
+    #[test]
+    fn letters_that_touch_the_outline_stay_whole() {
+        let mut page = RgbaImage::from_pixel(600, 600, RED);
+        fill(&mut page, [200, 240, 400, 360], BLACK);
+        fill(&mut page, [204, 244, 396, 356], WHITE);
+        // An open letter from the outline to the middle, with paper inside it.
+        fill(&mut page, [200, 270, 260, 276], BLACK);
+        fill(&mut page, [200, 320, 260, 326], BLACK);
+        fill(&mut page, [254, 270, 260, 326], BLACK);
+        let rect = NormRect::new(200.0 / 600.0, 240.0 / 600.0, 400.0 / 600.0, 360.0 / 600.0);
+        let cut = cut_balloon(&page, &rect).expect("a closed balloon");
+        let (w, h) = cut.dimensions();
+        assert!(w.abs_diff(200) <= 3 && h.abs_diff(120) <= 3, "{w} x {h}");
+        for (x, y) in [(20, 58), (56, 58), (40, 33), (40, 83)] {
+            assert_eq!(cut.get_pixel(x, y).0[3], 255, "at {x}, {y}");
+        }
+        assert!(
+            cut.pixels()
+                .all(|p| p.0[3] == 0 || p.0[0] != RED.0[0] || p.0[1] != RED.0[1])
+        );
     }
 
     #[test]

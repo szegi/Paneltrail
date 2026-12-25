@@ -51,7 +51,7 @@ impl Words {
     pub(super) fn new(id: u64) -> Self {
         Self {
             id,
-            text: "Your text".into(),
+            text: crate::lang::tr("Your text"),
             size: FIRST_SIZE,
             color: COLORS[0].0,
             outline: true,

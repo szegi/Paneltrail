@@ -176,6 +176,59 @@ fn cut_balloon_in_place(page: &RgbaImage, rect: &NormRect) -> Option<(RgbaImage,
     cut_short
 }
 
+/// What tells the lettering of a balloon from the art around it.
+struct Lettering<'a> {
+    paper: &'a [bool],
+    ink: &'a [bool],
+    /// The detected box.
+    rows: std::ops::Range<usize>,
+    columns: std::ops::Range<usize>,
+}
+
+/// Letters that touch the outline hang together with the art outside. They belong to the balloon
+/// where it goes on around them on all sides, or on three, if there is only ink on its paper.
+fn take_in_lettering(mask: &mut [bool], (w, h): (usize, usize), seen: &Lettering) {
+    /// Shares of what lies on three sides: known to be ink or paper, and at least of each.
+    const KNOWN: f32 = 0.85;
+    const EACH: f32 = 0.1;
+
+    let mut sides = vec![0u8; w * h];
+    let mut look = |line: &mut dyn Iterator<Item = usize>| {
+        let mut met = false;
+        for i in line {
+            met |= mask[i];
+            sides[i] += u8::from(met);
+        }
+    };
+    for y in 0..h {
+        look(&mut (y * w..(y + 1) * w));
+        look(&mut (y * w..(y + 1) * w).rev());
+    }
+    for x in 0..w {
+        look(&mut (0..h).map(|y| y * w + x));
+        look(&mut (0..h).rev().map(|y| y * w + x));
+    }
+    let boxed = |i: usize| seen.rows.contains(&(i / w)) && seen.columns.contains(&(i % w));
+    let near: Vec<bool> = (0..w * h)
+        .map(|i| !mask[i] && sides[i] >= 3 && boxed(i))
+        .collect();
+    let (labels, count) = label(&near, true, w, h);
+    // Cells, paper and ink of each piece.
+    let mut pieces = vec![[0u32; 3]; count];
+    for (i, &l) in labels.iter().enumerate().filter(|(_, l)| **l != usize::MAX) {
+        pieces[l][0] += 1;
+        pieces[l][1] += u32::from(seen.paper[i]);
+        pieces[l][2] += u32::from(seen.ink[i]);
+    }
+    let lettering = |[all, paper, ink]: [u32; 3]| {
+        let share = |part: u32| part as f32 / all as f32;
+        share(paper + ink) >= KNOWN && share(paper) >= EACH && share(ink) >= EACH
+    };
+    for (i, cell) in mask.iter_mut().enumerate().filter(|(i, _)| near[*i]) {
+        *cell |= sides[i] == 4 || lettering(pieces[labels[i]]);
+    }
+}
+
 /// Looks for the balloon at `rect` no further than `room`; also says whether all of it is there.
 fn cut_balloon_within(
     page: &RgbaImage,
@@ -211,6 +264,9 @@ fn cut_balloon_within(
             (0..3).all(|c| p[c].abs_diff(color[c]) <= TOLERANCE)
         })
         .collect();
+    let light = |p: [u8; 4]| p[..3].iter().map(|&v| u32::from(v)).sum::<u32>();
+    let ink = light([color[0], color[1], color[2], 0]) / 3;
+    let is_ink = |p: [u8; 4]| light(p) < ink;
     let (labels, count) = label(&plain, true, w, h);
     let mut sizes = vec![0usize; count];
     for l in middle.map(|i| labels[i]).filter(|l| *l != usize::MAX) {
@@ -233,6 +289,13 @@ fn cut_balloon_within(
     for (cell, &l) in mask.iter_mut().zip(&labels) {
         *cell |= l != usize::MAX && !outside[l];
     }
+    let seen = Lettering {
+        paper: &plain,
+        ink: &(0..w * h).map(|i| is_ink(pixel(i))).collect::<Vec<_>>(),
+        rows: top..top + box_h,
+        columns: left..left + box_w,
+    };
+    take_in_lettering(&mut mask, (w, h), &seen);
     let found = mask.iter().filter(|m| **m).count() as f32 / (box_w * box_h) as f32;
     if !(SMALLEST..=LARGEST).contains(&found) {
         return None;
@@ -240,10 +303,8 @@ fn cut_balloon_within(
 
     // The outline is taken equally wide all around, so that dark art behind the balloon does
     // not hang on to it: as wide as most of what lies around the balloon is dark.
-    let light = |p: [u8; 4]| p[..3].iter().map(|&v| u32::from(v)).sum::<u32>();
-    let ink = light([color[0], color[1], color[2], 0]) / 3;
     let widest = (page.width().min(page.height()) / 150).max(3);
-    grow_outline(&mut mask, (w, h), widest, |i| light(pixel(i)) < ink);
+    grow_outline(&mut mask, (w, h), widest, |i| is_ink(pixel(i)));
 
     let (cut, [x0, y0, x1, y1]) = soft_cut(&image, &mask, (w, h));
     let (page_w, page_h) = (page.width() as f32, page.height() as f32);

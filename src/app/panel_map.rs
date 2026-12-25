@@ -9,6 +9,7 @@ use super::groups::StopTarget;
 use super::losing::Lost;
 use crate::analysis::Downloadable;
 use crate::guided;
+use crate::lang::tr;
 use crate::panels::DetectorKind;
 
 /// What a click on the panel map asks for.
@@ -28,32 +29,32 @@ impl CbzApp {
             ui.horizontal(|ui| {
                 let is_open = self.book.path.as_ref() == Some(&entry.path);
                 if ui
-                    .add_enabled(!is_open, egui::Button::new("x").small())
-                    .on_hover_text("Remove from the history")
+                    .add_enabled(!is_open, egui::Button::new(tr("x")).small())
+                    .on_hover_text(tr("Remove from the history"))
                     .clicked()
                 {
                     forget = Some(i);
                 }
                 // Not a right click: a menu cannot open over the menu that this list is in.
-                let more = ui.menu_button("...", |ui| {
-                    if ui.button("Read from the first page").clicked() {
+                let more = ui.menu_button(tr("..."), |ui| {
+                    if ui.button(tr("Read from the first page")).clicked() {
                         again = Some(entry.path.clone());
                     }
-                    if ui.button("Show in folder").clicked() {
+                    if ui.button(tr("Show in folder")).clicked() {
                         show = Some(entry.path.clone());
                     }
-                    if ui.button("About this comic...").clicked() {
+                    if ui.button(tr("About this comic...")).clicked() {
                         about = Some((entry.id.clone(), entry.path.clone()));
                     }
                 });
-                more.response.on_hover_text("More about this comic");
+                more.response.on_hover_text(tr("More about this comic"));
                 let mut label = format!("{}   (page {}", entry.name(), entry.page + 1);
                 if entry.total_pages > 0 {
                     label += &format!(" of {}", entry.total_pages);
                 }
                 label.push(')');
                 let button = ui
-                    .button(label)
+                    .button(tr(label))
                     .on_hover_text(entry.path.display().to_string());
                 if button.hovered() && !is_open {
                     self.shelf.point_at(&entry.path, entry.page);
@@ -107,7 +108,7 @@ impl CbzApp {
             .show(ui, |ui| {
                 for (i, (page, name)) in self.comic.bookmarks.iter().enumerate() {
                     let label = format!("{name}   (page {})", page + 1);
-                    let entry = ui.add(egui::Button::new(label).selected(i + 1 == current));
+                    let entry = ui.add(egui::Button::new(tr(label)).selected(i + 1 == current));
                     if place && i + 1 == current {
                         entry.scroll_to_me(Some(egui::Align::Center));
                     }
@@ -129,11 +130,11 @@ impl CbzApp {
     pub(super) fn draw_panel_map(&mut self, ui: &mut egui::Ui) {
         let now = Self::now(ui.ctx());
         ui.horizontal(|ui| {
-            ui.strong("Panel map");
+            ui.strong(tr("Panel map"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .small_button("x")
-                    .on_hover_text("Hide panel map (P)")
+                    .small_button(tr("x"))
+                    .on_hover_text(tr("Hide panel map (P)"))
                     .clicked()
                 {
                     self.overlays.panel_map = false;
@@ -142,12 +143,12 @@ impl CbzApp {
         });
         let mut detector = self.settings.detector;
         egui::ComboBox::from_id_salt("map_detector")
-            .selected_text(detector.label())
+            .selected_text(tr(detector.label()))
             .width(ui.available_width())
             .show_ui(ui, |ui| {
                 for kind in DetectorKind::ALL {
-                    ui.selectable_value(&mut detector, kind, kind.label())
-                        .on_hover_text(kind.description());
+                    ui.selectable_value(&mut detector, kind, tr(kind.label()))
+                        .on_hover_text(tr(kind.description()));
                 }
             });
         if detector != self.settings.detector {
@@ -160,16 +161,16 @@ impl CbzApp {
             self.draw_download_button(ui, Downloadable::Detector(detector));
         }
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(tr(
                 "Click a panel to read it, or outside the panels for the whole page.",
-            )
+            ))
             .small()
             .weak(),
         );
         let cutting = self.pick.tool == super::tool::PickTool::Cut;
         let about = "Where several panels were taken for one, cut them apart by hand";
-        let cut = ui.selectable_label(cutting, "Cut panels...");
-        if cut.on_hover_text(about).clicked() {
+        let cut = ui.selectable_label(cutting, tr("Cut panels..."));
+        if cut.on_hover_text(tr(about)).clicked() {
             self.toggle_cutting(now);
         }
         ui.separator();
@@ -193,7 +194,7 @@ impl CbzApp {
         if below.y > 1.0
             && ui
                 .allocate_response(below, egui::Sense::click())
-                .on_hover_text("Show the whole page")
+                .on_hover_text(tr("Show the whole page"))
                 .clicked()
         {
             picked = Some((self.book.page, MapPick::WholePage));
@@ -208,7 +209,7 @@ impl CbzApp {
     /// Draws one page with its numbered stops; returns what the user clicked.
     fn draw_map_page(&self, ui: &mut egui::Ui, page: usize) -> Option<MapPick> {
         let Some(tex) = self.comic.textures.get(&page) else {
-            ui.label(format!("Page {}: loading...", page + 1));
+            ui.label(tr(format!("Page {}: loading...", page + 1)));
             return None;
         };
         let width = ui.available_width();
@@ -306,7 +307,7 @@ impl CbzApp {
         };
         response
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(hint)
+            .on_hover_text(tr(hint))
             .clicked()
             .then_some(pick)
     }

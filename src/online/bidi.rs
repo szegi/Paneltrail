@@ -2,6 +2,7 @@
 //! but puts runs left to right, so words of right-to-left text came out backwards. Here the text
 //! is put in visual order first, each right-to-left word as a piece of its own.
 
+use crate::lang::tr;
 use egui::text::{LayoutJob, TextFormat};
 use unicode_bidi::BidiInfo;
 
@@ -53,7 +54,7 @@ pub fn text(
 ) -> egui::WidgetText {
     let text = text.trim();
     if !has_rtl(text) {
-        return egui::RichText::new(text)
+        return egui::RichText::new(tr(text))
             .text_style(style)
             .color(color)
             .into();

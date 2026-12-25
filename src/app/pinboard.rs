@@ -436,11 +436,13 @@ impl CbzApp {
                 self.filter_colors(painter, area);
                 self.dim(painter, area);
             };
+            // Escape closes an open menu first, and only then the window.
+            let menu = egui::Popup::is_any_open(ui.ctx());
             let choice = board.show_outside(ui, can_add, back.as_deref(), &filter);
             let pressed = |key| ui.input(|i| i.key_pressed(key));
             let close = pressed(egui::Key::Escape) || pressed(egui::Key::J);
             let typing = typing || ui.memory(|m| m.focused().is_some());
-            (choice, close && !typing && !board.typing_outside())
+            (choice, close && !menu && !typing && !board.typing_outside())
         });
         self.pins = board;
         self.windows.pins = window;

@@ -8,6 +8,7 @@ use super::settings_models::model_picker;
 use super::tool::PickTool;
 use crate::analysis::PageIndex;
 use crate::hotkeys::CTRL;
+use crate::lang::tr;
 use crate::translate::Reader;
 
 /// An X-ray question about one spot on a page, and its answer once it arrives.
@@ -143,9 +144,13 @@ impl CbzApp {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_width(width);
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("X-ray").small().color(ACCENT));
+                        ui.label(egui::RichText::new(tr("X-ray")).small().color(ACCENT));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("x").on_hover_text("Close (Esc)").clicked() {
+                            if ui
+                                .small_button(tr("x"))
+                                .on_hover_text(tr("Close (Esc)"))
+                                .clicked()
+                            {
                                 close = true;
                             }
                         });
@@ -221,16 +226,16 @@ impl CbzApp {
             .num_columns(2)
             .spacing([12.0, 8.0])
             .show(ui, |ui| {
-                ui.label("Describe with:")
-                    .on_hover_text("A vision model names and describes what you clicked.");
+                ui.label(tr("Describe with:"))
+                    .on_hover_text(tr("A vision model names and describes what you clicked."));
                 let before = x.describer;
                 egui::ComboBox::from_id_salt("xray_describer")
                     .width(250.0)
                     .truncate()
-                    .selected_text(x.describer.label())
+                    .selected_text(tr(x.describer.label()))
                     .show_ui(ui, |ui| {
                         for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
-                            ui.selectable_value(&mut x.describer, reader, reader.label());
+                            ui.selectable_value(&mut x.describer, reader, tr(reader.label()));
                         }
                     });
                 if before != x.describer {
@@ -239,7 +244,7 @@ impl CbzApp {
                 ui.end_row();
 
                 if let Some(source) = x.describer.model_source() {
-                    ui.label("Model:");
+                    ui.label(tr("Model:"));
                     if model_picker(
                         ui,
                         "xray_model",
@@ -252,28 +257,28 @@ impl CbzApp {
                     ui.end_row();
                 }
 
-                ui.label("Look it up on:");
+                ui.label(tr("Look it up on:"));
                 egui::ComboBox::from_id_salt("xray_lookup")
-                    .selected_text(x.lookup.label())
+                    .selected_text(tr(x.lookup.label()))
                     .show_ui(ui, |ui| {
                         for lookup in Lookup::ALL {
-                            ui.selectable_value(&mut x.lookup, lookup, lookup.label());
+                            ui.selectable_value(&mut x.lookup, lookup, tr(lookup.label()));
                         }
                     });
                 ui.end_row();
 
                 if x.describer == Reader::OpenAiCompatible {
-                    ui.label("Server URL:");
+                    ui.label(tr("Server URL:"));
                     ui.add(egui::TextEdit::singleline(&mut t.openai_base_url).desired_width(260.0))
-                        .on_hover_text("Shared with the translation settings.");
+                        .on_hover_text(tr("Shared with the translation settings."));
                     ui.end_row();
                 }
                 let key_row = |ui: &mut egui::Ui, label: &str, key: &mut String, env: &str| {
-                    ui.label(label);
+                    ui.label(tr(label));
                     ui.add(
                         egui::TextEdit::singleline(key)
                             .password(true)
-                            .hint_text(format!("or set {env}")),
+                            .hint_text(tr(format!("or set {env}"))),
                     );
                     ui.end_row();
                 };
@@ -301,12 +306,12 @@ impl CbzApp {
             self.fetch_models(source, ui.ctx());
         }
         ui.label(
-            egui::RichText::new(format!(
+            egui::RichText::new(tr(format!(
                 "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
                  with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
                  takes new users, so Google results come through Gemini's Google Search tool. The card \
                  always has a link that opens the search in your browser. Keys are shared with Translation.",
-            ))
+            )))
             .small()
             .weak(),
         );
@@ -327,44 +332,44 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
         None => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Looking at it...");
+                ui.label(tr("Looking at it..."));
             });
         }
         Some(Err(message)) => {
             if no_answer(message) {
-                ui.label(
+                ui.label(tr(
                     "X-ray asks a model that can see pictures, and none answers. Start Ollama \
                      with one, or choose an online model in the settings.",
-                );
-                ui.weak(message);
+                ));
+                ui.weak(tr(message));
             } else {
-                ui.colored_label(ui.visuals().error_fg_color, message);
+                ui.colored_label(ui.visuals().error_fg_color, tr(message));
             }
             ui.horizontal(|ui| {
-                if ui.small_button("X-ray settings...").clicked() {
+                if ui.small_button(tr("X-ray settings...")).clicked() {
                     choice = Some(XrayChoice::Settings);
                 }
-                if ui.small_button("Retry").clicked() {
+                if ui.small_button(tr("Retry")).clicked() {
                     choice = Some(XrayChoice::Retry);
                 }
             });
         }
         Some(Ok(found)) => {
             ui.heading(&found.name);
-            ui.label(&found.description);
+            ui.label(tr(&found.description));
             if !found.details.is_empty() {
                 ui.separator();
                 if own {
-                    ui.label(&found.details);
+                    ui.label(tr(&found.details));
                 } else {
                     egui::ScrollArea::vertical()
                         .max_height(220.0)
-                        .show(ui, |ui| ui.label(&found.details));
+                        .show(ui, |ui| ui.label(tr(&found.details)));
                 }
             }
             if let Some(error) = &found.lookup_error {
                 ui.label(
-                    egui::RichText::new(error)
+                    egui::RichText::new(tr(error))
                         .small()
                         .color(ui.visuals().error_fg_color),
                 );
@@ -374,7 +379,7 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
             }
             if !found.search_query.is_empty() {
                 ui.hyperlink_to(
-                    format!("Search Google for \"{}\"", found.search_query),
+                    tr(format!("Search Google for \"{}\"", found.search_query)),
                     crate::xray::google_search_url(&found.search_query),
                 );
             }
@@ -392,7 +397,7 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
             "Keep the answers in a window of their own, for example on a second monitor",
         )
     };
-    if ui.small_button(text).on_hover_text(hint).clicked() {
+    if ui.small_button(tr(text)).on_hover_text(tr(hint)).clicked() {
         choice = Some(XrayChoice::Switch);
     }
     choice

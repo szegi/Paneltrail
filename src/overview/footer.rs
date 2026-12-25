@@ -2,6 +2,7 @@
 
 use super::sheet::Strip;
 use super::{ACCENT, COLORS_HEIGHT, MARK, Overview, PANELS_HEIGHT};
+use crate::lang::tr;
 use crate::thumbs::Edges;
 use egui::{Color32, Rect, Stroke, StrokeKind, pos2, vec2};
 
@@ -30,11 +31,11 @@ impl Overview {
             ui.visuals_mut().override_text_color = Some(Color32::from_gray(215));
             ui.horizontal(|ui| {
                 let loaded = self.small.len() + self.failed.len();
-                ui.label(if loaded < total {
+                ui.label(tr(if loaded < total {
                     format!("{loaded} of {total} pages loaded")
                 } else {
                     format!("{total} pages")
-                });
+                }));
                 if !pages.is_empty() {
                     jump = self.draw_marked_count(ui, marked, &pages);
                 }
@@ -76,7 +77,7 @@ impl Overview {
             let page = strip.page_under(p);
             response.on_hover_ui_at_pointer(|ui| {
                 self.describe(ui, page);
-                ui.weak("Top: page colors. Bottom: number of panels.");
+                ui.weak(tr("Top: page colors. Bottom: number of panels."));
             });
         }
         switch
@@ -97,9 +98,9 @@ impl Overview {
         let noun = if pages.len() == 1 { "page" } else { "pages" };
         let (rect, _) = ui.allocate_exact_size(vec2(12.0, 4.0), egui::Sense::hover());
         ui.painter().rect_filled(rect, 0.0, MARK);
-        ui.label(format!("{} {noun} with {kind} edges", pages.len()));
+        ui.label(tr(format!("{} {noun} with {kind} edges", pages.len())));
         let button =
-            egui::Button::new(egui::RichText::new("Show next").color(Color32::from_gray(20)))
+            egui::Button::new(egui::RichText::new(tr("Show next")).color(Color32::from_gray(20)))
                 .small()
                 .fill(Color32::from_gray(200));
         if ui.add(button).clicked() {
@@ -122,18 +123,18 @@ impl Overview {
                 "Keep all pages in a window of their own, for example on a second monitor",
             )
         };
-        let text = egui::RichText::new(text).color(Color32::from_gray(20));
+        let text = egui::RichText::new(tr(text)).color(Color32::from_gray(20));
         let button = egui::Button::new(text)
             .small()
             .fill(Color32::from_gray(200));
-        let switch = ui.add(button).on_hover_text(hint).clicked();
+        let switch = ui.add(button).on_hover_text(tr(hint)).clicked();
         // Not on top of the numbers on the left.
         let help = "Scroll to zoom, drag to move, click a page to read it";
         let font = egui::TextStyle::Body.resolve(ui.style());
         let painter = ui.painter();
-        let galley = painter.layout_no_wrap(help.to_owned(), font, Color32::WHITE);
+        let galley = painter.layout_no_wrap(tr(help), font, Color32::WHITE);
         if ui.available_width() > galley.size().x {
-            ui.label(help);
+            ui.label(tr(help));
         }
         switch
     }

@@ -1,6 +1,7 @@
 //! Closing a window that may hold work: Escape first leaves the field that is being typed into,
 //! and what is not saved yet is not thrown away without asking.
 
+use crate::lang::tr;
 use eframe::egui;
 
 #[derive(Default)]
@@ -60,13 +61,13 @@ impl Leaving {
         let mut close = false;
         egui::Modal::new(egui::Id::unique("leave_window")).show(ctx, |ui| {
             ui.set_max_width(360.0);
-            ui.label(question);
+            ui.label(tr(question));
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Keep it open").clicked() {
+                if ui.button(tr("Keep it open")).clicked() {
                     self.asking = false;
                 }
-                close = ui.button("Close anyway").clicked();
+                close = ui.button(tr("Close anyway")).clicked();
             });
         });
         // Escape puts the question away. The window's own button insists.
@@ -82,13 +83,13 @@ pub fn ask_to_replace(ui: &egui::Ui, question: &str) -> Option<bool> {
     let mut answer = None;
     egui::Modal::new(egui::Id::unique("replace_work")).show(ui.ctx(), |ui| {
         ui.set_max_width(380.0);
-        ui.label(question);
+        ui.label(tr(question));
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if ui.button("Keep what is here").clicked() {
+            if ui.button(tr("Keep what is here")).clicked() {
                 answer = Some(false);
             }
-            if ui.button("Start the new one").clicked() {
+            if ui.button(tr("Start the new one")).clicked() {
                 answer = Some(true);
             }
         });

@@ -230,6 +230,18 @@ mod tests {
     }
 
     #[test]
+    fn gaps_between_the_issues_are_named() {
+        let of = |files: &[&str]| {
+            let issues: Vec<Issue> = files.iter().map(|f| issue_of(f, Some("Hood"))).collect();
+            missing(&issues)
+        };
+        let some = ["Hood 1", "Hood 2", "Hood 4", "Hood 7"];
+        assert_eq!(of(&some).as_deref(), Some("3, 5–6"));
+        assert_eq!(of(&some[..2]), None);
+        assert_eq!(of(&["Hood 1", "Hood 900"]), None);
+    }
+
+    #[test]
     fn the_previous_comic_is_the_one_that_this_one_follows() {
         let files = ["Hood 2.cbz", "Hood 10.cbz", "Hood 1.cbz", "Abc.cbz"];
         let before = |from| beside_of("previous", &files, from, previous_in_folder);

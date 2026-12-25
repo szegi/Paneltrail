@@ -1,2 +1,2972 @@
+## English, and Polish below it. {} is what changes, such as a number or a name.
+
+Reading
+Czytanie
+Look
+Wygląd
+Models
+Modele
+Picture tools
+Narzędzia
+Translation
+Tłumaczenie
+When Paneltrail starts
+Po uruchomieniu
+Page slider
+Suwak stron
+Toolbar and touch
+Pasek narzędzi i dotyk
+Shortcuts
+Skróty klawiszowe
+Color vision & contrast
+Widzenie kolorów i kontrast
+Page cleanup
+Oczyszczanie stron
+Coloring
+Kolorowanie
+Around the page
+Wokół strony
+Brightness
+Jasność
+Interface
+Wygląd programu
+Guided view
+Czytanie kadr po kadrze
+Finding panels
+Szukanie kadrów
+Reading aloud
+Czytanie na głos
+Comics folders
+Foldery z komiksami
+Comics being read
+Zaczęte komiksy
+Object extraction
+Wycinanie obiektów
+X-ray view
+Rentgen
+Child lock
+Blokada dla dzieci
+Downloaded models
+Pobrane modele
+in Reading
+w Czytanie
+in Look
+w Wygląd
+in Panels
+w Kadry
+in Translation
+w Tłumaczenie
+in Library
+w Biblioteka
+in Picture tools
+w Narzędzia
+in Models
+w Modele
+Read
+Przeczytane
+Unread
+Nieprzeczytane
+Started
+Zaczęte
+Finished
+Skończone
+finished
+przeczytany
+Only from the library. The files stay
+Tylko z biblioteki. Pliki zostają
+Spoiler cover is on
+Zasłona na spoilery jest włączona
+Spoiler cover is off
+Zasłona na spoilery jest wyłączona
+Bubble pop is on
+Powiększanie dymków jest włączone
+Bubble pop is off
+Powiększanie dymków jest wyłączone
+Depth effect is on
+Efekt głębi jest włączony
+Depth effect is off
+Efekt głębi jest wyłączony
+This is the last comic in its folder: there is none after it.
+To ostatni komiks w tym folderze: po nim nie ma już żadnego.
+This is the first comic in its folder: there is none before it.
+To pierwszy komiks w tym folderze: przed nim nie ma żadnego.
+1 balloon translated to {}
+Przetłumaczono 1 dymek na: {}
+{} balloons translated to {}
+Przetłumaczone dymki: {}, na: {}
+Page {}: 1 balloon translated to {}
+Strona {}: przetłumaczono 1 dymek na: {}
+Page {}: {} balloons translated to {}
+Strona {}: przetłumaczone dymki: {}, na: {}
+1 pin. Click one to go there, drag it to another place, right-click it to copy, save or share it.
+1 pinezka. Kliknij, żeby tam przejść, przeciągnij w inne miejsce, prawym przyciskiem skopiuj, zapisz lub wyślij.
+{} pins. Click one to go there, drag it to another place, right-click it to copy, save or share it.
+Pinezki: {}. Kliknij, żeby tam przejść, przeciągnij w inne miejsce, prawym przyciskiem skopiuj, zapisz lub wyślij.
+1 panel. Nothing is posted anywhere.
+1 kadr. Nic nie jest nigdzie wysyłane.
+{} panels. Nothing is posted anywhere.
+Kadry: {}. Nic nie jest nigdzie wysyłane.
+1 panel, {} seconds. Nothing is posted anywhere.
+1 kadr, {} s. Nic nie jest nigdzie wysyłane.
+{} panels, {} seconds. Nothing is posted anywhere.
+Kadry: {}, {} s. Nic nie jest nigdzie wysyłane.
+Yes, 1 comic
+Tak, 1 komiks
+Yes, {} comics
+Tak, komiksy: {}
+1 comic, {} finished
+1 komiks, przeczytane: {}
+{} comics, {} finished
+Komiksy: {}, przeczytane: {}
+1 more copy in other folders
+Jeszcze 1 kopia w innych folderach
+{} more copies in other folders
+Jeszcze kopie w innych folderach: {}
+1 page with white edges
+Strona z białymi brzegami: 1
+1 page with black edges
+Strona z czarnymi brzegami: 1
+{} pages with white edges
+Strony z białymi brzegami: {}
+{} pages with black edges
+Strony z czarnymi brzegami: {}
+{} finished issues to {}
+{1} przeczytanych, następne: {2}
+1 finished issue
+Przeczytany zeszyt: 1
+{} finished issues
+Przeczytane zeszyty: {}
+You read mostly on weekend mornings
+Czytasz głównie w weekendy rano
+You read mostly on weekend afternoons
+Czytasz głównie w weekendy po południu
+You read mostly on weekend evenings
+Czytasz głównie w weekendy wieczorem
+You read mostly on weekend nights
+Czytasz głównie w weekendy w nocy
+{} left, done {} before bedtime
+Zostało {}, koniec {} przed porą snu
+{} left, done {} past bedtime
+Zostało {}, koniec {} po porze snu
+{} left, bedtime has passed
+Zostało {}, pora snu już minęła
+less than a minute left
+Została mniej niż minuta
+{} MB, {}
+{} MB, {}
+{} · two pages in one
+{} · dwie strony w jednej
+{} · pinned
+{} · przypięta
+Those chapters are in the queue already.
+Te rozdziały już są w kolejce.
+1 chapter added to Downloads.
+Dodano 1 rozdział do Pobierania.
+{} chapters added to Downloads.
+Rozdziały dodane do Pobierania: {}.
+Opening {}…
+Otwieram {}…
+Online
+Przez internet
+Browse
+Przeglądaj
+Following
+Obserwowane
+Downloads
+Pobieranie
+Sources
+Źródła
+Repositories
+Listy źródeł
+Following ({} new)
+Obserwowane (nowe: {})
+Read on another device
+Czytaj na innym urządzeniu
+Try again
+Spróbuj ponownie
+Only for your home network: the connection is not encrypted. Closing this window ends it.
+Tylko do domowej sieci: połączenie nie jest szyfrowane. Zamknięcie tego okna je kończy.
+Nobody read for half an hour, so sharing has ended.
+Przez pół godziny nikt nie czytał, więc udostępnianie się skończyło.
+Point the camera of a phone or tablet here:
+Skieruj tu aparat telefonu lub tabletu:
+Or open this address in the browser of a TV or e-reader:
+Albo otwórz ten adres w przeglądarce telewizora lub czytnika:
+or {}
+albo {}
+and type the code
+i wpisz kod
+New code
+Nowy kod
+Every device has to give the new code before it reads on
+Każde urządzenie musi podać nowy kod, zanim będzie czytać dalej
+{}: in the library
+{}: w bibliotece
+No device is reading yet.
+Żadne urządzenie jeszcze nie czyta.
+Does the page not open? The device has to be in the same network as this computer, and not in a guest network.
+Strona się nie otwiera? Urządzenie musi być w tej samej sieci co ten komputer, a nie w sieci dla gości.
+The Windows firewall may also be in the way: allow Paneltrail for private networks under Windows Security → Firewall → Allow an app.
+Może przeszkadzać zapora Windows: zezwól Paneltrail na sieci prywatne w Zabezpieczenia Windows → Zapora → Zezwalaj aplikacji.
+Add folders to the library first.
+Najpierw dodaj foldery do biblioteki.
+Devices see these folders:
+Urządzenia widzą te foldery:
+Reset Defaults
+Przywróć domyślne
+Every panel in its own PNG file
+Każdy kadr w osobnym pliku PNG
+Side by side
+Obok siebie
+Close (Esc)
+Zamknij (Esc)
+Model:
+Model:
+in {}
+w {}
+Folder: {}
+Folder: {}
+card p{}
+karta s{}
+{} of {}
+{} z {}
+1 found
+Znaleziono: 1
+{} found
+Znaleziono: {}
+Rotate the page by 90° ({})
+Obróć stronę o 90° ({})
+Click to use only this comic
+Kliknij, żeby użyć tylko tego komiksu
+The downloaded voices need Paneltrail built with the `onnx` feature.
+Pobierane głosy wymagają Paneltrail zbudowanego z dodatkiem `onnx`.
+The offline reader needs Paneltrail built with the `onnx` feature.
+Czytanie bez internetu wymaga Paneltrail zbudowanego z dodatkiem `onnx`.
+{} returned {} translations for {} balloons
+{} zwrócił tłumaczenia: {}, a dymków jest {}
+{} left
+Zostało {}
+What to read
+Co czytać
+Read now
+Czytaj
+Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect in the cut-outs window, where you can arrange, export, copy or open them in your image editor.
+Naciśnij {} (lub Wytnij) i klikaj obiekty, żeby je wyciąć modelem MobileSAM. Zbierają się w oknie wycinków, gdzie możesz je układać, eksportować, kopiować lub otwierać w edytorze obrazków.
+Could not save {}: {}
+Nie udało się zapisać {}: {}
+Dragging pictures out works on Windows only. Use Copy or Save instead.
+Przeciąganie obrazków na zewnątrz działa tylko w Windows. Użyj Kopiuj lub Zapisz.
+Cannot create models folder: {}
+Nie można utworzyć folderu na modele: {}
+Download failed: {}
+Pobieranie się nie udało: {}
+Download interrupted: {}
+Pobieranie przerwane: {}
+{} is not the file that was expected (its checksum differs), so it was not kept
+{} to nie ten plik, którego program oczekiwał (inna suma kontrolna), więc nie został zapisany
+Cannot install model: {}
+Nie można zainstalować modelu: {}
+The comic could not be opened again
+Nie udało się ponownie otworzyć komiksu
+Failed to open file: {}
+Nie udało się otworzyć pliku: {}
+Page {} could not be fetched: {}
+Nie udało się pobrać strony {}: {}
+Page {} has not arrived yet
+Strona {} jeszcze nie dotarła
+Nothing (model description only)
+Nigdzie (tylko opis modelu)
+Wikipedia (free, no key)
+Wikipedia (za darmo, bez klucza)
+Google Search via Gemini
+Google przez Gemini
+Web search via Claude
+Internet przez Claude
+Choose a vision model for the X-ray view in Settings.
+Wybierz w Ustawieniach model, który widzi obrazki, dla rentgena.
+The model could not tell what is there
+Model nie umiał powiedzieć, co tam jest
+Wikipedia has no article for "{}"
+Wikipedia nie ma artykułu „{}”
+The comic could not be opened for analysis
+Nie udało się otworzyć komiksu do analizy
+Beside the picture
+Obok obrazka
+At the top
+U góry
+At the bottom
+U dołu
+Yellow
+Żółty
+Red
+Czerwony
+Blue
+Niebieski
+Your text
+Twój tekst
+WebM videos need ffmpeg. Install it, or save an MP4
+Filmy WebM wymagają ffmpeg. Zainstaluj go albo zapisz MP4
+videos need ffmpeg. Install it, or save a GIF
+filmy wymagają ffmpeg. Zainstaluj go albo zapisz GIF
+this Windows has no video encoder. Install the Media Feature Pack, or save a GIF
+ten Windows nie umie zapisywać filmów. Zainstaluj Media Feature Pack albo zapisz GIF
+{} is installed.
+Zainstalowano: {}.
+Cannot install: {}
+Nie można zainstalować: {}
+Cannot read {}
+Nie można odczytać {}
+Cannot save {}
+Nie można zapisać {}
+The chapter has no pictures that can be saved
+Ten rozdział nie ma obrazków, które można zapisać
+The chapter has no pictures that can be shown
+Ten rozdział nie ma obrazków, które można pokazać
+The site sent something that is not a picture
+Strona przysłała coś, co nie jest obrazkiem
+The site answered {}
+Strona odpowiedziała: {}
+Cannot reach {}: {}
+Nie można połączyć się z {}: {}
+A repository address starts with https://
+Adres listy źródeł zaczyna się od https://
+{} is not a list of Aidoku sources: {}
+{} to nie lista źródeł Aidoku: {}
+For Shorts, Reels and TikTok
+Na Shorts, Reels i TikTok
+For YouTube and screens
+Na YouTube i ekrany
+WebM video
+Film WebM
+Windows could not play the sound; is a speaker or headphones connected?
+Windows nie odtworzył dźwięku; czy głośnik lub słuchawki są podłączone?
+Windows has no voice for this language ({}). Add one in Windows Settings > Time & language > Speech, or choose a downloaded voice.
+Windows nie ma głosu dla tego języka ({}). Dodaj go w Ustawieniach Windows > Czas i język > Mowa albo wybierz pobrany głos.
+The balloon is too long for this model
+Ten dymek jest za długi dla tego modelu
+The offline reader's Japanese model is not downloaded yet ({} MB). Download it in Settings.
+Japoński dodatek do czytania bez internetu nie jest jeszcze pobrany ({} MB). Pobierz go w Ustawieniach.
+Cannot tell which language the comic is in; choose the source language in Settings.
+Nie wiadomo, w jakim języku jest komiks; wybierz język komiksu w Ustawieniach.
+{} refuses more requests for now. Wait a while, or choose another engine in Settings.
+{} na razie odmawia kolejnych zapytań. Poczekaj chwilę albo wybierz inne tłumaczenie w Ustawieniach.
+MyMemory's free allowance for today is used up. Go on tomorrow, or choose another engine in Settings.
+Darmowy limit MyMemory na dziś się skończył. Wróć jutro albo wybierz inne tłumaczenie w Ustawieniach.
+{} needs an API key (Settings > Translation, or set {}). Without one, choose the offline reader under "Read balloons with" and a free translator.
+{} wymaga klucza API (Ustawienia > Tłumaczenie albo zmienna {}). Bez klucza wybierz w „Dymki czyta” czytanie bez internetu i darmowe tłumaczenie.
+{}: request failed: {}
+{}: zapytanie się nie udało: {}
+{} · whole page
+{} · cała strona
+
+## colorfilter.rs
+Original colors
+Oryginalne kolory
+Protanopia
+Protanopia
+Deuteranopia
+Deuteranopia
+Tritanopia
+Tritanopia
+High contrast
+Wysoki kontrast
+Low saturation
+Słabsze kolory
+Pages as they were drawn.
+Strony takie, jak je narysowano.
+Red-blind: reds that look like greens or browns shift toward blue.
+Nie widać czerwieni: czerwienie podobne do zieleni i brązów przesuwają się w stronę błękitu.
+Green-blind, the most common kind: greens and reds move apart in blue and lightness.
+Nie widać zieleni, najczęstszy rodzaj: zielenie i czerwienie rozchodzą się w błękit i jasność.
+Blue-blind: blues and greens, yellows and pinks move apart.
+Nie widać błękitu: błękity i zielenie oraz żółcie i róże rozchodzą się.
+Darker darks, lighter lights and stronger colors.
+Ciemniejsze cienie, jaśniejsze światła i mocniejsze kolory.
+Calmer colors, for eyes that tire of bright ones.
+Spokojniejsze kolory, dla oczu zmęczonych jaskrawymi.
+
+## comfort.rs
+As in the system
+Jak w systemie
+Light
+Jasne
+Dark
+Ciemne
+Guided
+Kadry po kolei
+Translate
+Tłumacz
+Cover
+Zasłona
+Pin
+Przypnij
+Library
+Biblioteka
+Toolbar
+Pasek
+
+## downloads.rs
+Finds panels
+Znajduje kadry
+Speech balloon finder
+Wykrywanie dymków
+Bubble pop, cards and offline reading
+Powiększanie dymków, karty i czytanie bez internetu
+Reads text offline
+Czyta tekst bez internetu
+Reads Japanese offline
+Czyta japoński bez internetu
+Cuts out objects
+Wycina obiekty
+Depth effect
+Efekt głębi
+Enlarges low-res pages
+Powiększa strony o małej rozdzielczości
+Colors black-and-white pages
+Koloruje czarno-białe strony
+Joins series in the library
+Łączy serie w bibliotece
+Reads balloons aloud
+Czyta dymki na głos
+Translates offline
+Tłumaczy bez internetu
+Cannot read {}: {}
+Nie można odczytać {}: {}
+All files are as published.
+Wszystkie pliki są takie, jak je wydano.
+One file is damaged or was changed.
+Jeden plik jest uszkodzony lub zmieniony.
+{} files are damaged or were changed.
+Uszkodzone lub zmienione pliki: {}.
+Cannot delete {}: {}
+Nie można usunąć {}: {}
+No models downloaded yet.
+Nie pobrano jeszcze żadnych modeli.
+{} models, {}
+Modele: {}, {}
+Open folder
+Otwórz folder
+The folder also has {} in files that Paneltrail did not download.
+W folderze jest też {} w plikach, których Paneltrail nie pobrał.
+Keep
+Zostaw
+Delete
+Usuń
+Delete...
+Usuń...
+Checking...
+Sprawdzam...
+Stop
+Zatrzymaj
+Check files (SHA-256)
+Sprawdź pliki (SHA-256)
+Compares every file with the checksum published for it.
+Porównuje każdy plik z sumą kontrolną podaną przez wydawcę.
+Delete {} ({})?
+Usunąć {} ({})?
+Delete unused ({})
+Usuń nieużywane ({})
+Models that nothing in your current settings uses.
+Modele, których nie używa nic w obecnych ustawieniach.
+Remove unfinished downloads ({})
+Usuń niedokończone pobierania ({})
+Incomplete
+Niepełny
+Damaged
+Uszkodzony
+Download again
+Pobierz ponownie
+Checked
+Sprawdzony
+Checked, unused
+Sprawdzony, nieużywany
+Unused
+Nieużywany
+From huggingface.co/{}
+Z huggingface.co/{}
+less than 1 MB
+mniej niż 1 MB
+
+## extract.rs
+Nothing found there; try clicking the middle of the object.
+Nic tu nie znaleziono; spróbuj kliknąć w środek obiektu.
+The object extractor (MobileSAM, {} MB) is not downloaded yet. Download it in Settings.
+Model do wycinania obiektów (MobileSAM, {} MB) nie jest jeszcze pobrany. Pobierz go w Ustawieniach.
+There is only background here. Click on a character or an object.
+Tu jest tylko tło. Kliknij postać lub przedmiot.
+
+## guided.rs
+Panel to panel
+Od kadru do kadru
+Overview, panels, overview (timed)
+Cała strona, kadry, cała strona (sama się zmienia)
+Overview, panels, overview (step by step)
+Cała strona, kadry, cała strona (krok po kroku)
+Goes straight from one panel to the next.
+Przechodzi prosto z jednego kadru do następnego.
+Shows the whole page for a moment, then the panels, then zooms back out before the page turns by itself.
+Pokazuje przez chwilę całą stronę, potem kadry, a potem znów oddala widok, zanim strona sama się przewróci.
+The same, but the whole page waits for your click or key each time.
+To samo, ale cała strona za każdym razem czeka na kliknięcie lub klawisz.
+
+## hotkeys.rs
+Next page, or further down a page higher than the window
+Następna strona, albo dalej w dół strony wyższej niż okno
+Previous page
+Poprzednia strona
+First page
+Pierwsza strona
+Last page
+Ostatnia strona
+One page, two pages side by side, or all pages in one strip to scroll
+Jedna strona, dwie obok siebie albo wszystkie w jednym pasku do przewijania
+Two pages: move the pairs by one page, where the wrong pages lie side by side
+Dwie strony: przesuń pary o jedną stronę, gdy obok siebie leżą niewłaściwe
+Fit pages to the width of the window, or whole into it
+Dopasuj strony do szerokości okna albo pokaż całe
+Zoom in on the page
+Przybliż stronę
+Zoom out
+Oddal
+Back to the usual size and place of the page
+Zwykła wielkość i położenie strony
+Toggle Manga Right-to-Left (RTL)
+Kierunek czytania: od lewej lub od prawej (manga)
+Toggle guided view (panel by panel)
+Włącz lub wyłącz widok kadr po kadrze
+Show / Hide panel map
+Pokaż lub ukryj mapę kadrów
+Show / Hide page translation
+Pokaż lub ukryj tłumaczenie strony
+X-ray view: click anything to learn what it is
+Rentgen: kliknij cokolwiek, żeby dowiedzieć się, co to jest
+Extract objects: click to cut out, Shift+click to add, right-click to remove, Ctrl+Z to undo
+Wycinanie obiektów: kliknięcie wycina, Shift+kliknięcie dodaje, prawy przycisk odejmuje, Ctrl+Z cofa
+Make a card: click a balloon or panel, or drag over an area, for a 16:9, 1:1 or 9:16 picture
+Zrób kartę: kliknij dymek lub kadr albo zaznacz obszar, a powstanie obrazek 16:9, 1:1 lub 9:16
+Collect panels: click them on several pages and save them as pictures, a GIF or a video
+Zbieranie kadrów: klikaj je na różnych stronach i zapisz jako obrazki, GIF lub film
+Next color filter (color blindness, high contrast, low saturation)
+Następny filtr kolorów (daltonizm, wysoki kontrast, słabsze kolory)
+Spoiler cover: hide panels until you step forward to them
+Zasłona na spoilery: kadry są ukryte, dopóki do nich nie dojdziesz
+Bubble pop: enlarge the speech balloon under the pointer
+Powiększanie dymków: powiększa dymek pod wskaźnikiem
+Read aloud: Ctrl+click a balloon to hear its text
+Czytanie na głos: Ctrl+kliknięcie dymka czyta jego tekst
+Depth effect: pictures get 3D layers that follow the mouse
+Efekt głębi: obrazki mają warstwy, które podążają za myszą
+Just the page: turn all effects and tools off
+Sama strona: wyłącz wszystkie efekty i narzędzia
+Bird's-eye view of all pages
+Wszystkie strony z lotu ptaka
+Pin the current panel or view to the pinboard; with Shift, the panel under the pointer
+Przypnij bieżący kadr lub widok do tablicy; z Shiftem kadr pod wskaźnikiem
+Pinboard: pictures of what you pinned, to jump back to
+Tablica: obrazki tego, co masz przypięte, żeby szybko tam wrócić
+Library: covers of all comics in a folder, with a filter
+Biblioteka: okładki wszystkich komiksów z folderu, z filtrem
+Open the next comic in the folder
+Otwórz następny komiks w folderze
+Go to a page by its number
+Przejdź do strony o podanym numerze
+Rotate the page by 90° until Paneltrail is closed; the file stays as it is
+Obróć stronę o 90° do zamknięcia programu; plik się nie zmienia
+Reading stats: time left, bedtime and calendar
+Statystyki: ile czasu zostało, pora snu i kalendarz
+Read on a TV, tablet, phone or e-reader at home
+Czytaj na telewizorze, tablecie, telefonie lub czytniku w domu
+Incognito: keep what you read out of the history, the library and the stats
+Incognito: to, co czytasz, nie trafia do historii, biblioteki ani statystyk
+Show / Hide HUD
+Pokaż lub ukryj pasek narzędzi
+Toggle Fullscreen
+Pełny ekran
+Close dialog / Exit fullscreen / Reset view
+Zamknij okno, wyjdź z pełnego ekranu, przywróć widok
+Open comic archive
+Otwórz plik z komiksem
+Close Paneltrail
+Zamknij program
+Toggle Settings
+Ustawienia
+Toggle About
+O programie
+Left / Right
+W lewo / W prawo
+Previous / Next page, or panel in guided view or with the spoiler cover (flips in RTL)
+Poprzednia lub następna strona albo kadr, gdy czytasz kadr po kadrze lub z zasłoną (w mandze odwrotnie)
+Open the previous comic in the folder
+Otwórz poprzedni komiks w folderze
+{}+Left / {}+Right
+{}+W lewo / {}+W prawo
+Back to the page you jumped from, and forth again
+Wróć na stronę, z której był skok, i z powrotem
+Click Left / Right
+Kliknięcie z lewej lub z prawej
+Previous / Next page (flips in RTL)
+Poprzednia lub następna strona (w mandze odwrotnie)
+Hold PageDown / PageUp, or Shift+Right / Shift+Left
+Przytrzymaj PageDown / PageUp albo Shift+W prawo / Shift+W lewo
+Riffle through the pages; they stop for a moment at chapters, pins and spreads
+Kartkowanie; strony zatrzymują się na chwilę przy rozdziałach, pinezkach i rozkładówkach
+Next / Previous page, in any view; a window further in the scroll view
+Następna lub poprzednia strona w każdym widoku; w pasku o jedno okno dalej
+Up / Down
+W górę / W dół
+Scroll a page that is larger than the window, or the strip of the scroll view
+Przewija stronę większą niż okno albo pasek stron
+Right-click
+Prawy przycisk myszy
+Menu for the page: pin, card, save as a picture, turn
+Menu strony: przypnij, zrób kartę, zapisz jako obrazek, obróć
+Scroll
+Pasek stron
+Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)
+Następna lub poprzednia strona albo kadr (przybliżoną stronę najpierw przewija)
+{} + Scroll
+{} + kółko myszy
+Zoom in / out
+Przybliż lub oddal
+Middle Click
+Środkowy przycisk
+Zoom in on that spot, and back out
+Przybliż to miejsce i z powrotem
+With bubble pop: next / previous speech balloon
+Przy powiększaniu dymków: następny lub poprzedni dymek
+{} + Mouse Drag
+{} + przeciąganie myszą
+Mouse Drag
+Przeciąganie myszą
+Move the page; one larger than the window also with a plain drag
+Przesuwa stronę; większą niż okno także zwykłe przeciąganie
+Left
+W lewo
+Right
+W prawo
+
+## leave.rs
+Keep it open
+Zostaw otwarte
+Close anyway
+Zamknij mimo to
+Keep what is here
+Zachowaj to, co jest
+Start the new one
+Zacznij nowe
+
+## loader.rs
+The file is damaged.
+Plik jest uszkodzony.
+
+## naming.rs
+Could not show {}: {}
+Nie udało się pokazać {}: {}
+
+## pop.rs
+When the pointer rests on it
+Gdy zatrzyma się na nim wskaźnik
+When it is clicked
+Po kliknięciu
+
+## rewards.rs
+Reader
+Czytelnik
+Pull-Lister
+Prenumerator
+Collector
+Kolekcjoner
+Omnibus Reader
+Pożeracz tomów
+Archivist
+Archiwista
+First Issue
+Pierwszy zeszyt
+7-Day Streak
+7 dni z rzędu
+1,000 Pages
+1000 stron
+Series Finisher
+Cała seria
+Weekend Marathon
+Weekendowy maraton
+Bedtime Discipline
+Sen o czasie
+Panel Explorer
+Odkrywca kadrów
+Polyglot
+Poliglota
+Finish a comic
+Przeczytaj komiks do końca
+Read on 7 days in a row
+Czytaj 7 dni z rzędu
+Read 1,000 pages
+Przeczytaj 1000 stron
+Finish all comics in one folder
+Przeczytaj wszystkie komiksy z jednego folderu
+Read more than 50 pages on one weekend
+Przeczytaj ponad 50 stron w jeden weekend
+Read in the evening and stop before bedtime
+Czytaj wieczorem i skończ przed porą snu
+Read a whole comic with Guided or Panels on
+Przeczytaj cały komiks kadr po kadrze lub z mapą kadrów
+Read a translated page
+Przeczytaj przetłumaczoną stronę
+{} / {} days
+{} / {} dni
+{} / 1,000 pages
+{} / 1000 stron
+
+## state.rs
+what could still be read is used
+użyto tego, co dało się odczytać
+it starts over empty
+program zaczyna od pustego
+{} could not be read and was kept as {}; {}.
+Nie udało się odczytać {}, więc kopia leży w {}; {}.
+{} could not be read, nor put aside: it is left as it is, and changes to it are not saved until Paneltrail is started again.
+Nie udało się odczytać {} ani odłożyć go na bok: zostaje tak, jak jest, a zmiany w nim nie będą zapisywane do ponownego uruchomienia Paneltrail.
+Changes are not saved: {} cannot be written ({}).
+Zmiany się nie zapisują: nie można zapisać {} ({}).
+
+## app/arrival.rs
+Cannot find {}
+Nie można znaleźć {}
+Looking for {}...
+Szukam {}...
+
+## app/birds_eye.rs
+No comic is open.
+Nie jest otwarty żaden komiks.
+
+## app/canvas.rs
+Drop a comic (.cbz, .cbr, .cb7, .pdf, .epub) here or press {}+O to open
+Upuść tu komiks (.cbz, .cbr, .cb7, .pdf, .epub) albo naciśnij {}+O, żeby go otworzyć
+Next: {} ({})
+Następny: {} ({})
+Next: {}
+Następny: {}
+last comic
+ostatni komiks
+Read again: {}
+Przeczytaj jeszcze raz: {}
+Continue reading: {} (Page {})
+Czytaj dalej: {} (strona {})
+Open a comic... ({})
+Otwórz komiks... ({})
+Library ({})
+Biblioteka ({})
+Covers of all comics in your folders
+Okładki wszystkich komiksów z twoich folderów
+Other devices...
+Inne urządzenia...
+Read your comics on a TV, tablet, phone or e-reader at home
+Czytaj swoje komiksy na telewizorze, tablecie, telefonie lub czytniku w domu
+Online...
+Przez internet...
+Find manga through Aidoku sources and save chapters to read
+Szukaj mangi w źródłach Aidoku i zapisuj rozdziały do czytania
+Recently read
+Ostatnio czytane
+Page {}: {}
+Strona {}: {}
+Retry
+Spróbuj ponownie
+X-ray: click a panel or an object · drag over an area · Tab and Enter: by keys · Esc to stop
+Rentgen: kliknij kadr lub przedmiot · zaznacz obszar · Tab i Enter: z klawiatury · Esc kończy
+Extract: rest the pointer on an object to see its outline, click to cut it out · Shift+click adds to it · right-click removes a part · Esc to stop
+Wycinanie: zatrzymaj wskaźnik na obiekcie, żeby zobaczyć obrys, kliknij, żeby wyciąć · Shift+kliknięcie dodaje · prawy przycisk odejmuje · Esc kończy
+Translation and the tools for pictures need a page that is not turned ({} turns it)
+Tłumaczenie i narzędzia do obrazków działają tylko na nieobróconej stronie ({} obraca)
+Loading page...
+Wczytuję stronę...
+
+## app/cutting.rs
+This page is turned. Its panels can be cut once it stands upright.
+Ta strona jest obrócona. Kadry można rozciąć, gdy stoi prosto.
+Looking for the panels...
+Szukam kadrów...
+Click where one panel ends and the next begins. A right click turns the line.
+Kliknij tam, gdzie kończy się jeden kadr, a zaczyna następny. Prawy przycisk obraca linię.
+Forget the cuts on this page
+Zapomnij cięcia na tej stronie
+Forget the cuts on these pages
+Zapomnij cięcia na tych stronach
+Next page
+Następna strona
+One above the other
+Jeden nad drugim
+The line goes from left to right
+Linia biegnie od lewej do prawej
+The line goes from top to bottom
+Linia biegnie z góry na dół
+Undo
+Cofnij
+As found
+Jak znaleziono
 Close
 Zamknij
+
+## app/drawing.rs
+Strength
+Siła
+
+## app/first_steps.rs
+Click here, or press {}
+Kliknij tutaj albo naciśnij {}
+The arrow at the edge, or press {}
+Strzałka przy krawędzi albo {}
+{} zooms in on one panel after another
+{} przybliża kadr po kadrze
+Panel by panel
+Kadr po kadrze
+Right-click the page. {} lists all keys
+Kliknij stronę prawym przyciskiem. {} pokazuje wszystkie klawisze
+More
+Więcej
+All pages
+Wszystkie strony
+Move the pointer to the lower edge. Click anywhere to start reading
+Przesuń wskaźnik do dolnej krawędzi. Kliknij gdziekolwiek, żeby zacząć czytać
+Are panels missing or joined?
+Brakuje kadrów albo są połączone?
+They are found by a quick built-in way now. The model "{}" finds them better on many pages. It runs on this computer.
+Teraz szuka ich szybki wbudowany sposób. Model „{}” na wielu stronach znajduje je lepiej. Działa na tym komputerze.
+Use it
+Użyj go
+No, thanks
+Nie, dziękuję
+It stays in Settings > Panels
+Zostaje w Ustawienia > Kadry
+
+## app/going_on.rs
+This is the first page. {}: the comic before
+To pierwsza strona. {}: poprzedni komiks
+
+## app/groups.rs
+Paneltrail: all pages
+Paneltrail: wszystkie strony
+Paneltrail: pinboard
+Paneltrail: tablica
+Paneltrail: X-ray
+Paneltrail: rentgen
+
+## app/input.rs
+No effects or tools are on
+Żadne efekty ani narzędzia nie są włączone
+All effects and tools are off
+Wszystkie efekty i narzędzia są wyłączone
+{} is not a comic that Paneltrail can open. It opens CBZ, CBR, CB7, ZIP, RAR, 7Z, PDF and EPUB files, and folders with comics for the library.
+{} to nie komiks, który Paneltrail umie otworzyć. Otwiera pliki CBZ, CBR, CB7, ZIP, RAR, 7Z, PDF i EPUB oraz foldery z komiksami do biblioteki.
+The guided view shows one panel at a time. {} leaves it
+Ten widok pokazuje jeden kadr naraz. {} go zamyka
+Spoiler cover is on, but not in the scroll view
+Zasłona na spoilery jest włączona, ale nie w pasku stron
+Spoiler cover
+Zasłona na spoilery
+Spoiler cover on. Click: next panel, right click: back
+Zasłona włączona. Kliknięcie: następny kadr, prawy przycisk: poprzedni
+Bubble pop
+Powiększanie dymków
+Read aloud: {}+click a balloon
+Czytanie na głos: {}+kliknij dymek
+Read aloud is off
+Czytanie na głos jest wyłączone
+
+## app/locking.rs
+The child lock is on. It is opened in Settings, Picture tools.
+Blokada dla dzieci jest włączona. Otwiera się ją w Ustawieniach, w Narzędziach.
+The lock is on: no reading online, no X-ray and no downloads.
+Blokada jest włączona: bez czytania przez internet, bez rentgena i bez pobierania.
+Turns off reading online, X-ray and downloads until the code is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files. Reset Defaults does not open it, so remember the code.
+Wyłącza czytanie przez internet, rentgen i pobieranie, dopóki ktoś nie wpisze kodu. Chroni dziecko przed złym przyciskiem, a nie przed kimś, kto umie usunąć pliki programu. Przywrócenie ustawień jej nie otwiera, więc zapamiętaj kod.
+Code, at least 4 signs
+Kod, co najmniej 4 znaki
+Open the lock
+Otwórz blokadę
+Lock
+Zablokuj
+That is another code.
+To nie ten kod.
+Change shortcuts
+Zmień skróty
+Click a key, then press another one, alone or with Ctrl. An action that had it gets the old one.
+Kliknij klawisz, a potem naciśnij inny, sam albo z Ctrl. Czynność, która go miała, dostaje stary.
+Back to the usual shortcuts
+Przywróć zwykłe skróty
+Press a key...
+Naciśnij klawisz...
+None
+Brak
+This key cannot be changed. Try another one
+Tego klawisza nie można użyć. Spróbuj innego
+
+## app/losing.rs
+the card
+karta
+the clip
+klip
+the panel reel
+rolka z kadrów
+Not saved yet: {}. Close Paneltrail anyway?
+Jeszcze niezapisane: {}. Zamknąć Paneltrail mimo to?
+Go back and save
+Wróć i zapisz
+Close without saving
+Zamknij bez zapisywania
+
+## app/navigation.rs
+Loading {}...
+Wczytuję {}...
+This comic stays incognito until you open it again
+Ten komiks zostaje incognito, dopóki nie otworzysz go ponownie
+Comics
+Komiksy
+
+## app/page_menu.rs
+Copy the page as a picture
+Kopiuj stronę jako obrazek
+Save the page as a picture...
+Zapisz stronę jako obrazek...
+Rotate the page by 90°
+Obróć stronę o 90°
+Pin this page
+Przypnij tę stronę
+Read this page
+Czytaj tę stronę
+Make a card...
+Zrób kartę...
+Copy this panel
+Kopiuj ten kadr
+Pin what is on screen
+Przypnij to, co na ekranie
+Pin this panel
+Przypnij ten kadr
+Fit to width or whole page
+Do szerokości okna lub cała strona
+Go to page...
+Przejdź do strony...
+Full screen
+Cały ekran
+Show or hide the toolbar
+Pokaż lub ukryj pasek narzędzi
+Next comic
+Następny komiks
+Previous comic
+Poprzedni komiks
+Show in folder
+Pokaż w folderze
+About this comic...
+O tym komiksie...
+Page {}
+Strona {}
+Copied
+Skopiowano
+The page cannot be read
+Nie można odczytać strony
+Picture
+Obrazek
+Saved {}
+Zapisano {}
+
+## app/panel_map.rs
+Remove from the history
+Usuń z historii
+Read from the first page
+Czytaj od pierwszej strony
+More about this comic
+Więcej o tym komiksie
+{} is out of the history.
+Usunięto z historii: {}.
+Panel map
+Mapa kadrów
+Hide panel map (P)
+Ukryj mapę kadrów (P)
+Click a panel to read it, or outside the panels for the whole page.
+Kliknij kadr, żeby go czytać, albo poza kadrami, żeby zobaczyć całą stronę.
+Where several panels were taken for one, cut them apart by hand
+Gdy kilka kadrów wzięto za jeden, rozetnij je ręcznie
+Cut panels...
+Rozetnij kadry...
+Show the whole page
+Pokaż całą stronę
+Page {}: loading...
+Strona {}: wczytuję...
+Detecting panels...
+Szukam kadrów na stronie...
+Page {}, panel {}
+Strona {}, kadr {}
+
+## app/pinboard.rs
+Back to page {}
+Wróć do strony {}
+Back to {}, page {}
+Wróć do {}, strona {}
+This page is still covered
+Ta strona jest jeszcze zasłonięta
+
+## app/read_aloud.rs
+Ctrl+click a balloon to hear it ({})
+Ctrl+kliknięcie dymka czyta go na głos ({})
+The text comes from reading the page for the translation, so the reader chosen above has to work. Ctrl+click beside the balloons, or Esc, stops the voice.
+Tekst pochodzi z odczytania strony do tłumaczenia, więc musi działać wybrane wyżej czytanie dymków. Ctrl+kliknięcie obok dymków albo Esc ucisza głos.
+Voice
+Głos
+The voices installed on this computer. On Windows a language without a voice can be added in Settings > Time & language > Speech.
+Głosy zainstalowane na tym komputerze. W Windows brakujący język można dodać w Ustawienia > Czas i język > Mowa.
+Supertonic 3 (Supertone, OpenRAIL-M licence): natural voices in 31 languages; about a second for a balloon on a usual processor.
+Supertonic 3 (Supertone, licencja OpenRAIL-M): naturalne głosy w 31 językach; około sekundy na dymek na zwykłym procesorze.
+Coqui VITS (BSD licence): one small model for each language; download the languages you read. Quick on any processor.
+Coqui VITS (licencja BSD): mały model dla każdego języka; pobierz języki, w których czytasz. Szybki na każdym procesorze.
+MMS-TTS (Meta, non-commercial licence): one model for each language; download the languages you read. Its pace cannot be changed.
+MMS-TTS (Meta, licencja niekomercyjna): jeden model dla każdego języka; pobierz języki, w których czytasz. Tempa nie da się zmienić.
+Speaker
+Lektor
+Pace
+Tempo
+Try the voice
+Wypróbuj głos
+Languages (delete them in the Models tab):
+Języki (usuwa się je w zakładce Modele):
+Reading the text of the page...
+Czytam tekst ze strony...
+Preparing the voice...
+Przygotowuję głos...
+🔊 Reading aloud
+🔊 Czytam na głos
+
+## app/riffle.rs
+Spread
+Rozkładówka
+
+## app/saving.rs
+{} counts as unread.
+Oznaczono jako nieprzeczytany: {}.
+{} comics count as unread.
+Oznaczono jako nieprzeczytane komiksy: {}.
+
+## app/settings.rs
+Start the guided view to see the changes ({})
+Włącz widok kadr po kadrze, żeby zobaczyć zmiany ({})
+Pacing:
+Kolejność:
+Read small panels together and tall ones in two halves
+Małe kadry czytaj razem, a wysokie w dwóch połowach
+Downloaded
+Pobrany
+No file chosen
+Nie wybrano pliku
+Choose...
+Wybierz...
+ONNX model
+Model ONNX
+Press E (or Extract) and click objects to cut them out with MobileSAM; they collect in the cut-outs window, where you can arrange, export, copy or open them in your image editor.
+Naciśnij E (lub Wytnij) i klikaj obiekty, żeby je wyciąć modelem MobileSAM. Zbierają się w oknie wycinków, gdzie możesz je układać, eksportować, kopiować lub otwierać w edytorze obrazków.
+MobileSAM downloaded.
+MobileSAM jest pobrany.
+All comics at once
+Wszystkie komiksy naraz
+Folder by folder
+Folder po folderze
+Put the comics of a series on one stack
+Komiksy jednej serii na jednym stosie
+A series is what stands before the number in the file names, as in BIONICLE_01.
+Seria to to, co w nazwie pliku stoi przed numerem, jak w BIONICLE_01.
+Join series whose names are written differently
+Łącz serie, których nazwy zapisano różnie
+Black Hood and Black Hood Comics, Topix v2 and v4, CGR and Career Girl Romances. Needs no model.
+Black Hood i Black Hood Comics, Topix v2 i v4, CGR i Career Girl Romances. Nie potrzeba modelu.
+Also join names that a small model finds alike
+Łącz też nazwy, które mały model uzna za podobne
+Asteriks and Asterix, The Smurfs and Les Schtroumpfs. Only series with a single comic are compared, on this computer, and each name once. It can be wrong now and then.
+Asteriks i Asterix, The Smurfs i Les Schtroumpfs. Porównywane są tylko serie z jednym komiksem, na tym komputerze, każda nazwa raz. Czasem może się pomylić.
+Use series names that a large language model found
+Użyj nazw serii znalezionych przez duży model językowy
+For Ollama or an online service. The model gets only names from the file names, and only when you press the button. One that runs on this computer, as with Ollama, keeps them here. It can be wrong; "Forget its names" undoes it all.
+Dla Ollamy lub usługi w internecie. Model dostaje tylko nazwy z nazw plików i tylko po naciśnięciu przycisku. Model na tym komputerze, jak w Ollamie, nigdzie ich nie wysyła. Może się pomylić; „Zapomnij jego nazwy” wszystko cofa.
+{} turns a page that was scanned on its side. {}+Left goes back to the page you jumped from.
+{} obraca stronę zeskanowaną bokiem. {}+W lewo wraca na stronę, z której był skok.
+All shortcuts...
+Wszystkie skróty...
+Settings
+Ustawienia programu
+Every option goes back to what it was at first.
+Każda opcja wraca do tego, co było na początku.
+The folders of the library, your API keys and the language comics are translated into stay. You can undo it afterwards.
+Foldery biblioteki, klucze API i język tłumaczenia zostają. Potem możesz to cofnąć.
+Yes, reset all options
+Tak, przywróć wszystkie opcje
+All options are as they were at first.
+Wszystkie opcje są takie jak na początku.
+Search (Ctrl+F)
+Szukaj (Ctrl+F)
+No option fits. Try another word.
+Żadna opcja nie pasuje. Spróbuj innego słowa.
+Ask whether to go on reading
+Pytaj, czy czytać dalej
+Open the last comic
+Otwórz ostatni komiks
+Start empty
+Zacznij od pustego okna
+Start in full screen
+Zaczynaj na pełnym ekranie
+Turn pages with:
+Przewracanie stron:
+Click zones
+Kliknięcie z boku strony
+Arrow buttons
+Przyciski ze strzałkami
+Zoom sensitivity:
+Czułość przybliżania:
+Move the page with:
+Przesuwanie strony:
+{} + mouse drag
+{} + przeciąganie
+Mouse drag
+Przeciąganie
+Moving and zooming a page slows down softly
+Przesuwanie i przybliżanie łagodnie zwalnia
+With two pages side by side, the cover stands alone
+Gdy widać dwie strony, okładka stoi sama
+Pages as wide as two always do. {} moves the pairs by one page.
+Strony szerokie jak dwie zawsze stoją same. {} przesuwa pary o jedną stronę.
+Fit pages to the width of the window
+Dopasuj strony do szerokości okna
+The next page is zoomed in as much as this one
+Następna strona jest przybliżona tak samo jak ta
+Scrolling stops at the edge of a zoomed-in page
+Przewijanie zatrzymuje się na krawędzi przybliżonej strony
+Rest the wheel for a moment, then scroll on to turn the page.
+Zatrzymaj kółko na chwilę, a potem kręć dalej, żeby przewrócić stronę.
+Hold PageDown, PageUp, Shift and an arrow, or the mouse button on a side of the page to riffle
+Przytrzymaj PageDown, PageUp, Shift ze strzałką albo przycisk myszy z boku strony, żeby kartkować
+Pages go by faster the longer it is held, and stop for a moment at chapters, pins and spreads. A short press turns one page.
+Im dłużej trzymasz, tym szybciej lecą strony; zatrzymują się na chwilę przy rozdziałach, pinezkach i rozkładówkach. Krótkie naciśnięcie przewraca jedną stronę.
+Pages curl over like paper
+Strony zawijają się jak papier
+When one page is turned. You can also drag it over with the mouse. Jumps and riffling go straight to the page, and so do the guided view, the scroll view and pages under the spoiler cover.
+Gdy przewracasz jedną stronę. Możesz też przeciągnąć ją myszą. Skoki, kartkowanie, widok kadr po kadrze, pasek stron i strony pod zasłoną przechodzą od razu.
+The middle mouse button zooms in on a spot, and back out
+Środkowy przycisk myszy przybliża miejsce i oddala
+Always show the slider
+Zawsze pokazuj suwak
+Show the page number in the corner, in full screen too
+Pokazuj numer strony w rogu, także na pełnym ekranie
+Fan the pages out like a deck of cards
+Rozkładaj strony jak talię kart
+The wheel over the slider moves by single pages
+Kółko nad suwakiem przechodzi po jednej stronie
+A click opens the page that was picked with the wheel.
+Kliknięcie otwiera stronę wybraną kółkiem.
+Hide the toolbar and the pointer after 2 seconds of rest
+Ukrywaj pasek narzędzi i wskaźnik po 2 sekundach bez ruchu
+Once this window is closed. The toolbar slides in when the pointer nears the upper edge.
+Po zamknięciu tego okna. Pasek wraca, gdy wskaźnik zbliży się do górnej krawędzi.
+Holding a finger on the page opens a menu around it
+Przytrzymanie palca na stronie otwiera wokół niego menu
+Off, it goes back by one panel in the guided view.
+Wyłączone: przytrzymanie cofa o jeden kadr w widoku kadr po kadrze.
+Arrow to the next panel in unusual layouts
+Strzałka do następnego kadru przy nietypowym układzie
+Where the next panel is not the one beside or the first below.
+Gdy następny kadr nie leży obok ani jako pierwszy poniżej.
+Show them at the top of the library
+Pokazuj je na górze biblioteki
+Up to five that were begun but not finished, or come next in their series.
+Do pięciu zaczętych komiksów lub następnych w swoich seriach.
+Ask:
+Zapytaj:
+Anthropic API key:
+Klucz API Anthropic:
+Gemini API key:
+Klucz API Gemini:
+Server URL:
+Adres serwera:
+Server API key:
+Klucz API serwera:
+Shared with the translation settings.
+Wspólny z ustawieniami tłumaczenia.
+
+## app/settings_effects.rs
+Hide panels until you step forward to them ({})
+Ukryj kadry, dopóki do nich nie dojdziesz ({})
+Off in the Scroll view: there you see nothing before you scroll to it.
+Nie działa w pasku stron: tam i tak nie widać tego, do czego nie przewiniesz.
+The whole page stays in view. Space, a click, the wheel or the arrow uncovers the next panel, and then turns the page. Everything after the panel you are on is covered when you switch this on. Pages you read stay clear, and so does the bird's-eye view.
+Widać całą stronę. Spacja, kliknięcie, kółko lub strzałka odsłania następny kadr, a potem przewraca stronę. Po włączeniu zasłonięte jest wszystko po bieżącym kadrze. Przeczytane strony zostają odsłonięte, tak jak widok wszystkich stron.
+Scratch to reveal
+Zdrapywanie
+Wipe the cover off with a pen, a finger or the mouse. A click still uncovers the next panel. {} + drag moves the page. Not in the guided view.
+Zetrzyj zasłonę piórkiem, palcem lub myszą. Kliknięcie nadal odsłania następny kadr. {} + przeciąganie przesuwa stronę. Nie działa w widoku kadr po kadrze.
+Dissolve when uncovered
+Rozpływa się przy odsłanianiu
+A panel clears up grain by grain in under a fifth of a second.
+Kadr odsłania się ziarnko po ziarnku w mniej niż jedną piątą sekundy.
+Glow around the next panel
+Poświata wokół następnego kadru
+The edge of the panel that comes next pulses softly, so that the reading order is clear on unusual pages.
+Krawędź następnego kadru łagodnie pulsuje, żeby kolejność była jasna na nietypowych stronach.
+Fit the cover to the panels' shape
+Dopasuj zasłonę do kształtu kadrów
+Slanted and round panels are covered as they are drawn, and the paper between them stays clear. Only on pages with gutters of plain paper.
+Ukośne i okrągłe kadry są zasłonięte tak, jak je narysowano, a papier między nimi zostaje czysty. Tylko na stronach z odstępami z czystego papieru.
+Keep what sticks out of the frame with its panel
+To, co wystaje z ramki, zostaje ze swoim kadrem
+Heads, hands and balloon tails that reach out of a panel over the paper are covered and uncovered with it. With the balloon finder from the translation settings, borderless balloons beside a panel are too.
+Głowy, ręce i ogonki dymków wystające poza kadr są zasłaniane i odsłaniane razem z nim. Z wykrywaniem dymków z ustawień tłumaczenia także dymki bez ramki obok kadru.
+Flashlight under the pointer
+Latarka pod wskaźnikiem
+The cover lifts in a soft circle around the pointer, to look around large pages. A click on a covered panel opens all of it. Not in the guided view.
+Zasłona unosi się w miękkim kole wokół wskaźnika, żeby rozejrzeć się po dużej stronie. Kliknięcie zasłoniętego kadru odsłania go całego. Nie działa w widoku kadr po kadrze.
+Cover again from this page
+Zasłoń znowu od tej strony
+Forget that this page and those after it were opened before
+Zapomnij, że ta strona i następne były już otwarte
+The spoiler cover does not work on this computer: {}
+Zasłona na spoilery nie działa na tym komputerze: {}
+Give the pictures depth ({})
+Nadaj obrazkom głębię ({})
+Characters shift a little against the background as you move the mouse, inside each panel. With the mouse in the middle or outside the window the page is untouched. Depth Anything V2 Small finds out what is near, on this computer.
+Postacie lekko przesuwają się względem tła, gdy ruszasz myszą, w każdym kadrze osobno. Gdy mysz jest na środku lub poza oknem, strona się nie zmienia. To, co jest blisko, rozpoznaje na tym komputerze Depth Anything V2 Small.
+Depth Anything V2 Small downloaded.
+Depth Anything V2 Small jest pobrany.
+Holographic foil
+Folia holograficzna
+A soft light follows the mouse and glints over the shapes in the panels with a rainbow sheen, like a foil variant cover. Set the depth strength to 0% for the foil alone.
+Miękkie światło podąża za myszą i mieni się tęczowo na kształtach w kadrach, jak na okładce z folią. Ustaw siłę głębi na 0%, żeby została sama folia.
+Foil strength
+Siła folii
+Also follows how you tilt this device.
+Reaguje też na przechylanie urządzenia.
+The holographic foil does not work on this computer: {}
+Folia holograficzna nie działa na tym komputerze: {}
+The depth effect does not work on this computer: {}
+Efekt głębi nie działa na tym komputerze: {}
+Enlarge single speech balloons ({})
+Powiększaj pojedyncze dymki ({})
+The page stays as it is, only the balloon comes forward. On a touch screen a tap does it, and another tap puts it back. Tab and Shift+Tab go from balloon to balloon in reading order.
+Strona zostaje taka sama, tylko dymek wychodzi do przodu. Na ekranie dotykowym wystarczy stuknąć, a drugie stuknięcie go odkłada. Tab i Shift+Tab przechodzą między dymkami w kolejności czytania.
+Size
+Wielkość
+Needs a small model, once:
+Potrzebny jest mały model, pobierany raz:
+Show the next panel faintly beside the current one
+Pokazuj blado następny kadr obok bieżącego
+Off while the spoiler cover is on.
+Wyłączone, gdy włączona jest zasłona na spoilery.
+Grey, in the empty space beside panels that are narrower than the window.
+Szary, w pustym miejscu obok kadrów węższych niż okno.
+Cut off white borders
+Obetnij białe marginesy
+Only empty paper goes. Page numbers and dark borders stay.
+Znika tylko pusty papier. Numery stron i ciemne marginesy zostają.
+Straighten crooked scans
+Wyprostuj krzywe skany
+Up to 3 degrees, by the frames of the panels and the lines of text.
+Do 3 stopni, według ramek kadrów i linii tekstu.
+Remove noise
+Usuń szum
+Evens out grain and JPEG compression, but not across lines.
+Wygładza ziarno i ślady kompresji JPEG, ale nie linie.
+Enlarge pages with a low resolution
+Powiększ strony o małej rozdzielczości
+Pages less than 1100 pixels wide get sharper lines and lettering from a small model. The files stay as they are.
+Strony węższe niż 1100 pikseli dostają ostrzejsze linie i litery dzięki małemu modelowi. Pliki się nie zmieniają.
+Color black-and-white pages
+Koloruj czarno-białe strony
+A model on this computer guesses the colors, so the same coat can be blue on one page and red on the next. Pages with colors stay as they are.
+Kolory zgaduje model na tym komputerze, więc ten sam płaszcz może być niebieski na jednej stronie, a czerwony na następnej. Kolorowe strony się nie zmieniają.
+Just the page
+Sama strona
+Turns all effects and tools off. How they are set up stays
+Wyłącza wszystkie efekty i narzędzia. Ich ustawienia zostają
+Enlarges the speech balloon you point at or tap ({})
+Powiększa dymek, który wskażesz lub stukniesz ({})
+Read aloud
+Czytanie na głos
+Ctrl+click a balloon to hear its text ({})
+Ctrl+kliknięcie dymka czyta jego tekst ({})
+Keep the page whole, but hide panels until you step forward to them. Off in the Scroll view.
+Widać całą stronę, ale kadry są ukryte, dopóki do nich nie dojdziesz. Nie działa w pasku stron.
+Characters shift against the background as you move the mouse
+Postacie przesuwają się względem tła, gdy ruszasz myszą
+Color filter
+Filtr kolorów
+
+## app/settings_interface.rs
+Language of the program:
+Język programu:
+Interface size:
+Wielkość napisów i przycisków:
+Reset
+Przywróć
+Ctrl and + or -  change it too, Ctrl and 0 goes back.
+Zmieniają ją też Ctrl i + lub -, a Ctrl i 0 przywraca zwykłą.
+Menus and windows:
+Menu i okna:
+High-contrast interface: white on black, thick outlines
+Wysoki kontrast: białe na czarnym, grube obramowania
+Night mode
+Tryb nocny
+Darker and warmer pages, and dark menus
+Ciemniejsze i cieplejsze strony oraz ciemne menu
+Warm the page (less blue)
+Ociepl stronę (mniej niebieskiego)
+Dim the page
+Przyciemnij stronę
+Dark gray
+Ciemnoszare
+Black
+Czarne
+Gray
+Szare
+Paper
+Papier
+White
+Białe
+Another color
+Inny kolor
+
+## app/settings_models.rs
+OPUS-MT: one small model per language pair, the fastest and the most literal. Other pairs go through English (Polish to German uses pl-en, then en-de).
+OPUS-MT: mały model na każdą parę języków, najszybszy i najbardziej dosłowny. Inne pary idą przez angielski (z polskiego na niemiecki: pl-en, potem en-de).
+NLLB-200 (Meta, non-commercial licence): 200 languages in any direction.
+NLLB-200 (Meta, licencja niekomercyjna): 200 języków w każdą stronę.
+M2M100 (Meta, MIT): 100 languages in any direction.
+M2M100 (Meta, MIT): 100 języków w każdą stronę.
+EuroLLM: a small LLM for the EU languages, run with the built-in llama.cpp.
+EuroLLM: mały model językowy do języków Unii, działa przez wbudowaną llama.cpp.
+Gemma 3 1B: Google's smallest Gemma, any language, built-in llama.cpp. Google's Gemma terms of use apply.
+Gemma 3 1B: najmniejsza Gemma od Google, dowolny język, wbudowana llama.cpp. Obowiązują warunki użytkowania Gemma.
+LFM2 (Liquid AI, LFM Open License: free below 10 million USD revenue): tiny models that run on any PC, built-in llama.cpp. The 350M one is only good for short lines.
+LFM2 (Liquid AI, LFM Open License: za darmo poniżej 10 milionów USD przychodu): maleńkie modele na każdy komputer, wbudowana llama.cpp. Wersja 350M nadaje się tylko do krótkich zdań.
+SmolLM2 (Hugging Face, Apache-2.0): tiny general models, built-in llama.cpp. They know English best; the 360M one is a last resort for very weak PCs.
+SmolLM2 (Hugging Face, Apache-2.0): maleńkie modele ogólne, wbudowana llama.cpp. Najlepiej znają angielski; 360M to ostateczność na bardzo słabe komputery.
+Phi-4-mini 3.8B (Microsoft, MIT): the largest offline model here; needs about 3 GB of memory and is slow on a CPU.
+Phi-4-mini 3.8B (Microsoft, MIT): największy z modeli bez internetu; potrzebuje około 3 GB pamięci i jest wolny na procesorze.
+Hy-MT2 (Tencent): a translation model for 33 languages, built-in llama.cpp.
+Hy-MT2 (Tencent): model do tłumaczenia między 33 językami, wbudowana llama.cpp.
+Downloading {} MB...
+Pobieram {} MB...
+Download ({} MB)
+Pobierz ({} MB)
+Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline reader) and any of the offline translators, which handle many languages. The Refresh button lists the models your key or server offers. Translations are cached per comic, so each page is only sent once. Keys are kept in your own user folder, not beside the program.
+Za darmo i na tym komputerze: Ollama z gemma3 lub qwen2.5vl do czytania dymków (albo czytanie bez internetu) i dowolne tłumaczenie bez internetu. Przycisk Odśwież pokazuje modele dostępne z twoim kluczem lub na serwerze. Tłumaczenia są zapamiętywane, więc każda strona jest wysyłana tylko raz. Klucze leżą w twoim folderze użytkownika, nie obok programu.
+Offline reader
+Czytanie bez internetu
+Polish, English, German, French and other Latin-script languages, Russian, Ukrainian, Korean and Chinese (PaddleOCR).
+Polski, angielski, niemiecki, francuski i inne języki z alfabetem łacińskim, rosyjski, ukraiński, koreański i chiński (PaddleOCR).
+Japanese add-on
+Dodatek do japońskiego
+Only needed for comics in Japanese (Manga OCR).
+Potrzebny tylko do komiksów po japońsku (Manga OCR).
+Translate into:
+Tłumacz na:
+Read balloons with:
+Dymki czyta:
+Finds each balloon and transcribes its text.
+Znajduje każdy dymek i przepisuje jego tekst.
+Reader model:
+Model do czytania:
+Translate with:
+Tłumaczy:
+Comic language:
+Język komiksu:
+The offline reader and translators use it. Set it if detection gets it wrong.
+Używa go czytanie i tłumaczenie bez internetu. Ustaw go, jeśli program źle go rozpoznał.
+Detect automatically
+Rozpoznaj automatycznie
+Translation model:
+Model do tłumaczenia:
+LibreTranslate URL:
+Adres LibreTranslate:
+or set {}
+albo ustaw {}
+DeepL API key:
+Klucz API DeepL:
+Google Cloud API key:
+Klucz API Google Cloud:
+LibreTranslate key (optional):
+Klucz LibreTranslate (niekonieczny):
+Sends the balloons' text to MyMemory, which translates about 5,000 characters a day for free.
+Wysyła tekst dymków do MyMemory, które za darmo tłumaczy około 5000 znaków dziennie.
+Sends the balloons' text to the service the browser's page translation uses. It is unofficial: it can stop working or refuse requests for a while.
+Wysyła tekst dymków do usługi, której używa tłumaczenie stron w przeglądarce. To nieoficjalna droga: może przestać działać lub na jakiś czas odmówić.
+{} To stay within its limits, only the page you read and the next one are translated.
+{} Żeby zmieścić się w limitach, tłumaczona jest tylko strona, którą czytasz, i następna.
+Pick a model
+Wybierz model
+Refresh
+Odśwież
+Ask the provider which models are available
+Zapytaj usługę, jakie modele są dostępne
+Fetching models...
+Pobieram listę modeli...
+{} models available
+Dostępne modele: {}
+
+## app/slider.rs
+At your current pace. Stats has the details.
+W twoim obecnym tempie. Szczegóły są w Statystykach.
+Click to type a page ({})
+Kliknij, żeby wpisać numer strony ({})
+
+## app/status.rs
+Finding speech balloons needs a small model, once:
+Do szukania dymków potrzebny jest mały model, pobierany raz:
+Not now
+Nie teraz
+The depth effect needs a small model, once:
+Efekt głębi potrzebuje małego modelu, pobieranego raz:
+Turns the depth effect off
+Wyłącza efekt głębi
+Finding out what is near and far...
+Sprawdzam, co jest blisko, a co daleko...
+Detecting panels ({})...
+Szukam kadrów ({})...
+Page {} · Panel {} / {}
+Strona {} · Kadr {} / {}
+Page {} · Whole page
+Strona {} · Cała strona
+Another finder...
+Inny sposób szukania...
+No separate panels were found on this page. The finders in the settings may see them
+Nie znaleziono tu osobnych kadrów. Może zobaczą je modele z ustawień
+Cut the page into its panels by hand
+Podziel stronę na kadry ręcznie
+Reading the page whole instead
+Czytam całą stronę naraz
+Translating {} of {} pages in view...
+Tłumaczę strony na ekranie: {} z {}...
+Already in {}
+Już w języku: {}
+Translating page {}...
+Tłumaczę stronę {}...
+Page {}: already in {}
+Strona {}: już w języku {}
+Retranslate
+Przetłumacz ponownie
+Translate only this page again
+Przetłumacz ponownie tylko tę stronę
+Open Settings
+Otwórz ustawienia
+Open the settings this message names
+Otwórz ustawienia, o których mówi ta wiadomość
+Settings > Models
+Ustawienia > Modele
+{} is not downloaded, so every page counts as one panel.
+{} nie jest pobrany, więc każda strona liczy się jako jeden kadr.
+Panel {} / {}
+Kadr {} / {}
+This is the last page. Press once more to go on.
+To ostatnia strona. Naciśnij jeszcze raz, żeby przejść dalej.
+This is the last page.
+To ostatnia strona.
+Color filters do not work on this computer: {}
+Filtry kolorów nie działają na tym komputerze: {}
+
+## app/studio.rs
+Click panels in their order, on any pages and in any comics. Click one again to take it out. Drag over an area to take just that. Tab and Enter do it without a mouse.
+Klikaj kadry po kolei, na dowolnych stronach i w dowolnych komiksach. Kliknij jeszcze raz, żeby usunąć. Zaznacz obszar, żeby wziąć tylko jego część. Tab i Enter robią to bez myszy.
+No more panels fit in. Click one again to take it out.
+Więcej kadrów się nie zmieści. Kliknij któryś jeszcze raz, żeby go usunąć.
+No separate panels were found on this page: drag over the one you want, or cut them apart with Tools → Cut panels.
+Nie znaleziono tu osobnych kadrów: zaznacz ten, który chcesz, albo rozetnij je w Narzędzia → Rozetnij kadry.
+{} panels from {} comics so far.
+Na razie kadry: {}, z komiksów: {}.
+Save as pictures ({})
+Zapisz jako obrazki ({})
+All in one picture, on pages with frames, or each in its own
+Wszystkie na jednym obrazku, na stronach z ramkami albo każdy osobno
+Make a clip ({})
+Zrób klip ({})
+A video or an animated GIF
+Film albo ruchomy GIF
+Clear
+Wyczyść
+Take all panels out, also those of other comics
+Usuń wszystkie kadry, także z innych komiksów
+Put {} back
+Przywróć ({})
+Card: click a balloon or a panel · drag over an area · Tab and Enter: by keys · Esc to stop
+Karta: kliknij dymek lub kadr · zaznacz obszar · Tab i Enter: z klawiatury · Esc kończy
+Pin: click a panel · drag over an area · Tab and Enter: by keys · Esc to stop
+Pinezka: kliknij kadr · zaznacz obszar · Tab i Enter: z klawiatury · Esc kończy
+
+## app/toolbar.rs
+Show toolbar
+Pokaż pasek
+Bring the buttons back ({})
+Przywróć przyciski ({})
+Open
+Otwórz
+Open comic archive ({})
+Otwórz plik z komiksem ({})
+Covers of all comics in a folder ({})
+Okładki wszystkich komiksów z folderu ({})
+History
+Historia
+Comics you read will be listed here.
+Tu pojawią się komiksy, które czytasz.
+Comics you read and where you stopped
+Czytane komiksy i ostatnie strony
+Contents
+Spis
+Chapters marked in this comic
+Rozdziały zaznaczone w tym komiksie
+Pins
+Pinezki
+Pins ({})
+Pinezki ({})
+Pictures of what you pinned, to jump back to, copy or share ({})
+Obrazki tego, co masz przypięte, żeby tam wrócić, skopiować lub wysłać ({})
+Stats
+Statystyki
+Time left, bedtime and reading calendar ({})
+Ile czasu zostało, pora snu i kalendarz czytania ({})
+1 Page
+1 strona
+2 Pages
+2 strony
+One page, two pages side by side, or all pages in one strip to scroll through, as webtoons are read ({})
+Jedna strona, dwie obok siebie albo wszystkie w jednym pasku do przewijania, jak w webtoonach ({})
+Toggle Manga Right-to-Left ({})
+Kierunek czytania: od lewej (LTR) lub od prawej, jak manga (RTL) ({})
+Panel-by-panel guided view ({})
+Czytanie kadr po kadrze ({})
+Overview
+Przegląd
+Bird's-eye view of all pages ({})
+Wszystkie strony z lotu ptaka ({})
+Panels
+Kadry
+Panel map: see the panels and click one to jump to it ({})
+Mapa kadrów: zobacz kadry i kliknij, żeby do któregoś przejść ({})
+Overlay a translation of every balloon ({})
+Nałóż tłumaczenie na każdy dymek ({})
+Translate the whole comic or one page again
+Przetłumacz cały komiks albo jedną stronę ponownie
+Effects
+Efekty
+Spoiler cover ({}), depth effect ({}) and color filters ({})
+Zasłona na spoilery ({}), efekt głębi ({}) i filtry kolorów ({})
+Something changes the page or what a click does. Turn it all off ({})
+Coś zmienia stronę albo działanie kliknięcia. Wyłącz to wszystko ({})
+Extract
+Wytnij
+Click objects to cut them out and collect them in the cut-outs window
+Klikaj obiekty, żeby je wyciąć i zbierać w oknie wycinków
+Card
+Karta
+Click a balloon or panel, or drag over an area, to make a 16:9, 1:1 or 9:16 picture for social media
+Kliknij dymek lub kadr albo zaznacz obszar, żeby zrobić obrazek 16:9, 1:1 lub 9:16 do wysłania
+Collect
+Zbieraj
+Click panels on several pages and save them as pictures, a GIF or a video
+Klikaj kadry na różnych stronach i zapisz je jako obrazki, GIF lub film
+X-ray
+Rentgen
+Click anything in the picture, or drag over an area, to learn what it is
+Kliknij cokolwiek na obrazku albo zaznacz obszar, żeby dowiedzieć się, co to jest
+Cut panels
+Rozetnij kadry
+Tools
+Narzędzia
+Click a panel, or drag over an area, to pin it
+Kliknij kadr albo zaznacz obszar, żeby go przypiąć
+Panel reel...
+Rolka z kadrów...
+A 15 to 60 second video from this page on, with the camera going from panel to panel
+Film od 15 do 60 sekund od tej strony, w którym kamera idzie od kadru do kadru
+Cut-outs ({})
+Wycinki ({})
+Show the cut-outs window
+Pokaż okno wycinków
+Cut out objects, make cards and clips, or ask what is in the picture
+Wycinaj obiekty, rób karty i klipy albo zapytaj, co jest na obrazku
+Zoom out ({}, or {} + Scroll)
+Oddal ({} albo {} + kółko)
+Reset zoom and pan ({} or {})
+Zwykła wielkość i położenie ({} albo {})
+Zoom in ({}, or {} + Scroll)
+Przybliż ({} albo {} + kółko)
+Width
+Szerokość
+Fit pages to the width of the window ({})
+Dopasuj strony do szerokości okna ({})
+Full
+Pełny
+Toggle fullscreen ({})
+Pełny ekran ({})
+Hide
+Ukryj
+Hide toolbar ({})
+Ukryj pasek ({})
+Open settings ({})
+Otwórz ustawienia ({})
+About
+O programie
+About Paneltrail & hotkeys ({})
+O Paneltrail i skróty klawiszowe ({})
+Open a comic first
+Najpierw otwórz komiks
+What you read stays out of the history, the library's row of begun comics and the stats. The page you stop at is still remembered.
+Nic z tego, co czytasz, nie trafia do historii, rzędu zaczętych komiksów ani statystyk. Ostatnia strona i tak jest zapamiętana.
+
+## app/translation.rs
+{} of {} pages translated{}
+Przetłumaczone strony: {} z {}{}
+Continue
+Dalej
+Stop translating the whole comic; finished pages are kept
+Przestań tłumaczyć cały komiks; gotowe strony zostają
+Translate whole comic
+Przetłumacz cały komiks
+Works through every page in the background and keeps the result
+Tłumaczy w tle stronę po stronie i zapamiętuje wynik
+Open a comic to translate it.
+Otwórz komiks, żeby go przetłumaczyć.
+{} of {} pages translated to {}
+Przetłumaczone strony: {} z {}, na język: {}
+Translate page
+Przetłumacz stronę
+All other pages keep their translation
+Pozostałe strony zachowują tłumaczenie
+Pages to translate ahead:
+Ile stron tłumaczyć naprzód:
+The free web translators work one page ahead at most.
+Darmowe tłumaczenie z internetu idzie najwyżej jedną stronę naprzód.
+
+## app/windows.rs
+About Paneltrail
+O Paneltrail
+Version {}
+Wersja {}
+A lightweight, native comic reader (CBZ, CBR, CB7, PDF and EPUB) built with Rust and egui.
+Lekki czytnik komiksów (CBZ, CBR, CB7, PDF i EPUB) napisany w Ruście z egui.
+Find Paneltrail useful? Consider leaving a star on
+Paneltrail się przydaje? Możesz zostawić gwiazdkę na
+Based on
+Oparty na programie
+by foxdie987, changed and extended. An independent project under the
+autorstwa foxdie987, zmieniony i rozbudowany. Niezależny projekt na licencji
+without any warranty.
+bez żadnej gwarancji.
+Opens RAR archives with UnRAR by Alexander Roshal.
+Pliki RAR otwiera UnRAR Alexandra Roshala.
+All libraries and licences
+Wszystkie biblioteki i licencje
+Hotkeys
+Skróty klawiszowe
+
+## app/xray_view.rs
+Describe with:
+Opisuje:
+A vision model names and describes what you clicked.
+Model, który widzi obrazki, nazywa i opisuje to, co klikniesz.
+Look it up on:
+Szukaj w:
+Brave Search key:
+Klucz Brave Search:
+Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({}+drag pans). Free and local: Ollama with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer takes new users, so Google results come through Gemini's Google Search tool. The card always has a link that opens the search in your browser. Keys are shared with Translation.
+Naciśnij X (lub przycisk Rentgen) i kliknij cokolwiek na obrazku albo zaznacz obszar, żeby zapytać o wszystko w nim ({}+przeciąganie przesuwa). Za darmo i na tym komputerze: Ollama z modelem widzącym obrazki (gemma3, qwen2.5vl) i Wikipedia. Google nie przyjmuje już nowych użytkowników swojej wyszukiwarki, więc wyniki Google idą przez Gemini. Na karcie zawsze jest odnośnik, który otwiera wyszukiwanie w przeglądarce. Klucze są wspólne z tłumaczeniem.
+Looking at it...
+Przyglądam się...
+X-ray asks a model that can see pictures, and none answers. Start Ollama with one, or choose an online model in the settings.
+Rentgen pyta model, który widzi obrazki, a żaden nie odpowiada. Uruchom Ollamę z takim modelem albo wybierz w ustawieniach model z internetu.
+X-ray settings...
+Ustawienia rentgena...
+Search Google for "{}"
+Szukaj w Google „{}”
+Back to the page
+Z powrotem na stronę
+Show the answer beside the picture again
+Pokaż odpowiedź znów obok obrazka
+Own window
+Osobne okno
+Keep the answers in a window of their own, for example on a second monitor
+Trzymaj odpowiedzi w osobnym oknie, na przykład na drugim monitorze
+
+## cards/mod.rs
+1920 × 1080, for thumbnails and posts
+1920 × 1080, na miniatury i posty
+1080 × 1080, for posts, chats and profile pictures
+1080 × 1080, na posty, czaty i zdjęcia profilowe
+1080 × 1920, for stories, reels and shorts
+1080 × 1920, na relacje, rolki i krótkie filmy
+1080 × 1350, for posts that fill more of a phone
+1080 × 1350, na posty, które zajmują więcej ekranu telefonu
+{} is already there.
+{} już tam jest.
+Caption...
+Podpis...
+Its place and size, the same for cards, clips and reels
+Miejsce i wielkość, wspólne dla kart, klipów i rolek
+Place
+Miejsce
+
+## cards/studio.rs
+This card is not saved yet. Start a new one with what you picked?
+Ta karta nie jest jeszcze zapisana. Zacząć nową z tym, co jest teraz wybrane?
+Keep this card
+Zachowaj tę kartę
+Save it first...
+Najpierw zapisz...
+Paneltrail — card
+Paneltrail — karta
+This card is not saved. Close it and lose the changes?
+Ta karta nie jest zapisana. Zamknąć ją i stracić zmiany?
+Drag the picture to move it, scroll to resize it.
+Przeciągnij obrazek, żeby go przesunąć, kręć kółkiem, żeby zmienić wielkość.
+Click a cut-out or a text to select it. Drag to move, scroll to resize, Delete removes it.
+Kliknij wycinek lub napis, żeby go wybrać. Przeciąganie przesuwa, kółko zmienia wielkość, Delete usuwa.
+Balloon
+Dymek
+Whole panel
+Cały kadr
+Fit
+Cały obrazek
+All of the picture, on its blurred copy
+Cały obrazek na swojej rozmytej kopii
+Fill
+Wypełnij
+Crop the picture to the shape of the card
+Przytnij obrazek do kształtu karty
+Add text
+Dodaj napis
+Large words of your own, to be moved about on the card
+Duże własne słowa, które można przesuwać po karcie
+Any other color
+Dowolny inny kolor
+Outline
+Obrys
+Comic letters
+Litery jak z komiksu
+Remove text
+Usuń napis
+Delete key
+Klawisz Delete
+Wording
+Treść podpisu
+Go back to the usual wording
+Wróć do zwykłej treści
+Use this wording for every card...
+Użyj tej treści na każdej karcie...
+Also for clips, pictures and reels. You see it before it is kept
+Także na klipach, obrazkach i rolkach. Zobaczysz ją przed zapisaniem
+Every card, clip and reel will say:
+Na każdej karcie, klipie i rolce będzie:
+{comic}, {page} and {note} are filled in for each picture.
+{comic}, {page} i {note} są wypełniane osobno dla każdego obrazka.
+There is no {comic} in it, so all of them will name the same comic or none.
+Nie ma w niej {comic}, więc wszystkie podadzą ten sam komiks albo żaden.
+This card: {}
+Ta karta: {}
+Cancel
+Anuluj
+Citation:
+Podpis źródła:
+Write the comic and the page on the card
+Napisz na karcie, z jakiego komiksu i strony jest obrazek
+Its place, its size, and a wording to keep
+Miejsce, wielkość i treść do zapamiętania
+Save...
+Zapisz...
+Copy
+Kopiuj
+Copy to the clipboard as an image
+Skopiuj jako obrazek
+Card copied to the clipboard.
+Karta jest skopiowana.
+Open in image editor
+Otwórz w edytorze obrazków
+Saves a PNG and opens it with your default image app
+Zapisuje PNG i otwiera go w twoim programie do obrazków
+Opened in your image editor.
+Otwarto w edytorze obrazków.
+Add cut-out
+Dodaj wycinek
+Put an object you extracted (E) in front of the picture
+Połóż wycięty obiekt (E) przed obrazkiem
+Flip
+Odbij
+Front
+Na wierzch
+Remove
+Usuń z listy
+PNG image
+Obrazek PNG
+JPEG image
+Obrazek JPEG
+
+## clips/mod.rs
+For stories, reels and shorts
+Na relacje, rolki i krótkie filmy
+For posts and chats
+Na posty i czaty
+For screens
+Na ekrany
+
+## clips/panels.rs
+not open
+nie jest otwarty
+{} of {} panels could not be read. {}: {}
+Nie udało się odczytać kadrów: {} z {}. {}: {}
+
+## clips/pictures.rs
+Rows
+Rzędy
+All panels in one picture, in rows that fit their shapes
+Wszystkie kadry na jednym obrazku, w rzędach dopasowanych do kształtów
+One below the other
+Jeden pod drugim
+All panels in one tall picture, for scrolling
+Wszystkie kadry na jednym wysokim obrazku do przewijania
+All panels in one wide picture, equally tall
+Wszystkie kadry na jednym szerokim obrazku, tej samej wysokości
+Page with frames
+Strona z ramkami
+Choose a page and put the panels into its frames
+Wybierz stronę i włóż kadry w jej ramki
+Separate pictures
+Osobne obrazki
+Every panel in its own PNG file, in full size
+Każdy kadr w osobnym pliku PNG, w pełnej wielkości
+{} is there too often
+{} jest tu za często
+
+## clips/studio.rs
+A file is still being written. Stop it and start with the panels you chose now?
+Plik jeszcze się zapisuje. Przerwać i zacząć z kadrami wybranymi teraz?
+What you made of these panels is not saved. Start with the ones you chose now?
+To, co powstało z tych kadrów, nie jest zapisane. Zacząć z kadrami wybranymi teraz?
+Paneltrail — collected panels
+Paneltrail — zebrane kadry
+The file is still being written. Stop it and close?
+Plik jeszcze się zapisuje. Przerwać i zamknąć?
+What you made of these panels is not saved. Close it?
+To, co powstało z tych kadrów, nie jest zapisane. Zamknąć?
+Copied.
+Skopiowano.
+The picture could not be made.
+Nie udało się zrobić obrazka.
+Saved {} ({} MB)
+Zapisano {} ({} MB)
+Stopped.
+Zatrzymano.
+Could not save: {}
+Nie udało się zapisać: {}
+Make:
+Zrób:
+Pictures
+Obrazki
+All panels in one picture, on pages with frames, or each in its own
+Wszystkie kadry na jednym obrazku, na stronach z ramkami albo każdy osobno
+Clip
+Klip
+A video or GIF that shows one panel after the other
+Film lub GIF, który pokazuje kadry po kolei
+Video
+Film
+An MP4 without sound, in full size and with movement
+MP4 bez dźwięku, w pełnej wielkości i z ruchem
+Plays by itself everywhere. Smaller, and each panel stands still
+Wszędzie odtwarza się sam. Mniejszy, a kadry się nie ruszają
+per panel
+na kadr
+Movement:
+Ruch:
+The panels stand still
+Kadry się nie ruszają
+Slow zoom
+Powolne zbliżenie
+Comes a little closer, or goes back
+Trochę się zbliża albo oddala
+Along the panel
+Wzdłuż kadru
+Enlarges wide panels in a tall clip and moves along them
+Powiększa szerokie kadry w wysokim klipie i przesuwa się wzdłuż nich
+Next panel:
+Następny kadr:
+Slides in
+Wsuwa się
+Fades in
+Przenika
+At once
+Od razu
+Write the comic and the pages on it
+Napisz na nim komiks i strony
+With the app for such files
+W programie do takich plików
+A clip holds at most {} panels, and these are {}. Take some out, or save them as pictures.
+Klip mieści najwyżej {} kadrów, a tu jest {}. Usuń kilka albo zapisz je jako obrazki.
+{}. page {}
+{}. strona {}
+Open the page it is from in {}
+Otwórz stronę, z której pochodzi, w {}
+Go to
+Przejdź
+Up
+W górę
+Down
+W dół
+From these comics:
+Z tych komiksów:
+All
+Wszystkie
+Cutting out the panels...
+Wycinam kadry...
+No comic is ticked on the left.
+Po lewej nie zaznaczono żadnego komiksu.
+No panels left. Close this window and pick some.
+Nie ma już kadrów. Zamknij to okno i wybierz kilka.
+Click to play
+Kliknij, żeby odtworzyć
+Click to stop
+Kliknij, żeby zatrzymać
+MP4 video
+Film MP4
+Animated GIF
+Ruchomy GIF
+
+## clips/studio_pictures.rs
+Background:
+Tło:
+Whole panels
+Całe kadry
+Each panel is as large as its frame allows, and all of it is there
+Każdy kadr jest tak duży, jak pozwala ramka, i widać go całego
+Fill the frames
+Wypełnij ramki
+Each panel fills its frame, and what sticks out is cut off. Nothing is stretched.
+Kadr wypełnia ramkę, a to, co wystaje, jest obcięte. Nic nie jest rozciągane.
+Draw the frames
+Rysuj ramki
+Put in order
+Ułóż po kolei
+Fill the frames in the order of the list again
+Wypełnij ramki znowu w kolejności z listy
+Drag a panel into a frame, from the list or from another frame.
+Przeciągnij kadr do ramki, z listy albo z innej ramki.
+Put the picture on the clipboard
+Skopiuj obrazek do schowka
+Only one picture at a time can be copied
+Kopiować można tylko jeden obrazek naraz
+Copying...
+Kopiuję...
+page {}
+strona {}
+PNG picture
+Obrazek PNG
+JPEG picture
+Obrazek JPEG
+Page with {} frames
+Strona z ramkami: {}
+
+## cutouts/canvas.rs
+On canvas
+Na płótnie
+Save…
+Zapisz…
+#{} copied.
+Skopiowano nr {}.
+Edit
+Edytuj
+Open in your image editor
+Otwórz w swoim edytorze obrazków
+#{} opened in your image editor.
+Nr {} otwarto w edytorze obrazków.
+Open the page it is from: {}
+Otwórz stronę, z której pochodzi: {}
+To front
+Na wierzch
+Over all others
+Nad wszystkie inne
+Over the next one
+Nad następny
+Under the one before
+Pod poprzedni
+To back
+Na spód
+Under all others
+Pod wszystkie inne
+Duplicate
+Powiel
+It stays in the list
+Zostaje na liście
+Remove loose pieces
+Usuń luźne kawałki
+Keeps only the largest connected piece
+Zostawia tylko największy połączony kawałek
+white outline
+biały obrys
+
+## cutouts/history.rs
+Undone.
+Cofnięto.
+Done again.
+Zrobiono ponownie.
+
+## cutouts/mod.rs
+#{} dragged out as a PNG.
+Nr {} przeciągnięto na zewnątrz jako PNG.
+The picture on the clipboard is empty.
+Obrazek w schowku jest pusty.
+#{} pasted from the clipboard.
+Wklejono nr {} ze schowka.
+#{} removed. {}+Z brings it back.
+Usunięto nr {}. {}+Z przywraca.
+All removed. {}+Z brings them back.
+Usunięto wszystkie. {}+Z przywraca.
+There is text on the clipboard, not a picture.
+W schowku jest tekst, a nie obrazek.
+There is nothing on the canvas.
+Na płótnie nic nie ma.
+Saved {} PNGs to {}
+Zapisano pliki PNG: {}, w {}
+Saved {} PNGs to {}, {} could not be saved
+Zapisano pliki PNG: {}, w {}; nie udało się: {}
+Could not open {}: {}
+Nie udało się otworzyć {}: {}
+
+## cutouts/window.rs
+Paneltrail — cut-outs ({})
+Paneltrail — wycinki ({})
+Add it to the open card
+Dodaj go do otwartej karty
+Make a 16:9, 1:1 or 9:16 card with it, on a blurred picture of where it is from
+Zrób z nim kartę 16:9, 1:1 lub 9:16, na rozmytym obrazku miejsca, z którego pochodzi
+Export…
+Eksportuj…
+Whole canvas ({} × {})
+Całe płótno ({} × {})
+Only as large as the objects
+Tylko tyle, ile zajmują obiekty
+Without the empty canvas around them
+Bez pustego płótna wokół
+Sticker (512 × 512)
+Naklejka (512 × 512)
+For stickers in chats. A transparent background stays so
+Na naklejki w czatach. Przezroczyste tło zostaje przezroczyste
+Redo
+Ponów
+Copy composition
+Kopiuj całość
+Composition copied to the clipboard.
+Całość jest skopiowana do schowka.
+Paste
+Wklej
+Adds a picture from the clipboard ({}+V)
+Dodaje obrazek ze schowka ({}+V)
+There is no picture on the clipboard.
+W schowku nie ma obrazka.
+Save all as PNGs…
+Zapisz wszystkie jako PNG…
+Canvas:
+Płótno:
+Transparent
+Przezroczyste
+Color
+Kolor
+Remove all {}?
+Usunąć wszystkie ({})?
+Remove all
+Usuń wszystkie
+Clear all...
+Wyczyść wszystko...
+Objects
+Obiekty
+In the reader press E, then click an object. Shift+click adds to the selected object, right-click removes a part of it. {}+V pastes a picture, Delete removes the selected one.
+W czytniku naciśnij E i kliknij obiekt. Shift+kliknięcie dodaje do wybranego obiektu, prawy przycisk odejmuje część. {}+V wkleja obrazek, Delete usuwa wybrany.
+Drag an object from this list, or from the canvas over the edge of the window, into another program or onto the desktop.
+Przeciągnij obiekt z listy albo z płótna poza krawędź okna, do innego programu lub na pulpit.
+Press E in the reader and click objects to collect them here, or paste a picture
+Naciśnij E w czytniku i klikaj obiekty, żeby je tu zbierać, albo wklej obrazek
+Click an object to turn, outline, layer or clean it. Drag moves it, the wheel changes its size, the arrow keys move it a little.
+Kliknij obiekt, żeby go obrócić, obrysować, przełożyć lub oczyścić. Przeciąganie przesuwa, kółko zmienia wielkość, strzałki przesuwają o trochę.
+Eraser
+Gumka
+Rub parts of this object out
+Zetrzyj części tego obiektu
+Bring back
+Przywracanie
+Paint parts of the page back in
+Domaluj z powrotem części strony
+Esc puts it away
+Esc odkłada
+Only the largest piece was kept.
+Został tylko największy kawałek.
+It is all one piece.
+To jest jeden kawałek.
+
+## fog/mod.rs
+Blur
+Rozmycie
+Darken
+Przyciemnienie
+Colors and rough shapes stay, details and lettering do not.
+Widać kolory i ogólne kształty, ale nie szczegóły ani napisy.
+Panels lie in shadow; at full strength nothing shows.
+Kadry leżą w cieniu; przy pełnej sile nic nie widać.
+Plain
+Zwykła
+Ben-Day dots
+Kropki Ben-Day
+Screentone
+Raster
+Frosted glass
+Mrożone szkło
+Heavy ink
+Gruby tusz
+Only the blur or the shadow.
+Tylko rozmycie albo cień.
+Coloured printing dots on old newsprint, as in the comics of the sixties.
+Kolorowe kropki druku na starym papierze, jak w komiksach z lat sześćdziesiątych.
+Black dots of manga screentone; the darker the art, the bigger the dots.
+Czarne kropki rastra z mangi; im ciemniejszy rysunek, tym większe.
+Matte glass over the panel, with the grain of paper.
+Matowe szkło nad kadrem, z ziarnem papieru.
+Covered with heavy black ink and hatching.
+Kadr pokryty grubym czarnym tuszem i kreskowaniem.
+
+## habits/calendar.rs
+Mon
+Pn
+Wed
+Śr
+Fri
+Pt
+Sun
+Nd
+{} or more
+{} lub więcej
+{} to {}
+{} do {}
+{} a day
+{} dziennie
+Month
+Miesiąc
+Pages
+Strony
+Finished issues
+Przeczytane zeszyty
+Time
+Czas
+Days
+Dni
+
+## habits/goals.rs
+finished issue
+przeczytany zeszyt
+Finish every comic in a folder to see it here.
+Przeczytaj wszystkie komiksy z folderu, a zobaczysz go tutaj.
+{} ({} issues)
+{} (zeszyty: {})
+Weekly goal:
+Cel na tydzień:
+From Monday to Sunday. Weeks in which you reached it have a frame in the calendar.
+Od poniedziałku do niedzieli. Tygodnie, w których go osiągniesz, mają ramkę w kalendarzu.
+{} / {} this week
+{} / {} w tym tygodniu
+{}:00 to {}:00
+{}:00 do {}:00
+Nothing read
+Nic nie przeczytano
+Less than a minute
+Mniej niż minuta
+
+## habits/mod.rs
+Minutes
+Minuty
+All days
+Wszystkie dni
+Monday to Friday
+Od poniedziałku do piątku
+Weekends
+Weekendy
+Keep count of what I read
+Licz to, co czytam
+Pages, finished comics and reading time are written to config/paneltrail_reading.json next to the program and sent nowhere.
+Strony, przeczytane komiksy i czas czytania są zapisywane w config/paneltrail_reading.json obok programu i nigdzie nie są wysyłane.
+Click a day to see when and what you read.
+Kliknij dzień, żeby zobaczyć, kiedy i co było czytane.
+Since {}
+Od {}
+best day
+najlepszy dzień
+best day ({})
+najlepszy dzień ({})
+finished issues
+przeczytane zeszyty
+days with reading
+dni z czytaniem
+days in a row
+dni z rzędu
+longest streak
+najdłuższa seria dni
+longest session
+najdłuższe czytanie
+Show:
+Pokaż:
+Time of day
+Pora dnia
+At which hours you read
+O których godzinach czytasz
+Hours and comics were not written down yet on this day.
+Tego dnia godziny i komiksy nie były jeszcze zapisywane.
+Hours are written down from now on. Read a few pages and come back.
+Godziny są zapisywane od teraz. Przeczytaj kilka stron i wróć tutaj.
+Nothing read on these days.
+W te dni nic nie przeczytano.
+Minutes of reading in each hour, {} in all since {}
+Minuty czytania w każdej godzinie, razem {} od {}
+Open a comic to see how long the rest of it takes.
+Otwórz komiks, żeby zobaczyć, ile zajmie jego reszta.
+The time left needs the count of what you read, see below.
+Żeby podać pozostały czas, program musi liczyć to, co czytasz, patrz niżej.
+Read a few pages to see how long the rest takes.
+Przeczytaj kilka stron, żeby zobaczyć, ile zajmie reszta.
+{} to go at your pace of {} a page
+zostało: {}, w twoim tempie {} na stronę
+Bedtime at
+Pora snu o
+Nothing counted yet. A page counts once it has been open for two seconds.
+Jeszcze nic nie policzono. Strona liczy się, gdy jest otwarta przez dwie sekundy.
+Month by month
+Miesiąc po miesiącu
+Milestones ({} / {})
+Osiągnięcia ({} / {})
+Completed runs ({})
+Całe serie ({})
+
+## habits/words.rs
+at night
+w nocy
+in the morning
+rano
+in the afternoon
+po południu
+in the evening
+wieczorem
+You read at all hours, a little more {}
+Czytasz o każdej porze, trochę częściej {}
+You are a night owl, reading mostly from 22:00 to 5:00
+Jesteś nocnym markiem: czytasz głównie od 22:00 do 5:00
+You read mostly {}
+Czytasz głównie {}
+{} ({}% of your reading time)
+{} ({}% czasu czytania)
+less than a minute
+mniej niż minuta
+{}, done {} before bedtime
+{}, koniec {} przed porą snu
+{}, done {} past bedtime
+{}, koniec {} po porze snu
+{}, bedtime has passed
+{}, pora snu już minęła
+You can finish before bedtime: done around {}, with {} to spare.
+Zdążysz przed porą snu: koniec około {}, z zapasem {}.
+Too long for tonight: done around {}, {} past bedtime. {} in time.
+Za długo na dziś: koniec około {}, {} po porze snu. {}.
+Not even one page fits
+Nie zmieści się ani jedna strona
+About 1 page fits
+Zdążysz przeczytać około 1 strony
+About {} pages fit
+Zdążysz przeczytać około {} stron
+Bedtime was {} ago. Reading to the end takes until about {}.
+Pora snu była {} temu. Czytanie do końca potrwa do około {}.
+
+## library/covers.rs
+The first page cannot be shown: {}
+Nie można pokazać pierwszej strony: {}
+
+## library/details.rs
+Cannot read the file: {}
+Nie można odczytać pliku: {}
+Cannot read the file
+Nie można odczytać pliku
+Series
+Seria
+Number
+Numer
+Title
+Tytuł
+Volume
+Tom
+Year
+Rok
+Writer
+Scenariusz
+Artist
+Rysunki
+Publisher
+Wydawca
+Genre
+Gatunek
+Chapters
+Rozdziały
+right to left
+od prawej do lewej
+Direction
+Kierunek
+Changed
+Zmieniony
+Folder
+Folder
+Reading the file...
+Czytam plik...
+not yet
+jeszcze nie
+to the end
+do końca
+page {} of {}
+strona {} z {}
+Your own details for captions
+Twoje dane do podpisów
+For cards, pins, clips and cut-outs of this comic. An empty field is left out; the file itself stays as it is.
+Do kart, pinezek, klipów i wycinków z tego komiksu. Puste pole jest pomijane; sam plik się nie zmienia.
+In captions: {}
+W podpisach: {}
+
+## library/menu.rs
+Right-click to mark as read or unread, and more
+Prawy przycisk: oznacz jako przeczytany lub nieprzeczytany i więcej
+Forgets where you stopped and takes it off the history. The reading stats stay as they are
+Zapomina ostatnią stronę i usuwa z historii. Statystyki się nie zmieniają
+As if you had read it to the end. The reading stats stay as they are
+Jakby był przeczytany do końca. Statystyki się nie zmieniają
+Continue: {}
+Czytaj dalej: {}
+Mark all as unread
+Oznacz wszystkie jako nieprzeczytane
+Mark all as read
+Oznacz wszystkie jako przeczytane
+Where you stopped
+Na ostatniej stronie
+Opens it at the start
+Otwiera go od początku
+Mark as unread
+Oznacz jako nieprzeczytany
+Mark as read
+Oznacz jako przeczytany
+Mark this and all before as read
+Oznacz ten i wszystkie poprzednie jako przeczytane
+Shows the file where it lies
+Pokazuje, gdzie leży plik
+Pages, size and what is written in it
+Strony, wielkość i to, co jest w nim zapisane
+
+## library/settings.rs
+By name
+Według nazwy
+Newest first
+Najpierw najnowsze
+Last read first
+Najpierw ostatnio czytane
+{} is in the library already.
+{} już jest w bibliotece.
+{} is in the library already, as a part of {}.
+{} już jest w bibliotece, jako część {}.
+
+## library/shelf.rs
+Empty file
+Pusty plik
+Cannot be read
+Nie można odczytać
+{} comics, {} finished, {} started, {}% read
+Komiksy: {}, przeczytane: {}, zaczęte: {}, przeczytano {}%
+In {}
+W {}
+not read yet
+jeszcze nieczytany
+{}% read
+przeczytano {}%
+
+## library/stacks.rs
+Comparing names...
+Porównuję nazwy...
+Names are compared when the library is open.
+Nazwy są porównywane, gdy biblioteka jest otwarta.
+No more series were joined.
+Nie połączono więcej serii.
+1 more comic joined a series.
+Do serii dołączył jeszcze 1 komiks.
+{} more comics joined a series.
+Komiksy, które dołączyły do serii: {}.
+{} of {} names sorted
+Uporządkowane nazwy: {} z {}
+Open the library once, then the model can be asked here.
+Otwórz raz bibliotekę, a potem będzie można zapytać model.
+The model has sorted all names.
+Model uporządkował wszystkie nazwy.
+Send {} names to the model
+Wyślij nazwy do modelu ({})
+Forget its names
+Zapomnij jego nazwy
+
+## library/view.rs
+Filter by name or folder
+Szukaj według nazwy lub folderu
+Flat
+Razem
+All comics at once, whatever folder they are in
+Wszystkie komiksy naraz, bez względu na folder
+Folders
+Foldery
+Folder by folder; Esc or Backspace goes one up
+Folder po folderze; Esc lub Backspace idzie w górę
+The comics of a series lie on one stack
+Komiksy jednej serii leżą na jednym stosie
+Size of the covers ({} + Scroll)
+Wielkość okładek ({} + kółko)
+{} comics
+Komiksy: {}
+{}, looking for more...
+{}, szukam dalej...
+{} more files are copies of these and not listed twice
+Kopie tych komiksów, których nie pokazano drugi raz: {}
+Next issue
+Następny zeszyt
+Page {} of {}
+Strona {} z {}
+Esc or Backspace
+Esc lub Backspace
+Missing numbers: {}
+Brakujące numery: {}
+Between the first and the last issue you have
+Między pierwszym a ostatnim zeszytem, który masz
+Choose the folders with your comics, or drop one here. Comics in the folders inside them are listed too.
+Wybierz foldery ze swoimi komiksami albo upuść tu folder. Widać też komiksy z folderów w środku.
+Looking for comics...
+Szukam komiksów...
+There are no comics in the folders of the library.
+W folderach biblioteki nie ma komiksów.
+No comic fits the filter.
+Żaden komiks nie pasuje do filtra.
+There are no unread comics here.
+Nie ma tu nieprzeczytanych komiksów.
+No comic here is begun and not finished.
+Żaden komiks nie jest zaczęty i nieskończony.
+No comic here is read to the end yet.
+Żaden komiks nie jest jeszcze przeczytany do końca.
+There are no comics here.
+Nie ma tu komiksów.
+Try again (F5)
+Spróbuj ponownie (F5)
+Add folders...
+Dodaj foldery...
+Show all comics
+Pokaż wszystkie komiksy
+Find manga through Aidoku sources from repositories you add, and save chapters here to read
+Szukaj mangi w dodanych przez siebie źródłach Aidoku i zapisuj tu rozdziały do czytania
+Read these comics on a TV, tablet, phone or e-reader at home, in its browser ({})
+Czytaj te komiksy na telewizorze, tablecie, telefonie lub czytniku w domu, w jego przeglądarce ({})
+Add folders to the library, or take some out
+Dodaj foldery do biblioteki albo usuń któreś
+Online... ({} new)
+Przez internet... (nowe: {})
+{} folders
+Foldery: {}
+
+## online/browse_tab.rs
+Install a source first, from the Sources tab.
+Najpierw zainstaluj źródło w zakładce Źródła.
+Apply
+Zastosuj
+Pick a source
+Wybierz źródło
+Saved to
+Zapisane w
+Choose another folder
+Wybierz inny folder
+Search
+Szukaj
+Filters ({})
+Filtry ({})
+Filters
+Filtry
+Nothing found.
+Nic nie znaleziono.
+Pick a title to see its chapters.
+Wybierz tytuł, żeby zobaczyć jego rozdziały.
+{} chapters
+Rozdziały: {}
+Save all
+Zapisz wszystkie
+Save every chapter as a CBZ file
+Zapisz każdy rozdział jako plik CBZ
+Following ✔
+Obserwujesz ✔
+Stop following this series
+Przestań obserwować tę serię
+Follow
+Obserwuj
+Look for new chapters now and then, without saving any
+Szukaj od czasu do czasu nowych rozdziałów, bez zapisywania
+Follow here instead of {}
+Obserwuj tutaj zamiast w {}
+Move the series to this source. Chapters up to the last one seen there count as seen here.
+Przenieś serię do tego źródła. Rozdziały do ostatniego widzianego tam liczą się tu jako widziane.
+Open the chapter at once; its pages arrive while you read, and it is saved when all are in
+Otwórz rozdział od razu; strony dochodzą podczas czytania, a gdy będą wszystkie, rozdział się zapisze
+Save
+Zapisz
+{} is now followed in {}.
+{} jest teraz obserwowane w {}.
+
+## online/downloads_tab.rs
+Chapters you save wait here, and are saved one after another.
+Zapisywane rozdziały czekają tutaj i zapisują się jeden po drugim.
+Resume
+Wznów
+Pause
+Wstrzymaj
+The chapter being saved is finished first
+Najpierw kończy się rozdział, który jest zapisywany
+Retry failed
+Ponów nieudane
+Clear saved
+Wyczyść zapisane
+Paused
+Wstrzymano
+Take it out of the queue
+Usuń z kolejki
+✔ saved, {}
+✔ zapisano, {}
+
+## online/filters.rs
+A filter of an unknown kind: {}
+Nieznany rodzaj filtra: {}
+Default
+Domyślnie
+Ascending
+Rosnąco
+Any
+Dowolne
+Click once to include, twice to exclude.
+Kliknij raz, żeby dołączyć, dwa razy, żeby wykluczyć.
+
+## online/following_tab.rs
+Open a series in Browse and press Follow to hear of its new chapters.
+Otwórz serię w Przeglądaj i naciśnij Obserwuj, żeby wiedzieć o nowych rozdziałach.
+Looking for new chapters, {} to go…
+Szukam nowych rozdziałów, zostało: {}…
+Check now
+Sprawdź teraz
+just now
+przed chwilą
+{} min ago
+{} min temu
+{} h ago
+{} godz. temu
+Last checked {}; again every 6 hours.
+Ostatnio sprawdzono {}; ponownie co 6 godzin.
+{} new
+nowe: {}
+Find elsewhere
+Znajdź gdzie indziej
+Search every source for this title, to move the series to one that works better
+Szukaj tego tytułu we wszystkich źródłach, żeby przenieść serię do lepszego
+Unfollow
+Nie obserwuj
+
+## online/search_tab.rs
+A title, in every installed source
+Tytuł, we wszystkich zainstalowanych źródłach
+Search all
+Szukaj wszędzie
+{} of {} sources
+Źródła: {} z {}
+
+## online/sources_tab.rs
+Paneltrail comes with no repositories. Add the address of an Aidoku source list you trust (its index.min.json, or the folder it is in). Many sources lead to sites that publish comics without permission, so choose with care.
+Paneltrail nie ma w sobie żadnych źródeł. Dodaj adres listy źródeł Aidoku, której ufasz (jej index.min.json albo folder, w którym leży). Wiele źródeł prowadzi do stron, które publikują komiksy bez pozwolenia, więc wybieraj uważnie.
+Add
+Dodaj
+{} ({} sources)
+{} (źródła: {})
+Add a repository first.
+Najpierw dodaj listę źródeł.
+Installing {}…
+Instaluję {}…
+Find a source or language
+Znajdź źródło lub język
+Show 18+ sources
+Pokaż źródła 18+
+Reload lists
+Odśwież listy
+Test
+Sprawdź
+Update
+Aktualizuj
+Install
+Zainstaluj
+Trying the source…
+Sprawdzam źródło…
+The source works.
+Źródło działa.
+The site may have changed. Look for an update of the source, or find the title in another source.
+Strona mogła się zmienić. Poszukaj aktualizacji źródła albo znajdź tytuł w innym.
+
+## overview/footer.rs
+{} of {} pages loaded
+Wczytane strony: {} z {}
+{} pages
+Strony: {}
+Top: page colors. Bottom: number of panels.
+U góry: kolory stron. U dołu: liczba kadrów.
+Show next
+Pokaż następne
+Back to the main window
+Z powrotem do głównego okna
+Show all pages in the main window again
+Pokaż wszystkie strony znów w głównym oknie
+Keep all pages in a window of their own, for example on a second monitor
+Trzymaj wszystkie strony w osobnym oknie, na przykład na drugim monitorze
+Scroll to zoom, drag to move, click a page to read it
+Kółko przybliża, przeciąganie przesuwa, kliknięcie strony ją otwiera
+
+## overview/mod.rs
+Loading...
+Wczytuję...
+No separate panels found
+Nie znaleziono osobnych kadrów
+{} panels
+Kadry: {}
+{}, black edges
+{}, czarne brzegi
+
+## panels/mod.rs
+Built-in (gutter heuristic)
+Wbudowany (według odstępów)
+Instant, no download. Best on pages with clear white or black gutters.
+Od razu, bez pobierania. Najlepszy na stronach z wyraźnymi białymi lub czarnymi odstępami.
+Trained on Manga109, run at 1024 px. Small and fast.
+Uczony na Manga109, działa w 1024 px. Mały i szybki.
+Small, fast model trained on Western comics and manga. The model is under the AGPL-3.0.
+Mały, szybki model uczony na zachodnich komiksach i mandze. Model jest na licencji AGPL-3.0.
+Trained on European comics (panels and balloons), run at 1024 px. Good on Western pages.
+Uczony na europejskich komiksach (kadry i dymki), działa w 1024 px. Dobry na zachodnich stronach.
+Transformer detector trained on manga panels. Accurate, slower.
+Model uczony na kadrach mangi. Dokładny, wolniejszy.
+Transformer panel detector at 960 px. Licence not stated by its author.
+Model kadrów w 960 px. Autor nie podał licencji.
+Medium YOLOv8 trained on Manga109 frames. Licence not stated by its author.
+Średni YOLOv8 uczony na ramkach z Manga109. Autor nie podał licencji.
+Largest and slowest (several seconds per page on CPU); trained on 30k manga, webtoon and Western pages. Non-commercial licence.
+Największy i najwolniejszy (kilka sekund na stronę na procesorze); uczony na 30 tysiącach stron mangi, webtoonów i zachodnich komiksów. Licencja niekomercyjna.
+Custom YOLO model file
+Własny plik modelu YOLO
+Your own YOLO .onnx/.ort export (class 0 = panel). Both end-to-end [N, 6] and classic outputs work.
+Twój plik YOLO .onnx/.ort (klasa 0 = kadr). Działają wyniki [N, 6] i klasyczne.
+{} is not downloaded yet ({} MB). Download it in Settings.
+{} nie jest jeszcze pobrany ({} MB). Pobierz go w Ustawieniach.
+Choose a custom YOLO model file in Settings.
+Wybierz w Ustawieniach własny plik modelu YOLO.
+
+## pins/board.rs
+Write a note: click here or press Enter
+Napisz notatkę: kliknij tutaj albo naciśnij Enter
+Add a note
+Dodaj notatkę
+Enter: done · Shift+Enter: new row
+Enter: gotowe · Shift+Enter: nowy wiersz
+{}: on the pinboard
+{}: na tablicy
+Done
+Gotowe
+Pinboard
+Tablica
+This comic
+Ten komiks
+All comics
+Wszystkie komiksy
+The pins of every comic, to go to the comic they are from
+Pinezki ze wszystkich komiksów; kliknięcie otwiera komiks, z którego są
+Pin this view
+Przypnij ten widok
+Undo: put {} back
+Cofnij: przywróć ({})
+Sort by page
+Ułóż według stron
+Forget the order you dragged the cards into
+Zapomnij własną kolejność kart
+Back to my order
+Wróć do mojej kolejności
+As you had dragged the cards before they were sorted by page
+Tak, jak karty leżały przed ułożeniem według stron
+All on one picture…
+Wszystkie na jednym obrazku…
+All pins shown here with their notes
+Wszystkie pinezki stąd, z notatkami
+Each as a card…
+Każda jako karta…
+With the shape and the caption the last card had
+W kształcie i z podpisem jak ostatnia karta
+Each as a picture…
+Każda jako obrazek…
+Show the pins in the main window again
+Pokaż pinezki znów w głównym oknie
+Keep the pins in a window of their own, for example on a second monitor
+Trzymaj pinezki w osobnym oknie, na przykład na drugim monitorze
+One moment...
+Chwileczkę...
+Click a pin to open its comic there.
+Kliknij pinezkę, żeby otworzyć tam jej komiks.
+Nothing pinned in this comic yet. Press {} while reading to pin the panel or view on screen, or use the Pin button to click a panel.
+W tym komiksie nic jeszcze nie jest przypięte. Naciśnij {} podczas czytania, żeby przypiąć kadr lub widok z ekranu, albo użyj przycisku Przypnij i kliknij kadr.
+Copied to the clipboard ({} × {}).
+Skopiowano do schowka ({} × {}).
+Saved {} pictures to {}
+Zapisane obrazki: {}, w {}
+{} pins
+Pinezki: {}
+All pins
+Wszystkie pinezki
+Take it off the pinboard
+Odepnij z tablicy
+Copy, save or share it
+Kopiuj, zapisz lub wyślij
+Copy picture
+Kopiuj obrazek
+Save picture...
+Zapisz obrazek...
+Add to clip
+Dodaj do klipu
+Take off the pinboard
+Odepnij od tablicy
+
+## pins/mod.rs
+Pages {}-{}
+Strony {}-{}
+
+## pins/others.rs
+Find in notes and names
+Szukaj w notatkach i nazwach
+The comics with the latest pins at the top, and those pins first
+Na górze komiksy z najnowszymi pinezkami, a te pinezki jako pierwsze
+Looking for pins...
+Szukam pinezek...
+Nothing is pinned yet. Press {} while reading to pin the panel or view on screen.
+Nic jeszcze nie jest przypięte. Naciśnij {} podczas czytania, żeby przypiąć kadr lub widok z ekranu.
+No pin has that in its note, and no comic in its name.
+Żadna pinezka nie ma tego w notatce ani żaden komiks w nazwie.
+Its file is not there now.
+Jego pliku teraz tam nie ma.
+This comic is not where it was. Open it once, and its pins will find it again.
+Tego komiksu nie ma tam, gdzie był. Otwórz go raz, a jego pinezki znowu go znajdą.
+
+## pins/share.rs
+{} of {} saved, then: {}
+Zapisano {} z {}, a potem: {}
+
+## reel/studio.rs
+The reel is still being written. Stop it and start a new one?
+Rolka jeszcze się zapisuje. Przerwać i zacząć nową?
+This reel is not saved. Start a new one from the page you are on?
+Ta rolka nie jest zapisana. Zacząć nową od strony, na której jesteś?
+Paneltrail — panel reel
+Paneltrail — rolka z kadrów
+The reel is still being written. Stop it and close?
+Rolka jeszcze się zapisuje. Przerwać i zamknąć?
+This reel is not saved. Close it and lose the changes?
+Ta rolka nie jest zapisana. Zamknąć ją i stracić zmiany?
+There are no pages from here on.
+Dalej nie ma już stron.
+Could not load the pages: {}
+Nie udało się wczytać stron: {}
+Could not write the reel: {}
+Nie udało się zapisać rolki: {}
+{} of {} panels
+Kadry: {} z {}
+Click one to leave it out. The first ones that fit into the time are shown.
+Kliknij kadr, żeby go pominąć. Pokazane są pierwsze, które zmieszczą się w czasie.
+Take all
+Weź wszystkie
+The last panel has to stay.
+Ostatni kadr musi zostać.
+H.264, plays everywhere
+H.264, działa wszędzie
+VP9, for the web. Needs ffmpeg to be installed
+VP9, do internetu. Wymaga zainstalowanego ffmpeg
+Whole page first
+Najpierw cała strona
+Shows each page whole before the camera goes to its first panel
+Pokazuje każdą stronę w całości, zanim kamera pójdzie do pierwszego kadru
+Characters sway gently against the background
+Postacie delikatnie kołyszą się względem tła
+Needs the depth model: download it in Settings, under the depth effect
+Potrzebny jest model głębi: pobierz go w Ustawieniach, przy efekcie głębi
+Page {}, panel {} of {}
+Strona {}, kadr {} z {}
+Ends with:
+Kończy się na:
+As much as fits into {} s
+Tyle, ile zmieści się w {} s
+{} (needs a longer reel)
+{} (potrzebna dłuższa rolka)
+End here
+Zakończ tutaj
+The panel in the preview becomes the last one
+Kadr z podglądu będzie ostatni
+Write the comic and the pages on the reel
+Napisz na rolce komiks i strony
+With the app that plays such files
+W programie, który odtwarza takie pliki
+{} shots, {} seconds, 30 frames a second. Nothing is posted anywhere.
+Ujęcia: {}, sekundy: {}, 30 klatek na sekundę. Nic nie jest nigdzie wysyłane.
+Finding panels and depth
+Szukam kadrów i głębi
+{}... {} pages
+{}... strony: {}
+
+## speech/coqui.rs
+The balloon has no letters this voice can read.
+W dymku nie ma liter, które ten głos umie przeczytać.
+
+## speech/mod.rs
+Voice of the system (nothing to download)
+Głos z systemu (nic nie trzeba pobierać)
+Supertonic 3 (400 MB, 31 languages)
+Supertonic 3 (400 MB, 31 języków)
+Coqui VITS (71 MB per language, 20 languages)
+Coqui VITS (71 MB na język, 20 języków)
+MMS-TTS (115 MB per language, 16 languages)
+MMS-TTS (115 MB na język, 16 języków)
+What is on the page (translation when it is shown)
+To, co na stronie (tłumaczenie, gdy jest pokazane)
+The original text
+Oryginalny tekst
+The translation
+Tłumaczenie
+{} cannot speak {}; choose another voice in Settings > Translation.
+{} nie mówi w tym języku: {}; wybierz inny głos w Ustawienia > Tłumaczenie.
+{} is not downloaded yet; download it in Settings > Translation.
+{} nie jest jeszcze pobrany; pobierz go w Ustawienia > Tłumaczenie.
+The voice of the system
+Głos z systemu
+Bulgarian
+Bułgarski
+Danish
+Duński
+Greek
+Grecki
+Estonian
+Estoński
+Finnish
+Fiński
+Hindi
+Hindi
+Croatian
+Chorwacki
+Hungarian
+Węgierski
+Lithuanian
+Litewski
+Latvian
+Łotewski
+Romanian
+Rumuński
+Slovak
+Słowacki
+Slovenian
+Słoweński
+Swedish
+Szwedzki
+Thai
+Tajski
+Vietnamese
+Wietnamski
+
+## translate/mod.rs
+With the reader
+Razem z czytaniem dymków
+On this computer: nothing is sent, one download
+Na tym komputerze: nic nie jest wysyłane, pobiera się raz
+On the internet, free: the text is sent
+Przez internet, za darmo: tekst jest wysyłany
+On the internet, with a key or your own server
+Przez internet, z kluczem lub na własnym serwerze
+OpenAI-compatible (Ollama, LM Studio, OpenRouter, OpenAI...)
+Zgodny z OpenAI (Ollama, LM Studio, OpenRouter, OpenAI...)
+Offline reader (Polish, English, Japanese, Arabic and more)
+Czytanie bez internetu (polski, angielski, japoński, arabski i inne)
+Same model as the reader (one request)
+Ten sam model co przy czytaniu (jedno zapytanie)
+OpenAI-compatible (local or hosted LLM)
+Zgodny z OpenAI (model na tym komputerze lub serwerze)
+LibreTranslate (self-hosted, free)
+LibreTranslate (własny serwer, za darmo)
+Google Translate (free, no key)
+Tłumacz Google (za darmo, bez klucza)
+Microsoft Translator (free, no key)
+Tłumacz Microsoft (za darmo, bez klucza)
+MyMemory (free, no key, small daily limit)
+MyMemory (za darmo, bez klucza, mały limit dzienny)
+Offline: OPUS-MT (Polish, English, German, French... 110 MB per pair)
+OPUS-MT (polski, angielski, niemiecki, francuski... 110 MB na parę)
+Offline: NLLB-200 (910 MB, 200 languages)
+NLLB-200 (910 MB, 200 języków)
+Offline: M2M100 (640 MB, 100 languages)
+M2M100 (640 MB, 100 języków)
+Offline: EuroLLM 1.7B (1.0 GB, European languages and more)
+EuroLLM 1.7B (1,0 GB, języki europejskie i inne)
+Offline: Gemma 3 1B (810 MB, multilingual)
+Gemma 3 1B (810 MB, wiele języków)
+Offline: Hy-MT2 1.8B (1.1 GB, 33 languages)
+Hy-MT2 1.8B (1,1 GB, 33 języki)
+Offline: LFM2 350M (230 MB, ultra-light)
+LFM2 350M (230 MB, bardzo lekki)
+Offline: LFM2 1.2B (730 MB, light)
+LFM2 1.2B (730 MB, lekki)
+Offline: SmolLM2 360M (390 MB, ultra-light, weak)
+SmolLM2 360M (390 MB, bardzo lekki, słaby)
+Offline: SmolLM2 1.7B (1.1 GB, mostly English)
+SmolLM2 1.7B (1,1 GB, głównie angielski)
+Offline: Phi-4-mini 3.8B (2.5 GB, slow, multilingual)
+Phi-4-mini 3.8B (2,5 GB, wolny, wiele języków)
+English
+Angielski
+Polish
+Polski
+Spanish
+Hiszpański
+German
+Niemiecki
+French
+Francuski
+Italian
+Włoski
+Portuguese
+Portugalski
+Dutch
+Holenderski
+Czech
+Czeski
+Ukrainian
+Ukraiński
+Russian
+Rosyjski
+Turkish
+Turecki
+Indonesian
+Indonezyjski
+Japanese
+Japoński
+Korean
+Koreański
+Chinese (Simplified)
+Chiński (uproszczony)
+Arabic
+Arabski
+The offline reader only reads; choose a translation engine in Settings.
+Czytanie bez internetu tylko czyta; wybierz w Ustawieniach, co ma tłumaczyć.
+This looks like Japanese: download the Japanese add-on in Settings > Translation, or choose the comic language there.
+To wygląda na japoński: pobierz dodatek do japońskiego w Ustawienia > Tłumaczenie albo wybierz tam język komiksu.
+
+## translate/ocr.rs
+The offline reader is not downloaded yet ({} MB). Download it in Settings.
+Czytanie bez internetu nie jest jeszcze pobrane ({} MB). Pobierz je w Ustawieniach.
+The offline reader needs its Arabic part for this comic ({} MB). Download the offline reader again in Settings.
+Do tego komiksu potrzebna jest arabska część czytania bez internetu ({} MB). Pobierz je ponownie w Ustawieniach.

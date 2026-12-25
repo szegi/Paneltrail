@@ -1,5 +1,6 @@
 //! What is in the settings window: which option is on which tab, and how it is found by typing.
 
+use crate::lang::tr;
 use crate::library::fold;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -397,13 +398,23 @@ pub const ENTRIES: &[Entry] = &[
     ),
 ];
 
+/// All words an option is found by, also those of its heading as it is on screen.
+fn text_of(entry: &Entry) -> String {
+    let (heading, tab) = (entry.heading, entry.tab.label());
+    let words = entry.words;
+    fold(&format!(
+        "{heading} {tab} {words} {} {}",
+        tr(heading),
+        tr(tab)
+    ))
+}
+
 /// The options that fit what was typed: the beginning of every word of it has to be there.
 pub fn search(typed: &str) -> Vec<&'static Entry> {
     let typed = fold(typed);
     let typed: Vec<&str> = typed.split_whitespace().collect();
     let fits = |entry: &&Entry| {
-        let text = format!("{} {} {}", entry.heading, entry.tab.label(), entry.words);
-        let text = fold(&text);
+        let text = text_of(entry);
         typed
             .iter()
             .all(|begin| text.split_whitespace().any(|word| word.starts_with(begin)))
@@ -414,7 +425,7 @@ pub fn search(typed: &str) -> Vec<&'static Entry> {
     }
     // Nothing is written so: another ending of the word, or a slip of the finger.
     let nearly = |entry: &&Entry| {
-        let text = fold(&format!("{} {} {}", entry.heading, entry.tab.label(), entry.words));
+        let text = text_of(entry);
         let near = |typed: &&str| text.split_whitespace().any(|word| is_near(typed, word));
         typed.iter().all(near)
     };

@@ -2,6 +2,7 @@
 
 use super::CbzApp;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::lock;
 
 /// Why something is off.
@@ -17,12 +18,12 @@ impl CbzApp {
              a child from the wrong button, not somebody who can delete the program's files. \
              Reset Defaults does not open it, so remember the code."
         };
-        ui.label(about);
+        ui.label(tr(about));
         let typed = ui
             .horizontal(|ui| {
                 let field = egui::TextEdit::singleline(&mut self.settings_ui.code)
                     .password(true)
-                    .hint_text("Code, at least 4 signs")
+                    .hint_text(tr("Code, at least 4 signs"))
                     .desired_width(170.0);
                 let field = ui.add(field);
                 if field.changed() {
@@ -31,7 +32,7 @@ impl CbzApp {
                 let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 let long = self.settings_ui.code.trim().chars().count() >= lock::SHORTEST;
                 let name = if on { "Open the lock" } else { "Lock" };
-                let clicked = ui.add_enabled(long, egui::Button::new(name)).clicked();
+                let clicked = ui.add_enabled(long, egui::Button::new(tr(name))).clicked();
                 clicked || (enter && long)
             })
             .inner;
@@ -47,7 +48,7 @@ impl CbzApp {
             self.save_state();
         }
         if self.settings_ui.wrong_code {
-            ui.colored_label(ui.visuals().error_fg_color, "That is another code.");
+            ui.colored_label(ui.visuals().error_fg_color, tr("That is another code."));
         }
     }
 
@@ -61,13 +62,13 @@ impl CbzApp {
     }
 
     pub(super) fn draw_own_keys(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new("Change shortcuts")
+        egui::CollapsingHeader::new(tr("Change shortcuts"))
             .id_salt("own_keys")
             .show(ui, |ui| {
-                ui.weak(
+                ui.weak(tr(
                     "Click a key, then press another one, alone or with Ctrl. An action that had \
                      it gets the old one.",
-                );
+                ));
                 let width = ui.available_width();
                 egui::Grid::new("own_keys_grid")
                     .num_columns(2)
@@ -81,7 +82,7 @@ impl CbzApp {
                         }
                     });
                 let own = &mut self.settings.keys;
-                let back = egui::Button::new("Back to the usual shortcuts");
+                let back = egui::Button::new(tr("Back to the usual shortcuts"));
                 if ui.add_enabled(!own.is_empty(), back).clicked() {
                     own.clear();
                     self.settings_ui.key_for = None;
@@ -95,15 +96,19 @@ impl CbzApp {
             "Press a key...".to_owned()
         } else {
             let label = hotkeys::primary_label(action);
-            if label.is_empty() { "None".to_owned() } else { label }
+            if label.is_empty() {
+                "None".to_owned()
+            } else {
+                label
+            }
         };
-        let button = egui::Button::selectable(waits, label).min_size(egui::vec2(100.0, 0.0));
+        let button = egui::Button::selectable(waits, tr(label)).min_size(egui::vec2(100.0, 0.0));
         if ui.add(button).clicked() {
             self.settings_ui.key_for = (!waits).then_some(action);
             // Or else Space and Enter would press the button again.
             ui.memory_mut(|m| m.stop_text_input());
         }
-        ui.add(egui::Label::new(description).wrap());
+        ui.add(egui::Label::new(tr(description)).wrap());
         ui.end_row();
     }
 
@@ -126,9 +131,8 @@ impl CbzApp {
                 } => Some((*key, *modifiers)),
                 _ => None,
             });
-            i.events.retain(|event| {
-                !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_))
-            });
+            i.events
+                .retain(|event| !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_)));
             press
         });
         let Some((key, held)) = pressed else {

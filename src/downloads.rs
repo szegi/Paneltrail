@@ -2,6 +2,7 @@
 //! whether the files are still as published, and deleting the ones that are not needed.
 
 use crate::analysis::Downloadable;
+use crate::lang::tr;
 use crate::models::{self, ModelPack};
 use crate::panels::DetectorKind;
 use crate::state::AppSettings;
@@ -329,11 +330,11 @@ impl Manager {
             .collect();
 
         let mut download = None;
-        ui.label(if present.is_empty() {
+        ui.label(tr(if present.is_empty() {
             "No models downloaded yet.".to_owned()
         } else {
             format!("{} models, {}", present.len(), readable(total))
-        });
+        }));
         self.draw_models(ui, &present, settings, busy, &mut download);
 
         ui.add_space(4.0);
@@ -342,12 +343,12 @@ impl Manager {
             self.draw_delete_unneeded(ui, &unneeded, busy);
             self.draw_left_over(ui, busy);
             let folder = models::models_dir();
-            if folder.is_dir() && ui.button("Open folder").clicked() {
+            if folder.is_dir() && ui.button(tr("Open folder")).clicked() {
                 self.message = crate::cutouts::open_path(&folder).err();
             }
         });
         if let Some(message) = &self.message {
-            ui.label(message);
+            ui.label(tr(message));
         }
         if self.others > 0 {
             ui.label(weak(format!(
@@ -376,26 +377,26 @@ impl Manager {
                     ui.vertical(|ui| {
                         // The column would become as narrow as the longest word.
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                        ui.label(&model.name);
+                        ui.label(tr(&model.name));
                         ui.label(weak(model.purpose.to_owned()));
                     })
                     .response
                     .on_hover_ui(|ui| self.describe(ui, model));
-                    ui.label(readable(size));
+                    ui.label(tr(readable(size)));
                     self.draw_state(ui, model, settings, busy, download);
                     if self.asked == Some(Deletion::One(model.item)) {
                         ui.horizontal(|ui| {
                             // First, so that a double click on the button before deletes nothing.
-                            if ui.small_button("Keep").clicked() {
+                            if ui.small_button(tr("Keep")).clicked() {
                                 self.asked = None;
                             }
-                            if ui.small_button("Delete").clicked() {
+                            if ui.small_button(tr("Delete")).clicked() {
                                 self.asked = None;
                                 self.delete(&model.files);
                             }
                         });
                     } else if ui
-                        .add_enabled(!busy, egui::Button::new("Delete...").small())
+                        .add_enabled(!busy, egui::Button::new(tr("Delete...")).small())
                         .clicked()
                     {
                         self.asked = Some(Deletion::One(model.item));
@@ -412,15 +413,17 @@ impl Manager {
             ui.add(
                 egui::ProgressBar::new(part)
                     .desired_width(180.0)
-                    .text("Checking..."),
+                    .text(tr("Checking...")),
             );
-            if ui.button("Stop").clicked() {
+            if ui.button(tr("Stop")).clicked() {
                 self.check = None;
             }
         } else if !files.is_empty()
             && ui
-                .add_enabled(!busy, egui::Button::new("Check files (SHA-256)"))
-                .on_hover_text("Compares every file with the checksum published for it.")
+                .add_enabled(!busy, egui::Button::new(tr("Check files (SHA-256)")))
+                .on_hover_text(tr(
+                    "Compares every file with the checksum published for it.",
+                ))
                 .clicked()
         {
             self.start_check(ui.ctx(), files.to_vec());
@@ -433,19 +436,22 @@ impl Manager {
             let size = readable(unneeded.iter().map(|m| self.size_of(m)).sum());
             if self.asked == Some(Deletion::Unneeded) {
                 let names: Vec<&str> = unneeded.iter().map(|m| m.name.as_str()).collect();
-                ui.label(format!("Delete {} ({size})?", names.join(", ")));
-                if ui.button("Delete").clicked() {
+                ui.label(tr(format!("Delete {} ({size})?", names.join(", "))));
+                if ui.button(tr("Delete")).clicked() {
                     self.asked = None;
                     let files: Vec<ModelPack> =
                         unneeded.iter().flat_map(|m| &m.files).copied().collect();
                     self.delete(&files);
                 }
-                if ui.button("Keep").clicked() {
+                if ui.button(tr("Keep")).clicked() {
                     self.asked = None;
                 }
             } else if ui
-                .add_enabled(!busy, egui::Button::new(format!("Delete unused ({size})")))
-                .on_hover_text("Models that nothing in your current settings uses.")
+                .add_enabled(
+                    !busy,
+                    egui::Button::new(tr(format!("Delete unused ({size})"))),
+                )
+                .on_hover_text(tr("Models that nothing in your current settings uses."))
                 .clicked()
             {
                 self.asked = Some(Deletion::Unneeded);
@@ -457,10 +463,10 @@ impl Manager {
         if self.left_over > 0
             && !busy
             && ui
-                .button(format!(
+                .button(tr(format!(
                     "Remove unfinished downloads ({})",
                     readable(self.left_over)
-                ))
+                )))
                 .clicked()
         {
             visit(&models::models_dir(), &mut |path, _| {
@@ -497,8 +503,8 @@ impl Manager {
                 } else {
                     "Damaged"
                 };
-                ui.colored_label(ui.visuals().error_fg_color, text);
-                let button = egui::Button::new("Download again").small();
+                ui.colored_label(ui.visuals().error_fg_color, tr(text));
+                let button = egui::Button::new(tr("Download again")).small();
                 if ui.add_enabled(!busy, button).clicked() {
                     self.delete(&damaged);
                     if self.message.is_none() {
@@ -516,20 +522,20 @@ impl Manager {
             (false, true) => "Checked, unused",
             (false, false) => "Unused",
         };
-        ui.label(egui::RichText::new(state).weak());
+        ui.label(egui::RichText::new(tr(state)).weak());
     }
 
     fn describe(&self, ui: &mut egui::Ui, model: &Model) {
         for file in &model.files {
-            ui.strong(file.local_name);
-            ui.small(format!("From huggingface.co/{}", file.repo));
-            ui.small(format!("SHA-256 {}", file.sha256()));
+            ui.strong(tr(file.local_name));
+            ui.small(tr(format!("From huggingface.co/{}", file.repo)));
+            ui.small(tr(format!("SHA-256 {}", file.sha256())));
         }
     }
 }
 
 fn weak(text: String) -> egui::RichText {
-    egui::RichText::new(text).small().weak()
+    egui::RichText::new(tr(text)).small().weak()
 }
 
 fn is_left_over(path: &Path) -> bool {
