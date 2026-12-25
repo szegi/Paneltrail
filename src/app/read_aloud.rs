@@ -318,7 +318,7 @@ impl CbzApp {
                     .request_repaint_after(std::time::Duration::from_millis(250));
             }
             speech::State::Failed(message) => {
-                ui.colored_label(egui::Color32::LIGHT_RED, message);
+                ui.colored_label(ui.visuals().error_fg_color, message);
                 let voice = self.settings.speech.voice;
                 let missing = self.speech.language.and_then(|l| voice.pack_for(l));
                 if let Some(pack) = missing.filter(|p| !p.is_installed()) {

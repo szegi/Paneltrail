@@ -303,6 +303,7 @@ pub struct Board {
     store: Option<store::Store>,
     /// The file or folder written last.
     written: Option<PathBuf>,
+    leaving: crate::leave::Leaving,
 }
 
 impl Default for Board {
@@ -325,6 +326,7 @@ impl Default for Board {
             unsaved: false,
             store: None,
             written: None,
+            leaving: Default::default(),
         }
     }
 }

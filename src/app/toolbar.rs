@@ -170,7 +170,8 @@ impl CbzApp {
                     self.open_library(ctx);
                 }
             }
-            Click::Spread => self.toggle_spread_mode(),
+            // As its key, which tells what the guided view does with pages.
+            Click::Spread => self.do_action(ctx, Action::ToggleSpread, Self::now(ctx)),
             Click::Overview => {
                 if self.overview.is_open() {
                     self.leave_overview(self.book.page);
@@ -388,6 +389,16 @@ impl CbzApp {
                 hotkeys::primary_label(Action::ToggleDepth),
                 hotkeys::primary_label(Action::NextColorFilter)
             ));
+        // Only while there is something to turn off, so that nobody wonders what changed the page.
+        if comic && !self.is_plain() {
+            let about = format!(
+                "Something changes the page or what a click does. Turn it all off ({})",
+                hotkeys::primary_label(Action::PlainReading)
+            );
+            if ui.button("Just the page").on_hover_text(about).clicked() {
+                clicks.push(Click::Key(Action::PlainReading));
+            }
+        }
     }
 
     /// The tools that clicks on the page go to, in a menu named after the one that is on.
@@ -530,7 +541,6 @@ impl CbzApp {
 enum Click {
     Key(Action),
     Library,
-    /// Unlike the key, also in the guided view.
     Spread,
     Overview,
     Retranslate,

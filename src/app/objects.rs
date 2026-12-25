@@ -120,11 +120,19 @@ impl CbzApp {
             ui.ctx().request_repaint();
         }
 
-        let include = response.clicked();
+        let (pointed, by_key) = self.pointed(response, drawn);
+        let by_key = by_key && self.pick.by_keys.is_some();
+        self.mark_chosen(painter, drawn);
+        let include = response.clicked() || by_key;
         if !(include || response.secondary_clicked()) || (response.dragged() && can_pan) {
             return;
         }
-        let Some(pos) = response.interact_pointer_pos() else {
+        let pos = if by_key {
+            pointed
+        } else {
+            response.interact_pointer_pos()
+        };
+        let Some(pos) = pos else {
             return;
         };
         let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos)) else {
@@ -186,7 +194,7 @@ impl CbzApp {
         response: &egui::Response,
         drawn: &[(usize, egui::Rect)],
     ) {
-        let found = response.hover_pos().and_then(|pos| {
+        let found = self.pointed(response, drawn).0.and_then(|pos| {
             let (page, page_rect) = drawn.iter().find(|(_, r)| r.contains(pos))?;
             Some((pos, *page, *page_rect))
         });

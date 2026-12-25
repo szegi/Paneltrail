@@ -94,7 +94,7 @@ pub fn read_page(page: &RgbaImage, rtl: bool, language: Option<&str>) -> Result<
     if !needed.clone().all(ModelPack::is_installed) {
         return Err(format!(
             "The offline reader is not downloaded yet ({} MB). Download it in Settings.",
-            models::total_megabytes(&models::OFFLINE_READER)
+            crate::analysis::Downloadable::OfflineReader.megabytes()
         ));
     }
     let mut guard = MODELS.lock().unwrap_or_else(|e| e.into_inner());

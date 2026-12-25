@@ -632,7 +632,8 @@ impl CbzApp {
             return;
         };
         crate::translate::offline::forget_comic_language();
-        self.comic.title = comic.info.as_ref().and_then(|info| info.header_label());
+        self.comic.file_title = comic.info.as_ref().and_then(|info| info.header_label());
+        self.name_comic(&path);
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
         let long_strip = comic.info.as_ref().is_some_and(|info| info.long_strip);
         self.recall_view(&path, right_to_left, long_strip);
@@ -662,6 +663,13 @@ impl CbzApp {
         self.save_state();
         self.arrive_at_spot();
         self.announce_comic(name);
+    }
+
+    /// What the reader wrote about the comic goes before what its file says.
+    pub(super) fn name_comic(&mut self, path: &std::path::Path) {
+        let own = crate::own_details::of(&crate::identity::comic_id(path));
+        let otherwise = crate::cards::comic_name(self.comic.file_title.as_deref(), path);
+        self.comic.title = own.name(&otherwise).or(self.comic.file_title.clone());
     }
 
     pub(super) fn open_next_comic(&mut self) {

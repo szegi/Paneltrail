@@ -31,6 +31,34 @@ use crate::geometry::NormRect;
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};
 
+/// Where a reader or translator works, and what it takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    SameAsReader,
+    Offline,
+    FreeWeb,
+    WithKey,
+}
+
+impl Kind {
+    pub const ALL: [Self; 4] = [
+        Self::SameAsReader,
+        Self::Offline,
+        Self::FreeWeb,
+        Self::WithKey,
+    ];
+
+    /// Above the ones of this kind in a list.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::SameAsReader => "With the reader",
+            Self::Offline => "On this computer: nothing is sent, one download",
+            Self::FreeWeb => "On the internet, free: the text is sent",
+            Self::WithKey => "On the internet, with a key or your own server",
+        }
+    }
+}
+
 /// Vision models that can find and read the balloons on a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Reader {
@@ -44,11 +72,18 @@ pub enum Reader {
 
 impl Reader {
     pub const ALL: [Self; 4] = [
+        Self::LocalManga,
         Self::Claude,
         Self::Gemini,
         Self::OpenAiCompatible,
-        Self::LocalManga,
     ];
+
+    pub fn kind(self) -> Kind {
+        match self {
+            Self::LocalManga => Kind::Offline,
+            _ => Kind::WithKey,
+        }
+    }
 
     pub fn label(self) -> &'static str {
         match self {
@@ -175,6 +210,15 @@ impl Engine {
         Self::Phi4Mini,
     ];
 
+    pub fn kind(self) -> Kind {
+        match self {
+            Self::SameAsReader => Kind::SameAsReader,
+            _ if self.is_offline() => Kind::Offline,
+            _ if self.is_free_web() => Kind::FreeWeb,
+            _ => Kind::WithKey,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::SameAsReader => "Same model as the reader (one request)",
@@ -300,6 +344,15 @@ pub struct TranslationSettings {
     pub keys: ApiKeys,
 }
 
+/// The language of the system, if comics can be translated into it.
+fn usual_target() -> String {
+    let code = crate::lang::of_system();
+    let known = LANGUAGES
+        .iter()
+        .find(|(name, _, iso)| *iso == code && !READ_ONLY_LANGUAGES.contains(name));
+    known.map_or("English", |(name, ..)| name).to_owned()
+}
+
 impl Default for TranslationSettings {
     fn default() -> Self {
         Self {
@@ -312,7 +365,8 @@ impl Default for TranslationSettings {
             openai_base_url: OLLAMA_BASE_URL.into(),
             libretranslate_url: LIBRETRANSLATE_URL.into(),
             source_language: String::new(),
-            target_language: "English".into(),
+            // What the reader speaks, not what most comics are in.
+            target_language: usual_target(),
             keys: ApiKeys::default(),
         }
     }

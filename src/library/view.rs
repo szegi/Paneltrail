@@ -495,6 +495,16 @@ impl Library {
                     go = Some(path);
                 }
             }
+            if let Some(open) = &self.stack {
+                let there = (0..self.comics.len())
+                    .filter(|at| self.series_of(&self.comics[*at], settings).0 == open);
+                let issues: Vec<_> = there.map(|at| self.issue_of(at)).collect();
+                if let Some(missing) = crate::series::order::missing(&issues) {
+                    ui.separator();
+                    ui.label(format!("Missing numbers: {missing}"))
+                        .on_hover_text("Between the first and the last issue you have");
+                }
+            }
         });
         if let Some(folder) = go {
             self.go_to(folder);
@@ -553,13 +563,14 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
         outcome.close = true;
     }
     #[cfg(feature = "online")]
-    if ui
-        .button(online_label())
-        .on_hover_text(
-            "Find manga through Aidoku sources from repositories you add, \
+    if !crate::lock::is_locked()
+        && ui
+            .button(online_label())
+            .on_hover_text(
+                "Find manga through Aidoku sources from repositories you add, \
                      and save chapters here to read",
-        )
-        .clicked()
+            )
+            .clicked()
     {
         outcome.online = true;
     }

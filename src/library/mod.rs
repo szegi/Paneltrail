@@ -320,6 +320,7 @@ pub struct Library {
     finished: HashSet<String>,
     /// The window about a comic, while it is open.
     details: Option<details::Details>,
+    details_changed: bool,
     /// Whether a menu was open when this frame began: a click then only closes it.
     menu_open: bool,
     /// Whether pages from inside a comic may be shown.
@@ -662,7 +663,16 @@ pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcom
             if remove.clicked() {
                 outcome.remove_folder = Some(folder.clone());
             }
-            ui.label(printable(ui.ctx(), &folder.display().to_string()));
+            // A long path would make the window wider than the screen.
+            const LETTERS: usize = 56;
+            let whole = printable(ui.ctx(), &folder.display().to_string());
+            let letters: Vec<char> = whole.chars().collect();
+            if letters.len() > LETTERS {
+                ui.label(shelf::without_middle(&letters, LETTERS))
+                    .on_hover_text(whole);
+            } else {
+                ui.label(whole);
+            }
         });
     }
     if ui.button("Add folders...").clicked() {

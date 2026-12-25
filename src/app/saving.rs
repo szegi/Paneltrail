@@ -51,6 +51,25 @@ impl CbzApp {
         }
     }
 
+    /// Writes changed settings soon, so they survive a crash.
+    pub(super) fn save_settings(&mut self, ctx: &egui::Context) {
+        const EVERY: f64 = 2.0;
+        let now = Self::now(ctx);
+        // Not in the middle of a drag or a word.
+        let busy = ctx.input(|i| i.pointer.any_down()) || ctx.text_edit_focused();
+        if busy || now - self.chrome.saved_settings.1 < EVERY {
+            return;
+        }
+        self.chrome.saved_settings.1 = now;
+        let Ok(text) = serde_json::to_string(&self.settings) else {
+            return;
+        };
+        let before = std::mem::replace(&mut self.chrome.saved_settings.0, text);
+        if !before.is_empty() && before != self.chrome.saved_settings.0 {
+            self.save_state();
+        }
+    }
+
     /// Writes the reading place a moment after a page turn, so it survives a crash.
     pub(super) fn save_place(&mut self, ctx: &egui::Context) {
         /// While a strip is scrolled the place changes all the time.

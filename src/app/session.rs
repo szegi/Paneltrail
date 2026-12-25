@@ -29,6 +29,8 @@ pub(super) struct ComicSession {
     pub(super) bookmarks: Vec<(usize, String)>,
     /// Series and number from the comic itself, where it has them.
     pub(super) title: Option<String>,
+    /// The same, before what the reader wrote about it.
+    pub(super) file_title: Option<String>,
     /// How far the comic was read, for the spoiler cover.
     pub(super) progress: fog::Progress,
     /// Pages that are finished, or that had nothing to do.

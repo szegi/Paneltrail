@@ -275,12 +275,21 @@ impl CbzApp {
 
     fn draw_retouch_error(&self, ui: &mut egui::Ui) {
         if let Some(message) = &self.retouch.error {
-            ui.colored_label(egui::Color32::LIGHT_RED, message);
+            ui.colored_label(ui.visuals().error_fg_color, message);
         }
     }
 
     pub(super) fn draw_effects_menu(&mut self, ui: &mut egui::Ui) {
         let keyed = |name, action| format!("{name} ({})", hotkeys::primary_label(action));
+        let plain = egui::Button::new(keyed("Just the page", Action::PlainReading));
+        let plain = ui.add_enabled(!self.is_plain(), plain);
+        if plain
+            .on_hover_text("Turns all effects and tools off. How they are set up stays")
+            .clicked()
+        {
+            self.read_plainly(ui.ctx());
+        }
+        ui.separator();
         ui.checkbox(
             &mut self.settings.bubble_pop,
             keyed("Bubble pop", Action::ToggleBubblePop),
@@ -321,10 +330,7 @@ impl CbzApp {
                 "Color black-and-white pages",
             );
         }
-        ui.add(super::settings_interface::dim_slider(
-            &mut self.settings.comfort,
-        ))
-        .on_hover_text("Darker pages, for reading at night");
+        super::settings_interface::night_options(ui, &mut self.settings.comfort);
         ui.separator();
         ui.weak(keyed("Color filter", Action::NextColorFilter));
         self.draw_color_filter_choice(ui, false);

@@ -33,6 +33,7 @@ mod going_on;
 mod groups;
 mod guided_view;
 mod input;
+mod locking;
 mod losing;
 mod navigation;
 mod objects;
@@ -40,6 +41,7 @@ mod page_curl;
 mod page_layout;
 mod page_menu;
 mod panel_map;
+mod picking;
 mod pinboard;
 mod read_aloud;
 mod recall;
@@ -231,6 +233,9 @@ impl eframe::App for CbzApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let viewport_rect = ui.max_rect();
+        crate::hotkeys::set_own(&self.settings.keys);
+        self.settings.lock.apply();
+        crate::lang::set(self.settings.comfort.language);
         self.chrome.look.update(&ctx, &mut self.settings.comfort);
         if let Some(note) = crate::state::take_damaged() {
             self.chrome.notice = Some(match self.chrome.notice.take() {
@@ -246,7 +251,13 @@ impl eframe::App for CbzApp {
         self.pair_pages();
         self.handle_input(&ctx);
         self.request_analysis();
+        if self.library.take_details_changed()
+            && let Some(path) = self.book.path.clone()
+        {
+            self.name_comic(&path);
+        }
         self.save_place(&ctx);
+        self.save_settings(&ctx);
         self.show_devices(&ctx);
         if let Some(item) = self
             .studios

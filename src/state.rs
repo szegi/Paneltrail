@@ -87,6 +87,10 @@ pub struct AppSettings {
     pub translate_ahead: usize,
     /// X-ray view: describe and look up what the reader clicks.
     pub xray: crate::xray::XraySettings,
+    /// Shortcuts other than the usual ones.
+    pub keys: Vec<crate::hotkeys::OwnKey>,
+    /// For a computer that children read on.
+    pub lock: crate::lock::Lock,
     /// Count pages, finished comics and reading time.
     pub track_reading: bool,
     /// Tell whether the open comic can be finished before `bedtime`.
@@ -175,6 +179,7 @@ impl AppSettings {
             crate::comfort::DIM,
             usual.comfort.dim,
         );
+        fit(&mut self.comfort.warmth, 0.0..=1.0, usual.comfort.warmth);
         for (side, usual) in self.window.size.iter_mut().zip(usual.window.size) {
             fit(side, WindowPlace::LEAST..=16_000.0, usual);
         }
@@ -192,8 +197,20 @@ impl AppSettings {
             || self.speech.on
             || self.cover_unread
             || self.depth_effect
-            || self.comfort.dim > 0.0
+            || self.comfort.is_night()
             || self.color_filter != crate::colorfilter::ColorFilter::Off
+    }
+
+    /// Leaves just the page as it was drawn. How each effect is set up stays for the next time.
+    pub fn turn_effects_off(&mut self) {
+        self.bubble_pop = false;
+        self.speech.on = false;
+        self.cover_unread = false;
+        self.depth_effect = false;
+        self.comfort.dim = 0.0;
+        self.comfort.warmth = 0.0;
+        self.color_filter = crate::colorfilter::ColorFilter::Off;
+        self.cleanup.colorize = false;
     }
 
     /// Puts all options back. What the reader gave the program, and what it has already told
@@ -205,6 +222,7 @@ impl AppSettings {
         self.translation.keys = old.translation.keys;
         self.translation.target_language = old.translation.target_language;
         self.xray.brave_key = old.xray.brave_key;
+        self.lock = old.lock;
         self.track_reading = old.track_reading;
         self.window.size = old.window.size;
         self.window.maximized = old.window.maximized;
@@ -230,6 +248,8 @@ impl Default for AppSettings {
             ghost_strength: 0.5,
             custom_model: None,
             xray: crate::xray::XraySettings::default(),
+            keys: Vec::new(),
+            lock: Default::default(),
             translation: TranslationSettings::default(),
             translate_ahead: 10,
             track_reading: true,

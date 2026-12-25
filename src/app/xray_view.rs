@@ -35,6 +35,10 @@ impl CbzApp {
     }
 
     pub(super) fn toggle_xray(&mut self) {
+        if crate::lock::is_locked() {
+            self.chrome.notice = Some(super::locking::LOCKED.into());
+            return;
+        }
         if !self.pick.switch(PickTool::Xray) {
             self.drop_xray_answer();
         }
@@ -334,7 +338,7 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
                 );
                 ui.weak(message);
             } else {
-                ui.colored_label(egui::Color32::LIGHT_RED, message);
+                ui.colored_label(ui.visuals().error_fg_color, message);
             }
             ui.horizontal(|ui| {
                 if ui.small_button("X-ray settings...").clicked() {
@@ -362,7 +366,7 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
                 ui.label(
                     egui::RichText::new(error)
                         .small()
-                        .color(egui::Color32::LIGHT_RED),
+                        .color(ui.visuals().error_fg_color),
                 );
             }
             for source in &found.sources {

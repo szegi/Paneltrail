@@ -192,10 +192,12 @@ impl CbzApp {
                 }
             }
 
+            let mut going_on = false;
             if self.chrome.status.is_none()
                 && self.settings.resume_mode != ResumeMode::Off
                 && let Some((path, page)) = self.book.resume_target.clone()
             {
+                going_on = true;
                 // Read to the end: what comes after it is known once its folder was looked at.
                 let finished = page > 0 && self.history.start_of(&path) == 0;
                 let next = self.shelf.following(&path).filter(|_| finished);
@@ -237,8 +239,16 @@ impl CbzApp {
                 }
             }
             ui.add_space(12.0);
+            // The large button, unless there is a comic to go on with.
+            let first = !going_on;
             let open = format!("Open a comic... ({})", hotkeys::primary_label(Action::Open));
-            if ui.button(open).clicked() {
+            let open = if first {
+                let text = egui::RichText::new(open).size(18.0).strong();
+                egui::Button::new(text).min_size(egui::vec2(260.0, 48.0))
+            } else {
+                egui::Button::new(open)
+            };
+            if ui.add(open).clicked() || (first && enter) {
                 self.pick_file();
             }
             let library = format!(
@@ -261,10 +271,11 @@ impl CbzApp {
                 self.toggle_devices(ui.ctx());
             }
             #[cfg(feature = "online")]
-            if ui
-                .button("Online...")
-                .on_hover_text("Find manga through Aidoku sources and save chapters to read")
-                .clicked()
+            if !crate::lock::is_locked()
+                && ui
+                    .button("Online...")
+                    .on_hover_text("Find manga through Aidoku sources and save chapters to read")
+                    .clicked()
             {
                 self.open_dialog(Dialog::Online);
             }
@@ -465,6 +476,10 @@ impl CbzApp {
                 let (x, y) = to_page(pos, page_rect);
                 self.start_xray(page, crate::xray::Target::Point(x, y));
             }
+            self.mark_chosen(painter, drawn);
+            if let Some((page, panel)) = self.pick.by_keys.filter(|_| self.pick.entered) {
+                self.start_xray(page, crate::xray::Target::Area(panel));
+            }
             // Drag out an area to ask about everything inside it.
             if let Some(area) = self.drag_area(painter, response, can_pan)
                 && let Some(&(page, page_rect)) =
@@ -476,7 +491,7 @@ impl CbzApp {
                 self.start_xray(page, crate::xray::Target::Area(area));
             }
             if self.comic.picks.xray_popup.is_none() {
-                let hint = "X-ray: click a panel or an object · drag over an area · Esc to stop";
+                let hint = "X-ray: click a panel or an object · drag over an area · Tab and Enter: by keys · Esc to stop";
                 draw_tool_hint(painter, rect, hint, false);
             }
         }

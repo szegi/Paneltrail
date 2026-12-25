@@ -208,6 +208,7 @@ impl CbzApp {
                 if ui.button("All shortcuts...").clicked() {
                     self.open_dialog(Dialog::About);
                 }
+                self.draw_own_keys(ui);
             }
             Item::Colors => self.draw_color_filter_choice(ui, true),
             Item::Cleanup => self.draw_cleanup_settings(ui),
@@ -225,6 +226,7 @@ impl CbzApp {
             Item::Extraction => self.draw_extraction_settings(ui),
             Item::Xray => self.draw_xray_settings(ui),
             Item::Models => self.draw_model_list(ui),
+            Item::Lock => self.draw_lock(ui),
             _ => plain_option(ui, &mut self.settings, item),
         }
     }
@@ -300,6 +302,7 @@ impl CbzApp {
                             let tab = self.settings_ui.tab;
                             let shown = found.iter().filter(|e| searching || e.tab == tab);
                             self.draw_options(ui, shown.copied(), searching);
+                            keep_focus_in_view(ui);
                         });
                 });
             });
@@ -399,6 +402,27 @@ impl CbzApp {
     }
 }
 
+/// Scrolls to the option that Tab went to.
+fn keep_focus_in_view(ui: &mut egui::Ui) {
+    let id = egui::Id::unique("settings_focus_seen");
+    let focused = ui.memory(|m| m.focused());
+    let seen: Option<egui::Id> = ui.data(|d| d.get_temp(id));
+    if focused == seen {
+        return;
+    }
+    match focused {
+        Some(focused) => {
+            ui.data_mut(|d| d.insert_temp(id, focused));
+            let here = |rect: egui::Rect| ui.min_rect().contains_rect(rect);
+            let option = ui.ctx().read_response(focused).map(|option| option.rect);
+            if let Some(rect) = option.filter(|rect| here(*rect)) {
+                ui.scroll_to_rect(rect.expand(12.0), None);
+            }
+        }
+        None => ui.data_mut(|d| d.remove::<egui::Id>(id)),
+    }
+}
+
 /// On which side of `area` to leave how much free for a window at `place`: `true` is the left one.
 /// Nothing where too little would be left for the page.
 fn room_beside(area: egui::Rect, place: egui::Rect) -> Option<(bool, f32)> {
@@ -418,7 +442,7 @@ fn plain_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
         Item::Resume | Item::Navigation | Item::Zoom | Item::Pan => {
             movement_option(ui, settings, item);
         }
-        Item::InterfaceSize | Item::HighContrast | Item::Background | Item::Dim => {
+        Item::Language | Item::InterfaceSize | Item::HighContrast | Item::Background | Item::Dim => {
             super::settings_interface::interface_option(ui, settings, item);
         }
         _ => comfort_option(ui, settings, item),

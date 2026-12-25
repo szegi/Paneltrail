@@ -138,6 +138,9 @@ impl CbzApp {
             .show(ctx, |ui| {
                 let room = ui.ctx().content_rect().width() - 40.0;
                 ui.set_max_width(room.clamp(200.0, 1000.0));
+                // All of it scrolls: with large letters it is higher than the window.
+                let height = (ui.ctx().content_rect().height() - 110.0).max(100.0);
+                egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.heading("Paneltrail");
                 ui.horizontal(|ui| {
                     ui.strong(format!("Version {}", env!("CARGO_PKG_VERSION")));
@@ -172,11 +175,10 @@ impl CbzApp {
                 ui.strong("Hotkeys");
                 ui.add_space(4.0);
 
-                // The rest of the window needs about this much.
-                let height = (ui.ctx().content_rect().height() - 290.0).max(120.0);
-                egui::ScrollArea::both().max_height(height).show(ui, |ui| {
+                let descriptions = (ui.available_width() * 0.62).max(120.0);
                 egui::Grid::new("about_hotkeys")
                     .num_columns(2)
+                    .max_col_width(descriptions)
                     .striped(true)
                     .spacing([20.0, 6.0])
                     .show(ui, |ui| {
@@ -184,8 +186,8 @@ impl CbzApp {
                         let click_zones =
                             self.settings.page_nav_mode == PageNavMode::ClickZones;
                         for (key, desc) in hotkeys::about_rows(ctrl_pan, click_zones) {
-                            ui.monospace(key);
-                            ui.label(desc);
+                            ui.add(egui::Label::new(egui::RichText::new(key).monospace()).wrap());
+                            ui.add(egui::Label::new(desc).wrap());
                             ui.end_row();
                         }
                     });

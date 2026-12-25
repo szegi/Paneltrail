@@ -65,7 +65,7 @@ impl CbzApp {
     }
 
     /// The panel the guided view is on.
-    fn panel_being_read(&self) -> Option<crate::geometry::NormRect> {
+    pub(super) fn panel_being_read(&self) -> Option<crate::geometry::NormRect> {
         let crate::guided::Place::Panel(at) = self.guide.place else {
             return None;
         };

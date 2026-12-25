@@ -93,6 +93,7 @@ impl CbzApp {
         let cover = self.covering() && !self.guide.on;
         let pop = self.settings.bubble_pop;
         let balloon_model_missing = (self.pick.tool == PickTool::Card || pop)
+            && !self.chrome.no_finder_wanted
             && !Downloadable::BalloonFinder.is_installed();
         let pop_failed = self.visible_pages().into_iter().find_map(|page| {
             let failed = self
@@ -138,17 +139,32 @@ impl CbzApp {
                     if cover {
                         self.draw_cover_status(ui);
                     }
+                    if self.guide.on || cover {
+                        self.draw_missing_detector(ui, &mut open_settings);
+                    }
                     if balloon_model_missing {
                         ui.label("Finding speech balloons needs a small model, once:");
-                        self.draw_download_button(ui, Downloadable::BalloonFinder);
+                        ui.horizontal_wrapped(|ui| {
+                            self.draw_download_button(ui, Downloadable::BalloonFinder);
+                            if ui.button("Not now").clicked() {
+                                self.settings.bubble_pop = false;
+                                self.chrome.no_finder_wanted = true;
+                            }
+                        });
                     } else if let Some(message) = &pop_failed {
-                        ui.colored_label(egui::Color32::LIGHT_RED, message);
+                        ui.colored_label(ui.visuals().error_fg_color, message);
                     }
                     if let Some(message) = depth_failed {
-                        ui.colored_label(egui::Color32::LIGHT_RED, message);
+                        ui.colored_label(ui.visuals().error_fg_color, message);
                     } else if depth && !depth_model {
                         ui.label("The depth effect needs a small model, once:");
-                        self.draw_download_button(ui, Downloadable::DepthModel);
+                        ui.horizontal_wrapped(|ui| {
+                            self.draw_download_button(ui, Downloadable::DepthModel);
+                            let off = ui.button("Not now");
+                            if off.on_hover_text("Turns the depth effect off").clicked() {
+                                self.settings.depth_effect = false;
+                            }
+                        });
                     } else if measuring {
                         ui.horizontal(|ui| {
                             ui.spinner();
@@ -231,7 +247,7 @@ impl CbzApp {
                     .panels
                     .get(&(self.book.page, self.settings.detector))
                 {
-                    ui.colored_label(egui::Color32::LIGHT_RED, message)
+                    ui.colored_label(ui.visuals().error_fg_color, message)
                         .on_hover_text("Reading the page whole instead");
                 }
             }
@@ -367,11 +383,35 @@ impl CbzApp {
                     ui.add(
                         egui::Label::new(
                             egui::RichText::new(format!("Page {}: {message}", page + 1))
-                                .color(egui::Color32::LIGHT_RED),
+                                .color(ui.visuals().error_fg_color),
                         )
                         .wrap(),
                     );
                 }
+            }
+        });
+    }
+
+    /// Without the chosen finder of panels every page counts as one panel. Says so, with a way
+    /// to get it.
+    fn draw_missing_detector(&mut self, ui: &mut egui::Ui, open_settings: &mut Option<Tab>) {
+        let kind = self.settings.detector;
+        let failed = self.visible_pages().into_iter().any(|page| {
+            let panels = self.comic.analysis.panels.get(&(page, kind));
+            matches!(panels, Some(Err(_)))
+        });
+        let missing = kind.pack().is_some() && !Downloadable::Detector(kind).is_installed();
+        if !failed || !missing {
+            return;
+        }
+        ui.label(format!(
+            "{} is not downloaded, so every page counts as one panel.",
+            kind.label()
+        ));
+        ui.horizontal_wrapped(|ui| {
+            self.draw_download_button(ui, Downloadable::Detector(kind));
+            if ui.button("Another finder...").clicked() {
+                *open_settings = Some(Tab::Panels);
             }
         });
     }
@@ -448,6 +488,7 @@ impl CbzApp {
             area,
             self.settings.color_filter,
             self.settings.color_filter_strength,
+            self.settings.comfort.warmth,
         );
     }
 

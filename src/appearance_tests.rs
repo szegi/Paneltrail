@@ -119,3 +119,15 @@ fn a_saved_size_is_applied_at_the_start() {
     // The interface starts at 1.0, the setting was saved as 1.25.
     assert_eq!(next_scale(1.0, 1.0, 1.25), Scale::Apply(1.25));
 }
+
+#[test]
+fn messages_can_be_read_in_both_usual_themes() {
+    for visuals in [dark_visuals(), light_visuals()] {
+        for ground in [visuals.panel_fill, visuals.window_fill] {
+            for color in [visuals.error_fg_color, visuals.warn_fg_color] {
+                let ratio = contrast_ratio(color, ground);
+                assert!(ratio >= 4.5, "{color:?} on {ground:?}: {ratio:.1}");
+            }
+        }
+    }
+}

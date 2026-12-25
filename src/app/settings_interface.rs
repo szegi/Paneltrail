@@ -9,7 +9,15 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
     match item {
         Item::Background => background_option(ui, comfort),
         Item::Dim => {
-            ui.add(dim_slider(comfort));
+            night_options(ui, comfort);
+        }
+        Item::Language => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Language of the program:");
+                for language in crate::lang::Language::ALL {
+                    ui.radio_value(&mut comfort.language, language, language.label());
+                }
+            });
         }
         Item::InterfaceSize => {
             ui.horizontal_wrapped(|ui| {
@@ -47,6 +55,12 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
             });
         }
         Item::HighContrast => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Menus and windows:");
+                for theme in crate::comfort::Theme::ALL {
+                    ui.radio_value(&mut comfort.theme, theme, theme.label());
+                }
+            });
             ui.checkbox(
                 &mut comfort.high_contrast_ui,
                 "High-contrast interface: white on black, thick outlines",
@@ -54,6 +68,20 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
         }
         _ => {}
     }
+}
+
+/// Darker and warmer pages, together or each on its own.
+pub(super) fn night_options(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+    let mut night = comfort.is_night();
+    let switch = ui.checkbox(&mut night, "Night mode");
+    let about = "Darker and warmer pages, and dark menus";
+    if switch.on_hover_text(about).changed() {
+        comfort.set_night(night);
+    }
+    ui.add(dim_slider(comfort));
+    ui.add(
+        super::drawing::percent_slider(&mut comfort.warmth).text("Warm the page (less blue)"),
+    );
 }
 
 /// How much darker the pages are drawn.

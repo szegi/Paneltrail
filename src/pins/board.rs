@@ -271,7 +271,8 @@ impl Pinboard {
         ui.horizontal_wrapped(|ui| {
             choice = self.draw_buttons(ui, can_add, back);
         });
-        ui.horizontal(|ui| self.draw_message(ui));
+        // In a narrow or enlarged window it goes on in the next row.
+        ui.horizontal_wrapped(|ui| self.draw_message(ui));
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
             .max_height(height - 22.0)

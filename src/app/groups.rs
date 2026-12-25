@@ -42,6 +42,11 @@ pub(super) struct SettingsWindow {
     pub(super) search: String,
     /// Where the window is, while it is open.
     pub(super) place: Option<egui::Rect>,
+    /// The action that the next key is for.
+    pub(super) key_for: Option<crate::hotkeys::Action>,
+    /// What is typed as the code of the lock, and whether it was a wrong one.
+    pub(super) code: String,
+    pub(super) wrong_code: bool,
 }
 
 /// Views that can move to windows of their own.
@@ -249,6 +254,10 @@ pub(super) struct Picking {
     /// The panels cut by hand on a page before each cut, if there were any.
     pub(super) cuts_before: Vec<(usize, Option<Vec<NormRect>>)>,
     pub(super) preview: super::objects::Preview,
+    /// The panel chosen with Tab, on its page.
+    pub(super) by_keys: Option<(usize, NormRect)>,
+    /// Enter was pressed in this frame, for that panel.
+    pub(super) entered: bool,
 }
 
 impl Picking {
@@ -269,6 +278,7 @@ impl Picking {
         self.area_start = None;
         self.extract_error = None;
         self.cuts_before.clear();
+        self.by_keys = None;
         self.preview.clear();
     }
 }
@@ -282,6 +292,8 @@ impl Default for Picking {
             extract_error: Default::default(),
             cut_way: Default::default(),
             cuts_before: Default::default(),
+            by_keys: None,
+            entered: false,
             preview: Default::default(),
         }
     }
@@ -405,6 +417,10 @@ pub(super) struct Chrome {
     /// The way back from what was just taken away or put back to the start.
     pub(super) undo: Option<super::losing::Undo>,
     pub(super) quitting: super::losing::Quitting,
+    /// The reader does not want the model that finds balloons now.
+    pub(super) no_finder_wanted: bool,
+    /// The settings as they were written last, and when that was looked at.
+    pub(super) saved_settings: (String, f64),
     pub(super) fullscreen_fallback: bool,
     /// The window title to set.
     pub(super) new_title: Option<String>,
@@ -421,6 +437,8 @@ impl Default for Chrome {
             toast: Default::default(),
             undo: Default::default(),
             quitting: Default::default(),
+            no_finder_wanted: Default::default(),
+            saved_settings: Default::default(),
             about: Default::default(),
             status: Default::default(),
             notice: Default::default(),

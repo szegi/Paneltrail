@@ -22,11 +22,11 @@ impl Board {
                 .with_inner_size(size),
             |ui, _| {
                 self.ui(ui);
-                let escape = !egui::Popup::is_any_open(ui.ctx())
-                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-                // The first one only puts the brush away.
-                let leaves = escape && self.brush.take().is_none();
-                leaves || ui.input(|i| i.viewport().close_requested())
+                // Everything here is kept, so there is nothing to ask about. The first Escape
+                // only puts the brush away.
+                let leaves = self.leaving.check(ui, None);
+                let button = ui.input(|i| i.viewport().close_requested());
+                button || (leaves && self.brush.take().is_none())
             },
         );
         self.watch(ctx);

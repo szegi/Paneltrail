@@ -1,0 +1,228 @@
+//! The language of the interface. What is on screen is written in English in the code; [`tr`]
+//! gives it in the reader's language, from a list of texts in `lang/pl.txt`. A text that is not
+//! in the list stays in English.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, OnceLock, PoisonError, RwLock};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Language {
+    #[default]
+    System,
+    English,
+    Polish,
+}
+
+impl Language {
+    pub const ALL: [Self; 3] = [Self::System, Self::English, Self::Polish];
+
+    /// Each in itself, so that everybody finds their own.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::System => "As in the system",
+            Self::English => "English",
+            Self::Polish => "Polski",
+        }
+    }
+}
+
+/// English until the program says otherwise, also in tests.
+static POLISH: AtomicBool = AtomicBool::new(false);
+
+/// Called every frame.
+pub fn set(language: Language) {
+    let polish = match language {
+        Language::System => of_system() == "pl",
+        Language::English => false,
+        Language::Polish => true,
+    };
+    POLISH.store(polish, Ordering::Relaxed);
+}
+
+/// The language of the system, as two letters.
+pub fn of_system() -> &'static str {
+    static CODE: OnceLock<String> = OnceLock::new();
+    CODE.get_or_init(|| code_of(&system_name()))
+}
+
+fn code_of(name: &str) -> String {
+    let code = name.split(['-', '_', '.']).next().unwrap_or_default();
+    if code.len() == 2 {
+        code.to_lowercase()
+    } else {
+        "en".to_owned()
+    }
+}
+
+#[cfg(windows)]
+fn system_name() -> String {
+    use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+    let mut name = [0; 85];
+    // SAFETY: the function gets the length of the buffer with it.
+    let length = unsafe {
+        let language = u32::from(GetUserDefaultUILanguage());
+        LCIDToLocaleName(language, Some(&mut name), 0)
+    };
+    let length = usize::try_from(length - 1).unwrap_or(0);
+    String::from_utf16_lossy(&name[..length.min(name.len())])
+}
+
+#[cfg(not(windows))]
+fn system_name() -> String {
+    let set = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+    let names = ["LC_ALL", "LC_MESSAGES", "LANG"];
+    names.into_iter().find_map(set).unwrap_or_default()
+}
+
+/// English and Polish, one below the other. `{}` stands for what changes, such as a number or a
+/// name; in Polish `{1}` and `{2}` put them in another order.
+const LIST: &str = include_str!("lang/pl.txt");
+
+struct Pattern {
+    /// What stands before, between and after the places that change.
+    parts: Vec<&'static str>,
+    polish: String,
+}
+
+#[derive(Default)]
+struct List {
+    exact: HashMap<&'static str, &'static str>,
+    patterns: Vec<Pattern>,
+}
+
+static POLISH_LIST: LazyLock<List> = LazyLock::new(|| read(LIST));
+
+fn pairs(list: &'static str) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let mut lines = list.lines().filter(|line| {
+        let line = line.trim();
+        !line.is_empty() && !line.starts_with("##")
+    });
+    std::iter::from_fn(move || Some((lines.next()?, lines.next()?)))
+}
+
+fn read(list: &'static str) -> List {
+    let mut all = List::default();
+    for (english, polish) in pairs(list) {
+        if english.contains("{}") {
+            all.patterns.push(Pattern {
+                parts: english.split("{}").collect(),
+                polish: polish.to_owned(),
+            });
+        } else {
+            all.exact.insert(english, polish);
+        }
+    }
+    // The ones that say most first: "Page {} of {}" before "Page {}".
+    let said = |pattern: &Pattern| pattern.parts.iter().map(|part| part.len()).sum::<usize>();
+    all.patterns.sort_by_key(|pattern| std::cmp::Reverse(said(pattern)));
+    all
+}
+
+impl Pattern {
+    fn fill(&self, text: &str) -> Option<String> {
+        let (first, rest) = self.parts.split_first()?;
+        let (last, between) = rest.split_last()?;
+        let mut left = text.strip_prefix(first)?;
+        let mut found = Vec::new();
+        for part in between {
+            let at = left.find(part)?;
+            found.push(&left[..at]);
+            left = &left[at + part.len()..];
+        }
+        found.push(left.strip_suffix(last)?);
+        let mut polish = self.polish.clone();
+        for (at, value) in found.iter().enumerate() {
+            let value = translated(value).unwrap_or_else(|| (*value).to_owned());
+            let named = format!("{{{}}}", at + 1);
+            if polish.contains(&named) {
+                polish = polish.replace(&named, &value);
+            } else {
+                polish = polish.replacen("{}", &value, 1);
+            }
+        }
+        Some(polish)
+    }
+}
+
+fn translated(text: &str) -> Option<String> {
+    let list = &*POLISH_LIST;
+    if let Some(polish) = list.exact.get(text) {
+        return Some((*polish).to_owned());
+    }
+    // "Guided (G)": the key stays.
+    if let Some((name, key)) = text.strip_suffix(')').and_then(|t| t.rsplit_once(" ("))
+        && let Some(polish) = list.exact.get(name)
+    {
+        return Some(format!("{polish} ({key})"));
+    }
+    list.patterns.iter().find_map(|pattern| pattern.fill(text))
+}
+
+/// The texts of the last frames, so that each is looked up once.
+static KNOWN: LazyLock<RwLock<HashMap<String, Option<String>>>> = LazyLock::new(RwLock::default);
+const MOST_KNOWN: usize = 4000;
+
+/// A text of the interface in the reader's language.
+pub fn tr(text: impl AsRef<str>) -> String {
+    let text = text.as_ref();
+    if !POLISH.load(Ordering::Relaxed) {
+        return text.to_owned();
+    }
+    let known = KNOWN.read().unwrap_or_else(PoisonError::into_inner);
+    if let Some(found) = known.get(text) {
+        return found.as_deref().unwrap_or(text).to_owned();
+    }
+    drop(known);
+    let found = translated(text);
+    let mut known = KNOWN.write().unwrap_or_else(PoisonError::into_inner);
+    if known.len() >= MOST_KNOWN {
+        known.clear();
+    }
+    let given = found.clone().unwrap_or_else(|| text.to_owned());
+    known.insert(text.to_owned(), found);
+    given
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_is_found_whole_with_its_key_or_by_its_pattern() {
+        let list = "Close\nZamknij\n\nPage {} of {}\nStrona {} z {}\n\nPage {}\nStrona {}\n\n\
+                    {} in {}\nW {2} jest {1}\n";
+        let list = read(list);
+        assert_eq!(list.exact["Close"], "Zamknij");
+        let fill = |text| list.patterns.iter().find_map(|p| p.fill(text));
+        assert_eq!(fill("Page 3 of 20").as_deref(), Some("Strona 3 z 20"));
+        assert_eq!(fill("Page 3").as_deref(), Some("Strona 3"));
+        assert_eq!(fill("two in ten").as_deref(), Some("W ten jest two"));
+        assert_eq!(fill("nothing"), None);
+        assert_eq!(translated("Close (Esc)").as_deref(), Some("Zamknij (Esc)"));
+    }
+
+    #[test]
+    fn the_list_is_whole() {
+        let holes = |text: &str| {
+            text.matches("{}").count() + (1..5).filter(|n| text.contains(&format!("{{{n}}}"))).count()
+        };
+        let mut seen = std::collections::HashSet::new();
+        for (english, polish) in pairs(LIST) {
+            assert!(seen.insert(english), "twice: {english}");
+            assert_eq!(holes(english), holes(polish), "{english}\n{polish}");
+            assert!(english.trim() == english && polish.trim() == polish, "{english}");
+        }
+        let lines = LIST.lines().filter(|l| !l.trim().is_empty() && !l.starts_with("##"));
+        assert_eq!(lines.count() % 2, 0);
+    }
+
+    #[test]
+    fn languages_have_two_letters() {
+        assert_eq!(code_of("pl-PL"), "pl");
+        assert_eq!(code_of("pl_PL.UTF-8"), "pl");
+        assert_eq!(code_of("C"), "en");
+        assert_eq!(of_system().len(), 2);
+    }
+}

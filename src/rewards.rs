@@ -327,11 +327,19 @@ pub fn bests(log: &Log) -> Bests {
     if let (Some((first, _)), Some((last, _))) =
         (log.diary.first_key_value(), log.diary.last_key_value())
     {
-        bests.session = sessions(log, *first, *last)
-            .iter()
-            .map(|(start, end)| (*end - *start).num_seconds() as u32)
-            .max()
-            .unwrap_or(0);
+        // A session goes on over short pauses, which are no reading: it cannot be longer than
+        // what was read on its days.
+        let read_on = |date: NaiveDate| log.days.get(&date).map_or(0.0, |day| day.seconds);
+        let length = |(start, end): &(NaiveDateTime, NaiveDateTime)| {
+            let (first, last) = (start.date(), (*end - TimeDelta::seconds(1)).date());
+            let mut read = read_on(first);
+            if last != first {
+                read += read_on(last);
+            }
+            ((*end - *start).num_seconds() as f64).min(read.ceil()) as u32
+        };
+        let all = sessions(log, *first, *last);
+        bests.session = all.iter().map(length).max().unwrap_or(0);
     }
     bests
 }

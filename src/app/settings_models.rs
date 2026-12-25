@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use super::CbzApp;
 use crate::analysis::Downloadable;
-use crate::translate::{self, Engine, ModelSource, Reader, TranslationSettings};
+use crate::translate::{self, Engine, Kind, ModelSource, Reader, TranslationSettings};
 
 pub(super) enum ModelList {
     Loading,
@@ -109,9 +109,12 @@ impl CbzApp {
                         .animate(true),
                 );
             }
+            _ if crate::lock::is_locked() => {
+                ui.label(super::locking::LOCKED);
+            }
             state => {
                 if let Some(DownloadState::Failed(message)) = state {
-                    ui.colored_label(egui::Color32::LIGHT_RED, message);
+                    ui.colored_label(ui.visuals().error_fg_color, message);
                 }
                 let sources: Vec<String> = item.packs().iter().map(|p| p.url()).collect();
                 if ui
@@ -126,6 +129,10 @@ impl CbzApp {
     }
 
     fn start_download(&mut self, item: Downloadable) {
+        if crate::lock::is_locked() {
+            self.chrome.notice = Some(super::locking::LOCKED.into());
+            return;
+        }
         self.downloads.states.insert(
             item,
             DownloadState::Running {
@@ -244,8 +251,14 @@ fn reader_rows(
         .truncate()
         .selected_text(t.reader.label())
         .show_ui(ui, |ui| {
-            for reader in Reader::ALL {
-                ui.selectable_value(&mut t.reader, reader, reader.label());
+            for kind in Kind::ALL {
+                let mut of_kind = Reader::ALL.into_iter().filter(|r| r.kind() == kind).peekable();
+                if of_kind.peek().is_some() {
+                    ui.strong(kind.label());
+                }
+                for reader in of_kind {
+                    ui.selectable_value(&mut t.reader, reader, reader.label());
+                }
             }
         });
     if before != t.reader {
@@ -286,11 +299,15 @@ fn engine_rows(
         .truncate()
         .selected_text(t.engine.label())
         .show_ui(ui, |ui| {
-            for engine in Engine::ALL {
-                if engine == Engine::SameAsReader && t.reader == Reader::LocalManga {
+            let reads_only = t.reader == Reader::LocalManga;
+            for kind in Kind::ALL {
+                if kind == Kind::SameAsReader && reads_only {
                     continue;
                 }
-                ui.selectable_value(&mut t.engine, engine, engine.label());
+                ui.strong(kind.label());
+                for engine in Engine::ALL.into_iter().filter(|e| e.kind() == kind) {
+                    ui.selectable_value(&mut t.engine, engine, engine.label());
+                }
             }
         });
     if before != t.engine {
@@ -475,7 +492,7 @@ pub(super) fn model_picker(
             }
             Some(ModelList::Failed(message)) => {
                 ui.colored_label(
-                    egui::Color32::LIGHT_RED,
+                    ui.visuals().error_fg_color,
                     egui::RichText::new(message).small(),
                 );
             }

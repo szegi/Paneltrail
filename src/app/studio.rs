@@ -95,7 +95,8 @@ impl CbzApp {
             return;
         };
         let mut picked = None;
-        if let Some(pos) = response.hover_pos()
+        let (pointed, clicked) = self.pointed(response, drawn);
+        if let Some(pos) = pointed
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
             && self.pick.area_start.is_none()
         {
@@ -119,7 +120,7 @@ impl CbzApp {
                 egui::Stroke::new(3.0, ACCENT),
                 egui::StrokeKind::Outside,
             );
-            if response.clicked() {
+            if clicked {
                 picked = Some((page, found));
             }
         }
@@ -180,7 +181,8 @@ impl CbzApp {
         ui.vertical_centered(|ui| {
             ui.label(if count < crate::clips::MOST_PANELS {
                 "Click panels in their order, on any pages and in any comics. \
-                         Click one again to take it out. Drag over an area to take just that."
+                         Click one again to take it out. Drag over an area to take just that. \
+                         Tab and Enter do it without a mouse."
             } else {
                 "No more panels fit in. Click one again to take it out."
             });
@@ -258,7 +260,8 @@ impl CbzApp {
         can_pan: bool,
     ) {
         let mut pick = None;
-        if let Some(pos) = response.hover_pos()
+        let (pointed, clicked) = self.pointed(response, drawn);
+        if let Some(pos) = pointed
             && let Some(&(page, page_rect)) = drawn.iter().find(|(_, r)| r.contains(pos))
             && self.pick.area_start.is_none()
         {
@@ -272,6 +275,9 @@ impl CbzApp {
             let panels = panels.and_then(|p| p.as_deref().ok()).unwrap_or_default();
             let balloons = self.comic.analysis.balloon_boxes.get(&page);
             let balloons = balloons.and_then(|b| b.as_deref().ok()).unwrap_or_default();
+            // By keys it is always the panel, whatever lies in its middle.
+            let by_keys = self.pick.by_keys.is_some();
+            let balloons = if by_keys { &[] } else { balloons };
             let found = cards::Pick::at(balloons, panels, x, y);
             painter.rect_stroke(
                 found.rect().on_screen(page_rect),
@@ -279,7 +285,7 @@ impl CbzApp {
                 egui::Stroke::new(3.0, ACCENT),
                 egui::StrokeKind::Outside,
             );
-            if response.clicked() {
+            if clicked {
                 pick = Some((page, found, pos));
             }
         }
@@ -302,7 +308,7 @@ impl CbzApp {
             .iter()
             .find_map(|(page, _)| self.comic.analysis.balloon_boxes.get(page)?.as_ref().err());
         let error = self.comic.card_error.as_ref().or(failed).cloned();
-        let hint = "Card: click a balloon or a panel · drag over an area · Esc to stop";
+        let hint = "Card: click a balloon or a panel · drag over an area · Tab and Enter: by keys · Esc to stop";
         let text = error.as_deref().unwrap_or(hint);
         draw_tool_hint(painter, response.rect, text, error.is_some());
     }
@@ -332,7 +338,8 @@ impl CbzApp {
         can_pan: bool,
     ) {
         let mut picked = None;
-        if let Some(pos) = response.hover_pos()
+        let (pointed, clicked) = self.pointed(response, drawn);
+        if let Some(pos) = pointed
             && self.pick.area_start.is_none()
             && let Some((page, area, page_rect)) = self.panel_under(pos, drawn)
         {
@@ -343,7 +350,7 @@ impl CbzApp {
                 egui::Stroke::new(3.0, ACCENT),
                 egui::StrokeKind::Outside,
             );
-            if response.clicked() {
+            if clicked {
                 picked = Some((page, area));
             }
         }
@@ -361,7 +368,7 @@ impl CbzApp {
             painter,
             response.rect.center_top() + egui::vec2(0.0, 14.0),
             egui::Align2::CENTER_TOP,
-            "Pin: click a panel · drag over an area · Esc to stop",
+            "Pin: click a panel · drag over an area · Tab and Enter: by keys · Esc to stop",
             ACCENT,
         );
     }
