@@ -8,7 +8,7 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
 ### New in 0.12.0
-- **Polish interface**: the program follows the language of the system, or the one chosen in Settings under Look.
+- **Polish interface**: choose Polish in Settings under Look. English is the usual language.
 - **Night mode, high contrast** and *Just the page* (`O`), which turns all effects and tools off at once.
 - **Your own shortcuts**: change the keys in Settings under Reading. The tools for pictures can be used from the keyboard with `Tab` and `Enter`.
 - **Cut-outs** can be turned, layered, outlined like a sticker, and cleaned with a brush, with undo and redo. They are still there after a restart.

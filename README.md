@@ -428,7 +428,7 @@ Under **Look**, **Around the page**, choose the color beside the page: dark gray
 
 ![Choosing the color around the page in Settings](docs/media/page-color.gif)
 
-**Language**: the program is in English and Polish. It follows the language of the system, or the one chosen under **Look**, **Interface**.
+**Language**: the program is in English. Polish can be chosen under **Look**, **Interface**.
 
 ![Typing into the search of the settings, then switching the program from English to Polish](docs/media/language.gif)
 

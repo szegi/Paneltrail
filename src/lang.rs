@@ -10,19 +10,19 @@ use std::sync::{LazyLock, OnceLock, PoisonError, RwLock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
+    /// "System" was a choice of its own before 0.12.0 came out.
     #[default]
-    System,
+    #[serde(alias = "System")]
     English,
     Polish,
 }
 
 impl Language {
-    pub const ALL: [Self; 3] = [Self::System, Self::English, Self::Polish];
+    pub const ALL: [Self; 2] = [Self::English, Self::Polish];
 
     /// Each in itself, so that everybody finds their own.
     pub fn label(self) -> &'static str {
         match self {
-            Self::System => "As in the system",
             Self::English => "English",
             Self::Polish => "Polski",
         }
@@ -34,15 +34,10 @@ static POLISH: AtomicBool = AtomicBool::new(false);
 
 /// Called every frame.
 pub fn set(language: Language) {
-    let polish = match language {
-        Language::System => of_system() == "pl",
-        Language::English => false,
-        Language::Polish => true,
-    };
-    POLISH.store(polish, Ordering::Relaxed);
+    POLISH.store(language == Language::Polish, Ordering::Relaxed);
 }
 
-/// The language of the system, as two letters.
+/// The language of the system, as two letters. Pages are translated into it at first.
 pub fn of_system() -> &'static str {
     static CODE: OnceLock<String> = OnceLock::new();
     CODE.get_or_init(|| code_of(&system_name()))
@@ -320,6 +315,15 @@ mod tests {
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.starts_with("##"));
         assert_eq!(lines.count() % 2, 0);
+    }
+
+    #[test]
+    fn the_program_is_in_english_until_polish_is_chosen() {
+        assert_eq!(Language::default(), Language::English);
+        let kept = |name: &str| serde_json::from_str::<Language>(&format!("\"{name}\"")).unwrap();
+        assert_eq!(kept("System"), Language::English);
+        assert_eq!(kept("English"), Language::English);
+        assert_eq!(kept("Polish"), Language::Polish);
     }
 
     #[test]
