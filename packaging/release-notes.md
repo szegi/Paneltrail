@@ -7,6 +7,16 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.13.0
+- **One toolbar row** that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** and **More**. The tools for pictures, stats and settings are under **More**.
+- **What is on shows as badges** over the page, each turned off with its ×. They go away while you read.
+- **The library is the first screen**, with *Continue reading* and filters for unread, started and finished comics. Names are shown without the notes of scanners, in captions too. Settings under General can still open the last comic or an empty window.
+- **Settings in seven tabs**: General, Reading, Picture, Panels, Translation and voice, Library, Advanced.
+- **Cut-outs, cards, clips, reels and pins** share one layout: options on the right, one main button at the bottom.
+- **Easier to read**: better contrast in the light, dark and high-contrast themes, and larger buttons.
+- **Changed**: a right click in the guided view opens the menu of the page. Settings can make it go back one panel at once, as before. The bedtime reminder and the weekly goal are off until you turn them on.
+- The recordings in the README still show the toolbar as it was in 0.12.0.
+
 ### New in 0.12.0
 - **Polish interface**: choose Polish in Settings under Look. English is the usual language.
 - **Night mode, high contrast** and *Just the page* (`O`), which turns all effects and tools off at once.
