@@ -312,7 +312,8 @@ impl CbzApp {
 
     /// Translating on and off with one click, and a menu for the rest of it.
     fn draw_translate_button(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
-        // From right to left.
+        // From right to left. The two halves touch.
+        ui.spacing_mut().item_spacing.x = 0.0;
         let menu =
             lasting_menu(egui::Button::new(ARROW)).ui(ui, |ui| self.draw_translation_menu(ui));
         if menu
@@ -322,7 +323,7 @@ impl CbzApp {
         {
             clicks.push(Click::Retranslate);
         }
-        let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 0.0);
+        ui.spacing_mut().item_spacing.x = 4.0;
         let button = egui::Button::new(tr("Translate")).selected(self.overlays.translation);
         if ui
             .add_enabled(self.has_comic(), button)
@@ -335,8 +336,6 @@ impl CbzApp {
         {
             clicks.push(Click::Key(Action::ToggleTranslation));
         }
-        ui.spacing_mut().item_spacing.x = gap;
-        ui.spacing_mut().item_spacing.x = 4.0;
     }
 
     fn pin_entries(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
