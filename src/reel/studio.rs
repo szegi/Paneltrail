@@ -13,6 +13,7 @@ use crate::leave::Leaving;
 use crate::loader::guarded;
 use crate::naming;
 use crate::panels::{DetectorKind, PanelDetectors};
+use crate::theme::{self, Part};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -306,12 +307,13 @@ impl Studio {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
-        egui::Panel::top("reel_toolbar").show(ui, |ui| {
-            ui.add_space(4.0);
-            self.draw_choices(ui, settings);
-            self.draw_end(ui, settings);
-            self.draw_saving(ui, settings);
-            ui.add_space(2.0);
+        theme::side_panel(ui, "reel_options", |ui, part| match part {
+            Part::Options => {
+                draw_choices(ui, settings);
+                self.draw_end(ui, settings);
+                self.draw_citation(ui, settings);
+            }
+            Part::Foot => self.draw_saving(ui, settings),
         });
         if self.source.is_some() {
             egui::Panel::bottom("reel_panels")
@@ -319,7 +321,7 @@ impl Studio {
                 .show(ui, |ui| self.draw_panels(ui));
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
+            .frame(egui::Frame::NONE.fill(theme::TABLE))
             .show(ui, |ui| self.draw_preview(ui, settings));
     }
 
@@ -335,7 +337,7 @@ impl Studio {
             ui.weak(tr(
                 "Click one to leave it out. The first ones that fit into the time are shown.",
             ));
-            let all = egui::Button::new(tr("Take all")).small();
+            let all = egui::Button::new(tr("Take all"));
             if ui.add_enabled(!self.skipped.is_empty(), all).clicked() {
                 self.skipped.clear();
                 self.touched = true;
@@ -393,43 +395,6 @@ impl Studio {
         self.preview = None;
     }
 
-    fn draw_choices(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
-        ui.horizontal_wrapped(|ui| {
-            for (shape, label, use_for) in Shape::ALL {
-                let [w, h] = shape.size();
-                ui.selectable_value(&mut settings.shape, shape, tr(label))
-                    .on_hover_text(tr(format!("{w} × {h}. {use_for}")));
-            }
-            ui.separator();
-            ui.selectable_value(&mut settings.container, Container::Mp4, tr("MP4"))
-                .on_hover_text(tr("H.264, plays everywhere"));
-            ui.selectable_value(&mut settings.container, Container::Webm, tr("WebM"))
-                .on_hover_text(tr("VP9, for the web. Needs ffmpeg to be installed"));
-            ui.separator();
-            for seconds in LENGTHS {
-                ui.selectable_value(&mut settings.seconds, seconds, tr(format!("{seconds} s")));
-            }
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut settings.overview, tr("Whole page first"))
-                .on_hover_text(tr(
-                    "Shows each page whole before the camera goes to its first panel",
-                ));
-            let ready = depth_ready();
-            let hint = if ready {
-                "Characters sway gently against the background"
-            } else {
-                "Needs the depth model: download it in Settings, under the depth effect"
-            };
-            ui.add_enabled(
-                ready,
-                egui::Checkbox::new(&mut settings.depth, tr("Depth effect")),
-            )
-            .on_hover_text(tr(hint))
-            .on_disabled_hover_text(tr(hint));
-        });
-    }
-
     /// Where the reel ends.
     fn draw_end(&mut self, ui: &mut egui::Ui, settings: &ReelSettings) {
         let Some(source) = self.source.clone() else {
@@ -448,8 +413,8 @@ impl Studio {
             }
         };
         let mut chosen = self.end;
+        theme::section(ui, "Ends with");
         ui.horizontal_wrapped(|ui| {
-            ui.label(tr("Ends with:"));
             let auto = format!("As much as fits into {} s", settings.seconds);
             let shown = match &self.end {
                 Some(end) if ends.contains(end) => name(end),
@@ -482,59 +447,70 @@ impl Studio {
         }
     }
 
-    fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
-        ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut settings.citation, tr("Citation:"))
-                .on_hover_text(tr("Write the comic and the pages on the reel"));
-            let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
-            let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
-            if ui.add_enabled(settings.citation, edit).changed() {
-                self.citation = Some(text);
-                self.touched = true;
-            }
-            ui.add_enabled_ui(settings.citation, |ui| {
-                if self.look.draw_place_menu(ui) {
-                    self.preview = None;
-                }
-            });
-            ui.separator();
-            if let Some(export) = &self.export {
-                let share = export.progress.done.load(Ordering::Relaxed) as f32 / 1000.0;
-                ui.add(
-                    egui::ProgressBar::new(share)
-                        .desired_width(160.0)
-                        .show_percentage(),
-                );
-                if ui.button(tr("Stop")).clicked() {
-                    export.progress.stop.store(true, Ordering::Relaxed);
-                }
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_millis(200));
-            } else {
-                let ready = self.source.is_some();
-                if ui
-                    .add_enabled(ready, egui::Button::new(tr("Save...")))
-                    .clicked()
-                {
-                    self.save(ui.ctx(), settings);
-                }
-                if let Some(path) = &self.written
-                    && ui
-                        .button(tr("Open"))
-                        .on_hover_text(tr("With the app that plays such files"))
-                        .clicked()
-                    && let Err(message) = open_path(path)
-                {
-                    self.message = Some(message);
-                }
-                if let Some(path) = &self.written
-                    && ui.button(tr("Show in folder")).clicked()
-                    && let Err(message) = naming::show_in_folder(path)
-                {
-                    self.message = Some(message);
-                }
+    fn draw_citation(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
+        theme::section(ui, "Caption");
+        ui.checkbox(&mut settings.citation, tr("Name the comic and the page"));
+        let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
+        let edit = egui::TextEdit::singleline(&mut text).desired_width(f32::INFINITY);
+        if ui.add_enabled(settings.citation, edit).changed() {
+            self.citation = Some(text);
+            self.touched = true;
+        }
+        ui.add_enabled_ui(settings.citation, |ui| {
+            if self.look.draw_place_menu(ui) {
+                self.preview = None;
             }
         });
+    }
+
+    fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ReelSettings) {
+        self.draw_message(ui);
+        ui.add_space(4.0);
+        if let Some(export) = &self.export {
+            let share = export.progress.done.load(Ordering::Relaxed) as f32 / 1000.0;
+            ui.add(egui::ProgressBar::new(share).show_percentage());
+            if ui.button(tr("Stop")).clicked() {
+                export.progress.stop.store(true, Ordering::Relaxed);
+            }
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+            return;
+        }
+        ui.horizontal(|ui| {
+            let save = theme::primary_button(ui, tr("Save..."));
+            if ui.add_enabled(self.source.is_some(), save).clicked() {
+                self.save(ui.ctx(), settings);
+            }
+            theme::rest_menu(ui, |ui| self.draw_rest(ui));
+        });
+    }
+
+    /// The file that was written last: to be opened, or shown where it lies.
+    fn draw_rest(&mut self, ui: &mut egui::Ui) {
+        for (name, about) in [
+            ("Open", "With the app for such files"),
+            ("Show in folder", ""),
+        ] {
+            let button = ui.add_enabled(self.written.is_some(), egui::Button::new(tr(name)));
+            let button = match about {
+                "" => button,
+                about => button.on_hover_text(tr(about)),
+            };
+            if button.clicked()
+                && let Some(path) = &self.written
+            {
+                let done = match name {
+                    "Open" => open_path(path),
+                    _ => naming::show_in_folder(path),
+                };
+                if let Err(message) = done {
+                    self.message = Some(message);
+                }
+            }
+        }
+    }
+
+    fn draw_message(&self, ui: &mut egui::Ui) {
         let hint = match &self.preview {
             Some(preview) => {
                 let reel = &preview.reel;
@@ -639,7 +615,7 @@ impl Studio {
         let mut bar = frame;
         bar.min.y = bar.max.y - 3.0;
         bar.set_width(frame.width() * self.time / length);
-        painter.rect_filled(bar, 0.0, egui::Color32::from_rgb(255, 170, 40));
+        painter.rect_filled(bar, 0.0, theme::GLOW);
     }
 
     fn save(&mut self, ctx: &egui::Context, settings: &ReelSettings) {
@@ -674,6 +650,46 @@ impl Studio {
         });
         self.export = Some(Export { progress, result });
     }
+}
+
+/// The shape, the kind of file, the length, and how it is filmed.
+fn draw_choices(ui: &mut egui::Ui, settings: &mut ReelSettings) {
+    theme::section(ui, "Shape");
+    let shapes = Shape::ALL.map(|(shape, label, use_for)| {
+        let [w, h] = shape.size();
+        (shape, tr(label), tr(format!("{w} × {h}. {use_for}")))
+    });
+    theme::segments(ui, &mut settings.shape, shapes);
+    theme::section(ui, "File");
+    let kinds = [
+        (Container::Mp4, tr("MP4"), tr("H.264, plays everywhere")),
+        (
+            Container::Webm,
+            tr("WebM"),
+            tr("VP9, for the web. Needs ffmpeg to be installed"),
+        ),
+    ];
+    theme::segments(ui, &mut settings.container, kinds);
+    theme::section(ui, "Length");
+    let lengths = LENGTHS.map(|seconds| (seconds, tr(format!("{seconds} s")), String::new()));
+    theme::segments(ui, &mut settings.seconds, lengths);
+    theme::section(ui, "Camera");
+    ui.checkbox(&mut settings.overview, tr("Whole page first"))
+        .on_hover_text(tr(
+            "Shows each page whole before the camera goes to its first panel",
+        ));
+    let ready = depth_ready();
+    let hint = if ready {
+        "Characters sway gently against the background"
+    } else {
+        "Needs the depth model: download it in Settings, under the depth effect"
+    };
+    ui.add_enabled(
+        ready,
+        egui::Checkbox::new(&mut settings.depth, tr("Depth effect")),
+    )
+    .on_hover_text(tr(hint))
+    .on_disabled_hover_text(tr(hint));
 }
 
 /// Loads pages from the first one on until there are enough shots for the longest reel, with

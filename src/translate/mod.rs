@@ -539,7 +539,7 @@ pub(crate) fn read_offline(
         }
         if reading.bubbles.is_empty() {
             return Err(
-                "This looks like Japanese: download the Japanese add-on in Settings > Translation, or \
+                "This looks like Japanese: download the Japanese add-on in Settings > Translation and voice, or \
                  choose the comic language there."
                     .into(),
             );

@@ -2,10 +2,11 @@
 
 use super::covers::Job;
 use super::{
-    ACCENT, BACKGROUND, COVER_PIXELS, Comic, EMPTY_COVER, FOLDER, Folder, GAP, Item, LEAF_AFTER,
-    LEAF_SECONDS, Library, LibrarySettings, MOST_LEAVES, MOST_TEXTURES, Outcome, Sheet, Stack,
+    ACCENT, COVER_PIXELS, Comic, FOLDER, Folder, GAP, Item, LEAF_AFTER, LEAF_SECONDS, Library,
+    LibrarySettings, MOST_LEAVES, MOST_TEXTURES, Outcome, Sheet, Stack, shown_name,
 };
 use crate::lang::tr;
+use crate::theme;
 use egui::{Align2, Color32, FontId, Rect, Stroke, StrokeKind, Vec2, pos2, vec2};
 use std::collections::HashSet;
 use std::path::Path;
@@ -29,7 +30,8 @@ impl Library {
             painter.image(texture.id(), rect, uv, Color32::WHITE);
             return rect;
         }
-        painter.rect_filled(place, 0.0, EMPTY_COVER);
+        let colors = theme::of(&painter.ctx().global_style().visuals);
+        painter.rect_filled(place, 0.0, colors.button);
         if let Some(error) = self.failed.get(id) {
             let empty = error.contains(crate::archive::EMPTY_FILE);
             let text = if empty {
@@ -38,10 +40,10 @@ impl Library {
                 "Cannot be read"
             };
             let font = FontId::proportional(12.0);
-            let text = painter.layout(text.into(), font, Color32::LIGHT_GRAY, f32::INFINITY);
+            let text = painter.layout(tr(text), font, colors.text, f32::INFINITY);
             if text.size().x <= place.width() {
                 let corner = place.center() - text.size() / 2.0;
-                painter.galley(corner, text, Color32::LIGHT_GRAY);
+                painter.galley(corner, text, colors.text);
             }
         } else {
             self.wanted.push(Job {
@@ -191,6 +193,7 @@ impl Library {
         let parts = leaves.pages.len() + 1;
         let part = leaf_at(pointer.x, place, parts);
         let uv = Rect::from_min_max(egui::Pos2::ZERO, pos2(1.0, 1.0));
+        let ground = theme::of(&ctx.global_style().visuals).ground;
         for (i, (page, texture)) in leaves.pages.iter().enumerate() {
             let key = egui::Id::unique(("leaf", &id, page));
             let shown = ctx.animate_bool_with_time(key, part == i + 1, LEAF_SECONDS);
@@ -200,7 +203,7 @@ impl Library {
             let size = texture.size_vec2();
             let scale = (place.size() / size).min_elem();
             let rect = Rect::from_center_size(place.center(), size * scale);
-            painter.rect_filled(place, 0.0, BACKGROUND.gamma_multiply(shown));
+            painter.rect_filled(place, 0.0, ground.gamma_multiply(shown));
             painter.image(texture.id(), rect, uv, Color32::WHITE.gamma_multiply(shown));
         }
         // One short line for the cover and for each page.
@@ -246,6 +249,7 @@ impl Library {
         let rows = |y: f32| (y / sheet.cell.y).max(0.0) as usize;
         let first = rows(viewport.top()) * sheet.columns;
         let last = ((rows(viewport.bottom()) + 1) * sheet.columns).min(items.len());
+        let colors = theme::of(ui.visuals());
         let mut go = None;
         let mut spread = None;
         for (at, item) in items.iter().enumerate().take(last).skip(first) {
@@ -280,7 +284,12 @@ impl Library {
             // Small covers speak for themselves, folders do not.
             let group = !matches!(item, Item::Comic { .. });
             if captions || group {
-                draw_caption(&painter, place, title, captions, group);
+                let title = if group {
+                    title.clone()
+                } else {
+                    shown_name(title)
+                };
+                draw_caption(&painter, place, &title, captions, group);
             }
             let response = ui.interact(
                 place,
@@ -288,7 +297,7 @@ impl Library {
                 egui::Sense::click(),
             );
             if at == self.selected {
-                let stroke = Stroke::new(3.0, ACCENT);
+                let stroke = Stroke::new(3.0, colors.accent);
                 painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
             }
             let hovered = response.hovered() && active;
@@ -297,7 +306,7 @@ impl Library {
                 if let (Item::Comic { index, .. }, Some(pointer)) = (item, response.hover_pos()) {
                     leafed = self.leaf_through(&painter, *index, place, pointer);
                 }
-                let stroke = Stroke::new(2.0, Color32::WHITE);
+                let stroke = Stroke::new(2.0, colors.text);
                 painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
@@ -370,7 +379,13 @@ fn draw_progress(painter: &egui::Painter, rect: Rect, progress: f32) {
 /// The name below a cover, or across it when covers are too small for names below. A folder
 /// keeps both ends of a long name.
 fn draw_caption(painter: &egui::Painter, place: Rect, title: &str, captions: bool, group: bool) {
-    let mut text = caption(painter, title, place.width());
+    let color = if captions {
+        theme::of(&painter.ctx().global_style().visuals).text
+    } else {
+        Color32::WHITE
+    };
+    let caption = |title: &str| caption(painter, title, place.width(), color);
+    let mut text = caption(title);
     if text.elided && group {
         // The number that tells folders apart is often at the end.
         let letters: Vec<char> = title.chars().collect();
@@ -378,17 +393,17 @@ fn draw_caption(painter: &egui::Painter, place: Rect, title: &str, captions: boo
             .collect::<Vec<_>>()
             .partition_point(|keep| {
                 let shorter = without_middle(&letters, *keep);
-                !caption(painter, &shorter, place.width()).elided
+                !caption(&shorter).elided
             });
-        text = caption(painter, &without_middle(&letters, most), place.width());
+        text = caption(&without_middle(&letters, most));
     }
-    let mut top = pos2(place.center().x, place.bottom() + 4.0);
+    let mut top = pos2(place.left(), place.bottom() + 5.0);
     if !captions {
         top.y = place.center().y - text.size().y / 2.0;
         let back = Rect::from_center_size(place.center(), vec2(place.width(), text.size().y + 6.0));
         painter.rect_filled(back, 0.0, Color32::from_black_alpha(200));
     }
-    painter.galley(top, text, Color32::WHITE);
+    painter.galley(top, text, color);
 }
 
 /// Which of `parts` equal parts of a cover is under the pointer.
@@ -398,14 +413,12 @@ pub(super) fn leaf_at(x: f32, place: Rect, parts: usize) -> usize {
 }
 
 /// A name in two lines at most.
-pub(super) fn caption(painter: &egui::Painter, name: &str, width: f32) -> Arc<egui::Galley> {
+fn caption(painter: &egui::Painter, name: &str, width: f32, color: Color32) -> Arc<egui::Galley> {
     let font = FontId::proportional(12.0);
-    let color = Color32::from_gray(225);
     let name = printable(painter.ctx(), name);
     let mut job = egui::text::LayoutJob::simple(name, font, color, width);
     job.wrap.max_rows = 2;
     job.wrap.break_anywhere = false;
-    job.halign = egui::Align::Center;
     painter.layout_job(job)
 }
 

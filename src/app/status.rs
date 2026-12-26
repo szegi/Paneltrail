@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 impl CbzApp {
     /// Says for a moment that something was done.
     pub(super) fn say_briefly(&mut self, ctx: &egui::Context, text: impl Into<String>) {
-        const SHOWN: Duration = Duration::from_millis(1500);
+        const SHOWN: Duration = Duration::from_millis(2500);
         // Not the clock of the frame: a file dialog may have been open since that began.
         self.chrome.toast = Some((tr(text.into()), Instant::now() + SHOWN));
         ctx.request_repaint();
@@ -110,7 +110,9 @@ impl CbzApp {
         if self.dialog_open() {
             return;
         }
-        if !self.guide.on
+        let badges = self.badges_to_show(ui.ctx());
+        if badges.is_empty()
+            && !self.guide.on
             && !self.overlays.translation
             && !self.comic.translate_whole
             && !cover
@@ -135,6 +137,7 @@ impl CbzApp {
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width((rect.width() - 40.0).clamp(160.0, 560.0));
+                    self.draw_badges(ui, &badges);
                     if self.guide.on {
                         self.draw_guided_status(ui, &mut open_settings, &mut cut_panels);
                     }
@@ -229,18 +232,18 @@ impl CbzApp {
                 if one
                     && self.settings.detector == DetectorKind::Heuristic
                     && ui
-                        .small_button(tr("Another finder..."))
+                        .button(tr("Another finder..."))
                         .on_hover_text(tr(
                             "No separate panels were found on this page. The finders in the \
                              settings may see them",
                         ))
                         .clicked()
                 {
-                    *open_settings = Some(Tab::Panels);
+                    *open_settings = Some(Tab::Advanced);
                 }
                 if one
                     && ui
-                        .small_button(tr("Cut panels..."))
+                        .button(tr("Cut panels..."))
                         .on_hover_text(tr("Cut the page into its panels by hand"))
                         .clicked()
                 {
@@ -360,7 +363,7 @@ impl CbzApp {
                         self.settings.translation.target_language
                     )));
                     if ui
-                        .small_button(tr("Retranslate"))
+                        .button(tr("Retranslate"))
                         .on_hover_text(tr("Translate only this page again"))
                         .clicked()
                     {
@@ -369,21 +372,17 @@ impl CbzApp {
                 }
                 Some(Err(message)) => {
                     // First, so a long message cannot push it out of reach.
-                    if ui.small_button(tr("Retry")).clicked() {
+                    if ui.button(tr("Retry")).clicked() {
                         *retry_page = Some(page);
                     }
                     // The fix is nearly always a setting: one click away.
                     if message.contains("Settings")
                         && ui
-                            .small_button(tr("Open Settings"))
+                            .button(tr("Open Settings"))
                             .on_hover_text(tr("Open the settings this message names"))
                             .clicked()
                     {
-                        *open_settings = Some(if message.contains("Settings > Models") {
-                            crate::options::Tab::Models
-                        } else {
-                            crate::options::Tab::Translation
-                        });
+                        *open_settings = Some(crate::options::Tab::Translation);
                     }
                     ui.add(
                         egui::Label::new(
@@ -416,7 +415,7 @@ impl CbzApp {
         ui.horizontal_wrapped(|ui| {
             self.draw_download_button(ui, Downloadable::Detector(kind));
             if ui.button(tr("Another finder...")).clicked() {
-                *open_settings = Some(Tab::Panels);
+                *open_settings = Some(Tab::Advanced);
             }
         });
     }

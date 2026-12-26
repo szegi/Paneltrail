@@ -16,6 +16,7 @@ use crate::leave::Leaving;
 use crate::loader::guarded;
 use crate::naming;
 use crate::pins::Spot;
+use crate::theme::{self, Part};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -288,36 +289,16 @@ impl Studio {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
-        egui::Panel::top("clip_toolbar").show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.label(tr("Make:"));
-                let before = self.make;
-                ui.selectable_value(&mut self.make, Make::Pictures, tr("Pictures"))
-                    .on_hover_text(tr(
-                        "All panels in one picture, on pages with frames, or each in its own",
-                    ));
-                ui.selectable_value(&mut self.make, Make::Clip, tr("Clip"))
-                    .on_hover_text(tr("A video or GIF that shows one panel after the other"));
-                if self.make != before && self.export.is_none() {
-                    // That was about the other one.
-                    self.message = None;
-                    self.written = None;
-                }
-            });
-            match self.make {
-                Make::Pictures => self.draw_picture_choices(ui, &mut settings.pictures),
-                Make::Clip => self.draw_choices(ui, settings),
-            }
-            self.draw_saving(ui, settings);
-            ui.add_space(2.0);
+        theme::side_panel(ui, "clip_options", |ui, part| match part {
+            Part::Options => self.draw_options(ui, settings),
+            Part::Foot => self.draw_saving(ui, settings),
         });
         egui::Panel::left("clip_panels")
             .resizable(false)
             .default_size(190.0)
             .show(ui, |ui| self.draw_panels(ui));
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
+            .frame(egui::Frame::NONE.fill(theme::TABLE))
             .show(ui, |ui| match self.make {
                 _ if self.panels.is_empty() => self.draw_empty(ui),
                 Make::Pictures => self.draw_sheet(ui, settings),
@@ -325,126 +306,113 @@ impl Studio {
             });
     }
 
-    fn draw_choices(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut settings.kind, Kind::Video, tr("Video"))
-                .on_hover_text(tr("An MP4 without sound, in full size and with movement"));
-            ui.selectable_value(&mut settings.kind, Kind::Gif, tr("GIF"))
-                .on_hover_text(tr(
-                    "Plays by itself everywhere. Smaller, and each panel stands still",
-                ));
-            ui.separator();
-            for (shape, label, use_for) in Shape::ALL {
-                let [w, h] = shape.size(settings.kind);
-                ui.selectable_value(&mut settings.shape, shape, tr(label))
-                    .on_hover_text(tr(format!("{w} × {h}. {use_for}")));
+    fn draw_options(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
+        theme::section(ui, "Make");
+        let kinds = [
+            (
+                Make::Pictures,
+                tr("Pictures"),
+                tr("All panels in one picture, on pages with frames, or each in its own"),
+            ),
+            (
+                Make::Clip,
+                tr("Clip"),
+                tr("A video or GIF that shows one panel after the other"),
+            ),
+        ];
+        if theme::segments(ui, &mut self.make, kinds) && self.export.is_none() {
+            // That was about the other one.
+            self.message = None;
+            self.written = None;
+        }
+        match self.make {
+            Make::Pictures => self.draw_picture_choices(ui, &mut settings.pictures),
+            Make::Clip => draw_choices(ui, settings),
+        }
+        self.draw_citation(ui, settings);
+    }
+
+    fn draw_citation(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
+        // Pictures of their own are the bare panels.
+        let has_line = self.make == Make::Clip
+            || settings.pictures.arrangement != super::pictures::Arrangement::Files;
+        theme::section(ui, "Caption");
+        ui.add_enabled(
+            has_line,
+            egui::Checkbox::new(&mut settings.citation, tr("Name the comic and the page")),
+        );
+        let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
+        let edit = egui::TextEdit::singleline(&mut text).desired_width(f32::INFINITY);
+        if ui
+            .add_enabled(settings.citation && has_line, edit)
+            .changed()
+        {
+            self.citation = Some(text);
+            self.touched = true;
+        }
+        ui.add_enabled_ui(settings.citation && has_line, |ui| {
+            if self.look.draw_place_menu(ui) {
+                self.preview = None;
+                self.sheet = None;
             }
-            ui.separator();
-            ui.add(
-                egui::Slider::new(&mut settings.seconds, 1.0..=8.0)
-                    .step_by(0.5)
-                    .suffix(" s")
-                    .text(tr("per panel")),
-            );
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.add_enabled_ui(settings.kind == Kind::Video, |ui| {
-                ui.label(tr("Movement:"));
-                let choices = [
-                    (Movement::Still, "None", "The panels stand still"),
-                    (
-                        Movement::Zoom,
-                        "Slow zoom",
-                        "Comes a little closer, or goes back",
-                    ),
-                    (
-                        Movement::Pan,
-                        "Along the panel",
-                        "Enlarges wide panels in a tall clip and moves along them",
-                    ),
-                ];
-                for (movement, label, about) in choices {
-                    ui.selectable_value(&mut settings.movement, movement, tr(label))
-                        .on_hover_text(tr(about));
-                }
-            });
-            ui.separator();
-            ui.label(tr("Next panel:"));
-            ui.selectable_value(&mut settings.change, Change::Slide, tr("Slides in"));
-            ui.selectable_value(&mut settings.change, Change::Fade, tr("Fades in"));
-            ui.selectable_value(&mut settings.change, Change::Cut, tr("At once"));
         });
     }
 
     fn draw_saving(&mut self, ui: &mut egui::Ui, settings: &mut ClipSettings) {
-        ui.horizontal_wrapped(|ui| {
-            // Pictures of their own are the bare panels.
-            let has_line = self.make == Make::Clip
-                || settings.pictures.arrangement != super::pictures::Arrangement::Files;
-            ui.add_enabled(
-                has_line,
-                egui::Checkbox::new(&mut settings.citation, tr("Citation:")),
-            )
-            .on_hover_text(tr("Write the comic and the pages on it"));
-            let mut text = self.citation.clone().unwrap_or_else(|| self.caption());
-            let edit = egui::TextEdit::singleline(&mut text).desired_width(300.0);
-            if ui
-                .add_enabled(settings.citation && has_line, edit)
-                .changed()
-            {
-                self.citation = Some(text);
-                self.touched = true;
+        self.draw_message(ui, settings);
+        ui.add_space(4.0);
+        if let Some(export) = &self.export {
+            let share = export.progress.done.load(Ordering::Relaxed) as f32 / 1000.0;
+            ui.add(egui::ProgressBar::new(share).show_percentage());
+            if ui.button(tr("Stop")).clicked() {
+                export.progress.stop.store(true, Ordering::Relaxed);
             }
-            ui.add_enabled_ui(settings.citation && has_line, |ui| {
-                if self.look.draw_place_menu(ui) {
-                    self.preview = None;
-                    self.sheet = None;
-                }
-            });
-            ui.separator();
-            if let Some(export) = &self.export {
-                let share = export.progress.done.load(Ordering::Relaxed) as f32 / 1000.0;
-                ui.add(
-                    egui::ProgressBar::new(share)
-                        .desired_width(160.0)
-                        .show_percentage(),
-                );
-                if ui.button(tr("Stop")).clicked() {
-                    export.progress.stop.store(true, Ordering::Relaxed);
-                }
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_millis(200));
-            } else {
-                let ready = !self.panels.is_empty() && !self.too_many();
-                if ui
-                    .add_enabled(ready, egui::Button::new(tr("Save...")))
-                    .clicked()
-                {
-                    match self.make {
-                        Make::Pictures => self.save_pictures(ui.ctx(), settings),
-                        Make::Clip => self.save(ui.ctx(), settings),
-                    }
-                }
-                if self.make == Make::Pictures && ready {
-                    self.draw_copy(ui, settings);
-                }
-                if let Some(path) = &self.written
-                    && ui
-                        .button(tr("Open"))
-                        .on_hover_text(tr("With the app for such files"))
-                        .clicked()
-                    && let Err(message) = open_path(path)
-                {
-                    self.message = Some(message);
-                }
-                if let Some(path) = &self.written
-                    && ui.button(tr("Show in folder")).clicked()
-                    && let Err(message) = naming::show_in_folder(path)
-                {
-                    self.message = Some(message);
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+            return;
+        }
+        let ready = !self.panels.is_empty() && !self.too_many();
+        ui.horizontal(|ui| {
+            let save = theme::primary_button(ui, tr("Save..."));
+            if ui.add_enabled(ready, save).clicked() {
+                match self.make {
+                    Make::Pictures => self.save_pictures(ui.ctx(), settings),
+                    Make::Clip => self.save(ui.ctx(), settings),
                 }
             }
+            if self.make == Make::Pictures && ready {
+                self.draw_copy(ui, settings);
+            }
+            theme::rest_menu(ui, |ui| self.draw_rest(ui));
         });
+    }
+
+    /// The file that was written last: to be opened, or shown where it lies.
+    fn draw_rest(&mut self, ui: &mut egui::Ui) {
+        for (name, about) in [
+            ("Open", "With the app for such files"),
+            ("Show in folder", ""),
+        ] {
+            let button = ui.add_enabled(self.written.is_some(), egui::Button::new(tr(name)));
+            let button = match about {
+                "" => button,
+                about => button.on_hover_text(tr(about)),
+            };
+            if button.clicked()
+                && let Some(path) = &self.written
+            {
+                let done = match name {
+                    "Open" => open_path(path),
+                    _ => naming::show_in_folder(path),
+                };
+                if let Err(message) = done {
+                    self.message = Some(message);
+                }
+            }
+        }
+    }
+
+    fn draw_message(&self, ui: &mut egui::Ui, settings: &ClipSettings) {
         let count = self.panels.len();
         let plural = if count == 1 { "panel" } else { "panels" };
         let hint = match self.make {
@@ -481,11 +449,7 @@ impl Studio {
                     ui.horizontal(|ui| {
                         ui.label(tr(format!("{}. page {}", i + 1, panel.page + 1)));
                         let about = format!("Open the page it is from in {}", panel.comic.name);
-                        if ui
-                            .small_button(tr("Go to"))
-                            .on_hover_text(tr(about))
-                            .clicked()
-                        {
+                        if ui.button(tr("Go to")).on_hover_text(tr(about)).clicked() {
                             go_to = Some(panel.spot());
                         }
                     });
@@ -500,15 +464,15 @@ impl Studio {
                     ui.add(picture.sense(egui::Sense::drag()))
                         .dnd_set_drag_payload(Dragged::Panel(i));
                     ui.horizontal(|ui| {
-                        let up = egui::Button::new(tr("Up")).small();
+                        let up = egui::Button::new(tr("Up"));
                         if ui.add_enabled(i > 0, up).clicked() {
                             order = Some(Order::Swap(i, i - 1));
                         }
-                        let down = egui::Button::new(tr("Down")).small();
+                        let down = egui::Button::new(tr("Down"));
                         if ui.add_enabled(i + 1 < count, down).clicked() {
                             order = Some(Order::Swap(i, i + 1));
                         }
-                        if ui.small_button(tr("Remove")).clicked() {
+                        if ui.button(tr("Remove")).clicked() {
                             order = Some(Order::Remove(i));
                         }
                     });
@@ -544,7 +508,7 @@ impl Studio {
         let before = hidden.clone();
         ui.horizontal(|ui| {
             ui.strong(tr("From these comics:"));
-            let all = egui::Button::new(tr("All")).small();
+            let all = egui::Button::new(tr("All"));
             if ui.add_enabled(!hidden.is_empty(), all).clicked() {
                 hidden.clear();
             }
@@ -677,7 +641,7 @@ impl Studio {
         let mut bar = frame;
         bar.min.y = bar.max.y - 3.0;
         bar.set_width(frame.width() * self.time / preview.film.seconds());
-        painter.rect_filled(bar, 0.0, egui::Color32::from_rgb(255, 170, 40));
+        painter.rect_filled(bar, 0.0, theme::GLOW);
     }
 
     fn save(&mut self, ctx: &egui::Context, settings: &ClipSettings) {
@@ -721,4 +685,60 @@ impl Studio {
         });
         self.export = Some(Export { progress, result });
     }
+}
+
+/// The kind of clip, its shape, and how panels move and follow each other.
+fn draw_choices(ui: &mut egui::Ui, settings: &mut ClipSettings) {
+    let kinds = [
+        (
+            Kind::Video,
+            tr("Video"),
+            tr("An MP4 without sound, in full size and with movement"),
+        ),
+        (
+            Kind::Gif,
+            tr("GIF"),
+            tr("Plays by itself everywhere. Smaller, and each panel stands still"),
+        ),
+    ];
+    theme::segments(ui, &mut settings.kind, kinds);
+    theme::section(ui, "Shape");
+    let kind = settings.kind;
+    let shapes = Shape::ALL.map(|(shape, label, use_for)| {
+        let [w, h] = shape.size(kind);
+        (shape, tr(label), tr(format!("{w} × {h}. {use_for}")))
+    });
+    theme::segments(ui, &mut settings.shape, shapes);
+    theme::section(ui, "Time");
+    ui.add(
+        egui::Slider::new(&mut settings.seconds, 1.0..=8.0)
+            .step_by(0.5)
+            .suffix(" s")
+            .text(tr("per panel")),
+    );
+    theme::section(ui, "Movement");
+    ui.add_enabled_ui(kind == Kind::Video, |ui| {
+        let choices = [
+            (Movement::Still, "None", "The panels stand still"),
+            (
+                Movement::Zoom,
+                "Slow zoom",
+                "Comes a little closer, or goes back",
+            ),
+            (
+                Movement::Pan,
+                "Along the panel",
+                "Enlarges wide panels in a tall clip and moves along them",
+            ),
+        ];
+        let choices = choices.map(|(movement, label, about)| (movement, tr(label), tr(about)));
+        theme::segments(ui, &mut settings.movement, choices);
+    });
+    theme::section(ui, "Next panel");
+    let changes = [
+        (Change::Slide, tr("Slides in"), String::new()),
+        (Change::Fade, tr("Fades in"), String::new()),
+        (Change::Cut, tr("At once"), String::new()),
+    ];
+    theme::segments(ui, &mut settings.change, changes);
 }

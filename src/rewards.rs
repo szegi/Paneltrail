@@ -54,7 +54,7 @@ pub struct Goal {
 impl Default for Goal {
     fn default() -> Self {
         Self {
-            on: true,
+            on: false,
             unit: Unit::Issues,
             issues: 3,
             pages: 100,
@@ -416,7 +416,10 @@ mod tests {
     #[test]
     fn the_goal_counts_from_monday_to_sunday() {
         let log = log(&[(1, 90, 5), (2, 10, 1), (8, 20, 2), (9, 70, 1)]);
-        let mut goal = Goal::default();
+        let mut goal = Goal {
+            on: true,
+            ..Goal::default()
+        };
         assert_eq!(goal.progress(&log, day(5)), (3, 3));
         assert!(goal.reached(&log, day(2)) && goal.reached(&log, day(8)));
         assert!(!goal.reached(&log, day(9)));

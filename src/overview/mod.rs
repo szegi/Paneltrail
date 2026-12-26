@@ -37,7 +37,7 @@ const COLORS_HEIGHT: f32 = 18.0;
 const PANELS_HEIGHT: f32 = 16.0;
 const BACKGROUND: Color32 = Color32::from_gray(58);
 const EMPTY_PAGE: Color32 = Color32::from_gray(80);
-const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
+const ACCENT: Color32 = crate::theme::GLOW;
 pub const MARK: Color32 = Color32::from_rgb(90, 200, 255);
 
 struct Small {

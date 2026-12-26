@@ -2,9 +2,12 @@
 
 use super::canvas::{Control, draw_item, draw_look, paint_item, paint_paper};
 use super::{Background, Board, Brush, Item, look, open_path, save_temp, to_color_image};
+use crate::app::menu_name;
 use crate::dragout;
 use crate::lang::tr;
 use crate::naming;
+use crate::theme::{self, Part};
+use egui::containers::menu::MenuButton;
 
 impl Board {
     /// The board in its own native window. Returns an object that is to go on a card.
@@ -51,82 +54,64 @@ impl Board {
     fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.take_keys(&ctx);
-        egui::Panel::top("cutouts_toolbar").show(ui, |ui| self.draw_toolbar(ui, &ctx));
-
-        egui::Panel::left("cutouts_list")
-            .resizable(true)
-            .default_size(260.0)
-            .show(ui, |ui| self.draw_objects(ui, &ctx));
-
+        theme::side_panel(ui, "cutouts_options", |ui, part| match part {
+            Part::Options => {
+                self.draw_steps(ui, &ctx);
+                self.draw_canvas_options(ui);
+                self.draw_objects(ui, &ctx);
+            }
+            Part::Foot => self.draw_output(ui, &ctx),
+        });
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
+            .frame(egui::Frame::NONE.fill(theme::TABLE))
             .show(ui, |ui| self.canvas_ui(ui));
     }
 
-    fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.horizontal_wrapped(|ui| {
-            self.draw_composition_buttons(ui, ctx);
-            ui.separator();
-            self.draw_canvas_options(ui);
-            self.draw_clear_all(ui);
-        });
+    /// What was done last, saving the picture, and what else can be done with it.
+    fn draw_output(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        if let Some(message) = &self.message {
+            ui.label(crate::cards::message_text(ui, message));
+            ui.add_space(4.0);
+        }
         ui.horizontal(|ui| {
-            // Keeps its height, so that the canvas does not jump.
-            let message = self.message.clone().unwrap_or_default();
-            let saved = message.starts_with("Saved");
-            ui.label(egui::RichText::new(tr(message)).small().weak());
-            if saved
-                && let Some(path) = &self.written
-                && ui.small_button(tr("Show in folder")).clicked()
-                && let Err(message) = naming::show_in_folder(path)
+            let save = theme::primary_button(ui, menu_name("Save"));
+            MenuButton::from_button(save).ui(ui, |ui| self.draw_export_menu(ui));
+            if ui
+                .button(tr("Copy"))
+                .on_hover_text(tr("Copy to the clipboard as an image"))
+                .clicked()
             {
-                self.message = Some(message);
+                ctx.copy_image(to_color_image(&self.compose()));
+                self.message = Some("Composition copied to the clipboard.".into());
             }
+            theme::rest_menu(ui, |ui| self.draw_rest(ui));
         });
     }
 
-    fn draw_composition_buttons(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.menu_button(tr("Export…"), |ui| {
-            let [w, h] = self.canvas;
-            if ui.button(tr(format!("Whole canvas ({w} × {h})"))).clicked() {
-                self.export(Some(self.compose()), "composition");
-            }
-            let trimmed = ui
-                .button(tr("Only as large as the objects"))
-                .on_hover_text(tr("Without the empty canvas around them"));
-            if trimmed.clicked() {
-                self.export(self.trimmed(), "composition");
-            }
-            let sticker = ui.button(tr("Sticker (512 × 512)")).on_hover_text(tr(
-                "For stickers in chats. A transparent background stays so",
-            ));
-            if sticker.clicked() {
-                self.export(self.sticker(), "sticker");
-            }
-        });
-        let key = crate::hotkeys::CTRL;
-        if ui
-            .add_enabled(self.can_undo(), egui::Button::new(tr("Undo")))
-            .on_hover_text(tr(format!("{key}+Z")))
-            .clicked()
-        {
-            self.undo();
+    fn draw_export_menu(&mut self, ui: &mut egui::Ui) {
+        let [w, h] = self.canvas;
+        if ui.button(tr(format!("Whole canvas ({w} × {h})"))).clicked() {
+            self.export(Some(self.compose()), "composition");
         }
-        if ui
-            .add_enabled(self.can_redo(), egui::Button::new(tr("Redo")))
-            .on_hover_text(tr(format!("{key}+Y")))
-            .clicked()
-        {
-            self.redo();
+        let trimmed = ui
+            .button(tr("Only as large as the objects"))
+            .on_hover_text(tr("Without the empty canvas around them"));
+        if trimmed.clicked() {
+            self.export(self.trimmed(), "composition");
         }
-        if ui
-            .button(tr("Copy composition"))
-            .on_hover_text(tr("Copy to the clipboard as an image"))
-            .clicked()
-        {
-            ctx.copy_image(to_color_image(&self.compose()));
-            self.message = Some("Composition copied to the clipboard.".into());
+        let sticker = ui.button(tr("Sticker (512 × 512)")).on_hover_text(tr(
+            "For stickers in chats. A transparent background stays so",
+        ));
+        if sticker.clicked() {
+            self.export(self.sticker(), "sticker");
         }
+        ui.separator();
+        if ui.button(tr("Save all as PNGs…")).clicked() {
+            self.save_all();
+        }
+    }
+
+    fn draw_rest(&mut self, ui: &mut egui::Ui) {
         if ui
             .button(tr("Open in image editor"))
             .on_hover_text(tr("Saves a PNG and opens it with your default image app"))
@@ -140,36 +125,71 @@ impl Board {
                 },
             );
         }
-        if ui
-            .button(tr("Paste"))
-            .on_hover_text(tr(format!(
-                "Adds a picture from the clipboard ({}+V)",
-                crate::hotkeys::CTRL
-            )))
-            .clicked()
+        let show = egui::Button::new(tr("Show in folder"));
+        if ui.add_enabled(self.written.is_some(), show).clicked()
+            && let Some(path) = &self.written
+            && let Err(message) = naming::show_in_folder(path)
         {
-            // Stays only if nothing arrives.
-            self.message = Some("There is no picture on the clipboard.".into());
-            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
-            ctx.request_repaint();
+            self.message = Some(message);
         }
-        if ui.button(tr("Save all as PNGs…")).clicked() {
-            self.save_all();
-        }
+        ui.separator();
+        // It takes a second click, on another entry.
+        ui.add_enabled_ui(!self.items.is_empty(), |ui| {
+            ui.menu_button(tr("Clear all..."), |ui| {
+                let all = format!("Remove all {}?", self.items.len());
+                ui.label(tr(all));
+                if ui.button(tr("Remove all")).clicked() {
+                    self.clear();
+                }
+            });
+        });
+    }
+
+    /// Undo, redo, and a picture from the clipboard.
+    fn draw_steps(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let key = crate::hotkeys::CTRL;
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(self.can_undo(), egui::Button::new(tr("Undo")))
+                .on_hover_text(tr(format!("{key}+Z")))
+                .clicked()
+            {
+                self.undo();
+            }
+            if ui
+                .add_enabled(self.can_redo(), egui::Button::new(tr("Redo")))
+                .on_hover_text(tr(format!("{key}+Y")))
+                .clicked()
+            {
+                self.redo();
+            }
+            if ui
+                .button(tr("Paste"))
+                .on_hover_text(tr(format!("Adds a picture from the clipboard ({key}+V)")))
+                .clicked()
+            {
+                // Stays only if nothing arrives.
+                self.message = Some("There is no picture on the clipboard.".into());
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+                ctx.request_repaint();
+            }
+        });
     }
 
     fn draw_canvas_options(&mut self, ui: &mut egui::Ui) {
-        ui.label(tr("Canvas:"));
+        theme::section(ui, "Canvas");
         let mut resized = false;
-        for (i, sign) in ["×", ""].into_iter().enumerate() {
-            let side = egui::DragValue::new(&mut self.canvas[i]);
-            let response = ui.add(side.range(64..=8000).suffix(" px"));
-            // While it is dragged or typed the objects wait.
-            resized |= response.drag_stopped() || response.lost_focus();
-            if !sign.is_empty() {
-                ui.label(tr(sign));
+        ui.horizontal(|ui| {
+            for (i, sign) in ["×", ""].into_iter().enumerate() {
+                let side = egui::DragValue::new(&mut self.canvas[i]);
+                let response = ui.add(side.range(64..=8000).suffix(" px"));
+                // While it is dragged or typed the objects wait.
+                resized |= response.drag_stopped() || response.lost_focus();
+                if !sign.is_empty() {
+                    ui.label(tr(sign));
+                }
             }
-        }
+        });
         if resized {
             self.bring_back_lost();
         }
@@ -184,38 +204,24 @@ impl Board {
             (Background::Color(color), "Color"),
         ];
         let chosen = kinds.iter().find(|(kind, _)| *kind == self.background);
-        egui::ComboBox::from_id_salt("cutouts_background")
-            .selected_text(tr(chosen.map_or("", |(_, label)| label)))
-            .show_ui(ui, |ui| {
-                for (kind, label) in kinds {
-                    ui.selectable_value(&mut self.background, kind, tr(label));
-                }
-            });
-        if let Background::Color(color) = &mut self.background {
-            ui.color_edit_button_srgb(color);
-        }
-    }
-
-    fn draw_clear_all(&mut self, ui: &mut egui::Ui) {
-        if self.items.is_empty() {
-            self.clearing = false;
-        } else if self.clearing {
-            ui.label(tr(format!("Remove all {}?", self.items.len())));
-            // First, so that a double click on "Clear all" removes nothing.
-            if ui.button(tr("Keep")).clicked() {
-                self.clearing = false;
+        ui.horizontal(|ui| {
+            ui.label(tr("Background"));
+            egui::ComboBox::from_id_salt("cutouts_background")
+                .selected_text(tr(chosen.map_or("", |(_, label)| label)))
+                .show_ui(ui, |ui| {
+                    for (kind, label) in kinds {
+                        ui.selectable_value(&mut self.background, kind, tr(label));
+                    }
+                });
+            if let Background::Color(color) = &mut self.background {
+                ui.color_edit_button_srgb(color);
             }
-            if ui.button(tr("Remove all")).clicked() {
-                self.clear();
-            }
-        } else if ui.button(tr("Clear all...")).clicked() {
-            self.clearing = true;
-        }
+        });
     }
 
     /// The list of objects, each with its picture and buttons.
     fn draw_objects(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        ui.label(egui::RichText::new(tr("Objects")).strong());
+        theme::section(ui, "Objects");
         ui.label(
             egui::RichText::new(tr(format!(
                 "In the reader press E, then click an object. Shift+click adds to the selected \
@@ -231,37 +237,35 @@ impl Board {
                         of the window, into another program or onto the desktop.";
             ui.label(egui::RichText::new(tr(hint)).small().weak());
         }
-        ui.separator();
+        ui.add_space(4.0);
         let mut remove = None;
         let mut out = None;
         let card_hint = self.card_hint();
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            for item in &mut self.items {
-                let selected = self.active == Some(item.id);
-                let clicks = draw_item(ui, ctx, item, selected, card_hint);
-                if clicks.select {
-                    self.active = Some(item.id);
-                }
-                if clicks.drag_out {
-                    out = Some(item.id);
-                }
-                if let Some(message) = clicks.message {
-                    self.message = Some(message);
-                }
-                if clicks.written.is_some() {
-                    self.written = clicks.written;
-                }
-                if clicks.card {
-                    self.for_card = Some(item.id);
-                }
-                if clicks.go_to {
-                    self.go_to = item.source.clone();
-                }
-                if clicks.remove {
-                    remove = Some(item.id);
-                }
+        for item in &mut self.items {
+            let selected = self.active == Some(item.id);
+            let clicks = draw_item(ui, ctx, item, selected, card_hint);
+            if clicks.select {
+                self.active = Some(item.id);
             }
-        });
+            if clicks.drag_out {
+                out = Some(item.id);
+            }
+            if let Some(message) = clicks.message {
+                self.message = Some(message);
+            }
+            if clicks.written.is_some() {
+                self.written = clicks.written;
+            }
+            if clicks.card {
+                self.for_card = Some(item.id);
+            }
+            if clicks.go_to {
+                self.go_to = item.source.clone();
+            }
+            if clicks.remove {
+                remove = Some(item.id);
+            }
+        }
         if let Some(id) = remove {
             self.remove(id);
         }

@@ -6,10 +6,12 @@ use super::{
     CardSettings, Format, LINE_SIZE, Layout, Source, Spot, ZOOM, compose, draw_line, file_name,
     filling,
 };
+use crate::app::menu_name;
 use crate::cutouts::{Board, Item, open_path, save_temp, to_color_image};
 use crate::lang::tr;
 use crate::leave::Leaving;
 use crate::naming;
+use crate::theme::{self, Part};
 use image::{RgbaImage, imageops};
 use std::path::{Path, PathBuf};
 
@@ -350,48 +352,56 @@ impl Studio {
         {
             self.remove_figure(id);
         }
-        egui::Panel::top("card_toolbar").show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| self.draw_look_row(ui, settings, cutouts));
-            ui.horizontal_wrapped(|ui| self.draw_words_row(ui));
-            ui.horizontal_wrapped(|ui| self.draw_output_row(ui, &ctx, settings));
-            let message = self.message.as_deref();
-            let hint = if self.figures.is_empty() && self.words.is_empty() {
-                "Drag the picture to move it, scroll to resize it."
-            } else {
-                "Click a cut-out or a text to select it. Drag to move, scroll to resize, Delete removes it."
-            };
-            ui.label(super::message_text(ui, message.unwrap_or(hint)));
+        theme::side_panel(ui, "card_options", |ui, part| match part {
+            Part::Options => self.draw_choices(ui, settings, cutouts),
+            Part::Foot => self.draw_output(ui, &ctx, settings),
         });
         egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(40)))
+            .frame(egui::Frame::NONE.fill(theme::TABLE))
             .show(ui, |ui| self.draw_preview(ui, settings));
     }
 
-    /// The format, what is shown, and its size.
-    fn draw_look_row(
+    /// The format, what is shown and its size, cut-outs, words and the caption.
+    fn draw_choices(
         &mut self,
         ui: &mut egui::Ui,
         settings: &mut CardSettings,
         cutouts: &mut Board,
     ) {
-        for format in Format::ALL {
-            // Places and sizes are shares of the card, so they fit the other shape too.
-            ui.selectable_value(&mut settings.format, format, tr(format.label()))
-                .on_hover_text(tr(format.description()));
-        }
-        ui.separator();
+        theme::section(ui, "Shape");
+        // Places and sizes are shares of the card, so they fit the other shape too.
+        let formats = Format::ALL.map(|f| (f, tr(f.label()), tr(f.description())));
+        theme::segments(ui, &mut settings.format, formats);
+        theme::section(ui, "Picture");
         if self.source.as_ref().is_some_and(|s| s.balloon.is_some()) {
-            let before = self.balloon;
-            ui.selectable_value(&mut self.balloon, true, tr("Balloon"));
-            ui.selectable_value(&mut self.balloon, false, tr("Whole panel"));
-            if before != self.balloon {
+            let choices = [
+                (true, tr("Balloon"), String::new()),
+                (false, tr("Whole panel"), String::new()),
+            ];
+            if theme::segments(ui, &mut self.balloon, choices) {
                 self.layout = None;
             }
-            ui.separator();
         }
         self.draw_size(ui, settings.format);
-        self.figure_buttons(ui, cutouts, settings);
+        ui.horizontal_wrapped(|ui| self.figure_buttons(ui, cutouts, settings));
+        theme::section(ui, "Text");
+        self.draw_words(ui);
+        theme::section(ui, "Caption");
+        ui.checkbox(&mut settings.citation, tr("Name the comic and the page"));
+        ui.add_enabled(
+            settings.citation,
+            egui::TextEdit::singleline(&mut self.citation).desired_width(f32::INFINITY),
+        );
+        ui.add_enabled_ui(settings.citation, |ui| {
+            let menu = egui::containers::menu::MenuButton::new(menu_name("Place and wording"))
+                .config(
+                    egui::containers::menu::MenuConfig::new()
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+                );
+            menu.ui(ui, |ui| self.draw_caption_menu(ui, settings))
+                .0
+                .on_hover_text(tr("Its place, its size, and a wording to keep"));
+        });
     }
 
     /// The size slider, with buttons to fit the picture or fill the card.
@@ -408,6 +418,10 @@ impl Studio {
                 })
                 .text(tr("Size")),
         );
+        ui.horizontal(|ui| self.draw_fit(ui, format));
+    }
+
+    fn draw_fit(&mut self, ui: &mut egui::Ui, format: Format) {
         if ui
             .button(tr("Fit"))
             .on_hover_text(tr("All of the picture, on its blurred copy"))
@@ -434,7 +448,7 @@ impl Studio {
     }
 
     /// Adding words, and what the selected ones say and look like.
-    fn draw_words_row(&mut self, ui: &mut egui::Ui) {
+    fn draw_words(&mut self, ui: &mut egui::Ui) {
         if ui
             .button(tr("Add text"))
             .on_hover_text(tr("Large words of your own, to be moved about on the card"))
@@ -448,8 +462,8 @@ impl Studio {
         ui.add(
             egui::TextEdit::multiline(&mut words.text)
                 .id(egui::Id::unique(("card_words", words.id)))
-                .desired_rows(1)
-                .desired_width(260.0),
+                .desired_rows(2)
+                .desired_width(f32::INFINITY),
         );
         ui.add(
             egui::Slider::new(&mut words.size, SIZES)
@@ -457,22 +471,24 @@ impl Studio {
                 .fixed_decimals(0)
                 .text(tr("Size")),
         );
-        for (color, name) in COLORS {
-            let [r, g, b] = color;
-            let button = egui::Button::new(tr("    "))
-                .fill(egui::Color32::from_rgb(r, g, b))
-                .selected(false)
-                .stroke(if words.color == color {
-                    egui::Stroke::new(2.5, egui::Color32::from_rgb(255, 170, 40))
-                } else {
-                    egui::Stroke::new(1.0, egui::Color32::GRAY)
-                });
-            if ui.add(button).on_hover_text(tr(name)).clicked() {
-                words.color = color;
+        ui.horizontal_wrapped(|ui| {
+            for (color, name) in COLORS {
+                let [r, g, b] = color;
+                let button = egui::Button::new(tr("    "))
+                    .fill(egui::Color32::from_rgb(r, g, b))
+                    .selected(false)
+                    .stroke(if words.color == color {
+                        egui::Stroke::new(2.5, theme::GLOW)
+                    } else {
+                        egui::Stroke::new(1.0, egui::Color32::GRAY)
+                    });
+                if ui.add(button).on_hover_text(tr(name)).clicked() {
+                    words.color = color;
+                }
             }
-        }
-        ui.color_edit_button_srgb(&mut words.color)
-            .on_hover_text(tr("Any other color"));
+            ui.color_edit_button_srgb(&mut words.color)
+                .on_hover_text(tr("Any other color"));
+        });
         ui.checkbox(&mut words.outline, tr("Outline"));
         ui.checkbox(&mut words.comic, tr("Comic letters"));
         let id = words.id;
@@ -553,42 +569,35 @@ impl Studio {
         }
     }
 
-    /// The citation, and saving or copying the card.
-    fn draw_output_row(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::Context,
-        settings: &mut CardSettings,
-    ) {
-        ui.checkbox(&mut settings.citation, tr("Citation:"))
-            .on_hover_text(tr("Write the comic and the page on the card"));
-        ui.add_enabled(
-            settings.citation,
-            egui::TextEdit::singleline(&mut self.citation).desired_width(300.0),
-        );
-        ui.add_enabled_ui(settings.citation, |ui| {
-            let menu = egui::containers::menu::MenuButton::new(tr("Caption...")).config(
-                egui::containers::menu::MenuConfig::new()
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-            );
-            menu.ui(ui, |ui| self.draw_caption_menu(ui, settings))
-                .0
-                .on_hover_text(tr("Its place, its size, and a wording to keep"));
+    /// What was done last, saving, and what else can be done with the card.
+    fn draw_output(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, settings: &mut CardSettings) {
+        let hint = if self.figures.is_empty() && self.words.is_empty() {
+            "Drag the picture to move it, scroll to resize it."
+        } else {
+            "Click a cut-out or a text to select it. Drag to move, scroll to resize, Delete removes it."
+        };
+        let message = self.message.as_deref().unwrap_or(hint);
+        ui.label(super::message_text(ui, message));
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if theme::primary(ui, tr("Save...")).clicked() {
+                self.save(ctx, settings);
+            }
+            if ui
+                .button(tr("Copy"))
+                .on_hover_text(tr("Copy to the clipboard as an image"))
+                .clicked()
+                && let Some(card) = self.render_whole(ctx, settings)
+            {
+                ctx.copy_image(to_color_image(&card));
+                self.settle(settings);
+                self.message = Some("Card copied to the clipboard.".into());
+            }
+            theme::rest_menu(ui, |ui| self.draw_rest(ui, ctx, settings));
         });
-        ui.separator();
-        if ui.button(tr("Save...")).clicked() {
-            self.save(ctx, settings);
-        }
-        if ui
-            .button(tr("Copy"))
-            .on_hover_text(tr("Copy to the clipboard as an image"))
-            .clicked()
-            && let Some(card) = self.render_whole(ctx, settings)
-        {
-            ctx.copy_image(to_color_image(&card));
-            self.settle(settings);
-            self.message = Some("Card copied to the clipboard.".into());
-        }
+    }
+
+    fn draw_rest(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, settings: &CardSettings) {
         if ui
             .button(tr("Open in image editor"))
             .on_hover_text(tr("Saves a PNG and opens it with your default image app"))
@@ -601,8 +610,9 @@ impl Studio {
                 Err(message) => message,
             });
         }
-        if let Some(path) = &self.written
-            && ui.button(tr("Show in folder")).clicked()
+        let show = egui::Button::new(tr("Show in folder"));
+        if ui.add_enabled(self.written.is_some(), show).clicked()
+            && let Some(path) = &self.written
             && let Err(message) = naming::show_in_folder(path)
         {
             self.message = Some(message);
@@ -613,10 +623,9 @@ impl Studio {
         if cutouts.items.is_empty() && self.figures.is_empty() {
             return;
         }
-        ui.separator();
         let ctx = ui.ctx().clone();
         ui.add_enabled_ui(!cutouts.items.is_empty(), |ui| {
-            ui.menu_button(tr("Add cut-out"), |ui| {
+            ui.menu_button(menu_name("Add cut-out"), |ui| {
                 egui::ScrollArea::vertical()
                     .max_height(400.0)
                     .show(ui, |ui| {
@@ -740,7 +749,7 @@ impl Studio {
             ui.painter_at(frame).rect_stroke(
                 area,
                 0.0,
-                egui::Stroke::new(1.5, egui::Color32::from_rgb(255, 170, 40)),
+                egui::Stroke::new(1.5, theme::GLOW),
                 egui::StrokeKind::Inside,
             );
         }
@@ -752,7 +761,7 @@ impl Studio {
             ui.painter_at(frame).rect_stroke(
                 area.translate(frame.min.to_vec2()),
                 0.0,
-                egui::Stroke::new(1.5, egui::Color32::from_rgb(255, 170, 40)),
+                egui::Stroke::new(1.5, theme::GLOW),
                 egui::StrokeKind::Inside,
             );
         }

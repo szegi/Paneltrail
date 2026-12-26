@@ -368,7 +368,7 @@ fn server_rows(ui: &mut egui::Ui, t: &mut TranslationSettings) {
             ui.horizontal_wrapped(|ui| {
                 ui.set_max_width(300.0);
                 for (name, url) in translate::OPENAI_COMPATIBLE_PRESETS {
-                    if ui.small_button(tr(*name)).on_hover_text(*url).clicked() {
+                    if ui.button(tr(*name)).on_hover_text(*url).clicked() {
                         t.openai_base_url = url.to_string();
                     }
                 }
@@ -479,7 +479,7 @@ pub(super) fn model_picker(
             .response
             .on_hover_text(tr("Pick a model"));
             fetch = ui
-                .small_button(tr("Refresh"))
+                .button(tr("Refresh"))
                 .on_hover_text(tr("Ask the provider which models are available"))
                 .clicked();
         });

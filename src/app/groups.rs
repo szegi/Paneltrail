@@ -391,6 +391,11 @@ pub(super) struct ReadingAids {
     pub(super) bar_height: f32,
     /// The introduction was closed in this frame: the click for it turns no page.
     pub(super) just_introduced: bool,
+    /// When the introduction came up.
+    pub(super) introducing_since: Option<f64>,
+    /// Where the reader was when the better model was offered, and when that was.
+    pub(super) offered_at: Option<(usize, crate::guided::Place, f64)>,
+    pub(super) badges: super::badges::Badges,
 }
 
 impl Default for ReadingAids {
@@ -401,6 +406,9 @@ impl Default for ReadingAids {
             thumb_menu: Default::default(),
             bar_height: 30.0,
             just_introduced: false,
+            introducing_since: None,
+            offered_at: None,
+            badges: Default::default(),
         }
     }
 }
@@ -416,6 +424,8 @@ pub(super) struct Chrome {
     pub(super) toast: Option<(String, std::time::Instant)>,
     /// The way back from what was just taken away or put back to the start.
     pub(super) undo: Option<super::losing::Undo>,
+    /// The comic and page that were left for the next one of the folder.
+    pub(super) came_from: Option<(PathBuf, usize)>,
     pub(super) quitting: super::losing::Quitting,
     /// The reader does not want the model that finds balloons now.
     pub(super) no_finder_wanted: bool,
@@ -436,6 +446,7 @@ impl Default for Chrome {
             hud: true,
             toast: Default::default(),
             undo: Default::default(),
+            came_from: Default::default(),
             quitting: Default::default(),
             no_finder_wanted: Default::default(),
             saved_settings: Default::default(),
@@ -509,6 +520,8 @@ pub(super) struct SliderHold {
     pub(super) wheeled_part: f32,
     /// The number of a page to go to, as far as it is typed.
     pub(super) typed: Option<String>,
+    /// The toolbar is on screen and has the field for it.
+    pub(super) in_bar: bool,
 }
 
 impl SliderHold {

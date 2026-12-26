@@ -147,7 +147,7 @@ impl CbzApp {
                         ui.label(egui::RichText::new(tr("X-ray")).small().color(ACCENT));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui
-                                .small_button(tr("x"))
+                                .button(tr("x"))
                                 .on_hover_text(tr("Close (Esc)"))
                                 .clicked()
                             {
@@ -175,7 +175,7 @@ impl CbzApp {
             }
             XrayChoice::Settings => {
                 self.open_dialog(Dialog::Settings);
-                self.settings_ui.tab = crate::options::Tab::Tools;
+                self.settings_ui.tab = crate::options::Tab::Advanced;
                 // What stands above it there is about other tools.
                 self.settings_ui.search = "x-ray".into();
             }
@@ -346,10 +346,10 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
                 ui.colored_label(ui.visuals().error_fg_color, tr(message));
             }
             ui.horizontal(|ui| {
-                if ui.small_button(tr("X-ray settings...")).clicked() {
+                if ui.button(tr("X-ray settings...")).clicked() {
                     choice = Some(XrayChoice::Settings);
                 }
-                if ui.small_button(tr("Retry")).clicked() {
+                if ui.button(tr("Retry")).clicked() {
                     choice = Some(XrayChoice::Retry);
                 }
             });
@@ -397,7 +397,7 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
             "Keep the answers in a window of their own, for example on a second monitor",
         )
     };
-    if ui.small_button(tr(text)).on_hover_text(tr(hint)).clicked() {
+    if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
         choice = Some(XrayChoice::Switch);
     }
     choice

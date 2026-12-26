@@ -387,10 +387,10 @@ impl Manager {
                     if self.asked == Some(Deletion::One(model.item)) {
                         ui.horizontal(|ui| {
                             // First, so that a double click on the button before deletes nothing.
-                            if ui.small_button(tr("Keep")).clicked() {
+                            if ui.button(tr("Keep")).clicked() {
                                 self.asked = None;
                             }
-                            if ui.small_button(tr("Delete")).clicked() {
+                            if ui.button(tr("Delete")).clicked() {
                                 self.asked = None;
                                 self.delete(&model.files);
                             }

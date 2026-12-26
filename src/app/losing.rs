@@ -2,9 +2,11 @@
 //! something was taken away, and unsaved work is asked about before the program ends.
 
 use super::CbzApp;
+use super::arrival::Start;
 use crate::history::Entry;
 use crate::lang::tr;
 use crate::state::AppSettings;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 /// How long the way back is offered.
@@ -15,6 +17,8 @@ pub(super) enum Lost {
     Settings(Box<AppSettings>),
     /// Comics out of the history, and where in it they were.
     Comics(Vec<(usize, Entry)>),
+    /// The comic and page that were left for another comic.
+    Place(PathBuf, usize),
 }
 
 pub(super) struct Undo {
@@ -61,7 +65,11 @@ impl CbzApp {
                     ui.set_max_width((ctx.content_rect().width() - 40.0).clamp(160.0, 560.0));
                     ui.horizontal_wrapped(|ui| {
                         ui.label(tr(&undo.text));
-                        back = ui.button(tr("Undo")).clicked();
+                        let name = match undo.lost {
+                            Lost::Place(..) => "Back",
+                            _ => "Undo",
+                        };
+                        back = ui.button(tr(name)).clicked();
                         done = ui.button(tr("OK")).clicked();
                     });
                 });
@@ -82,6 +90,7 @@ impl CbzApp {
                 self.history.remember(comics);
                 self.library.look_for_begun(ctx, &self.history);
             }
+            Lost::Place(path, page) => self.approach(path, Start::Page(page), None),
         }
         self.save_state();
     }

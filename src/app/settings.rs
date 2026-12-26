@@ -71,8 +71,8 @@ impl CbzApp {
                             .custom_model
                             .as_ref()
                             .map_or("No file chosen".to_string(), |p| p.display().to_string());
-                        ui.label(egui::RichText::new(tr(label)).small());
-                        if ui.small_button(tr("Choose...")).clicked()
+                        ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
+                        if ui.button(tr("Choose...")).clicked()
                             && let Some(path) = rfd::FileDialog::new()
                                 .add_filter("ONNX model", &["onnx", "ort"])
                                 .pick_file()
@@ -242,7 +242,7 @@ impl CbzApp {
         }
 
         self.settings_keys(ctx);
-        const SIZE: egui::Vec2 = egui::vec2(540.0, 560.0);
+        const SIZE: egui::Vec2 = egui::vec2(600.0, 580.0);
         let mut open = self.settings_ui.open;
         let mut close_clicked = false;
         let corner = egui::pos2(window.right() - SIZE.x - 30.0, window.top() + 60.0);
@@ -251,7 +251,8 @@ impl CbzApp {
         let shown = egui::Window::new(tr("Settings"))
             .open(&mut open)
             .collapsible(false)
-            .resizable(true)
+            // Of one width on every tab.
+            .resizable([false, true])
             .default_pos(corner.max(window.min))
             .default_size(egui::vec2(SIZE.x, SIZE.y.min(room)))
             .min_size([420.0, 260.0])
@@ -287,7 +288,7 @@ impl CbzApp {
                 let found = options::search(&self.settings_ui.search);
                 egui::Panel::left("settings_tabs")
                     .resizable(false)
-                    .exact_size(124.0)
+                    .exact_size(156.0)
                     .show(ui, |ui| self.draw_settings_tabs(ui, searching, &found));
                 let frame = egui::Frame::NONE.inner_margin(egui::Margin {
                     left: 10,
@@ -459,7 +460,7 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
     match item {
         Item::Resume => {
             let mode = &mut settings.resume_mode;
-            ui.radio_value(mode, ResumeMode::Prompt, tr("Ask whether to go on reading"));
+            ui.radio_value(mode, ResumeMode::Prompt, tr("Show the library"));
             ui.radio_value(mode, ResumeMode::Auto, tr("Open the last comic"));
             ui.radio_value(mode, ResumeMode::Off, tr("Start empty"));
             ui.checkbox(
@@ -474,6 +475,10 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 ui.radio_value(mode, PageNavMode::ClickZones, tr("Click zones"));
                 ui.radio_value(mode, PageNavMode::ArrowButtons, tr("Arrow buttons"));
             });
+            ui.checkbox(
+                &mut settings.comfort.right_click_back,
+                tr("In the guided view and under the spoiler cover, a right click goes back"),
+            );
         }
         Item::Zoom => {
             ui.horizontal_wrapped(|ui| {

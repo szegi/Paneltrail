@@ -3,9 +3,12 @@
 use super::others::Others;
 use super::share::{Done, Kind};
 use super::{CAPTION, Choice, GAP, Pin, Pinboard, Place, Popup, ROW_HEIGHT, SHAPES};
+use crate::app::menu_name;
 use crate::hotkeys::{self, Action, CTRL};
 use crate::lang::tr;
 use crate::naming;
+use crate::theme::{self, Part};
+use egui::containers::menu::MenuButton;
 
 /// How long the popup stays when nobody touches it, in seconds.
 const POPUP_SECONDS: f64 = 12.0;
@@ -24,6 +27,9 @@ pub(super) enum Wish {
 }
 
 pub(super) type Filter<'a> = &'a dyn Fn(&egui::Painter, egui::Rect);
+
+/// From this width on there is room for the panel with the options beside the pins.
+const WIDE: f32 = 760.0;
 
 impl Pinboard {
     /// Draws the picture of a pin into `frame`. `filter` changes its colors as on the pages.
@@ -269,19 +275,37 @@ impl Pinboard {
             self.put_back();
         }
         let mut choice = None;
-        ui.horizontal_wrapped(|ui| {
-            choice = self.draw_buttons(ui, can_add, back);
-        });
-        // In a narrow or enlarged window it goes on in the next row.
-        ui.horizontal_wrapped(|ui| self.draw_message(ui));
-        ui.add_space(4.0);
+        // In a narrow or enlarged window the options go on in rows above the pins.
+        if width >= WIDE {
+            ui.set_height(height);
+            theme::side_panel(ui, "pins_options", |ui, part| match part {
+                Part::Options => {
+                    let chosen = self.draw_buttons(ui, can_add, back);
+                    choice = chosen.or(choice.take());
+                }
+                Part::Foot => {
+                    self.draw_message(ui);
+                    ui.add_space(4.0);
+                    let chosen = self.draw_save_menu(ui);
+                    choice = chosen.or(choice.take());
+                }
+            });
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                choice = self.draw_buttons(ui, can_add, back);
+                choice = self.draw_save_menu(ui).or(choice.take());
+            });
+            ui.horizontal_wrapped(|ui| self.draw_message(ui));
+            ui.add_space(4.0);
+        }
+        let most = if width >= WIDE { height } else { height - 22.0 };
         egui::ScrollArea::vertical()
-            .max_height(height - 22.0)
-            .min_scrolled_height(height - 22.0)
+            .max_height(most)
+            .min_scrolled_height(most)
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 // Leaves room for the scroll bar.
-                let room = (width - 14.0).max(0.0);
+                let room = (ui.available_width() - 14.0).max(0.0);
                 if self.others.is_some() {
                     self.draw_search(ui);
                     if let Some(spot) = self.draw_others(ui, room, filter) {
@@ -302,19 +326,20 @@ impl Pinboard {
     ) -> Option<Choice> {
         let mut choice = None;
         let mut all = self.others.is_some();
+        let about = "The pins of every comic, to go to the comic they are from";
         ui.add_enabled_ui(self.place.is_some(), |ui| {
-            ui.selectable_value(&mut all, false, tr("This comic"));
+            let choices = [
+                (false, tr("This comic"), String::new()),
+                (true, tr("All comics"), tr(about)),
+            ];
+            theme::segments(ui, &mut all, choices);
         });
-        ui.selectable_value(&mut all, true, tr("All comics"))
-            .on_hover_text(tr(
-                "The pins of every comic, to go to the comic they are from",
-            ));
         if all != self.others.is_some() {
             self.keep_note();
             self.others = all.then_some(Others::Wanted);
             ui.ctx().request_repaint();
         }
-        ui.separator();
+        ui.end_row();
         if can_add && ui.button(tr("Pin this view")).clicked() {
             choice = Some(Choice::Add);
         }
@@ -349,8 +374,28 @@ impl Pinboard {
                 self.unsort();
             }
         }
+        let (text, hint) = if self.outside {
+            (
+                "Back to the main window",
+                "Show the pins in the main window again",
+            )
+        } else {
+            (
+                "Own window",
+                "Keep the pins in a window of their own, for example on a second monitor",
+            )
+        };
+        if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
+            choice = Some(Choice::Switch);
+        }
+        choice
+    }
+
+    fn draw_save_menu(&mut self, ui: &mut egui::Ui) -> Option<Choice> {
+        let mut choice = None;
         ui.add_enabled_ui(!self.is_bare(), |ui| {
-            ui.menu_button(tr("Save…"), |ui| {
+            let button = theme::primary_button(ui, menu_name("Save"));
+            MenuButton::from_button(button).ui(ui, |ui| {
                 if ui
                     .button(tr("All on one picture…"))
                     .on_hover_text(tr("All pins shown here with their notes"))
@@ -376,20 +421,6 @@ impl Pinboard {
                 }
             });
         });
-        let (text, hint) = if self.outside {
-            (
-                "Back to the main window",
-                "Show the pins in the main window again",
-            )
-        } else {
-            (
-                "Own window",
-                "Keep the pins in a window of their own, for example on a second monitor",
-            )
-        };
-        if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
-            choice = Some(Choice::Switch);
-        }
         choice
     }
 
@@ -425,7 +456,7 @@ impl Pinboard {
         let saved = |message: &String| message.starts_with("Saved");
         if self.message.as_ref().is_some_and(saved)
             && let Some(path) = self.errands.written.clone()
-            && ui.small_button(tr("Show in folder")).clicked()
+            && ui.button(tr("Show in folder")).clicked()
             && let Err(message) = naming::show_in_folder(&path)
         {
             self.message = Some(message);
@@ -590,7 +621,7 @@ impl Pinboard {
                 ui.with_layout(right, |ui| {
                     if own
                         && ui
-                            .small_button(tr("x"))
+                            .button(tr("x"))
                             .on_hover_text(tr("Take it off the pinboard"))
                             .clicked()
                     {

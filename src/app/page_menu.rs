@@ -77,6 +77,9 @@ impl CbzApp {
                 "Rotate the page by 90° ({})",
                 hotkeys::primary_label(Action::TurnPage)
             );
+            if self.guide.on || self.covering() {
+                groups.insert(0, vec![key("Back one panel", Action::PrevPage)]);
+            }
             groups.push(vec![
                 key("Fit to width or whole page", Action::ToggleFit),
                 (turn, Choice::Turn),

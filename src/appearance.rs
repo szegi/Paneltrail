@@ -3,8 +3,8 @@
 //! setting, so what the reader chose with the keys is kept for the next start.
 
 use crate::comfort::Comfort;
+use crate::theme;
 use eframe::egui;
-use egui::{Color32, Stroke};
 use std::ops::RangeInclusive;
 
 /// How much larger or smaller than usual the interface may be made.
@@ -82,6 +82,9 @@ impl Appearance {
                 self.scale = size;
             }
         }
+        if self.high_contrast.is_none() {
+            ctx.on_end_pass("typing", std::sync::Arc::new(|ui| mark_typing(ui)));
+        }
         if self.high_contrast != Some(comfort.high_contrast_ui) {
             self.high_contrast = Some(comfort.high_contrast_ui);
             set_theme(ctx, comfort.high_contrast_ui);
@@ -97,68 +100,36 @@ impl Appearance {
     }
 }
 
+/// With strong contrast, draws a bright outline around the field that is typed in. egui gives it
+/// the color of chosen words, which is black there.
+fn mark_typing(ui: &egui::Ui) {
+    let colors = theme::of(ui.visuals());
+    let ctx = ui.ctx();
+    if *colors != theme::CONTRAST || !ctx.text_edit_focused() {
+        return;
+    }
+    let field = ctx.memory(|m| m.focused());
+    if let Some(field) = field.and_then(|id| ctx.read_response(id)) {
+        let painter =
+            egui::Painter::new(ctx.clone(), field.layer_id, field.interact_rect.expand(2.0));
+        let line = egui::Stroke::new(2.0, colors.accent);
+        painter.rect_stroke(field.rect, 6.0, line, egui::StrokeKind::Inside);
+    }
+}
+
 fn set_theme(ctx: &egui::Context, high_contrast: bool) {
     let (dark, light) = if high_contrast {
-        (high_contrast_visuals(), high_contrast_visuals())
+        (&theme::CONTRAST, &theme::CONTRAST)
     } else {
-        (dark_visuals(), light_visuals())
+        (&theme::DARK, &theme::LIGHT)
     };
-    ctx.set_visuals_of(egui::Theme::Dark, dark);
-    ctx.set_visuals_of(egui::Theme::Light, light);
+    ctx.set_visuals_of(egui::Theme::Dark, theme::visuals(dark));
+    ctx.set_visuals_of(egui::Theme::Light, theme::visuals(light));
+    ctx.all_styles_mut(theme::set_sizes);
 }
 
-/// egui's own, with messages that can be read.
-fn dark_visuals() -> egui::Visuals {
-    egui::Visuals {
-        error_fg_color: Color32::from_rgb(255, 128, 128),
-        ..egui::Visuals::dark()
-    }
-}
-
-fn light_visuals() -> egui::Visuals {
-    egui::Visuals {
-        error_fg_color: Color32::from_rgb(176, 0, 0),
-        warn_fg_color: Color32::from_rgb(140, 70, 0),
-        ..egui::Visuals::light()
-    }
-}
-
-const BLACK: Color32 = Color32::BLACK;
-const WHITE: Color32 = Color32::WHITE;
-const YELLOW: Color32 = Color32::from_rgb(255, 221, 0);
-
-/// White on black with thick outlines, and yellow for what is under the pointer or chosen.
-pub fn high_contrast_visuals() -> egui::Visuals {
-    let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = BLACK;
-    visuals.window_fill = BLACK;
-    visuals.extreme_bg_color = BLACK;
-    visuals.faint_bg_color = Color32::from_gray(24);
-    visuals.window_stroke = Stroke::new(2.0, WHITE);
-    visuals.hyperlink_color = Color32::from_rgb(120, 200, 255);
-    visuals.warn_fg_color = YELLOW;
-    visuals.error_fg_color = Color32::from_rgb(255, 120, 120);
-    visuals.selection.bg_fill = YELLOW;
-    visuals.selection.stroke = Stroke::new(2.0, BLACK);
-    let widgets = &mut visuals.widgets;
-    widgets.noninteractive.bg_stroke = Stroke::new(1.0, Color32::from_gray(200));
-    widgets.noninteractive.fg_stroke = Stroke::new(1.5, WHITE);
-    for (state, fill) in [
-        (&mut widgets.inactive, 30),
-        (&mut widgets.hovered, 60),
-        (&mut widgets.active, 76),
-        (&mut widgets.open, 60),
-    ] {
-        state.weak_bg_fill = Color32::from_gray(fill);
-        state.bg_fill = Color32::from_gray(fill);
-        state.fg_stroke = Stroke::new(1.5, WHITE);
-        state.bg_stroke = Stroke::new(1.5, WHITE);
-    }
-    for state in [&mut widgets.hovered, &mut widgets.active] {
-        state.bg_stroke = Stroke::new(2.5, YELLOW);
-    }
-    visuals
-}
+#[cfg(test)]
+pub mod contrast;
 
 #[cfg(test)]
 #[path = "appearance_tests.rs"]

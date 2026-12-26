@@ -368,10 +368,7 @@ pub fn citation(title: Option<&str>, path: &Path, page: usize) -> String {
 pub fn comic_name(title: Option<&str>, path: &Path) -> String {
     title.map(str::to_owned).unwrap_or_else(|| {
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
-        name.replace('_', " ")
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
+        crate::library::shown_name(&name.replace('_', " "))
     })
 }
 
@@ -445,10 +442,11 @@ impl CardSettings {
     /// whether something was changed.
     pub fn draw_place_menu(&mut self, ui: &mut egui::Ui) -> bool {
         let before = (self.spot, self.size);
-        let menu = egui::containers::menu::MenuButton::new(tr("Caption...")).config(
-            egui::containers::menu::MenuConfig::new()
-                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-        );
+        let menu = egui::containers::menu::MenuButton::new(crate::app::menu_name("Place and size"))
+            .config(
+                egui::containers::menu::MenuConfig::new()
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+            );
         menu.ui(ui, |ui| self.draw_place(ui)).0.on_hover_text(tr(
             "Its place and size, the same for cards, clips and reels",
         ));

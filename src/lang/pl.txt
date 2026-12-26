@@ -4,10 +4,6 @@ Reading
 Czytanie
 Look
 Wygląd
-Models
-Modele
-Picture tools
-Narzędzia
 Translation
 Tłumaczenie
 When Paneltrail starts
@@ -206,8 +202,6 @@ Model:
 Model:
 in {}
 w {}
-Folder: {}
-Folder: {}
 card p{}
 karta s{}
 {} of {}
@@ -312,8 +306,8 @@ Nie wiadomo, w jakim języku jest komiks; wybierz język komiksu w Ustawieniach.
 {} na razie odmawia kolejnych zapytań. Poczekaj chwilę albo wybierz inne tłumaczenie w Ustawieniach.
 MyMemory's free allowance for today is used up. Go on tomorrow, or choose another engine in Settings.
 Darmowy limit MyMemory na dziś się skończył. Wróć jutro albo wybierz inne tłumaczenie w Ustawieniach.
-{} needs an API key (Settings > Translation, or set {}). Without one, choose the offline reader under "Read balloons with" and a free translator.
-{} wymaga klucza API (Ustawienia > Tłumaczenie albo zmienna {}). Bez klucza wybierz w „Dymki czyta” czytanie bez internetu i darmowe tłumaczenie.
+{} needs an API key (Settings > Translation and voice, or set {}). Without one, choose the offline reader under "Read balloons with" and a free translator.
+{} wymaga klucza API (Ustawienia > Tłumaczenie i głos albo zmienna {}). Bez klucza wybierz w „Dymki czyta” czytanie bez internetu i darmowe tłumaczenie.
 {}: request failed: {}
 {}: zapytanie się nie udało: {}
 {} · whole page
@@ -392,8 +386,6 @@ Light
 Jasne
 Dark
 Ciemne
-Guided
-Kadry po kolei
 Translate
 Tłumacz
 Cover
@@ -815,7 +807,7 @@ Strzałka przy krawędzi albo {}
 {} zooms in on one panel after another
 {} przybliża kadr po kadrze
 Panel by panel
-Kadr po kadrze
+Kadry po kolei
 Right-click the page. {} lists all keys
 Kliknij stronę prawym przyciskiem. {} pokazuje wszystkie klawisze
 More
@@ -832,8 +824,6 @@ Use it
 Użyj go
 No, thanks
 Nie, dziękuję
-It stays in Settings > Panels
-Zostaje w Ustawienia > Kadry
 
 ## app/going_on.rs
 This is the first page. {}: the comic before
@@ -860,8 +850,6 @@ Spoiler cover is on, but not in the scroll view
 Zasłona na spoilery jest włączona, ale nie w pasku stron
 Spoiler cover
 Zasłona na spoilery
-Spoiler cover on. Click: next panel, right click: back
-Zasłona włączona. Kliknięcie: następny kadr, prawy przycisk: poprzedni
 Bubble pop
 Powiększanie dymków
 Read aloud: {}+click a balloon
@@ -961,7 +949,7 @@ Skopiowano
 The page cannot be read
 Nie można odczytać strony
 Picture
-Obrazek
+Obraz
 Saved {}
 Zapisano {}
 
@@ -1022,8 +1010,8 @@ Pace
 Tempo
 Try the voice
 Wypróbuj głos
-Languages (delete them in the Models tab):
-Języki (usuwa się je w zakładce Modele):
+Languages (delete them in Settings > Advanced):
+Języki (usuniesz je w Ustawienia > Zaawansowane):
 Reading the text of the page...
 Czytam tekst ze strony...
 Preparing the voice...
@@ -1098,8 +1086,8 @@ Search (Ctrl+F)
 Szukaj (Ctrl+F)
 No option fits. Try another word.
 Żadna opcja nie pasuje. Spróbuj innego słowa.
-Ask whether to go on reading
-Pytaj, czy czytać dalej
+Show the library
+Pokaż bibliotekę
 Open the last comic
 Otwórz ostatni komiks
 Start empty
@@ -1448,8 +1436,6 @@ Open Settings
 Otwórz ustawienia
 Open the settings this message names
 Otwórz ustawienia, o których mówi ta wiadomość
-Settings > Models
-Ustawienia > Modele
 {} is not downloaded, so every page counts as one panel.
 {} nie jest pobrany, więc każda strona liczy się jako jeden kadr.
 Panel {} / {}
@@ -1496,78 +1482,38 @@ Bring the buttons back ({})
 Przywróć przyciski ({})
 Open
 Otwórz
-Open comic archive ({})
-Otwórz plik z komiksem ({})
 Covers of all comics in a folder ({})
 Okładki wszystkich komiksów z folderu ({})
-History
-Historia
 Comics you read will be listed here.
 Tu pojawią się komiksy, które czytasz.
-Comics you read and where you stopped
-Czytane komiksy i ostatnie strony
 Contents
 Spis
 Chapters marked in this comic
 Rozdziały zaznaczone w tym komiksie
-Pins
-Pinezki
-Pins ({})
-Pinezki ({})
-Pictures of what you pinned, to jump back to, copy or share ({})
-Obrazki tego, co masz przypięte, żeby tam wrócić, skopiować lub wysłać ({})
 Stats
 Statystyki
-Time left, bedtime and reading calendar ({})
-Ile czasu zostało, pora snu i kalendarz czytania ({})
-1 Page
-1 strona
-2 Pages
-2 strony
-One page, two pages side by side, or all pages in one strip to scroll through, as webtoons are read ({})
-Jedna strona, dwie obok siebie albo wszystkie w jednym pasku do przewijania, jak w webtoonach ({})
-Toggle Manga Right-to-Left ({})
-Kierunek czytania: od lewej (LTR) lub od prawej, jak manga (RTL) ({})
 Panel-by-panel guided view ({})
 Czytanie kadr po kadrze ({})
-Overview
-Przegląd
-Bird's-eye view of all pages ({})
-Wszystkie strony z lotu ptaka ({})
 Panels
 Kadry
-Panel map: see the panels and click one to jump to it ({})
-Mapa kadrów: zobacz kadry i kliknij, żeby do któregoś przejść ({})
 Overlay a translation of every balloon ({})
 Nałóż tłumaczenie na każdy dymek ({})
 Translate the whole comic or one page again
 Przetłumacz cały komiks albo jedną stronę ponownie
 Effects
 Efekty
-Spoiler cover ({}), depth effect ({}) and color filters ({})
-Zasłona na spoilery ({}), efekt głębi ({}) i filtry kolorów ({})
-Something changes the page or what a click does. Turn it all off ({})
-Coś zmienia stronę albo działanie kliknięcia. Wyłącz to wszystko ({})
-Extract
-Wytnij
 Click objects to cut them out and collect them in the cut-outs window
 Klikaj obiekty, żeby je wyciąć i zbierać w oknie wycinków
 Card
 Karta
 Click a balloon or panel, or drag over an area, to make a 16:9, 1:1 or 9:16 picture for social media
 Kliknij dymek lub kadr albo zaznacz obszar, żeby zrobić obrazek 16:9, 1:1 lub 9:16 do wysłania
-Collect
-Zbieraj
 Click panels on several pages and save them as pictures, a GIF or a video
 Klikaj kadry na różnych stronach i zapisz je jako obrazki, GIF lub film
 X-ray
 Rentgen
 Click anything in the picture, or drag over an area, to learn what it is
 Kliknij cokolwiek na obrazku albo zaznacz obszar, żeby dowiedzieć się, co to jest
-Cut panels
-Rozetnij kadry
-Tools
-Narzędzia
 Click a panel, or drag over an area, to pin it
 Kliknij kadr albo zaznacz obszar, żeby go przypiąć
 Panel reel...
@@ -1578,40 +1524,20 @@ Cut-outs ({})
 Wycinki ({})
 Show the cut-outs window
 Pokaż okno wycinków
-Cut out objects, make cards and clips, or ask what is in the picture
-Wycinaj obiekty, rób karty i klipy albo zapytaj, co jest na obrazku
 Zoom out ({}, or {} + Scroll)
 Oddal ({} albo {} + kółko)
 Reset zoom and pan ({} or {})
 Zwykła wielkość i położenie ({} albo {})
 Zoom in ({}, or {} + Scroll)
 Przybliż ({} albo {} + kółko)
-Width
-Szerokość
-Fit pages to the width of the window ({})
-Dopasuj strony do szerokości okna ({})
-Full
-Pełny
-Toggle fullscreen ({})
-Pełny ekran ({})
 Hide
 Ukryj
-Hide toolbar ({})
-Ukryj pasek ({})
-Open settings ({})
-Otwórz ustawienia ({})
-About
-O programie
-About Paneltrail & hotkeys ({})
-O Paneltrail i skróty klawiszowe ({})
 Open a comic first
 Najpierw otwórz komiks
 What you read stays out of the history, the library's row of begun comics and the stats. The page you stop at is still remembered.
 Nic z tego, co czytasz, nie trafia do historii, rzędu zaczętych komiksów ani statystyk. Ostatnia strona i tak jest zapamiętana.
 
 ## app/translation.rs
-{} of {} pages translated{}
-Przetłumaczone strony: {} z {}{}
 Continue
 Dalej
 Stop translating the whole comic; finished pages are kept
@@ -1694,8 +1620,6 @@ Trzymaj odpowiedzi w osobnym oknie, na przykład na drugim monitorze
 1080 × 1350, na posty, które zajmują więcej ekranu telefonu
 {} is already there.
 {} już tam jest.
-Caption...
-Podpis...
 Its place and size, the same for cards, clips and reels
 Miejsce i wielkość, wspólne dla kart, klipów i rolek
 Place
@@ -1760,10 +1684,6 @@ This card: {}
 Ta karta: {}
 Cancel
 Anuluj
-Citation:
-Podpis źródła:
-Write the comic and the page on the card
-Napisz na karcie, z jakiego komiksu i strony jest obrazek
 Its place, its size, and a wording to keep
 Miejsce, wielkość i treść do zapamiętania
 Save...
@@ -1852,8 +1772,6 @@ Stopped.
 Zatrzymano.
 Could not save: {}
 Nie udało się zapisać: {}
-Make:
-Zrób:
 Pictures
 Obrazki
 All panels in one picture, on pages with frames, or each in its own
@@ -1870,8 +1788,6 @@ Plays by itself everywhere. Smaller, and each panel stands still
 Wszędzie odtwarza się sam. Mniejszy, a kadry się nie ruszają
 per panel
 na kadr
-Movement:
-Ruch:
 The panels stand still
 Kadry się nie ruszają
 Slow zoom
@@ -1882,16 +1798,12 @@ Along the panel
 Wzdłuż kadru
 Enlarges wide panels in a tall clip and moves along them
 Powiększa szerokie kadry w wysokim klipie i przesuwa się wzdłuż nich
-Next panel:
-Następny kadr:
 Slides in
 Wsuwa się
 Fades in
 Przenika
 At once
 Od razu
-Write the comic and the pages on it
-Napisz na nim komiks i strony
 With the app for such files
 W programie do takich plików
 A clip holds at most {} panels, and these are {}. Take some out, or save them as pictures.
@@ -1926,8 +1838,6 @@ Animated GIF
 Ruchomy GIF
 
 ## clips/studio_pictures.rs
-Background:
-Tło:
 Whole panels
 Całe kadry
 Each panel is as large as its frame allows, and all of it is there
@@ -2032,8 +1942,6 @@ Add it to the open card
 Dodaj go do otwartej karty
 Make a 16:9, 1:1 or 9:16 card with it, on a blurred picture of where it is from
 Zrób z nim kartę 16:9, 1:1 lub 9:16, na rozmytym obrazku miejsca, z którego pochodzi
-Export…
-Eksportuj…
 Whole canvas ({} × {})
 Całe płótno ({} × {})
 Only as large as the objects
@@ -2046,8 +1954,6 @@ For stickers in chats. A transparent background stays so
 Na naklejki w czatach. Przezroczyste tło zostaje przezroczyste
 Redo
 Ponów
-Copy composition
-Kopiuj całość
 Composition copied to the clipboard.
 Całość jest skopiowana do schowka.
 Paste
@@ -2058,8 +1964,6 @@ There is no picture on the clipboard.
 W schowku nie ma obrazka.
 Save all as PNGs…
 Zapisz wszystkie jako PNG…
-Canvas:
-Płótno:
 Transparent
 Przezroczyste
 Color
@@ -2404,18 +2308,12 @@ Zapomnij jego nazwy
 ## library/view.rs
 Filter by name or folder
 Szukaj nazwy, folderu
-Flat
-Razem
 All comics at once, whatever folder they are in
 Wszystkie komiksy naraz, bez względu na folder
-Folders
-Foldery
 Folder by folder; Esc or Backspace goes one up
 Folder po folderze; Esc lub Backspace idzie w górę
 The comics of a series lie on one stack
 Komiksy jednej serii leżą na jednym stosie
-Size of the covers ({} + Scroll)
-Wielkość okładek ({} + kółko)
 {} comics
 Komiksy: {}
 {}, looking for more...
@@ -2454,12 +2352,6 @@ Add folders...
 Dodaj foldery...
 Show all comics
 Pokaż wszystkie komiksy
-Read these comics on a TV, tablet, phone or e-reader at home, in its browser ({})
-Czytaj te komiksy na telewizorze, tablecie, telefonie lub czytniku w domu, w jego przeglądarce ({})
-Add folders to the library, or take some out
-Dodaj foldery do biblioteki albo usuń któreś
-{} folders
-Foldery: {}
 
 ## online/browse_tab.rs
 Search
@@ -2676,8 +2568,6 @@ Needs the depth model: download it in Settings, under the depth effect
 Potrzebny jest model głębi: pobierz go w Ustawieniach, przy efekcie głębi
 Page {}, panel {} of {}
 Strona {}, kadr {} z {}
-Ends with:
-Kończy się na:
 As much as fits into {} s
 Tyle, ile zmieści się w {} s
 {} (needs a longer reel)
@@ -2686,10 +2576,6 @@ End here
 Zakończ tutaj
 The panel in the preview becomes the last one
 Kadr z podglądu będzie ostatni
-Write the comic and the pages on the reel
-Napisz na rolce komiks i strony
-With the app that plays such files
-W programie, który odtwarza takie pliki
 {} shots, {} seconds, 30 frames a second. Nothing is posted anywhere.
 Ujęcia: {}, sekundy: {}, 30 klatek na sekundę. Nic nie jest nigdzie wysyłane.
 Finding panels and depth
@@ -2716,10 +2602,10 @@ The original text
 Oryginalny tekst
 The translation
 Tłumaczenie
-{} cannot speak {}; choose another voice in Settings > Translation.
-{} nie mówi w tym języku: {}; wybierz inny głos w Ustawienia > Tłumaczenie.
-{} is not downloaded yet; download it in Settings > Translation.
-{} nie jest jeszcze pobrany; pobierz go w Ustawienia > Tłumaczenie.
+{} cannot speak {}; choose another voice in Settings > Translation and voice.
+{} nie mówi w tym języku: {}; wybierz inny głos w Ustawienia > Tłumaczenie i głos.
+{} is not downloaded yet; download it in Settings > Translation and voice.
+{} nie jest jeszcze pobrany; pobierz go w Ustawienia > Tłumaczenie i głos.
 The voice of the system
 Głos z systemu
 Bulgarian
@@ -2838,11 +2724,154 @@ Arabic
 Arabski
 The offline reader only reads; choose a translation engine in Settings.
 Czytanie bez internetu tylko czyta; wybierz w Ustawieniach, co ma tłumaczyć.
-This looks like Japanese: download the Japanese add-on in Settings > Translation, or choose the comic language there.
-To wygląda na japoński: pobierz dodatek do japońskiego w Ustawienia > Tłumaczenie albo wybierz tam język komiksu.
+This looks like Japanese: download the Japanese add-on in Settings > Translation and voice, or choose the comic language there.
+To wygląda na japoński: pobierz dodatek do japońskiego w Ustawienia > Tłumaczenie i głos albo wybierz tam język komiksu.
 
 ## translate/ocr.rs
 The offline reader is not downloaded yet ({} MB). Download it in Settings.
 Czytanie bez internetu nie jest jeszcze pobrane ({} MB). Pobierz je w Ustawieniach.
 The offline reader needs its Arabic part for this comic ({} MB). Download the offline reader again in Settings.
 Do tego komiksu potrzebna jest arabska część czytania bez internetu ({} MB). Pobierz je ponownie w Ustawieniach.
+
+## The bar, the library and the windows as they are since 0.13.
+
+General
+Ogólne
+Translation and voice
+Tłumaczenie i głos
+Advanced
+Zaawansowane
+Cutting out objects
+Wycinanie obiektów
+Making a card
+Robienie karty
+Collecting panels
+Zbieranie kadrów
+Cutting panels
+Rozcinanie kadrów
+Pinning
+Przypinanie
+Turn it off
+Wyłącz
+Turn all off ({})
+Wyłącz wszystko ({})
+It stays in Settings > Advanced
+Zostaje w Ustawienia > Zaawansowane
+Opened: {}
+Otwarto: {}
+Spoiler cover on. A click uncovers the next panel, Esc turns it off
+Zasłona włączona. Kliknięcie odsłania następny kadr, Esc ją wyłącza
+Reading from right to left
+Czytanie od prawej do lewej
+Reading from left to right
+Czytanie od lewej do prawej
+Back
+Wróć
+Back one panel
+Poprzedni kadr
+In the guided view and under the spoiler cover, a right click goes back
+Przy czytaniu kadr po kadrze i pod zasłoną prawy przycisk myszy cofa
+Pin a picture of a panel, to come back to it
+Przypnij obrazek kadru, żeby do niego wrócić
+Open a file...
+Otwórz plik...
+Open a comic, or go on with one you read
+Otwórz komiks albo wróć do czytanego
+Pick a panel to pin
+Wybierz kadr do przypięcia
+Pinboard ({})
+Tablica ({})
+Pictures of what you pinned, to jump back to, copy or share
+Obrazki tego, co masz przypięte, żeby tam wrócić, skopiować lub wysłać
+View
+Widok
+1 page
+1 strona
+2 pages
+2 strony
+From the left
+Od lewej
+From the right
+Od prawej
+Which way the pages and panels go. Manga is read from the right
+W którą stronę idą strony i kadry. Mangę czyta się od prawej
+See the panels and click one to jump to it
+Zobacz kadry i kliknij, żeby do któregoś przejść
+Hide the toolbar
+Ukryj pasek
+Pages side by side, direction, size and effects
+Układ stron, kierunek, wielkość i efekty
+Cut out objects
+Wycinaj obiekty
+Make a card
+Zrób kartę
+Collect panels
+Zbieraj kadry
+Reading stats
+Statystyki czytania
+About and shortcuts
+O programie i skróty
+Picture tools, stats, settings and shortcuts
+Narzędzia, statystyki, ustawienia i skróty
+Fit to width
+Dopasuj do szerokości
+{} of {} pages translated
+Przetłumaczone strony: {} z {}
+paused after errors
+wstrzymane po błędach
+working on page {}
+teraz strona {}
+Show the introduction
+Pokaż wprowadzenie
+Place and size
+Miejsce i wielkość
+Shape
+Kształt
+Text
+Napisy
+Caption
+Podpis
+Name the comic and the page
+Podaj komiks i stronę
+Place and wording
+Miejsce i treść
+Make
+Zrób
+Movement
+Ruch
+Next panel
+Następny kadr
+Background
+Tło
+Frames
+Ramki
+Canvas
+Płótno
+Folders, other devices, stats and settings
+Foldery, inne urządzenia, statystyki i ustawienia
+Order, size of the covers, folders and series
+Kolejność, wielkość okładek, foldery i serie
+Back to the comic
+Wróć do komiksu
+Order
+Kolejność
+Size of the covers
+Wielkość okładek
+Series on stacks
+Serie w stosach
+Continue reading
+Czytaj dalej
+Choose folders...
+Wybierz foldery...
+Open one file...
+Otwórz jeden plik...
+Look for new comics
+Poszukaj nowych komiksów
+Ends with
+Kończy się na
+File
+Plik
+Length
+Długość
+Camera
+Kamera

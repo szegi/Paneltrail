@@ -22,7 +22,10 @@ impl CbzApp {
                     .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
             });
 
-        if hover_bottom || self.slider.dragging || self.slider.typed.is_some() {
+        if hover_bottom
+            || self.slider.dragging
+            || (self.slider.typed.is_some() && !self.slider.in_bar)
+        {
             egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
                 .order(egui::Order::Foreground)
                 .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
@@ -57,18 +60,13 @@ impl CbzApp {
             } else {
                 self.draw_plain_slider(ui, width)
             };
-            let page_label = match self.spread_mode {
-                SpreadMode::Double if self.visible_pages().len() == 2 => {
-                    format!(
-                        "{}-{} / {}",
-                        self.book.page + 1,
-                        self.book.page + 2,
-                        self.book.pages
-                    )
-                }
-                _ => format!("{} / {}", self.book.page + 1, self.book.pages),
-            };
-            self.draw_page_number(ui, page_label);
+            let page_label = self.page_label();
+            if self.slider.in_bar {
+                // The field to type a page into is on the toolbar.
+                ui.label(page_label);
+            } else {
+                self.draw_page_number(ui, page_label);
+            }
             if let Some(text) = time_left {
                 ui.weak(tr(text))
                     .on_hover_text(tr("At your current pace. Stats has the details."));
@@ -81,8 +79,18 @@ impl CbzApp {
         .inner
     }
 
+    /// "6 / 36", or "6-7 / 36" where two pages are shown.
+    pub(super) fn page_label(&self) -> String {
+        let (page, pages) = (self.book.page + 1, self.book.pages);
+        if self.spread_mode == SpreadMode::Double && self.visible_pages().len() == 2 {
+            format!("{page}-{} / {pages}", page + 1)
+        } else {
+            format!("{page} / {pages}")
+        }
+    }
+
     /// The page and how many there are. A click makes it a field to type a page into.
-    fn draw_page_number(&mut self, ui: &mut egui::Ui, label: String) {
+    pub(super) fn draw_page_number(&mut self, ui: &mut egui::Ui, label: String) {
         let Some(typed) = &mut self.slider.typed else {
             let button = ui.add(egui::Button::new(tr(label)).frame(false));
             let hint = format!(
@@ -100,7 +108,9 @@ impl CbzApp {
             .hint_text(tr((self.book.page + 1).to_string()))
             .desired_width(44.0);
         let field = ui.add(field);
-        ui.label(tr(format!("/ {}", self.book.pages)));
+        if !self.slider.in_bar {
+            ui.label(format!("/ {}", self.book.pages));
+        }
         typed.retain(|c| c.is_ascii_digit());
         let (enter, escape) = ui.input(|i| {
             let pressed = |key| i.key_pressed(key);
@@ -243,7 +253,9 @@ impl CbzApp {
                     && !self.settings.comfort.auto_hide;
                 let top = rect.top() - if docked { 2.0 } else { 7.0 };
                 let aim = accordion::Aim { at, x, top };
-                self.accordion.point(aim, self.direction.rtl());
+                if self.rested_on(&resp) {
+                    self.accordion.point(aim, self.direction.rtl());
+                }
                 if let Some(path) = &self.book.path {
                     self.shelf.point_at(path, page);
                 }
@@ -334,6 +346,29 @@ impl CbzApp {
             marks.other_edges.retain(opened);
         }
         marks
+    }
+
+    /// The pointer only passes over the slider on its way elsewhere: the cards wait a moment.
+    fn rested_on(&self, resp: &egui::Response) -> bool {
+        const WAIT: f64 = 0.3;
+        let id = resp.id.with("hovered_since");
+        let now = Self::now(&resp.ctx);
+        // Since when, and when it was last there.
+        let known: Option<(f64, f64)> = resp.ctx.data(|data| data.get_temp(id));
+        let since = known.map_or(
+            now,
+            |(since, last)| {
+                if now - last < WAIT { since } else { now }
+            },
+        );
+        resp.ctx.data_mut(|data| data.insert_temp(id, (since, now)));
+        let left = WAIT - (now - since);
+        if left > 0.0 && !resp.dragged() {
+            let left = std::time::Duration::from_secs_f64(left);
+            resp.ctx.request_repaint_after(left);
+            return false;
+        }
+        true
     }
 
     /// After a jump the cards stay folded until the pointer moves again, so that the page can

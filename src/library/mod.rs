@@ -12,7 +12,7 @@ use egui::{Color32, Rect, TextureHandle, Vec2, vec2};
 use listing::Listing;
 use ready::Ready;
 use scan::scan;
-pub use scan::title_of;
+pub use scan::{shown_name, title_of};
 use settings::names_of;
 pub use settings::{LibrarySettings, Order};
 use shelf::printable;
@@ -66,13 +66,11 @@ const MOST_LEAVES: usize = 12;
 const LEAF_SECONDS: f32 = 0.1;
 /// The row of comics that are being read.
 const MOST_BEGUN: usize = 5;
-const BEGUN_HEIGHT: f32 = 84.0;
+const BEGUN_HEIGHTS: std::ops::RangeInclusive<f32> = 84.0..=112.0;
 const BEGUN_WIDTHS: std::ops::RangeInclusive<f32> = 190.0..=330.0;
 
-const BACKGROUND: Color32 = Color32::from_gray(58);
-const EMPTY_COVER: Color32 = Color32::from_gray(80);
 const FOLDER: Color32 = Color32::from_rgb(112, 101, 80);
-const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
+const ACCENT: Color32 = crate::theme::GLOW;
 
 /// Which comics are listed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -225,7 +223,7 @@ impl Sheet {
             columns,
             cover,
             cell,
-            left: ((width - columns as f32 * cell.x + GAP) / 2.0).max(0.0),
+            left: GAP,
         }
     }
 
@@ -278,12 +276,15 @@ pub struct Outcome {
     /// Asks for the window for reading online.
     #[cfg_attr(not(feature = "online"), allow(dead_code))]
     pub online: bool,
-    /// Asks for the window for reading on other devices.
-    pub devices: bool,
     /// The comic under the pointer.
     pub pointed: Option<PathBuf>,
     /// Where the covers are.
     pub area: Option<Rect>,
+    /// Where the sheet is, below the row of begun comics.
+    #[cfg_attr(not(test), allow(dead_code))]
+    sheet: Option<Rect>,
+    /// Asks for what a key does: opening a file, the settings and such.
+    pub key: Option<crate::hotkeys::Action>,
 }
 
 #[derive(Default)]
@@ -291,6 +292,8 @@ pub struct Library {
     /// The filter from last time is picked, so that typing starts a new one.
     select_filter: bool,
     open: bool,
+    /// A comic is open below, to go back to.
+    pub over_comic: bool,
     /// The folders `comics` are from.
     folders: Vec<PathBuf>,
     comics: Vec<Comic>,
@@ -659,21 +662,15 @@ impl Library {
 pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcome) {
     for folder in folders {
         ui.horizontal(|ui| {
-            let remove = ui.small_button(tr("Remove"));
+            let remove = ui.button(tr("Remove"));
             let remove = remove.on_hover_text(tr("Only from the library. The files stay"));
             if remove.clicked() {
                 outcome.remove_folder = Some(folder.clone());
             }
             // A long path would make the window wider than the screen.
-            const LETTERS: usize = 56;
             let whole = printable(ui.ctx(), &folder.display().to_string());
-            let letters: Vec<char> = whole.chars().collect();
-            if letters.len() > LETTERS {
-                ui.label(shelf::without_middle(&letters, LETTERS))
-                    .on_hover_text(whole);
-            } else {
-                ui.label(whole);
-            }
+            let label = egui::Label::new(&whole).truncate();
+            ui.add(label).on_hover_text(whole);
         });
     }
     if ui.button(tr("Add folders...")).clicked() {
