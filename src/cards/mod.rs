@@ -21,7 +21,7 @@ mod studio;
 mod text;
 mod words;
 
-pub use caption::{Origin, wording};
+pub use caption::{Origin, cited, wording};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Format {
@@ -361,7 +361,7 @@ fn cast_shadow(card: &mut RgbaImage, picture: &RgbaImage, left: u32, top: u32) {
 
 /// "Series #3 · p. 12", from the comic's own title or else its file name.
 pub fn citation(title: Option<&str>, path: &Path, page: usize) -> String {
-    format!("{} · p. {}", comic_name(title, path), page + 1)
+    caption::cited(&comic_name(title, path), page + 1)
 }
 
 /// The title of a comic, or else what its file is called.
@@ -416,7 +416,7 @@ pub fn plain_name(citation: &str) -> String {
 
 /// Writes the page with three digits, so that files lie in the order of the pages.
 fn numbered(citation: &str) -> String {
-    let Some((comic, page)) = citation.split_once(" · p. ") else {
+    let Some((comic, page)) = caption::split_citation(citation) else {
         return citation.to_owned();
     };
     let digits = page.chars().take_while(char::is_ascii_digit).count();

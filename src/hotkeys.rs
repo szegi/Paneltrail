@@ -385,8 +385,9 @@ fn keys_of(kb: &Keybind) -> Vec<(egui::Key, bool)> {
     usual.map(|key| (key, kb.ctrl)).collect()
 }
 
-/// Gives a key to an action. One that had it before gets the key this action had.
-pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool) {
+/// Gives a key to an action. One that had it before gets the key this action had. Says which
+/// one that was.
+pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool) -> Option<Action> {
     set_own(own);
     let of = |action| KEYBINDS.iter().find(|kb: &&Keybind| kb.action == action);
     let before = of(action).and_then(|kb| keys_of(kb).first().copied());
@@ -414,6 +415,15 @@ pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool)
     }
     give(action, (key, ctrl));
     set_own(own);
+    had.map(|kb| kb.action).filter(|had| *had != action)
+}
+
+/// What an action is called in the list of shortcuts, and its keys now.
+pub fn name_and_keys(action: Action) -> Option<(&'static str, String)> {
+    let kb = KEYBINDS.iter().find(|kb| kb.action == action)?;
+    let keys = keys_of(kb).into_iter();
+    let keys: Vec<String> = keys.map(|(key, ctrl)| format_key(key, ctrl)).collect();
+    Some((kb.description, keys.join(" / ")))
 }
 
 /// What the key that egui calls `command` is named: on a Mac, Ctrl and a click is a right click.
@@ -758,7 +768,10 @@ mod tests {
         assert_eq!(primary_label(Action::ToggleHud), "F9");
         choose(&mut own, Action::ToggleHud, egui::Key::H, false);
         assert!(own.is_empty());
-        choose(&mut own, Action::ToggleHud, egui::Key::F1, false);
+        let had = choose(&mut own, Action::ToggleHud, egui::Key::F1, false);
+        assert_eq!(had, Some(Action::ToggleAbout));
+        let (_, keys) = name_and_keys(Action::ToggleAbout).unwrap();
+        assert_eq!(keys, "H");
         assert_eq!(named(&own, Action::ToggleAbout).as_deref(), Some("H"));
         set_own(&[]);
         assert_eq!(primary_label(Action::ToggleHud), "H");

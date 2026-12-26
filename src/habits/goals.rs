@@ -159,7 +159,27 @@ pub(super) fn draw_goal_progress(ui: &mut egui::Ui, log: &Log, goal: Goal) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(tr("Weekly goal:")).weak());
         draw_progress(ui, 140.0, done as f32 / target as f32);
-        ui.label(RichText::new(tr(format!("{done} / {target} this week"))).weak());
+        let unit = match goal.unit {
+            Unit::Issues => crate::lang::counted(
+                target as usize,
+                ("issue this week", "issues this week"),
+                [
+                    "zeszyt w tym tygodniu",
+                    "zeszyty w tym tygodniu",
+                    "zeszytów w tym tygodniu",
+                ],
+            ),
+            Unit::Pages => crate::lang::counted(
+                target as usize,
+                ("page this week", "pages this week"),
+                [
+                    "strona w tym tygodniu",
+                    "strony w tym tygodniu",
+                    "stron w tym tygodniu",
+                ],
+            ),
+        };
+        ui.label(RichText::new(format!("{done} / {target} {unit}")).weak());
     });
 }
 

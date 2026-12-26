@@ -14,6 +14,8 @@ pub(super) struct Shortcuts {
     search: String,
     /// The search field gets the cursor as the window opens.
     begun: bool,
+    /// Which action has another key now, because its own was taken.
+    note: Option<String>,
 }
 
 /// Whether a row has every word that was typed, in English or in the reader's language.
@@ -69,7 +71,7 @@ impl CbzApp {
             self.settings.pan_mode == PanMode::CtrlDrag,
             self.settings.page_nav_mode == PageNavMode::ClickZones,
         );
-        egui::Window::new(tr("Shortcuts"))
+        let window = egui::Window::new(tr("Shortcuts"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -85,9 +87,17 @@ impl CbzApp {
                 if !std::mem::replace(&mut self.chrome.shortcuts.begun, true) {
                     field.request_focus();
                 }
+                if let Some(note) = &self.chrome.shortcuts.note {
+                    ui.colored_label(ui.visuals().warn_fg_color, note);
+                }
                 let typed = self.chrome.shortcuts.search.clone();
                 // As high for one row as for all, so that the field stays where it is.
-                let height = (screen.height() - 230.0).clamp(80.0, 560.0);
+                let note = if self.chrome.shortcuts.note.is_some() {
+                    26.0
+                } else {
+                    0.0
+                };
+                let height = (screen.height() - 230.0).clamp(80.0, 560.0) - note;
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
                     .max_height(height)
@@ -99,6 +109,8 @@ impl CbzApp {
                     if ui.add_enabled(!own.is_empty(), back).clicked() {
                         own.clear();
                         self.settings_ui.key_for = None;
+                        self.chrome.shortcuts.begun = false;
+                        self.chrome.shortcuts.note = None;
                     }
                     about = ui.button(tr("About Paneltrail")).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -106,6 +118,11 @@ impl CbzApp {
                     });
                 });
             });
+        if let Some(window) = window {
+            // Tab stays in here instead of going to what lies below.
+            let layer = window.response.layer_id;
+            ctx.memory_mut(|m| m.set_modal_layer(layer));
+        }
         self.chrome.shortcuts.open = open && !closed;
         if about {
             self.open_dialog(Dialog::About);
@@ -165,14 +182,10 @@ impl CbzApp {
         });
         if let Some(action) = changes.filter(|_| clicked) {
             self.settings_ui.key_for = (!waits).then_some(action);
+            self.chrome.shortcuts.begun = !waits;
             // Or else the key would be typed into the field, or press the button again.
             ui.memory_mut(|m| m.stop_text_input());
         }
-    }
-
-    /// Whether the letters typed now are for the search field.
-    pub(super) fn searching_shortcuts(&self, ctx: &egui::Context) -> bool {
-        self.chrome.shortcuts.open && ctx.text_edit_focused()
     }
 
     /// The key pressed now is the new one of an action. Says whether one is waited for.
@@ -203,9 +216,23 @@ impl CbzApp {
         };
         if key == egui::Key::Escape {
             self.settings_ui.key_for = None;
+            self.chrome.shortcuts.begun = false;
         } else if hotkeys::may_be_chosen(key, held.command) && !held.alt && !held.shift {
-            hotkeys::choose(&mut self.settings.keys, action, key, held.command);
+            let had = hotkeys::choose(&mut self.settings.keys, action, key, held.command);
             self.settings_ui.key_for = None;
+            // What is typed next is looked for again.
+            self.chrome.shortcuts.begun = false;
+            self.chrome.shortcuts.note =
+                had.and_then(hotkeys::name_and_keys).map(|(name, keys)| {
+                    let key = hotkeys::primary_label(action);
+                    if keys.is_empty() {
+                        tr(format!("{key} was taken. Without a key now: {name}"))
+                    } else {
+                        tr(format!(
+                            "{key} was taken. The key is now {keys} for: {name}"
+                        ))
+                    }
+                });
         } else {
             self.say_briefly(ctx, "This key cannot be changed. Try another one");
         }

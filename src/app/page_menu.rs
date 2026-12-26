@@ -32,6 +32,7 @@ enum Choice {
     Copy,
     CopyPanel,
     PinPanel,
+    CardPanel,
     PinPage,
     Turn,
     Read,
@@ -62,6 +63,7 @@ impl CbzApp {
         let own_window = response.ctx.viewport_id() != egui::ViewportId::ROOT;
         let reading = !self.overview.is_open() && !own_window;
         let groups = self.menu_groups(reading);
+        let shown = self.shown_panel();
         let panel = self.clicked_panel();
         let mut chosen = None;
         let menu = egui::Popup::menu(response)
@@ -109,6 +111,13 @@ impl CbzApp {
                 let area = panel.unwrap_or(NormRect::FULL);
                 self.pin_part(ctx, page, area);
             }
+            // Of the panel that was clicked, without asking for another click.
+            Some(Choice::CardPanel) if shown.is_some() => {
+                let at = response.interact_pointer_pos().unwrap_or(egui::Pos2::ZERO);
+                let pick = shown.unwrap_or(NormRect::FULL);
+                self.make_card(page, crate::cards::Pick::Panel(pick), at, String::new());
+            }
+            Some(Choice::CardPanel) => self.do_action(ctx, Action::ToggleCard),
             Some(Choice::PinPage) => self.pin_part(ctx, page, NormRect::FULL),
             Some(Choice::Turn) if reading => self.turn_this_page(page),
             Some(Choice::Turn) => {
@@ -154,7 +163,7 @@ impl CbzApp {
             vec![
                 entry("Pin this panel", Choice::PinPanel),
                 entry("Copy this panel", Choice::CopyPanel),
-                key("Make a card", Action::ToggleCard),
+                Line::Entry("Make a card", Some(Action::ToggleCard), Choice::CardPanel),
             ],
             vec![
                 Line::Menu(
@@ -192,16 +201,22 @@ impl CbzApp {
         groups
     }
 
-    /// The panel that was clicked, as it is in the file, unless it is the whole page. Its page
-    /// may still be looked through.
-    fn clicked_panel(&self) -> Option<NormRect> {
+    /// The panel that was clicked, unless it is the whole page. Its page may still be looked
+    /// through.
+    fn shown_panel(&self) -> Option<NormRect> {
         let (x, y) = self.page_menu.spot?;
         let page = self.page_menu.page;
         let panels = &self.comic.analysis.panels;
         let panels = panels.get(&(page, self.settings.detector))?.as_ref().ok()?;
         let panel = crate::cards::Pick::at(&[], panels, x, y).rect();
+        (panel.area() < 0.9).then_some(panel)
+    }
+
+    /// The same as it is in the file.
+    fn clicked_panel(&self) -> Option<NormRect> {
         let comic = self.book.path.as_ref()?;
-        (panel.area() < 0.9).then(|| crate::trim::in_file(comic, page, panel))
+        let panel = self.shown_panel()?;
+        Some(crate::trim::in_file(comic, self.page_menu.page, panel))
     }
 
     /// Shows a comic's file in its folder.

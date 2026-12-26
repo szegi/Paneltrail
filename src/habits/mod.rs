@@ -221,15 +221,44 @@ impl Window {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 40.0;
             for (value, label) in [
-                (week.pages.to_string(), "pages this week"),
-                (total.issues.to_string(), "finished issues"),
-                (streak.to_string(), "days in a row"),
+                (
+                    week.pages as usize,
+                    lang::counted(
+                        week.pages as usize,
+                        ("page this week", "pages this week"),
+                        [
+                            "strona w tym tygodniu",
+                            "strony w tym tygodniu",
+                            "stron w tym tygodniu",
+                        ],
+                    ),
+                ),
+                (
+                    total.issues as usize,
+                    lang::counted(
+                        total.issues as usize,
+                        ("finished issue", "finished issues"),
+                        [
+                            "przeczytany zeszyt",
+                            "przeczytane zeszyty",
+                            "przeczytanych zeszytów",
+                        ],
+                    ),
+                ),
+                (
+                    streak as usize,
+                    lang::counted(
+                        streak as usize,
+                        ("day in a row", "days in a row"),
+                        ["dzień z rzędu", "dni z rzędu", "dni z rzędu"],
+                    ),
+                ),
             ] {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    let value = RichText::new(value).size(20.0);
+                    let value = RichText::new(value.to_string()).size(20.0);
                     ui.label(value.family(crate::theme::semibold()));
-                    ui.label(RichText::new(tr(label)).small().weak());
+                    ui.label(RichText::new(label).small().weak());
                 });
             }
         });
@@ -262,9 +291,25 @@ impl Window {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 24.0;
                     for (value, label, new) in [
-                        (total.pages.to_string(), "pages", false),
+                        (
+                            total.pages.to_string(),
+                            lang::counted(
+                                total.pages as usize,
+                                ("page", "pages"),
+                                ["strona", "strony", "stron"],
+                            ),
+                            false,
+                        ),
                         (duration(total.seconds), "reading", false),
-                        (days_read.to_string(), "days with reading", false),
+                        (
+                            days_read.to_string(),
+                            lang::counted(
+                                days_read,
+                                ("day with reading", "days with reading"),
+                                ["dzień z czytaniem", "dni z czytaniem", "dni z czytaniem"],
+                            ),
+                            false,
+                        ),
                         (longest.to_string(), "longest streak", false),
                         (
                             count(bests.pages as usize, "page"),

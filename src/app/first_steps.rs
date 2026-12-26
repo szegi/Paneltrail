@@ -5,6 +5,7 @@ use super::drawing::ACCENT;
 use super::messages::{Act, Message};
 use crate::analysis::Downloadable;
 use crate::hotkeys::{self, Action};
+use crate::lang::tr;
 use crate::panels::DetectorKind;
 use crate::state::PageNavMode;
 
@@ -66,9 +67,9 @@ impl CbzApp {
                 let font = egui::FontId::proportional(size);
                 job.append(text, 0.0, egui::TextFormat::simple(font, color));
             };
-            add(heading, 20.0, ACCENT);
+            add(&tr(heading), 20.0, ACCENT);
             add("\n", 20.0, ACCENT);
-            add(text, 15.0, egui::Color32::WHITE);
+            add(&tr(text), 15.0, egui::Color32::WHITE);
             let galley = painter.layout_job(job);
             let top = y - galley.size().y * 0.5;
             painter.galley(egui::pos2(x, top), galley, egui::Color32::WHITE);
@@ -89,14 +90,14 @@ impl CbzApp {
             center.y,
             side,
             before,
-            &how("Left"),
+            &how(&tr("Left")),
         );
         write(
             rect.right() - side * 0.5,
             center.y,
             side,
             after,
-            &how("Right"),
+            &how(&tr("Right")),
         );
         let guided = format!(
             "{} zooms in on one panel after another",

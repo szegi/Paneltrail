@@ -259,10 +259,11 @@ impl Studio {
 
     /// The comic and the pages the reel shows.
     fn own_citation(&self) -> String {
+        use crate::cards::cited;
         let name = self.job.as_ref().map_or("", |job| job.name.as_str());
         match self.preview.as_ref().and_then(|p| p.reel.page_numbers()) {
-            Some((first, last)) if first < last => format!("{name} · p. {first}–{last}"),
-            Some((first, _)) => format!("{name} · p. {first}"),
+            Some((first, last)) if first < last => cited(name, format!("{first}–{last}")),
+            Some((first, _)) => cited(name, first),
             None => name.to_owned(),
         }
     }

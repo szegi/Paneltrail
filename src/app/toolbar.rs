@@ -26,7 +26,10 @@ impl CbzApp {
         }
         let tool = self.has_tool_bar();
         if tool {
-            self.draw_tool_bar(ui, ctx, viewport_rect, self.chrome.hud && !floating);
+            // These two have a row of buttons at the top, which a floating bar would cover.
+            let buttons = matches!(self.pick.tool, PickTool::Clip | PickTool::Cut);
+            let docked = buttons || (self.chrome.hud && !floating);
+            self.draw_tool_bar(ui, ctx, viewport_rect, docked);
         } else {
             self.aids.tool_since = None;
         }

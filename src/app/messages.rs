@@ -346,15 +346,18 @@ impl CbzApp {
         if let Some(notice) = &self.chrome.notice {
             return Some(Message::error(notice, Act::CloseNotice));
         }
+        // Before all that can wait: the way back is offered for some seconds only.
+        if let Some(undo) = self.undo_message(ctx) {
+            return Some(undo);
+        }
         if !reading {
-            return self.undo_message(ctx);
+            return None;
         }
         self.trouble()
             .or_else(|| self.missing_model())
             .or_else(|| self.not_for_tools())
             .or_else(|| self.work_going_on(ctx))
             .or_else(|| self.end_message())
-            .or_else(|| self.undo_message(ctx))
             .or_else(|| self.offer_detector(ctx))
     }
 

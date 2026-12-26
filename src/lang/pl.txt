@@ -697,7 +697,7 @@ Siła
 
 ## app/first_steps.rs
 Click here, or press {}
-Kliknij tutaj albo naciśnij {}
+Kliknij tutaj albo użyj klawisza: {}
 The arrow at the edge, or press {}
 Strzałka przy krawędzi albo {}
 {} zooms in on one panel after another
@@ -774,6 +774,12 @@ This key cannot be changed. Try another one
 Tego klawisza nie można użyć. Spróbuj innego
 
 ## the 0.13 audit: messages, tool bar, shortcuts, stats, library
+{} was taken. Without a key now: {}
+{} było zajęte. Bez klawisza jest teraz: {}
+{} was taken. The key is now {} for: {}
+{} było zajęte. Klawisz {} ma teraz: {}
+It takes long. The model may still be loading, or be too large for this computer.
+To długo trwa. Model może się jeszcze wczytywać albo być za duży na ten komputer.
 Mouse Wheel
 Kółko myszy
 Read on
@@ -942,8 +948,6 @@ Help
 Pomoc
 Bedtime and weekly goal...
 Pora snu i cel tygodnia...
-pages this week
-strony w tym tygodniu
 Records
 Rekordy
 The stats tell whether the comic can be finished before it
@@ -2104,8 +2108,6 @@ Weekly goal:
 Cel na tydzień:
 From Monday to Sunday. Weeks in which you reached it have a frame in the calendar.
 Od poniedziałku do niedzieli. Tygodnie, w których go osiągniesz, mają ramkę w kalendarzu.
-{} / {} this week
-{} / {} w tym tygodniu
 {}:00 to {}:00
 {}:00 do {}:00
 Nothing read

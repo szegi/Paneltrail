@@ -150,6 +150,7 @@ impl Panels {
 
     /// Where the used panels are from: each comic with its first and last page.
     pub(super) fn citation(&self) -> String {
+        use crate::cards::cited;
         let mut parts: Vec<(&Arc<Comic>, usize, usize)> = Vec::new();
         for panel in self.iter() {
             let page = panel.page + 1;
@@ -160,9 +161,9 @@ impl Panels {
         }
         let parts = parts.iter().map(|(comic, first, last)| {
             if first < last {
-                format!("{} · p. {first}–{last}", comic.name)
+                cited(&comic.name, format!("{first}–{last}"))
             } else {
-                format!("{} · p. {first}", comic.name)
+                cited(&comic.name, first)
             }
         });
         parts.collect::<Vec<_>>().join(", ")

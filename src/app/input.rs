@@ -200,7 +200,8 @@ impl CbzApp {
             self.close_dialogs();
             return;
         }
-        if self.searching_shortcuts(ctx) && !ctx.input(|i| i.key_pressed(egui::Key::F1)) {
+        if self.chrome.shortcuts.open && !actions.contains(&Action::ToggleAbout) {
+            // What is typed there is looked for, also when the field was left.
             return;
         }
         for action in actions {
