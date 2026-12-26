@@ -307,7 +307,7 @@ impl CbzApp {
                 // Clicks ask about (or cut out) the picture instead of turning panels.
             } else if response.clicked() {
                 self.guided_next(now);
-            } else if pointer.back_clicked {
+            } else if pointer.back_clicked && self.settings.comfort.right_click_back {
                 self.guided_prev(now);
             }
             self.pace_overview(ui.ctx(), now);

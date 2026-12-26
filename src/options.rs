@@ -6,24 +6,24 @@ use crate::library::fold;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
+    General,
     Reading,
     Look,
     Panels,
     Translation,
     Library,
-    Tools,
-    Models,
+    Advanced,
 }
 
 impl Tab {
     pub const ALL: [Self; 7] = [
+        Self::General,
         Self::Reading,
         Self::Look,
         Self::Panels,
         Self::Translation,
         Self::Library,
-        Self::Tools,
-        Self::Models,
+        Self::Advanced,
     ];
 
     /// The tab `by` places further along, coming round at the ends.
@@ -35,13 +35,13 @@ impl Tab {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::General => "General",
             Self::Reading => "Reading",
-            Self::Look => "Look",
+            Self::Look => "Picture",
             Self::Panels => "Panels",
-            Self::Translation => "Translation",
+            Self::Translation => "Translation and voice",
             Self::Library => "Library",
-            Self::Tools => "Picture tools",
-            Self::Models => "Models",
+            Self::Advanced => "Advanced",
         }
     }
 }
@@ -111,11 +111,48 @@ const fn entry(item: Item, tab: Tab, heading: &'static str, words: &'static str)
 
 pub const ENTRIES: &[Entry] = &[
     entry(
+        Item::Language,
+        Tab::General,
+        "Interface",
+        "language english polish menus translation of the program \
+         język polski angielski po polsku menu tłumaczenie programu",
+    ),
+    entry(
+        Item::HighContrast,
+        Tab::General,
+        "Interface",
+        "high contrast theme black white yellow outline accessibility low vision dark light mode night theme \
+         wysoki kontrast motyw jasny ciemny tryb czarny biały żółty obramowanie dostępność słaby wzrok",
+    ),
+    entry(
+        Item::InterfaceSize,
+        Tab::General,
+        "Interface",
+        "interface size scale zoom font letters larger bigger text buttons menus accessibility ctrl plus minus \
+         interfejs czcionka litery rozmiar skala powiększenie większy tekst przyciski menu dostępność",
+    ),
+    entry(
         Item::Resume,
-        Tab::Reading,
+        Tab::General,
         "When Paneltrail starts",
         "resume reading continue last comic ask startup auto off full screen fullscreen \
          wznów wznawianie kontynuuj ostatni komiks zeszyt start uruchomienie",
+    ),
+    entry(
+        Item::Keys,
+        Tab::General,
+        "Shortcuts",
+        "keys keyboard hotkeys shortcuts rotate turn page back jump full screen fullscreen \
+         statistics incognito private \
+         skróty skrótów klawisze klawiszy klawiatura zmień własne change remap rebind own obrót obróć powrót skok",
+    ),
+    entry(
+        Item::Lock,
+        Tab::General,
+        "Child lock",
+        "child children kid kids parent parental lock code pin block online internet download \
+         family safe school \
+         blokada rodzicielska rodzic dziecko dzieci kod zablokuj internet pobieranie szkoła",
     ),
     entry(
         Item::Navigation,
@@ -216,14 +253,6 @@ pub const ENTRIES: &[Entry] = &[
          kciuk palec przytrzymanie dotyk ekran półkoliste",
     ),
     entry(
-        Item::Keys,
-        Tab::Reading,
-        "Shortcuts",
-        "keys keyboard hotkeys shortcuts rotate turn page back jump full screen fullscreen \
-         statistics incognito private \
-         skróty skrótów klawisze klawiszy klawiatura zmień własne change remap rebind own obrót obróć powrót skok",
-    ),
-    entry(
         Item::Colors,
         Tab::Look,
         "Color vision & contrast",
@@ -283,27 +312,6 @@ pub const ENTRIES: &[Entry] = &[
          jasność jaśniej przyciemnij ciemniej noc nocny tryb wieczór ciepłe ciepło niebieskie światło sen",
     ),
     entry(
-        Item::Language,
-        Tab::Look,
-        "Interface",
-        "language english polish menus translation of the program \
-         język polski angielski po polsku menu tłumaczenie programu",
-    ),
-    entry(
-        Item::InterfaceSize,
-        Tab::Look,
-        "Interface",
-        "interface size scale zoom font letters larger bigger text buttons menus accessibility ctrl plus minus \
-         interfejs czcionka litery rozmiar skala powiększenie większy tekst przyciski menu dostępność",
-    ),
-    entry(
-        Item::HighContrast,
-        Tab::Look,
-        "Interface",
-        "high contrast theme black white yellow outline accessibility low vision dark light mode night theme \
-         wysoki kontrast motyw jasny ciemny tryb czarny biały żółty obramowanie dostępność słaby wzrok",
-    ),
-    entry(
         Item::Pacing,
         Tab::Panels,
         "Guided view",
@@ -323,13 +331,6 @@ pub const ENTRIES: &[Entry] = &[
         "Guided view",
         "arrow next panel direction unusual layouts columns \
          strzałka kierunek następny kadr układ kolumny",
-    ),
-    entry(
-        Item::Detector,
-        Tab::Panels,
-        "Finding panels",
-        "detector detection model yolo detr heuristic built-in custom onnx manga \
-         wykrywanie kadry kadrów model własny plik",
     ),
     entry(
         Item::Translation,
@@ -368,30 +369,29 @@ pub const ENTRIES: &[Entry] = &[
          biblioteka rząd niedokończone zeszyty postęp sesje pasek czytane",
     ),
     entry(
+        Item::Detector,
+        Tab::Advanced,
+        "Finding panels",
+        "detector detection model yolo detr heuristic built-in custom onnx manga \
+         wykrywanie kadry kadrów model własny plik",
+    ),
+    entry(
         Item::Extraction,
-        Tab::Tools,
+        Tab::Advanced,
         "Object extraction",
         "extract cut out objects cutouts mobilesam \
          wycinanie wytnij obiekty postacie",
     ),
     entry(
         Item::Xray,
-        Tab::Tools,
+        Tab::Advanced,
         "X-ray view",
         "xray describe look up identify wikipedia brave search vision model api key \
          rentgen opisz rozpoznaj wyszukiwanie klucz",
     ),
     entry(
-        Item::Lock,
-        Tab::Tools,
-        "Child lock",
-        "child children kid kids parent parental lock code pin block online internet download \
-         family safe school \
-         blokada rodzicielska rodzic dziecko dzieci kod zablokuj internet pobieranie szkoła",
-    ),
-    entry(
         Item::Models,
-        Tab::Models,
+        Tab::Advanced,
         "Downloaded models",
         "download delete check sha-256 checksum size disk space files \
          pobrane modele usuń sprawdź suma miejsce dysk pliki",
@@ -534,8 +534,8 @@ mod tests {
     fn tabs_follow_each_other_and_come_round() {
         assert_eq!(Tab::Reading.step(1), Tab::Look);
         assert_eq!(Tab::Look.step(-1), Tab::Reading);
-        assert_eq!(Tab::Models.step(1), Tab::Reading);
-        assert_eq!(Tab::Reading.step(-1), Tab::Models);
+        assert_eq!(Tab::Advanced.step(1), Tab::General);
+        assert_eq!(Tab::General.step(-1), Tab::Advanced);
         assert_eq!(Tab::Panels.step(0), Tab::Panels);
         assert_eq!(Tab::Reading.step(7), Tab::Reading);
     }

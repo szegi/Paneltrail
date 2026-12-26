@@ -305,7 +305,8 @@ impl CbzApp {
                     self.say_switched(ctx, "Spoiler cover", self.settings.cover_unread);
                 }
                 if self.covering() {
-                    let text = "Spoiler cover on. Click: next panel, right click: back";
+                    let text =
+                        "Spoiler cover on. A click uncovers the next panel, Esc turns it off";
                     self.say_briefly(ctx, text);
                 }
             }
@@ -330,6 +331,12 @@ impl CbzApp {
             Action::ToggleFit => self.toggle_fit(),
             Action::ToggleRtl => {
                 self.switch_direction();
+                let way = if self.direction.rtl() {
+                    "Reading from right to left"
+                } else {
+                    "Reading from left to right"
+                };
+                self.say_briefly(ctx, way);
             }
             Action::ToggleHud => self.toggle_hud(),
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
@@ -344,8 +351,15 @@ impl CbzApp {
             Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),
             Action::ToggleDevices => self.toggle_devices(ctx),
-            Action::NextComic => self.open_next_comic(),
-            Action::PreviousComic => self.look_beside(false),
+            Action::NextComic | Action::PreviousComic => {
+                let here = self.book.path.clone().map(|path| (path, self.book.page));
+                self.chrome.came_from = here;
+                if action == Action::NextComic {
+                    self.open_next_comic();
+                } else {
+                    self.look_beside(false);
+                }
+            }
             Action::ZoomIn => self.apply_zoom(1.25),
             Action::ZoomOut => self.apply_zoom(0.8),
             Action::WholePage => self.reset_view(),
@@ -413,6 +427,9 @@ impl CbzApp {
             ctx.memory_mut(|m| m.surrender_focus(id));
         } else if self.guide.on {
             self.exit_guided();
+        } else if self.covering() && self.camera.zoom == 1.0 {
+            self.settings.cover_unread = false;
+            self.say_switched(ctx, "Spoiler cover", false);
         } else {
             self.reset_view();
         }

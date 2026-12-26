@@ -9,7 +9,7 @@ use crate::accordion;
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
 use crate::library;
-use crate::state::{PageNavMode, PanMode};
+use crate::state::{PageNavMode, PanMode, ResumeMode};
 
 const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
@@ -28,6 +28,20 @@ impl CbzApp {
             self.book.path.as_deref().or(last),
             &self.history,
         );
+    }
+
+    /// Whether the library is what the program begins with, and no comic is open.
+    fn is_home(&self) -> bool {
+        self.book.pages == 0
+            && self.book.failed.is_none()
+            && self.settings.resume_mode != ResumeMode::Off
+    }
+
+    /// Without a comic to open at the start, the reader begins in the library.
+    pub(super) fn go_home(&mut self, ctx: &egui::Context) {
+        if self.is_home() {
+            self.open_library(ctx);
+        }
     }
 
     /// Adds folders to the library or takes one out, if that is asked for. A library that is
@@ -66,6 +80,7 @@ impl CbzApp {
         // Pages from inside a comic would be spoilers.
         let leaf = !self.covering();
         let row = self.settings.comfort.reading_row;
+        self.library.over_comic = self.book.pages > 0;
         let outcome = self.library.show(
             ui,
             &mut self.settings.library,
@@ -94,8 +109,8 @@ impl CbzApp {
         if outcome.online {
             self.open_dialog(Dialog::Online);
         }
-        if outcome.devices {
-            self.toggle_devices(ui.ctx());
+        if let Some(action) = outcome.key {
+            self.do_action(ui.ctx(), action, Self::now(ui.ctx()));
         }
         if let Some(path) = outcome.restart {
             self.read_again(path);
@@ -105,6 +120,8 @@ impl CbzApp {
             } else {
                 self.approach(path, Start::PlaceOrAgain, None);
             }
+        } else if outcome.close && self.is_home() {
+            // There is nothing below it to go back to.
         } else if outcome.close {
             self.library.close();
             self.save_state();
@@ -172,6 +189,10 @@ impl CbzApp {
                     );
                 });
 
+                if ui.button(tr("Show the introduction")).clicked() {
+                    self.settings.comfort.introduced = false;
+                    close_clicked = true;
+                }
                 ui.separator();
                 ui.strong(tr("Hotkeys"));
                 ui.add_space(4.0);

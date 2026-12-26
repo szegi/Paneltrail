@@ -24,6 +24,54 @@ pub fn title_of(name: &str) -> String {
     stem.replace(['.', '_'], " ").trim().to_owned()
 }
 
+/// The title without what scanners add to it: "Eerie 007 (1952)" of "Eerie 007 (Avon) (1952)
+/// (c2c)", and of "Eerie_007__Avon_1952.06__c2c", where signs stand for the brackets.
+pub fn shown_name(title: &str) -> String {
+    let plain = || title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let is_year = |part: &str| {
+        part.len() == 4 && part.parse::<u16>().is_ok_and(|n| (1900..2100).contains(&n))
+    };
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let (mut name, mut year) = (String::new(), None);
+    let mut depth = 0_usize;
+    let mut part = String::new();
+    let mut take = |part: &mut String, inside: bool| {
+        // Several signs in a row stood around a note.
+        for (at, words) in part.split("  ").map(str::trim).enumerate() {
+            if is_year(words) && (inside || at > 0) {
+                year.get_or_insert_with(|| words.to_owned());
+            } else if !inside && (at == 0 || words.starts_with(['#', '-']) || is_number(words)) {
+                name.push(' ');
+                name.push_str(words);
+            }
+        }
+        part.clear();
+    };
+    for c in title.chars() {
+        match c {
+            '(' | '[' | '{' => {
+                take(&mut part, depth > 0);
+                depth += 1;
+            }
+            ')' | ']' | '}' => {
+                take(&mut part, depth > 0);
+                depth = depth.saturating_sub(1);
+            }
+            _ => part.push(c),
+        }
+    }
+    take(&mut part, depth > 0);
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name = name.trim_matches([' ', '-', ',']);
+    if !name.chars().any(char::is_alphabetic) {
+        return plain();
+    }
+    match year {
+        Some(year) => format!("{name} ({year})"),
+        None => name.to_owned(),
+    }
+}
+
 /// All comics in the folders of the library and the folders inside them, each file once. Fails
 /// if none of them can be read.
 pub(super) fn scan(roots: &[PathBuf]) -> Result<Found, String> {
@@ -98,4 +146,26 @@ pub(super) fn scan(roots: &[PathBuf]) -> Result<Found, String> {
     }
     comics.sort_by(|a, b| natord::compare_ignore_case(&a.title, &b.title));
     Ok(Found { comics, problems })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notes_of_scanners_are_not_shown() {
+        for (file, shown) in [
+            (
+                "Black_Hood_Comics_09__1943_.cbr",
+                "Black Hood Comics 09 (1943)",
+            ),
+            ("Eerie 007 (Avon) (1952) (c2c).cbz", "Eerie 007 (1952)"),
+            ("Some_Comic__03.cbz", "Some Comic 03"),
+            ("Naruto - 12.cbz", "Naruto - 12"),
+            ("(2019).cbz", "(2019)"),
+            ("1984.cbz", "1984"),
+        ] {
+            assert_eq!(shown_name(&title_of(file)), shown, "{file}");
+        }
+    }
 }

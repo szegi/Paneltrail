@@ -8,7 +8,7 @@ use eframe::egui;
 use egui::{Align2, Color32, FontId, Mesh, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
-const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
+const ACCENT: Color32 = crate::theme::GLOW;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -57,6 +57,9 @@ pub struct Comfort {
     pub language: crate::lang::Language,
     /// Light, dark, or as the system has it.
     pub theme: Theme,
+    /// Right-clicking goes back a panel in the guided view and under the cover, instead of
+    /// opening the menu.
+    pub right_click_back: bool,
     /// The number of the page is always in the corner.
     pub page_number: bool,
     /// How a comic is shown that was not read here before and does not say it itself.
@@ -145,6 +148,7 @@ impl Default for Comfort {
             warmth: 0.0,
             language: Default::default(),
             theme: Theme::System,
+            right_click_back: false,
             page_number: false,
             usual_view: Default::default(),
         }
@@ -386,7 +390,7 @@ pub enum Pick {
 }
 
 const PICKS: [(Pick, &str); 6] = [
-    (Pick::Guided, "Guided"),
+    (Pick::Guided, "Panel by panel"),
     (Pick::Translate, "Translate"),
     (Pick::Cover, "Cover"),
     (Pick::Pin, "Pin"),

@@ -43,7 +43,7 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
                     ui.data_mut(|d| d.remove::<f32>(held));
                     comfort.ui_scale = size;
                 }
-                if ui.small_button(tr("Reset")).clicked() {
+                if ui.button(tr("Reset")).clicked() {
                     comfort.ui_scale = 1.0;
                 }
             });

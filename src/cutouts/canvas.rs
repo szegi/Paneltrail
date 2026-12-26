@@ -80,7 +80,7 @@ pub(super) fn paint_item(
     mesh.add_triangle(0, 2, 3);
     painter.add(mesh);
     if selected {
-        let line = egui::Stroke::new(1.5, egui::Color32::from_rgb(255, 170, 40));
+        let line = egui::Stroke::new(1.5, crate::theme::GLOW);
         painter.add(egui::Shape::closed_line(corners.to_vec(), line));
     }
 }
@@ -152,9 +152,9 @@ pub(super) fn draw_item(
                     .weak(),
                 );
                 ui.checkbox(&mut item.on_canvas, tr("On canvas"));
-                ui.horizontal(|ui| draw_item_buttons(ui, ctx, item, card_hint, &mut clicks));
             });
         });
+        ui.horizontal_wrapped(|ui| draw_item_buttons(ui, ctx, item, card_hint, &mut clicks));
     });
     clicks
 }
@@ -166,52 +166,46 @@ fn draw_item_buttons(
     card_hint: &str,
     clicks: &mut ItemClicks,
 ) {
-    if ui.small_button(tr("Save…")).clicked()
+    if ui.button(tr("Save…")).clicked()
         && let Some(path) = naming::ask(&item.title(), "png", &[("PNG image", &["png"])])
     {
         clicks.message = Some(save(&item.as_shown(), &path));
         clicks.written = Some(path);
     }
-    if ui.small_button(tr("Copy")).clicked() {
+    if ui.button(tr("Copy")).clicked() {
         ctx.copy_image(to_color_image(&item.as_shown()));
         clicks.message = Some(format!("#{} copied.", item.id));
     }
-    if ui
-        .small_button(tr("Edit"))
-        .on_hover_text(tr("Open in your image editor"))
-        .clicked()
-    {
-        clicks.message = Some(
-            match save_temp(&item.as_shown(), &format!("cutout-{}", item.id))
-                .and_then(|p| open_path(&p))
-            {
-                Ok(()) => format!("#{} opened in your image editor.", item.id),
-                Err(e) => e,
-            },
-        );
-    }
-    if ui
-        .small_button(tr("Card"))
-        .on_hover_text(tr(card_hint))
-        .clicked()
-    {
-        clicks.card = true;
-    }
-    if item.source.is_some()
-        && ui
-            .small_button(tr("Go to"))
-            .on_hover_text(tr(format!("Open the page it is from: {}", item.citation)))
+    crate::theme::rest_menu(ui, |ui| {
+        if ui
+            .button(tr("Edit"))
+            .on_hover_text(tr("Open in your image editor"))
             .clicked()
-    {
-        clicks.go_to = true;
-    }
-    if ui
-        .small_button(tr("x"))
-        .on_hover_text(tr("Remove"))
-        .clicked()
-    {
-        clicks.remove = true;
-    }
+        {
+            clicks.message = Some(
+                match save_temp(&item.as_shown(), &format!("cutout-{}", item.id))
+                    .and_then(|p| open_path(&p))
+                {
+                    Ok(()) => format!("#{} opened in your image editor.", item.id),
+                    Err(e) => e,
+                },
+            );
+        }
+        if ui.button(tr("Card")).on_hover_text(tr(card_hint)).clicked() {
+            clicks.card = true;
+        }
+        if item.source.is_some()
+            && ui
+                .button(tr("Go to"))
+                .on_hover_text(tr(format!("Open the page it is from: {}", item.citation)))
+                .clicked()
+        {
+            clicks.go_to = true;
+        }
+        if ui.button(tr("Remove")).clicked() {
+            clicks.remove = true;
+        }
+    });
 }
 
 /// What was clicked in the row over the canvas.
@@ -258,7 +252,7 @@ pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> 
         }
         let slider = egui::Slider::new(&mut item.angle, -180.0..=180.0);
         ui.add(slider.step_by(1.0).suffix("°").text(tr("turn")));
-        if ui.small_button(tr("Flip")).clicked() {
+        if ui.button(tr("Flip")).clicked() {
             item.flipped = !item.flipped;
         }
         // A slider does not go to the next row by itself.
@@ -280,11 +274,7 @@ pub(super) fn draw_look(ui: &mut egui::Ui, item: &mut Item, card_hint: &str) -> 
                 Control::Double => format!("{}+D", crate::hotkeys::CTRL),
                 _ => about.to_owned(),
             };
-            if ui
-                .small_button(tr(label))
-                .on_hover_text(tr(about))
-                .clicked()
-            {
+            if ui.button(tr(label)).on_hover_text(tr(about)).clicked() {
                 clicked = Some(control);
             }
         }

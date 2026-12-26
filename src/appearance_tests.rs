@@ -1,24 +1,13 @@
+use super::contrast::ratio as contrast_ratio;
 use super::*;
+use egui::Color32;
 
-/// How well `a` stands out against `b`, from 1 (not at all) to 21 (black on white), as the
-/// Web Content Accessibility Guidelines work it out. 4.5 is their minimum for text, 7 the
-/// level they call enhanced.
-pub fn contrast_ratio(a: Color32, b: Color32) -> f32 {
-    let (a, b) = (luminance(a), luminance(b));
-    let (light, dark) = if a > b { (a, b) } else { (b, a) };
-    (light + 0.05) / (dark + 0.05)
-}
+const WHITE: Color32 = Color32::WHITE;
+const BLACK: Color32 = Color32::BLACK;
+const YELLOW: Color32 = theme::CONTRAST.accent;
 
-fn luminance(color: Color32) -> f32 {
-    let linear = |channel: u8| {
-        let c = f32::from(channel) / 255.0;
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * linear(color.r()) + 0.7152 * linear(color.g()) + 0.0722 * linear(color.b())
+fn high_contrast_visuals() -> egui::Visuals {
+    theme::visuals(&theme::CONTRAST)
 }
 
 #[test]
@@ -118,16 +107,4 @@ fn sizes_outside_the_range_are_brought_back_into_it() {
 fn a_saved_size_is_applied_at_the_start() {
     // The interface starts at 1.0, the setting was saved as 1.25.
     assert_eq!(next_scale(1.0, 1.0, 1.25), Scale::Apply(1.25));
-}
-
-#[test]
-fn messages_can_be_read_in_both_usual_themes() {
-    for visuals in [dark_visuals(), light_visuals()] {
-        for ground in [visuals.panel_fill, visuals.window_fill] {
-            for color in [visuals.error_fg_color, visuals.warn_fg_color] {
-                let ratio = contrast_ratio(color, ground);
-                assert!(ratio >= 4.5, "{color:?} on {ground:?}: {ratio:.1}");
-            }
-        }
-    }
 }

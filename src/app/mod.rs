@@ -6,7 +6,7 @@ use crate::identity;
 use crate::library::Library;
 use crate::pins;
 use crate::shelf::Shelf;
-use crate::state::{AppSettings, AppState};
+use crate::state::{AppSettings, AppState, ResumeMode};
 use balloon_text::{enlarge_small_text, install_lettering_font};
 use groups::{
     Book, Chrome, Direction, Downloads, Effects, GuidedView, Incognito, Overlays, Picking, PinJump,
@@ -19,6 +19,7 @@ use std::path::PathBuf;
 
 mod arrival;
 mod background;
+mod badges;
 mod balloon_text;
 mod birds_eye;
 mod bubble_pop;
@@ -62,6 +63,8 @@ mod toolbar;
 mod translation;
 mod windows;
 mod xray_view;
+
+pub(crate) use toolbar::menu_name;
 
 pub struct CbzApp {
     /// For threads to have the window drawn again when they are done.
@@ -220,6 +223,11 @@ impl CbzApp {
             app.open_file(path);
         } else if let Some(target) = resume_target {
             app.look_for_last(&ctx, target);
+            if app.settings.resume_mode == ResumeMode::Prompt {
+                app.go_home(&ctx);
+            }
+        } else {
+            app.go_home(&ctx);
         }
         app
     }

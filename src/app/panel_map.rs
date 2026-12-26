@@ -134,7 +134,7 @@ impl CbzApp {
             ui.strong(tr("Panel map"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .small_button(tr("x"))
+                    .button(tr("x"))
                     .on_hover_text(tr("Hide panel map (P)"))
                     .clicked()
                 {

@@ -246,7 +246,7 @@ impl CbzApp {
                     translate::iso_code(&self.settings.translation.target_language),
                     translate::iso_code(&self.settings.translation.source_language),
                 ];
-                ui.label(tr("Languages (delete them in the Models tab):"));
+                ui.label(tr("Languages (delete them in Settings > Advanced):"));
                 egui::ScrollArea::vertical()
                     .id_salt("voice_languages")
                     .max_height(200.0)
@@ -311,7 +311,7 @@ impl CbzApp {
             speech::State::Speaking(_) => {
                 ui.horizontal(|ui| {
                     ui.label(tr("🔊 Reading aloud"));
-                    if ui.small_button(tr("Stop")).clicked() {
+                    if ui.button(tr("Stop")).clicked() {
                         self.speech.speaker.stop();
                     }
                 });
@@ -325,7 +325,7 @@ impl CbzApp {
                 if let Some(pack) = missing.filter(|p| !p.is_installed()) {
                     self.draw_download_button(ui, crate::analysis::Downloadable::Voice(pack));
                 }
-                if ui.small_button(tr("OK")).clicked() {
+                if ui.button(tr("OK")).clicked() {
                     self.speech.speaker.forget_error();
                 }
             }

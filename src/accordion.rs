@@ -25,7 +25,7 @@ const BRAKE: f32 = 25.0;
 const OPEN_SECONDS: f32 = 0.16;
 const CLOSE_SECONDS: f32 = 0.22;
 const EMPTY_CARD: Color32 = Color32::from_gray(70);
-const ACCENT: Color32 = Color32::from_rgb(255, 170, 40);
+const ACCENT: Color32 = crate::theme::GLOW;
 
 /// The face of a card.
 pub enum Face {

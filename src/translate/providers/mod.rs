@@ -361,7 +361,7 @@ pub(super) fn read_json(
 pub(crate) fn require_key(key: String, who: &str, env: &str) -> Result<String, String> {
     if key.is_empty() {
         Err(format!(
-            "{who} needs an API key (Settings > Translation, or set {env}). Without one, \
+            "{who} needs an API key (Settings > Translation and voice, or set {env}). Without one, \
              choose the offline reader under \"Read balloons with\" and a free translator."
         ))
     } else {

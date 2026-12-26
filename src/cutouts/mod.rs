@@ -622,7 +622,7 @@ impl Board {
             painter.rect_stroke(
                 place,
                 2.0,
-                egui::Stroke::new(width, egui::Color32::from_rgb(255, 170, 40)),
+                egui::Stroke::new(width, crate::theme::GLOW),
                 egui::StrokeKind::Outside,
             );
         }

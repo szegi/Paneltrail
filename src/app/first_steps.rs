@@ -23,15 +23,20 @@ impl CbzApp {
             && !self.settings_ui.open
     }
 
-    /// Closes the introduction at the first click or key.
+    /// Closes the introduction at the first click or key. Clicks do not count at once: they may
+    /// still be those that opened the comic.
     pub(super) fn close_introduction(&mut self, ctx: &egui::Context) {
+        const WAIT: f64 = 0.6;
+        let now = Self::now(ctx);
+        let since = *self.aids.introducing_since.get_or_insert(now);
         let acted = ctx.input(|i| {
             let key = |e: &egui::Event| matches!(e, egui::Event::Key { pressed: true, .. });
-            i.pointer.any_click() || i.events.iter().any(key)
+            (i.pointer.any_click() && now - since > WAIT) || i.events.iter().any(key)
         });
         if acted {
             self.settings.comfort.introduced = true;
             self.aids.just_introduced = true;
+            self.aids.introducing_since = None;
             self.save_state();
             ctx.request_repaint();
         }
@@ -135,13 +140,17 @@ impl CbzApp {
         }
         let kind = better_detector(self.direction.rtl());
         let item = Downloadable::Detector(kind);
-        let mut answered = false;
+        let mut answered = self.stepped_past_offer(ctx)
+            && !matches!(
+                self.downloads.states.get(&item),
+                Some(super::settings_models::DownloadState::Running { .. })
+            );
         egui::Area::new(egui::Id::unique("detector_offer"))
             .order(egui::Order::Foreground)
-            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -70.0))
+            .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-12.0, -72.0))
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_max_width(460.0);
+                    ui.set_max_width(320.0);
                     ui.strong(tr("Are panels missing or joined?"));
                     ui.label(tr(format!(
                         "They are found by a quick built-in way now. The model \"{}\" finds them \
@@ -159,16 +168,30 @@ impl CbzApp {
                         }
                         answered |= ui
                             .button(tr("No, thanks"))
-                            .on_hover_text(tr("It stays in Settings > Panels"))
+                            .on_hover_text(tr("It stays in Settings > Advanced"))
                             .clicked();
                     });
                 });
             });
         if answered {
             self.settings.comfort.detector_offered = true;
-            self.guide.pending_stop = Some(super::groups::StopTarget::First);
+            if self.settings.detector == kind {
+                self.guide.pending_stop = Some(super::groups::StopTarget::First);
+            }
             self.save_state();
         }
+    }
+
+    /// Whether the reader went on instead of answering: then the offer is not for them.
+    fn stepped_past_offer(&mut self, ctx: &egui::Context) -> bool {
+        /// The first panel may still be on its way.
+        const LEAST: f64 = 4.0;
+        if self.guide.pending_stop.is_some() {
+            return false;
+        }
+        let (now, here) = (Self::now(ctx), (self.book.page, self.guide.place));
+        let (page, place, since) = *(self.aids.offered_at).get_or_insert((here.0, here.1, now));
+        (page, place) != here && now - since > LEAST
     }
 }
 

@@ -35,7 +35,7 @@ impl Online {
         let mut remove = None;
         for (index, url) in self.config.repos.iter().enumerate() {
             ui.horizontal(|ui| {
-                if ui.small_button(tr("Remove")).clicked() {
+                if ui.button(tr("Remove")).clicked() {
                     remove = Some(index);
                 }
                 let state = self.repos.iter().find(|(u, _)| u == url).map(|(_, r)| r);
@@ -199,20 +199,20 @@ fn draw_listed(
     let mut act = None;
     match have {
         Some(version) if version >= listed.version => {
-            if ui.small_button(tr("Remove")).clicked() {
+            if ui.button(tr("Remove")).clicked() {
                 act = Some(SourceAct::Remove);
             }
-            if ui.small_button(tr("Test")).clicked() {
+            if ui.button(tr("Test")).clicked() {
                 act = Some(SourceAct::Test);
             }
         }
         Some(_) => {
-            if ui.small_button(tr("Update")).clicked() {
+            if ui.button(tr("Update")).clicked() {
                 act = Some(SourceAct::Install);
             }
         }
         None => {
-            if ui.small_button(tr("Install")).clicked() {
+            if ui.button(tr("Install")).clicked() {
                 act = Some(SourceAct::Install);
             }
         }

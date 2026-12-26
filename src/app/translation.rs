@@ -248,19 +248,23 @@ impl CbzApp {
                 .map(|(page, _)| *page)
                 .find(|page| !visible.contains(page));
             let paused = self.translating_ahead_paused();
-            let text = match working {
-                _ if paused => " · paused after errors".to_owned(),
-                Some(page) => format!(" · working on page {}", page + 1),
-                None => String::new(),
-            };
-            ui.weak(tr(format!(
-                "{} of {} pages translated{text}",
+            let done = format!(
+                "{} of {} pages translated",
                 self.translated_count(),
                 self.book.pages
-            )));
+            );
+            let news = match working {
+                _ if paused => Some("paused after errors".to_owned()),
+                Some(page) => Some(format!("working on page {}", page + 1)),
+                None => None,
+            };
+            ui.weak(match news {
+                Some(news) => format!("{} · {}", tr(done), tr(news)),
+                None => tr(done),
+            });
             if !paused {
                 self.draw_whole_comic_button(ui);
-            } else if ui.small_button(tr("Continue")).clicked() {
+            } else if ui.button(tr("Continue")).clicked() {
                 self.comic.analysis.forget_failed_translations();
             }
         });
@@ -275,7 +279,7 @@ impl CbzApp {
             self.comic.translate_whole = false;
         } else if self.comic.translate_whole {
             if ui
-                .small_button(tr("Stop"))
+                .button(tr("Stop"))
                 .on_hover_text(tr(
                     "Stop translating the whole comic; finished pages are kept",
                 ))
@@ -284,7 +288,7 @@ impl CbzApp {
                 self.comic.translate_whole = false;
             }
         } else if ui
-            .small_button(tr("Translate whole comic"))
+            .button(tr("Translate whole comic"))
             .on_hover_text(tr(
                 "Works through every page in the background and keeps the result",
             ))

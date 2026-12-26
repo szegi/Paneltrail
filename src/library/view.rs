@@ -4,12 +4,14 @@ use super::covers::Covers;
 use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
-    ACCENT, BACKGROUND, BEGUN_HEIGHT, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library,
-    LibrarySettings, Order, Outcome, SHAPE, Sheet, Shown, draw_folders, names_of,
+    BEGUN_HEIGHTS, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library, LibrarySettings, Order,
+    Outcome, SHAPE, Sheet, Shown, draw_folders, names_of, shown_name,
 };
+use crate::app::menu_name;
 use crate::history::History;
+use crate::hotkeys::{self, Action};
 use crate::lang::tr;
-use egui::{Align2, Color32, FontId, Key, Rect, vec2};
+use egui::{Align2, FontId, Key, Rect, vec2};
 use std::path::{Path, PathBuf};
 
 impl Library {
@@ -54,19 +56,14 @@ impl Library {
             self.take_names();
         }
         self.look_for_stack(settings);
-        let items = self.listing(history, settings);
-        self.draw_bar(ui, settings, comics_in(&items), active, &mut outcome);
-        // The bar may have changed what is listed.
-        let items = self.listing(history, settings);
-        self.selected = self.selected.min(items.len().saturating_sub(1));
-        if let Some(at) = self.item_to_show(&items) {
-            self.selected = at;
-            self.scroll_to_selected = true;
-        }
+        self.draw_bar(ui, settings, active, &mut outcome);
 
-        let whole = ui.available_rect_before_wrap();
+        // From the edge of the bar on, without the usual space between two things.
+        let mut whole = ui.available_rect_before_wrap();
+        whole.min.y -= ui.spacing().item_spacing.y;
         outcome.area = Some(whole);
-        ui.painter().rect_filled(whole, 0.0, BACKGROUND);
+        let ground = crate::theme::of(ui.visuals()).ground;
+        ui.painter().rect_filled(whole, 0.0, ground);
         if row
             && !self.begun.is_empty()
             && self.filter.is_empty()
@@ -75,7 +72,18 @@ impl Library {
         {
             self.draw_begun(ui, active, &mut outcome);
         }
+        let items = self.listing(history, settings);
+        self.draw_choice(ui, settings, comics_in(&items));
+        // What is listed may have been changed just now.
+        let items = self.listing(history, settings);
+        self.selected = self.selected.min(items.len().saturating_sub(1));
+        if let Some(at) = self.item_to_show(&items) {
+            self.selected = at;
+            self.scroll_to_selected = true;
+        }
+
         let window = ui.available_rect_before_wrap();
+        outcome.sheet = Some(window);
         if items.is_empty() {
             self.ask_for_covers();
             self.draw_empty(ui, window, settings, &mut outcome);
@@ -241,52 +249,53 @@ impl Library {
         let offset = output.state.clamped_offset().y;
         ui.data_mut(|d| d.insert_temp(scroll_id.with("offset"), offset));
     }
+
+    /// One row: the name, the filter, opening a file, and menus for how it is shown and the rest.
     fn draw_bar(
         &mut self,
         ui: &mut egui::Ui,
         settings: &mut LibrarySettings,
-        listed: usize,
         active: bool,
         outcome: &mut Outcome,
     ) {
-        let frame = egui::Frame::side_top_panel(ui.style());
+        /// Below this width the name leaves its room to the filter.
+        const NAME_FROM: f32 = 760.0;
+        let frame = egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin {
+            left: GAP as i8,
+            right: GAP as i8,
+            top: 8,
+            bottom: 8,
+        });
         frame.show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| {
+            let width = ui.available_width();
+            ui.set_width(width);
+            let row = egui::vec2(width, crate::theme::CONTROL);
+            let layout = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(row, layout, |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                self.draw_bar_choices(ui, settings, active);
-                self.draw_count(ui, listed);
-                // Where there is no room beside the count, the buttons go below, not over it.
-                let needed = width_of_buttons(ui, settings);
-                go_below_without(ui, needed);
-                if room_in_row(ui) >= needed {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        draw_bar_buttons(ui, settings, outcome);
-                    });
-                } else {
-                    draw_bar_buttons(ui, settings, outcome);
+                if width >= NAME_FROM {
+                    ui.heading(tr("Library"));
+                    ui.add_space(8.0);
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.draw_bar_buttons(ui, settings, outcome);
+                    if !settings.folders.is_empty() {
+                        ui.with_layout(layout, |ui| self.draw_filter(ui, active));
+                    }
+                });
             });
             if let Some(note) = &self.note {
                 ui.colored_label(ui.visuals().warn_fg_color, tr(note));
             }
-            if (settings.by_folder || self.stack.is_some()) && !settings.folders.is_empty() {
-                self.draw_path(ui, settings);
-            }
         });
     }
 
-    /// The filter, what is shown, flat or by folder, series, order and the size of the covers.
-    fn draw_bar_choices(
-        &mut self,
-        ui: &mut egui::Ui,
-        settings: &mut LibrarySettings,
-        active: bool,
-    ) {
+    fn draw_filter(&mut self, ui: &mut egui::Ui, active: bool) {
         let field = egui::TextEdit::singleline(&mut self.filter)
             .hint_text(tr("Filter by name or folder"))
-            .desired_width(170.0);
-        let field = ui.add_enabled(!settings.folders.is_empty(), field);
+            .margin(egui::vec2(8.0, 5.0))
+            .desired_width(ui.available_width().min(360.0) - 16.0);
+        let field = ui.add(field);
         if field.has_focus() && std::mem::take(&mut self.select_filter) {
             let mut state = egui::TextEdit::load_state(ui.ctx(), field.id).unwrap_or_default();
             let all = egui::text::CCursorRange::two(
@@ -304,63 +313,125 @@ impl Library {
         if active && ui.memory(|m| m.focused().is_none()) {
             field.request_focus();
         }
-        for (shown, label) in Shown::ALL {
-            if ui
-                .selectable_label(self.shown == shown, tr(label))
+    }
+
+    /// From the right: the rest, how it is shown, a file, new chapters, and the way back.
+    fn draw_bar_buttons(
+        &mut self,
+        ui: &mut egui::Ui,
+        settings: &mut LibrarySettings,
+        outcome: &mut Outcome,
+    ) {
+        lasting_menu("⋯")
+            .ui(ui, |ui| draw_rest(ui, settings, outcome))
+            .0
+            .on_hover_text(tr("Folders, other devices, stats and settings"));
+        if !settings.folders.is_empty() {
+            lasting_menu(&menu_name("View"))
+                .ui(ui, |ui| self.draw_view_menu(ui, settings))
+                .0
+                .on_hover_text(tr("Order, size of the covers, folders and series"));
+            let open = ui.button(tr("Open a file..."));
+            if open
+                .on_hover_text(hotkeys::primary_label(Action::Open))
                 .clicked()
             {
-                self.shown = shown;
-                self.selected = 0;
-                self.scroll_to_selected = true;
+                outcome.key = Some(Action::Open);
             }
         }
+        #[cfg(feature = "online")]
+        if crate::online::follow::new_chapters() > 0
+            && !crate::lock::is_locked()
+            && ui.button(tr(online_label())).clicked()
+        {
+            outcome.online = true;
+        }
+        if self.over_comic {
+            let back = ui.button(tr("Back to the comic"));
+            if back.on_hover_text(tr("Esc")).clicked() {
+                outcome.close = true;
+            }
+        }
+    }
+
+    /// The order, the size of the covers, and whether folders and series lie together.
+    fn draw_view_menu(&mut self, ui: &mut egui::Ui, settings: &mut LibrarySettings) {
+        let mut changed = false;
+        ui.weak(tr("Order"));
+        for order in Order::ALL {
+            changed |= ui
+                .radio_value(&mut settings.order, order, tr(order.label()))
+                .changed();
+        }
+        ui.separator();
+        ui.weak(tr("Size of the covers"));
+        let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
+        ui.add(size)
+            .on_hover_text(tr(format!("{} + Scroll", hotkeys::CTRL)));
         ui.separator();
         for (by_folder, label, about) in [
             (
                 false,
-                "Flat",
+                "All comics at once",
                 "All comics at once, whatever folder they are in",
             ),
             (
                 true,
-                "Folders",
+                "Folder by folder",
                 "Folder by folder; Esc or Backspace goes one up",
             ),
         ] {
             let picked = ui
-                .selectable_value(&mut settings.by_folder, by_folder, tr(label))
+                .radio_value(&mut settings.by_folder, by_folder, tr(label))
                 .on_hover_text(tr(about));
             if picked.changed() {
                 self.go_to(PathBuf::new());
             }
         }
         let stacks = ui
-            .toggle_value(&mut settings.stacks, tr("Series"))
+            .checkbox(&mut settings.stacks, tr("Series on stacks"))
             .on_hover_text(tr("The comics of a series lie on one stack"));
         if stacks.changed() {
             self.stack = None;
+            changed = true;
+        }
+        if changed {
             self.selected = 0;
             self.scroll_to_selected = true;
         }
-        go_below_without(ui, 150.0);
-        egui::ComboBox::from_id_salt("library_order")
-            .selected_text(tr(settings.order.label()))
-            .width(120.0)
-            .show_ui(ui, |ui| {
-                for order in Order::ALL {
-                    let picked = ui.selectable_value(&mut settings.order, order, tr(order.label()));
-                    if picked.changed() {
+    }
+
+    /// Right above the covers: which of them are listed and how many, and the folder.
+    fn draw_choice(&mut self, ui: &mut egui::Ui, settings: &LibrarySettings, listed: usize) {
+        if settings.folders.is_empty() {
+            return;
+        }
+        let margin = egui::Margin {
+            left: GAP as i8,
+            right: GAP as i8,
+            top: 6,
+            bottom: 0,
+        };
+        egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                for (shown, label) in Shown::ALL {
+                    let chip = egui::Button::new(tr(label))
+                        .selected(self.shown == shown)
+                        .corner_radius(14);
+                    if ui.add(chip).clicked() {
+                        self.shown = shown;
                         self.selected = 0;
                         self.scroll_to_selected = true;
                     }
                 }
+                ui.add_space(4.0);
+                self.draw_count(ui, listed);
             });
-        go_below_without(ui, ui.spacing().slider_width + 20.0);
-        let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
-        ui.add(size).on_hover_text(tr(format!(
-            "Size of the covers ({} + Scroll)",
-            crate::hotkeys::CTRL
-        )));
+            if settings.by_folder || self.stack.is_some() {
+                self.draw_path(ui, settings);
+            }
+        });
     }
 
     /// How many comics are listed, of how many.
@@ -371,13 +442,12 @@ impl Library {
         let mut count = if listed == all {
             format!("{all} comics")
         } else {
-            // Without a word more, so that the buttons stay on the row.
             format!("{listed} of {all}")
         };
         if self.scanning.is_some() {
             count = format!("{count}, looking for more...");
         }
-        let count = ui.label(tr(count));
+        let count = ui.weak(tr(count));
         if copies > 0 {
             count.on_hover_text(tr(format!(
                 "{copies} more files are copies of these and not listed twice"
@@ -385,37 +455,61 @@ impl Library {
         }
     }
 
-    /// The comics that are being read, to change between them with one click.
+    /// The comics that are being read, to go on with one click. The last one is the largest.
     fn draw_begun(&mut self, ui: &mut egui::Ui, active: bool, outcome: &mut Outcome) {
+        /// How much wider the first card is than the others.
+        const FIRST: f32 = 1.6;
+        /// Where the window is lower than this, the covers of the library need the room.
+        const LOW: f32 = 560.0;
         self.covers.get_or_insert_with(|| Covers::spawn(ui.ctx()));
+        let colors = crate::theme::of(ui.visuals());
         let begun = std::mem::take(&mut self.begun);
+        let height = if ui.available_height() < LOW {
+            BEGUN_HEIGHTS.start()
+        } else {
+            BEGUN_HEIGHTS.end()
+        };
         let width = ui.available_width() - GAP;
         let least = BEGUN_WIDTHS.start() + GAP;
-        let count = ((width / least) as usize).clamp(1, begun.len());
-        let each = (width / count as f32 - GAP).min(*BEGUN_WIDTHS.end());
-        let size = vec2(ui.available_width(), BEGUN_HEIGHT + 2.0 * GAP);
+        let count = ((width / least + 1.0 - FIRST) as usize).clamp(1, begun.len());
+        let parts = count as f32 - 1.0 + FIRST;
+        let each = ((width - GAP * count as f32) / parts).min(*BEGUN_WIDTHS.end());
+        egui::Frame::NONE
+            .inner_margin(egui::Margin::symmetric(GAP as i8, 6))
+            .show(ui, |ui| ui.strong(tr("Continue reading")));
+        let size = vec2(ui.available_width(), height + 6.0);
         let (strip, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let painter = ui.painter_at(strip);
-        painter.rect_filled(strip, 0.0, Color32::from_gray(44));
+        let mut left = strip.left() + GAP;
         for (i, comic) in begun.iter().take(count).enumerate() {
-            let corner = strip.min + vec2(GAP + i as f32 * (each + GAP), GAP);
-            let card = Rect::from_min_size(corner, vec2(each, BEGUN_HEIGHT));
+            let wide = if i == 0 { each * FIRST } else { each };
+            let card = Rect::from_min_size(egui::pos2(left, strip.top()), vec2(wide, *height));
+            left += wide + GAP;
             let id = ui.scope_id().with(("begun", &comic.id));
             let response = ui.interact(card, id, egui::Sense::click());
             let hovered = response.hovered() && active;
-            let back = if hovered { 84 } else { 66 };
-            painter.rect_filled(card, 4.0, Color32::from_gray(back));
-            let place = Rect::from_min_size(card.min, vec2(BEGUN_HEIGHT * SHAPE, BEGUN_HEIGHT));
+            let (back, edge) = if hovered {
+                (colors.hovered, colors.accent)
+            } else {
+                (colors.surface, colors.line)
+            };
+            let edge = egui::Stroke::new(1.0, edge);
+            painter.rect(card, 6.0, back, edge, egui::StrokeKind::Inside);
+            let inside = card.shrink(6.0);
+            let place =
+                Rect::from_min_size(inside.min, vec2(inside.height() * SHAPE, inside.height()));
             self.draw_cover(&painter, &comic.id, &comic.path, place);
-            let beside = card.with_min_x(place.right()).shrink2(vec2(9.0, 7.0));
-            let name = printable(ui.ctx(), &comic.title);
-            let font = FontId::proportional(13.0);
-            let mut job = egui::text::LayoutJob::simple(name, font, Color32::WHITE, beside.width());
+            let beside = inside
+                .with_min_x(place.right() + 10.0)
+                .shrink2(vec2(2.0, 2.0));
+            let name = printable(ui.ctx(), &shown_name(&comic.title));
+            let font = FontId::proportional(if i == 0 { 16.0 } else { 14.0 });
+            let mut job = egui::text::LayoutJob::simple(name, font, colors.text, beside.width());
             job.wrap.max_rows = 2;
-            painter.galley(beside.min, painter.layout_job(job), Color32::WHITE);
-            let line = beside.with_min_y(beside.bottom() - 5.0);
+            painter.galley(beside.min, painter.layout_job(job), colors.text);
+            let line = beside.with_min_y(beside.bottom() - 4.0);
             painter.text(
-                line.left_top() - vec2(0.0, 5.0),
+                line.left_top() - vec2(0.0, 4.0),
                 Align2::LEFT_BOTTOM,
                 tr(if comic.total == 0 {
                     "Next issue".to_owned()
@@ -423,13 +517,13 @@ impl Library {
                     format!("Page {} of {}", comic.page + 1, comic.total)
                 }),
                 FontId::proportional(12.0),
-                Color32::from_gray(190),
+                colors.quiet,
             );
             if comic.total > 0 {
                 let read = (comic.page + 1) as f32 / comic.total as f32;
-                painter.rect_filled(line, 2.0, Color32::from_black_alpha(150));
+                painter.rect_filled(line, 2.0, colors.line);
                 let done = line.with_max_x(line.left() + line.width() * read.min(1.0));
-                painter.rect_filled(done, 2.0, ACCENT);
+                painter.rect_filled(done, 2.0, colors.accent);
             }
             if hovered {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -542,14 +636,22 @@ impl Library {
         };
         let lost = settings.folders.is_empty() || self.error.is_some();
         ui.vertical_centered(|ui| {
-            ui.add_space(window.height() * 0.4);
+            ui.add_space(window.height() * 0.3);
             let text = egui::RichText::new(tr(text)).size(18.0);
-            ui.label(text.color(Color32::from_gray(220)));
+            ui.label(text);
             ui.add_space(12.0);
             if self.error.is_some() && ui.button(tr("Try again (F5)")).clicked() {
                 outcome.refresh = true;
             }
-            if lost && ui.button(tr("Add folders...")).clicked() {
+            if settings.folders.is_empty() {
+                if crate::theme::primary(ui, tr("Choose folders...")).clicked() {
+                    outcome.add_folders = true;
+                }
+                ui.add_space(4.0);
+                if ui.button(tr("Open one file...")).clicked() {
+                    outcome.key = Some(Action::Open);
+                }
+            } else if lost && ui.button(tr("Add folders...")).clicked() {
                 outcome.add_folders = true;
             }
             let hidden =
@@ -561,15 +663,35 @@ impl Library {
     }
 }
 
-/// Close, Online, other devices and the library folders, from the right.
-fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
-    if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
-        outcome.close = true;
+/// The folders, reading elsewhere, and the windows of the program.
+fn draw_rest(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
+    let entry = |ui: &mut egui::Ui, name: &str, action: Option<Action>| {
+        let mut button = egui::Button::selectable(false, tr(name));
+        if let Some(action) = action {
+            button = button.shortcut_text(hotkeys::primary_label(action));
+        }
+        let button = ui.add(button);
+        if button.clicked() {
+            ui.close();
+        }
+        button
+    };
+    ui.weak(tr("Comics folders"));
+    draw_folders(ui, &settings.folders, outcome);
+    if !settings.folders.is_empty() {
+        let refresh = egui::Button::selectable(false, tr("Look for new comics"));
+        if ui.add(refresh.shortcut_text("F5")).clicked() {
+            outcome.refresh = true;
+            ui.close();
+        }
     }
+    if outcome.add_folders {
+        ui.close();
+    }
+    ui.separator();
     #[cfg(feature = "online")]
     if !crate::lock::is_locked()
-        && ui
-            .button(tr(online_label()))
+        && entry(ui, &online_label(), None)
             .on_hover_text(tr(
                 "Find manga through Aidoku sources from repositories you add, \
                      and save chapters here to read",
@@ -578,30 +700,30 @@ fn draw_bar_buttons(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut
     {
         outcome.online = true;
     }
-    if !settings.folders.is_empty()
-        && ui
-            .button(tr("Other devices..."))
-            .on_hover_text(tr(format!(
-                "Read these comics on a TV, tablet, phone or e-reader at home, \
-                 in its browser ({})",
-                crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleDevices)
-            )))
-            .clicked()
-    {
-        outcome.devices = true;
-    }
-    let Some(text) = folders_label(settings) else {
-        return;
-    };
-    let menu = |ui: &mut egui::Ui| {
-        draw_folders(ui, &settings.folders, outcome);
-        if outcome.add_folders {
-            ui.close();
+    let actions = [
+        ("Other devices...", Action::ToggleDevices),
+        ("Reading stats", Action::ToggleReading),
+        ("Incognito", Action::Incognito),
+        ("Full screen", Action::ToggleFullscreen),
+        ("Settings", Action::ToggleSettings),
+        ("About and shortcuts", Action::ToggleAbout),
+    ];
+    for (name, action) in actions {
+        if action == Action::ToggleDevices && settings.folders.is_empty() {
+            continue;
         }
-    };
-    ui.menu_button(tr(text), menu)
-        .response
-        .on_hover_text(tr("Add folders to the library, or take some out"));
+        if entry(ui, name, Some(action)).clicked() {
+            outcome.key = Some(action);
+        }
+    }
+}
+
+/// A menu that stays open while its fields are used.
+fn lasting_menu(name: &str) -> egui::containers::menu::MenuButton<'_> {
+    egui::containers::menu::MenuButton::new(name).config(
+        egui::containers::menu::MenuConfig::new()
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+    )
 }
 
 #[cfg(feature = "online")]
@@ -609,50 +731,5 @@ fn online_label() -> String {
     match crate::online::follow::new_chapters() {
         0 => "Online...".to_owned(),
         new => format!("Online... ({new} new)"),
-    }
-}
-
-/// What the button of the folders says; `None` without any.
-fn folders_label(settings: &LibrarySettings) -> Option<String> {
-    match &settings.folders[..] {
-        [] => None,
-        [folder] => {
-            let name = folder.file_name().unwrap_or(folder.as_os_str());
-            let name: String = name.to_string_lossy().chars().take(30).collect();
-            Some(format!("Folder: {name}"))
-        }
-        folders => Some(format!("{} folders", folders.len())),
-    }
-}
-
-/// How much room the buttons at the end of the bar need.
-fn width_of_buttons(ui: &egui::Ui, settings: &LibrarySettings) -> f32 {
-    let folders = folders_label(settings);
-    let mut names = vec!["Close"];
-    #[cfg(feature = "online")]
-    let online = online_label();
-    #[cfg(feature = "online")]
-    names.push(&online);
-    if let Some(folders) = &folders {
-        names.extend(["Other devices...", folders]);
-    }
-    let font = egui::TextStyle::Button.resolve(ui.style());
-    let beside = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
-    let width = |name: &str| {
-        let text = (tr(name), font.clone(), Color32::WHITE);
-        let text = ui.painter().layout_no_wrap(text.0, text.1, text.2);
-        text.size().x + beside
-    };
-    names.into_iter().map(width).sum()
-}
-
-fn room_in_row(ui: &egui::Ui) -> f32 {
-    ui.max_rect().right() - ui.cursor().left()
-}
-
-/// Lists and sliders do not go to the next row by themselves.
-fn go_below_without(ui: &mut egui::Ui, room: f32) {
-    if room_in_row(ui) < room {
-        ui.end_row();
     }
 }

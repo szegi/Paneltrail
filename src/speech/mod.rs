@@ -403,7 +403,7 @@ impl Voices {
             Voice::System => None,
             _ => Some(voice.pack_for(language).ok_or_else(|| {
                 format!(
-                    "{} cannot speak {}; choose another voice in Settings > Translation.",
+                    "{} cannot speak {}; choose another voice in Settings > Translation and voice.",
                     short_name(voice),
                     language_name(language)
                 )
@@ -411,7 +411,7 @@ impl Voices {
         };
         if let Some(pack) = pack.filter(|p| !p.is_installed()) {
             return Err(format!(
-                "{} is not downloaded yet; download it in Settings > Translation.",
+                "{} is not downloaded yet; download it in Settings > Translation and voice.",
                 pack.label()
             ));
         }

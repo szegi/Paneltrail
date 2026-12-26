@@ -9,6 +9,7 @@ use super::{ClipSettings, Progress, write_file};
 use crate::cards;
 use crate::cutouts::to_color_image;
 use crate::lang::tr;
+use crate::theme;
 
 /// The pictures as they will be saved, only smaller.
 pub(super) struct SheetPreview {
@@ -27,7 +28,7 @@ pub(super) enum Dragged {
     Frame(usize),
 }
 
-const ACCENT: egui::Color32 = egui::Color32::from_rgb(255, 170, 40);
+const ACCENT: egui::Color32 = crate::theme::GLOW;
 
 impl Studio {
     pub(super) fn draw_picture_choices(
@@ -35,17 +36,15 @@ impl Studio {
         ui: &mut egui::Ui,
         settings: &mut PictureSettings,
     ) {
-        ui.horizontal_wrapped(|ui| {
-            for (arrangement, label, about) in Arrangement::ALL {
-                ui.selectable_value(&mut settings.arrangement, arrangement, tr(label))
-                    .on_hover_text(tr(about));
-            }
-            ui.separator();
-            ui.add_enabled_ui(settings.arrangement != Arrangement::Files, |ui| {
-                ui.label(tr("Background:"));
-                ui.selectable_value(&mut settings.paper, Paper::White, tr("White"));
-                ui.selectable_value(&mut settings.paper, Paper::Black, tr("Black"));
-            });
+        let ways = Arrangement::ALL.map(|(way, label, about)| (way, tr(label), tr(about)));
+        theme::segments(ui, &mut settings.arrangement, ways);
+        theme::section(ui, "Background");
+        ui.add_enabled_ui(settings.arrangement != Arrangement::Files, |ui| {
+            let papers = [
+                (Paper::White, tr("White"), String::new()),
+                (Paper::Black, tr("Black"), String::new()),
+            ];
+            theme::segments(ui, &mut settings.paper, papers);
         });
         if settings.arrangement == Arrangement::Page {
             self.draw_page_choices(ui, settings);
@@ -53,6 +52,7 @@ impl Studio {
     }
 
     fn draw_page_choices(&mut self, ui: &mut egui::Ui, settings: &mut PictureSettings) {
+        theme::section(ui, "Frames");
         ui.horizontal_wrapped(|ui| {
             for template in Template::ALL {
                 let chosen = settings.template == template;
@@ -61,25 +61,31 @@ impl Studio {
                     self.slots.close_up();
                 }
             }
-            ui.separator();
-            ui.selectable_value(&mut settings.fit, Fit::Whole, tr("Whole panels"))
-                .on_hover_text(tr(
-                    "Each panel is as large as its frame allows, and all of it is there",
-                ));
-            ui.selectable_value(&mut settings.fit, Fit::Fill, tr("Fill the frames"))
-                .on_hover_text(tr(
+        });
+        let fits = [
+            (
+                Fit::Whole,
+                tr("Whole panels"),
+                tr("Each panel is as large as its frame allows, and all of it is there"),
+            ),
+            (
+                Fit::Fill,
+                tr("Fill the frames"),
+                tr(
                     "Each panel fills its frame, and what sticks out is cut off. Nothing is \
                      stretched.",
-                ));
-            ui.checkbox(&mut settings.outlines, tr("Draw the frames"));
-            if ui
-                .button(tr("Put in order"))
-                .on_hover_text(tr("Fill the frames in the order of the list again"))
-                .clicked()
-            {
-                self.slots = Slots::in_order(self.panels.len());
-            }
-        });
+                ),
+            ),
+        ];
+        theme::segments(ui, &mut settings.fit, fits);
+        ui.checkbox(&mut settings.outlines, tr("Draw the frames"));
+        if ui
+            .button(tr("Put in order"))
+            .on_hover_text(tr("Fill the frames in the order of the list again"))
+            .clicked()
+        {
+            self.slots = Slots::in_order(self.panels.len());
+        }
         ui.label(tr(
             "Drag a panel into a frame, from the list or from another frame.",
         ));

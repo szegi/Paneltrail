@@ -29,14 +29,14 @@ impl CbzApp {
     /// Goes on with the comic of the last time if its file is there. A drive that takes long to
     /// tell does not hold up the window.
     pub(super) fn look_for_last(&mut self, ctx: &egui::Context, target: (PathBuf, usize)) {
-        let (path, ctx) = (target.0.clone(), ctx.clone());
-        let answer = patient::ask(move || path.is_file(), move || ctx.request_repaint());
+        let (path, repaint) = (target.0.clone(), ctx.clone());
+        let answer = patient::ask(move || path.is_file(), move || repaint.request_repaint());
         let soon = answer.recv_timeout(patient::MOMENT);
         let name = target.0.file_name().unwrap_or_default();
         let name = name.to_string_lossy().into_owned();
         self.book.away = Some(target);
         match soon {
-            Ok(there) => self.resume_last(there),
+            Ok(there) => self.resume_last(ctx, there),
             Err(_) => {
                 self.chrome.status = Some(format!("Looking for {name}..."));
                 self.book.looking = Some(answer);
@@ -45,16 +45,19 @@ impl CbzApp {
     }
 
     /// Takes the answer of a slow drive.
-    pub(super) fn hear_of_last(&mut self) {
+    pub(super) fn hear_of_last(&mut self, ctx: &egui::Context) {
         if let Some(Ok(there)) = self.book.looking.as_ref().map(Receiver::try_recv) {
             self.book.looking = None;
             self.chrome.status = None;
-            self.resume_last(there);
+            self.resume_last(ctx, there);
         }
     }
 
-    fn resume_last(&mut self, there: bool) {
+    fn resume_last(&mut self, ctx: &egui::Context, there: bool) {
         let Some((path, page)) = self.book.away.take_if(|_| there) else {
+            if self.settings.resume_mode == ResumeMode::Auto && !self.library.is_open() {
+                self.go_home(ctx);
+            }
             return;
         };
         match self.settings.resume_mode {

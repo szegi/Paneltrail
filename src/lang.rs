@@ -176,6 +176,13 @@ fn translated(text: &str) -> Option<String> {
     {
         return Some(format!("{polish} ({key})"));
     }
+    // What went wrong with a page is a text of its own, whatever it says.
+    if let Some((page, said)) = text.strip_prefix("Page ").and_then(|t| t.split_once(": "))
+        && page.chars().all(|c| c.is_ascii_digit())
+        && let Some(said) = translated(said)
+    {
+        return Some(format!("Strona {page}: {said}"));
+    }
     list.patterns.iter().find_map(|pattern| pattern.fill(text))
 }
 
@@ -292,6 +299,15 @@ mod tests {
         assert_eq!(fill("Death in Venice"), None);
         assert_eq!(fill("nothing"), None);
         assert_eq!(translated("Close (Esc)").as_deref(), Some("Zamknij (Esc)"));
+    }
+
+    #[test]
+    fn what_went_wrong_with_a_page_is_in_one_language() {
+        let said =
+            "Page 3: The offline reader is not downloaded yet (60 MB). Download it in Settings.";
+        let polish = translated(said).unwrap();
+        assert!(polish.starts_with("Strona 3: "), "{polish}");
+        assert!(!polish.contains("offline reader"), "{polish}");
     }
 
     #[test]

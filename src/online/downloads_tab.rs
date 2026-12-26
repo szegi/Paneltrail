@@ -107,7 +107,7 @@ fn draw_row(ui: &mut egui::Ui, item: &Item, ask: &mut Option<Ask>) {
                 .on_hover_text(path.display().to_string());
         }
         State::Failed(why) => {
-            if ui.small_button(tr("Retry")).clicked() {
+            if ui.button(tr("Retry")).clicked() {
                 *ask = Some(Ask::Retry(item.id));
             }
             ui.colored_label(ui.visuals().error_fg_color, tr(why));

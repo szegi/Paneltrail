@@ -253,7 +253,7 @@ impl Default for AppSettings {
             translation: TranslationSettings::default(),
             translate_ahead: 10,
             track_reading: true,
-            bedtime_on: true,
+            bedtime_on: false,
             bedtime: 23 * 60,
             weekly_goal: crate::rewards::Goal::default(),
             color_filter: crate::colorfilter::ColorFilter::Off,

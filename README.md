@@ -28,11 +28,11 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
-- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Width** in the toolbar) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
-- Right-click a page to pin it or the panel under the pointer, make a card, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view a right click goes back one panel, as before.
+- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Fit to width** in the **View** menu) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- Right-click a page to pin it or the panel under the pointer, make a card, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The **Tools** menu in the toolbar holds the tools for pictures, each with its key: Extract, Card, Collect and X-ray. The panel reel and cutting panels apart by hand are there too.
+- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on shows as a small badge over the page; click its × to turn it off.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. A page copied or saved as a picture comes out the way you turned it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -109,7 +109,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Reading a page panel by panel](docs/media/guided.gif)
 
-- Press `G` to read panel by panel. Paneltrail finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, a right click goes back. `G` shows the whole page, and `G` again returns to the panel you were at.
+- Press `G` to read panel by panel. Paneltrail finds the panels, puts them in reading order and moves from one to the next while the rest of the page is dimmed. `Space`, an arrow or a click goes on, `Backspace` goes back. `G` shows the whole page, and `G` again returns to the panel you were at.
 - **Pacing**: straight from panel to panel, or with the whole page shown before its first panel and after its last one. With the overviews, small neighbouring panels are read together and tall ones in two halves.
 - **Next-panel ghost**: the next panel waits as a faint grey picture in the empty margin. Settings has its strength and turns it off.
 - **Arrow**: where the next panel is not the one beside or the first below, as in columns, a small arrow at the edge of the panel points to it.
@@ -124,7 +124,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 Press `P` to see the page with every detected panel outlined and numbered. Click a panel to jump to it, and switch detectors right there to compare them. There is a built-in detector that needs no download, and seven ML models that are downloaded on demand from Hugging Face and run with ONNX Runtime. Panels a model misses are filled in by the built-in detector. The guided view offers such a model once; nothing is downloaded unless you agree.
 
-**Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **Tools** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
+**Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **More** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
 
 ![Cutting five panels that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
 
@@ -221,7 +221,7 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 ![The library in the browser of another device, then a comic read panel by panel and shown as a whole page](docs/media/devices.gif)
 
-**Other devices...** in the library or on the start screen (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
+**Other devices...** in the ⋯ menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
 The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there, and the device goes to the page you read on to elsewhere. After a finished issue the next one waits at the top. Pages and issues read on a device count in the reading stats, but not the time.
 
@@ -235,7 +235,7 @@ It works only while its window is open, ends by itself when nobody read for half
 
 ### Reading online (Aidoku sources)
 
-**Online...** in the library, or on the start screen, finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
+**Online...** in the ⋯ menu of the library finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 
@@ -255,7 +255,7 @@ Builds without the `online` feature, such as the one for the Microsoft Store (`c
 
 ![Switching from one page to two and to Scroll, then scrolling over a page boundary](docs/media/scroll.gif)
 
-Webtoons come as many slices of one long strip. The **1 Page** button (or `D`) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and only for that series. Paneltrail remembers the place inside a long page too, not only its number.
+Webtoons come as many slices of one long strip. `D` (or the top of the **View** menu) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and only for that series. Paneltrail remembers the place inside a long page too, not only its number.
 
 ### Bird's-eye view
 
@@ -327,7 +327,7 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Collected panels and clips
 
-Press `A` (or choose **Collect** in the **Tools** menu of the toolbar) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
+Press `A` (or choose **Collect panels** in the **More** menu) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
 The panels stay collected when you open another comic or close Paneltrail (those of comics read incognito are forgotten when it closes), so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from. Panels moved or removed in the window are moved and removed on the pages too. **Clear** takes all of them out, and **Put back** returns them.
 
@@ -422,25 +422,25 @@ Press `I` to keep a picture of the current panel, or of the part of the page you
 
 The settings window (`Ctrl + ,`) has the options on tabs and a search field that understands English and Polish words, such as "cursor" or "dymek", also with a typo or without accents. Its window stands beside the page, which moves over where there is room, and can be dragged anywhere. The page stays in use meanwhile, so filters, the spoiler cover, depth and the guided view show every change at once.
 
-Under **Look**, **Around the page**, choose the color beside the page: dark gray, black, gray, paper, white, or any other.
+Under **Picture**, **Around the page**, choose the color beside the page: dark gray, black, gray, paper, white, or any other.
 
 **Around the page**: the color beside the page changes from dark gray to paper, white and gray.
 
 ![Choosing the color around the page in Settings](docs/media/page-color.gif)
 
-**Language**: the program is in English. Polish can be chosen under **Look**, **Interface**.
+**Language**: the program is in English. Polish can be chosen under **General**, **Interface**.
 
 ![Typing into the search of the settings, then switching the program from English to Polish](docs/media/language.gif)
 
-**Night mode**, under **Look** and in the Effects menu, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too.
+**Night mode**, under **Picture** and in the Effects menu, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too.
 
 ![Turning on the night mode in the Effects menu and reading on](docs/media/night.gif)
 
-**Just the page** (`O`, or in the toolbar while something is on) turns all effects and tools off at once. How each one is set up stays for the next time.
+**Just the page** (`O`, or **Turn all off** beside the badges) turns all effects and tools off at once. How each one is set up stays for the next time.
 
 **Shortcuts**: under **Reading**, *Change shortcuts*, click a key and press another one, alone or with `Ctrl`. An action that had it gets the old one.
 
-**Child lock**: under **Picture tools**, a code turns off online reading, the X-ray view and downloads until it is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files.
+**Child lock**: under **General**, a code turns off online reading, the X-ray view and downloads until it is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files.
 
 **Nothing is lost by a slip**: Paneltrail asks before it closes over an unsaved card, clip or panel reel, and *Reset Defaults* and what is taken out of the history can be undone for some seconds.
 
@@ -448,22 +448,22 @@ Under **Look**, **Around the page**, choose the color beside the page: dark gray
 
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
-Under **Look**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
+Under **General**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
 With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to panel and `Enter` takes the marked one. In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
 
 ### Opening files and history
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order.
-- The **...** beside a comic in the History menu and on the start screen opens it at its first page, shows its file or tells about it. A folder dropped on the window is added to the library.
+- The **...** beside a comic in the Open menu opens it at its first page, shows its file or tells about it. A folder dropped on the window is added to the library.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - Every series keeps the way you read it: one page, two or Scroll, and the direction. A new comic of a series opens like the one you read last, and one of a series that is new here opens the way it asks for in its `ComicInfo.xml`, or as you usually read.
-- The window opens as large as you left it. Settings, under **Reading**, can start it in full screen, and can show the page number in the corner of the page all the time.
+- The window opens as large as you left it. Settings, under **General**, can start it in full screen, and can show the page number in the corner of the page all the time.
 - **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. On the last page a note names the next comic, and one more press of a key for the next page opens it, in the guided view too; the wheel and clicks do not. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
-**History and the next comic**: a comic opened from the History menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
+**History and the next comic**: a comic opened from the Open menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
 
 ![Opening a comic from the History menu, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
 
@@ -504,7 +504,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Next / Previous Comic** in the folder | `N` / `Shift + N` |
 | **Reading Stats** | `S` |
 | **Incognito** | `Ctrl + N` |
-| **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left / right click |
+| **Next / Previous Panel (guided)** | `Space` / `Backspace`, arrows, left click |
 | **Turn the Page by 90°** (until you close Paneltrail) | `R` |
 | **Riffle through the Pages** | Hold `PageDown` / `PageUp`, `Shift + Right` / `Shift + Left`, or the mouse button on a side of the page |
 | **Back / Forth after a Jump** | `Alt + Left` / `Alt + Right`, or the side buttons of the mouse |
@@ -582,6 +582,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
 - `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
 - `src/appearance.rs` — The size of the interface (also with `Ctrl` and `+`, `-`, `0`) and the high-contrast theme.
+- `src/theme.rs` — The colors and sizes that all windows share, and the common parts of the windows where pictures are made.
+- `src/app/toolbar.rs`, `src/app/badges.rs` — The toolbar in one row, and the badges that show what is turned on.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.
 - `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.

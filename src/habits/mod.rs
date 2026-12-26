@@ -118,7 +118,7 @@ impl Window {
         let width = WEEKDAYS_WIDTH + weeks as f32 * STEP;
         let mut open = true;
         let mut closed = false;
-        egui::Window::new(tr("Reading"))
+        egui::Window::new(tr("Stats"))
             .open(&mut open)
             .collapsible(false)
             .auto_sized()
@@ -283,7 +283,7 @@ impl Window {
                 ui.strong(lang::day_long(date));
                 ui.label(RichText::new(tr(summary(&day))).weak());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button(tr("Hide")).clicked() {
+                    if ui.button(tr("Hide")).clicked() {
                         self.picked = None;
                     }
                 });

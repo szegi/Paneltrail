@@ -3,6 +3,7 @@
 use super::CbzApp;
 use super::canvas::Canvas;
 use super::drawing::CANVAS_COLOR;
+use super::losing::Lost;
 use crate::hotkeys::{self, Action};
 
 impl CbzApp {
@@ -51,6 +52,14 @@ impl CbzApp {
     /// slider does.
     pub(super) fn announce_comic(&mut self, name: Option<String>) {
         let ctx = self.waker.clone();
+        let from = self.chrome.came_from.take();
+        if let (Some((path, page)), Some(name)) = (from, &name)
+            && self.book.path.as_ref() != Some(&path)
+        {
+            // It is easily pressed by mistake.
+            self.offer_undo(&ctx, format!("Opened: {name}"), Lost::Place(path, page));
+            return;
+        }
         if (self.chrome.hud && !self.is_fullscreen(&ctx)) || self.book.pages == 0 {
             return;
         }

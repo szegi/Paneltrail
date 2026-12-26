@@ -122,15 +122,14 @@ impl CbzApp {
         let content = self.let_go_of_pan(ui, &canvas, &response, &drawn);
         self.handle_wheel(ui, rect, content.unwrap_or(rect));
         self.draw_reading_status(ui, rect);
-        // In the guided view and under the cover, a right click goes back.
+        // In the guided view and under the cover, a right click may go back instead.
         let pages = drawn.plain.iter().chain(&drawn.turned);
         let at = response.interact_pointer_pos();
         let under = pages
             .clone()
             .find(|(_, place)| at.is_some_and(|at| place.contains(at)));
         let asked = pointer.back_clicked
-            && !self.guide.on
-            && !self.covering()
+            && !(self.settings.comfort.right_click_back && (self.guide.on || self.covering()))
             && !self.pick.is_on()
             && !self.dialog_open()
             && !introducing;
@@ -460,7 +459,7 @@ impl CbzApp {
                 // The flashlight opened the panel under it.
             } else if response.clicked() {
                 self.forward(now);
-            } else if pointer.back_clicked {
+            } else if pointer.back_clicked && self.settings.comfort.right_click_back {
                 self.backward(now);
             }
         }

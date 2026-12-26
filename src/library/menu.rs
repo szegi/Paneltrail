@@ -254,7 +254,7 @@ mod tests {
         /// The middle of the first thing on the sheet.
         fn first(&mut self) -> Pos2 {
             self.frame(Vec::new());
-            let area = self.frame(Vec::new()).area.unwrap();
+            let area = self.frame(Vec::new()).sheet.unwrap();
             let sheet = super::super::Sheet::new(area.width(), self.settings.height);
             area.min + sheet.place(0).center().to_vec2()
         }

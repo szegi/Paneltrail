@@ -71,6 +71,7 @@ mod side;
 mod speech;
 mod state;
 mod streamed;
+mod theme;
 mod thumbs;
 mod tilt;
 mod translate;
