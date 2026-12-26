@@ -643,7 +643,7 @@ pub fn rows(ctrl_pan: bool, click_zones: bool) -> Vec<Row> {
             Group::Reading,
         ),
         (
-            "Scroll",
+            "Mouse Wheel",
             "Next or previous page, or scroll a large page",
             Group::Reading,
         ),

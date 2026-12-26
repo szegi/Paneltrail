@@ -188,20 +188,29 @@ impl CbzApp {
             (corner, egui::Align2::LEFT_BOTTOM)
         };
         let width = (page.width() - 2.0 * MARGIN).clamp(160.0, WIDEST);
-        let mut asked = None;
-        egui::Area::new(egui::Id::unique("reading_status"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(corner)
-            .pivot(pivot)
-            .interactable(!badges.is_empty() || message.as_ref().is_some_and(|m| !m.brief))
-            .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing.y = 8.0;
-                if let Some(message) = &message {
-                    asked = self.draw_message(ui, message, width);
-                }
-                ui.set_max_width((page.width() - 2.0 * MARGIN).clamp(160.0, 640.0));
-                self.draw_badges(ui, &badges, place.as_deref());
-            });
+        let area = |name: &str, at: egui::Pos2| {
+            egui::Area::new(egui::Id::unique(name))
+                .order(egui::Order::Foreground)
+                .fixed_pos(at)
+                .pivot(pivot)
+        };
+        let mut above = corner;
+        if !badges.is_empty() || place.is_some() {
+            let badges = area("reading_status", corner)
+                .interactable(!badges.is_empty())
+                .show(ctx, |ui| {
+                    ui.set_max_width((page.width() - 2.0 * MARGIN).clamp(160.0, 640.0));
+                    self.draw_badges(ui, &badges, place.as_deref());
+                });
+            above.y = badges.response.rect.top() - 8.0;
+        }
+        // Each at the edge by itself: the badges may be much wider.
+        let asked = message.as_ref().and_then(|message| {
+            area("reading_message", above)
+                .interactable(!message.brief)
+                .show(ctx, |ui| self.draw_message(ui, message, width))
+                .inner
+        });
         if let Some(act) = asked {
             self.act(ctx, act);
         }

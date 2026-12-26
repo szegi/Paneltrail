@@ -774,6 +774,16 @@ This key cannot be changed. Try another one
 Tego klawisza nie można użyć. Spróbuj innego
 
 ## the 0.13 audit: messages, tool bar, shortcuts, stats, library
+Mouse Wheel
+Kółko myszy
+Read on
+Czytaj
+pages a day
+strony dziennie
+finished issues a day
+przeczytane zeszyty dziennie
+minutes a day
+minuty dziennie
 Next page, or further down a large page
 Następna strona albo dalej w dół dużej strony
 One page, two pages or a strip to scroll

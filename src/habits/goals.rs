@@ -23,19 +23,14 @@ fn draw_progress(ui: &mut egui::Ui, width: f32, share: f32) {
 }
 
 pub(super) fn draw_new(ui: &mut egui::Ui) {
-    egui::Frame::new()
-        .fill(color(ui.visuals(), 4))
-        .corner_radius(4.0)
-        .inner_margin(egui::Margin::symmetric(4, 1))
-        .show(ui, |ui| {
-            let ink = crate::theme::of(ui.visuals()).on_accent;
-            ui.label(
-                RichText::new(tr("NEW"))
-                    .size(9.0)
-                    .family(crate::theme::semibold())
-                    .color(ink),
-            );
-        });
+    let ink = crate::theme::of(ui.visuals()).on_accent;
+    let font = FontId::new(9.0, crate::theme::semibold());
+    let text = ui.painter().layout_no_wrap(tr("NEW"), font, ink);
+    let size = text.size() + vec2(8.0, 4.0);
+    let (place, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let fill = color(ui.visuals(), 4);
+    ui.painter().rect_filled(place, 4.0, fill);
+    ui.painter().galley(place.min + vec2(4.0, 2.0), text, ink);
 }
 
 pub(super) fn draw_rank(ui: &mut egui::Ui, issues: u32) {

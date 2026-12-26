@@ -487,7 +487,7 @@ impl Library {
             .show(ui, |ui| {
                 ui.label(crate::theme::section_name(tr("Continue reading")))
             });
-        let size = vec2(ui.available_width(), height + 6.0);
+        let size = vec2(ui.available_width(), height + 16.0);
         let (strip, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let painter = ui.painter_at(strip);
         let mut left = strip.left() + SIDE;
@@ -546,8 +546,10 @@ impl Library {
                 painter.rect_filled(done, 2.0, colors.accent);
             }
             let button = read.is_some_and(|place| {
-                let button = crate::theme::primary_button(ui, tr("Read"));
-                ui.put(place, button).clicked()
+                let button = crate::theme::primary_button(ui, tr("Read on"));
+                // Not in this one, which would go on right below the button.
+                let mut own = ui.new_child(egui::UiBuilder::new().max_rect(place));
+                own.put(place, button).clicked()
             });
             if hovered {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
