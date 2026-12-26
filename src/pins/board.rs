@@ -169,7 +169,10 @@ impl Pinboard {
                         let (frame, _) = ui.allocate_exact_size(size, egui::Sense::hover());
                         self.draw_picture(ui.painter(), &pin, frame, filter);
                         ui.vertical(|ui| {
-                            ui.strong(tr(format!("{}: on the pinboard", pin.title())));
+                            crate::theme::strong(
+                                ui,
+                                tr(format!("{}: on the pinboard", pin.title())),
+                            );
                             let nothing = ui.memory(|m| m.focused().is_none());
                             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
                             let field = self.note_field(ui, &pin, 230.0, true);
@@ -616,7 +619,7 @@ impl Pinboard {
             let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption_of(frame)));
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.horizontal(|ui| {
-                ui.strong(tr(pin.title()));
+                crate::theme::strong(ui, tr(pin.title()));
                 let right = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(right, |ui| {
                     if own

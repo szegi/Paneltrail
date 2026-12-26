@@ -15,7 +15,6 @@ enum Asked {
     Turn(Action),
     Undo,
     AsFound,
-    Close,
 }
 
 impl CbzApp {
@@ -149,18 +148,19 @@ impl CbzApp {
         }
     }
 
-    fn cutting_hint(&self, pages: &[usize]) -> &'static str {
+    /// What the bar of the tool says in place of its usual line.
+    pub(super) fn cutting_state(&self) -> Option<&'static str> {
+        let pages = self.pages_to_cut();
         if pages.iter().all(|page| self.quarters(*page) != 0) {
-            "This page is turned. Its panels can be cut once it stands upright."
+            Some("Turn the page upright first, then cut its panels")
         } else if pages.iter().all(|page| self.panels_to_cut(*page).is_none()) {
-            "Looking for the panels..."
+            Some("Looking for the panels...")
         } else {
-            "Click where one panel ends and the next begins. A right click turns the line."
+            None
         }
     }
 
     pub(super) fn draw_cutting_bar(&mut self, ui: &mut egui::Ui) {
-        let now = Self::now(ui.ctx());
         let mut asked = None;
         let pages = self.pages_to_cut();
         let by_hand = |page: &&usize| self.comic.analysis.by_hand.contains(page);
@@ -169,9 +169,7 @@ impl CbzApp {
             1 => "Forget the cuts on this page",
             _ => "Forget the cuts on these pages",
         };
-        let hint = self.cutting_hint(&pages);
         ui.vertical_centered(|ui| {
-            ui.label(tr(hint));
             ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("Previous page")).clicked() {
                     asked = Some(Asked::Turn(Action::PrevPage));
@@ -197,13 +195,10 @@ impl CbzApp {
                 if back.on_hover_text(tr(as_found)).clicked() {
                     asked = Some(Asked::AsFound);
                 }
-                if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
-                    asked = Some(Asked::Close);
-                }
             });
         });
         match asked {
-            Some(Asked::Turn(action)) => self.do_action(&ui.ctx().clone(), action, now),
+            Some(Asked::Turn(action)) => self.do_action(&ui.ctx().clone(), action),
             Some(Asked::Undo) => {
                 if let Some((page, before)) = self.pick.cuts_before.pop() {
                     self.keep_panels(page, before);
@@ -219,7 +214,6 @@ impl CbzApp {
                     self.keep_panels(page, None);
                 }
             }
-            Some(Asked::Close) => self.pick.tool = PickTool::None,
             None => {}
         }
     }

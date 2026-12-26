@@ -3,6 +3,7 @@
 
 use super::CbzApp;
 use super::arrival::Start;
+use super::messages::{Act, Message};
 use crate::history::Entry;
 use crate::lang::tr;
 use crate::state::AppSettings;
@@ -46,40 +47,26 @@ impl CbzApp {
         ctx.request_repaint();
     }
 
-    pub(super) fn draw_undo(&mut self, ctx: &egui::Context) {
-        let Some(undo) = &self.chrome.undo else {
-            return;
-        };
+    /// The way back, while it is offered.
+    pub(super) fn undo_message(&mut self, ctx: &egui::Context) -> Option<Message> {
+        let undo = self.chrome.undo.as_ref()?;
         let left = undo.until.saturating_duration_since(Instant::now());
         if left.is_zero() {
             self.chrome.undo = None;
-            return;
+            return None;
         }
         ctx.request_repaint_after(left);
-        let (mut back, mut done) = (false, false);
-        egui::Area::new(egui::Id::unique("undo_offer"))
-            .order(egui::Order::Foreground)
-            .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -120.0))
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_max_width((ctx.content_rect().width() - 40.0).clamp(160.0, 560.0));
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(tr(&undo.text));
-                        let name = match undo.lost {
-                            Lost::Place(..) => "Back",
-                            _ => "Undo",
-                        };
-                        back = ui.button(tr(name)).clicked();
-                        done = ui.button(tr("OK")).clicked();
-                    });
-                });
-            });
-        if back {
-            if let Some(undo) = self.chrome.undo.take() {
-                self.bring_back(ctx, undo.lost);
-            }
-        } else if done {
-            self.chrome.undo = None;
+        let name = match undo.lost {
+            Lost::Place(..) => "Back",
+            _ => "Undo",
+        };
+        let message = Message::new(&undo.text).with_plain(name, Act::BringBack);
+        Some(message.with_close(Act::CloseUndo))
+    }
+
+    pub(super) fn take_undo(&mut self, ctx: &egui::Context) {
+        if let Some(undo) = self.chrome.undo.take() {
+            self.bring_back(ctx, undo.lost);
         }
     }
 

@@ -98,7 +98,7 @@ impl Online {
                     .collect();
                 for (_, repo) in &self.repos {
                     let Ok(repo) = repo else { continue };
-                    ui.strong(tr(&repo.name));
+                    crate::theme::strong(ui, tr(&repo.name));
                     for listed in &repo.sources {
                         if listed.rating() >= 2 && !self.config.show_adult {
                             continue;
@@ -266,7 +266,7 @@ fn draw_report(ui: &mut egui::Ui, report: &health::Report) {
         }
     }
     if report.healthy() {
-        ui.label(egui::RichText::new(tr("The source works.")).strong());
+        ui.label(egui::RichText::new(tr("The source works.")).family(crate::theme::semibold()));
     } else if report.failure().is_some() {
         ui.label(
             egui::RichText::new(tr(

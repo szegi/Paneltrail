@@ -129,7 +129,7 @@ impl CbzApp {
         }
     }
 
-    fn start_download(&mut self, item: Downloadable) {
+    pub(super) fn start_download(&mut self, item: Downloadable) {
         if crate::lock::is_locked() {
             self.chrome.notice = Some(super::locking::LOCKED.into());
             return;
@@ -261,7 +261,7 @@ fn reader_rows(
                     .filter(|r| r.kind() == kind)
                     .peekable();
                 if of_kind.peek().is_some() {
-                    ui.strong(tr(kind.label()));
+                    crate::theme::strong(ui, tr(kind.label()));
                 }
                 for reader in of_kind {
                     ui.selectable_value(&mut t.reader, reader, tr(reader.label()));
@@ -311,7 +311,7 @@ fn engine_rows(
                 if kind == Kind::SameAsReader && reads_only {
                     continue;
                 }
-                ui.strong(tr(kind.label()));
+                crate::theme::strong(ui, tr(kind.label()));
                 for engine in Engine::ALL.into_iter().filter(|e| e.kind() == kind) {
                     ui.selectable_value(&mut t.engine, engine, tr(engine.label()));
                 }

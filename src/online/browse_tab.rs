@@ -242,7 +242,7 @@ impl Online {
         readable: &[Chapter],
         act: &mut Option<Browse>,
     ) {
-        ui.strong(tr(format!("{count} chapters")));
+        crate::theme::strong(ui, tr(format!("{count} chapters")));
         if !readable.is_empty()
             && ui
                 .button(tr("Save all"))

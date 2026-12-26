@@ -1,9 +1,10 @@
 //! The menu that a right click on a page opens, and copying or saving a page as a picture.
 
 use super::CbzApp;
+use super::toolbar::entry;
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
-use crate::hotkeys::{self, Action};
+use crate::hotkeys::Action;
 use crate::lang::tr;
 use crate::patient;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -34,8 +35,19 @@ enum Choice {
     PinPage,
     Turn,
     Read,
-    ShowFile,
     About,
+}
+
+/// An entry with its key, if it has one.
+type Entry = (&'static str, Option<Action>, Choice);
+
+enum Line {
+    Entry(&'static str, Option<Action>, Choice),
+    Menu(&'static str, Vec<Entry>),
+}
+
+fn of_key(name: &'static str, action: Action) -> Entry {
+    (name, Some(action), Choice::Key(action))
 }
 
 impl CbzApp {
@@ -49,55 +61,7 @@ impl CbzApp {
         // What is about the view, not the page, has no place in the bird's-eye view.
         let own_window = response.ctx.viewport_id() != egui::ViewportId::ROOT;
         let reading = !self.overview.is_open() && !own_window;
-        let key = |name: &str, action| {
-            let label = format!("{name} ({})", hotkeys::primary_label(action));
-            (label, Choice::Key(action))
-        };
-        let mut groups = vec![vec![
-            ("Copy the page as a picture".to_owned(), Choice::Copy),
-            ("Save the page as a picture...".to_owned(), Choice::Save),
-        ]];
-        let rotate = ("Rotate the page by 90°".to_owned(), Choice::Turn);
-        if !reading {
-            let pin = ("Pin this page".to_owned(), Choice::PinPage);
-            groups.insert(
-                0,
-                vec![("Read this page".to_owned(), Choice::Read), pin, rotate],
-            );
-        } else {
-            groups[0].push(key("Make a card...", Action::ToggleCard));
-            if self.page_menu.spot.is_some() {
-                groups[0].insert(0, ("Copy this panel".to_owned(), Choice::CopyPanel));
-            }
-            groups[0].insert(0, key("Pin what is on screen", Action::Pin));
-            if self.page_menu.spot.is_some() {
-                groups[0].insert(0, ("Pin this panel".to_owned(), Choice::PinPanel));
-            }
-            let turn = format!(
-                "Rotate the page by 90° ({})",
-                hotkeys::primary_label(Action::TurnPage)
-            );
-            if self.guide.on || self.covering() {
-                groups.insert(0, vec![key("Back one panel", Action::PrevPage)]);
-            }
-            groups.push(vec![
-                key("Fit to width or whole page", Action::ToggleFit),
-                (turn, Choice::Turn),
-                key("Go to page...", Action::GoToPage),
-            ]);
-            groups.push(vec![
-                key("Full screen", Action::ToggleFullscreen),
-                key("Show or hide the toolbar", Action::ToggleHud),
-            ]);
-            groups.push(vec![
-                key("Next comic", Action::NextComic),
-                key("Previous comic", Action::PreviousComic),
-            ]);
-        }
-        groups.push(vec![
-            ("Show in folder".to_owned(), Choice::ShowFile),
-            ("About this comic...".to_owned(), Choice::About),
-        ]);
+        let groups = self.menu_groups(reading);
         let panel = self.clicked_panel();
         let mut chosen = None;
         let menu = egui::Popup::menu(response)
@@ -109,14 +73,25 @@ impl CbzApp {
                     if at > 0 {
                         ui.separator();
                     }
-                    for (label, choice) in group {
-                        let of_panel = matches!(choice, Choice::PinPanel | Choice::CopyPanel);
-                        let button = egui::Button::new(tr(label));
-                        if ui
-                            .add_enabled(!of_panel || panel.is_some(), button)
-                            .clicked()
-                        {
-                            chosen = Some(choice);
+                    for line in group {
+                        match line {
+                            Line::Entry(name, key, choice) => {
+                                let of_panel =
+                                    matches!(choice, Choice::PinPanel | Choice::CopyPanel);
+                                let enabled = !of_panel || panel.is_some();
+                                if entry(ui, enabled, false, name, key).clicked() {
+                                    chosen = Some(choice);
+                                }
+                            }
+                            Line::Menu(name, lines) => {
+                                ui.menu_button(tr(name), |ui| {
+                                    for (name, key, choice) in lines {
+                                        if entry(ui, true, false, name, key).clicked() {
+                                            chosen = Some(choice);
+                                        }
+                                    }
+                                });
+                            }
                         }
                     }
                 }
@@ -126,7 +101,7 @@ impl CbzApp {
         }
         let ctx = &response.ctx;
         match chosen {
-            Some(Choice::Key(action)) => self.do_action(ctx, action, Self::now(ctx)),
+            Some(Choice::Key(action)) => self.do_action(ctx, action),
             Some(Choice::Save) => self.take_page_out(ctx, page),
             Some(Choice::Copy) => self.copy_page(ctx, page, None),
             Some(Choice::CopyPanel) => self.copy_page(ctx, page, panel),
@@ -145,11 +120,6 @@ impl CbzApp {
                 self.library.close();
                 self.turn_to_page(page);
             }
-            Some(Choice::ShowFile) => {
-                if let Some(path) = self.book.path.clone() {
-                    self.show_file(&path);
-                }
-            }
             Some(Choice::About) => {
                 if let Some(path) = self.book.path.clone() {
                     let id = crate::identity::comic_id(&path);
@@ -160,6 +130,66 @@ impl CbzApp {
         }
         self.finish_copy(ctx);
         self.save_page(ctx);
+    }
+
+    /// What the menu offers: what is used most stands on top, the rest in two menus of its own.
+    fn menu_groups(&self, reading: bool) -> Vec<Vec<Line>> {
+        let entry = |name, choice| Line::Entry(name, None, choice);
+        let key = |name, action| Line::Entry(name, Some(action), Choice::Key(action));
+        let copy = "Copy the page as a picture";
+        let save = "Save the page as a picture...";
+        let about = entry("About this comic...", Choice::About);
+        if !reading {
+            return vec![
+                vec![
+                    entry("Read this page", Choice::Read),
+                    entry("Pin this page", Choice::PinPage),
+                    entry("Rotate the page by 90°", Choice::Turn),
+                ],
+                vec![entry(copy, Choice::Copy), entry(save, Choice::Save)],
+                vec![about],
+            ];
+        }
+        let mut groups = vec![
+            vec![
+                entry("Pin this panel", Choice::PinPanel),
+                entry("Copy this panel", Choice::CopyPanel),
+                key("Make a card", Action::ToggleCard),
+            ],
+            vec![
+                Line::Menu(
+                    "Copy and save",
+                    vec![
+                        (copy, None, Choice::Copy),
+                        (save, None, Choice::Save),
+                        (
+                            "Pin what is on screen",
+                            Some(Action::Pin),
+                            Choice::Key(Action::Pin),
+                        ),
+                    ],
+                ),
+                Line::Menu(
+                    "Page view",
+                    vec![
+                        of_key("Fit to width or whole page", Action::ToggleFit),
+                        (
+                            "Rotate the page by 90°",
+                            Some(Action::TurnPage),
+                            Choice::Turn,
+                        ),
+                        of_key("Go to page...", Action::GoToPage),
+                        of_key("Full screen", Action::ToggleFullscreen),
+                        of_key("Show or hide the toolbar", Action::ToggleHud),
+                    ],
+                ),
+            ],
+            vec![key("Next comic", Action::NextComic), about],
+        ];
+        if self.guide.on || self.covering() {
+            groups.insert(0, vec![key("Back one panel", Action::PrevPage)]);
+        }
+        groups
     }
 
     /// The panel that was clicked, as it is in the file, unless it is the whole page. Its page

@@ -188,7 +188,7 @@ fn draw_followed(
                 ui.label(
                     egui::RichText::new(tr(format!("{} new", followed.new)))
                         .color(ui.visuals().warn_fg_color)
-                        .strong(),
+                        .family(crate::theme::semibold()),
                 );
             }
         });

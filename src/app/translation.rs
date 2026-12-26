@@ -151,7 +151,7 @@ impl CbzApp {
     }
 
     /// Pages of this comic translated with the current settings.
-    fn translated_count(&self) -> usize {
+    pub(super) fn translated_count(&self) -> usize {
         let fingerprint = self.settings.translation.fingerprint();
         self.comic
             .analysis
@@ -234,40 +234,6 @@ impl CbzApp {
                 paint_balloon(painter, r, text, smallest_font, smallest_font);
             }
         }
-    }
-
-    /// How far translating ahead (or the whole comic) has come.
-    pub(super) fn draw_translation_progress(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            let visible = self.visible_pages();
-            let working = self
-                .comic
-                .analysis
-                .translating
-                .iter()
-                .map(|(page, _)| *page)
-                .find(|page| !visible.contains(page));
-            let paused = self.translating_ahead_paused();
-            let done = format!(
-                "{} of {} pages translated",
-                self.translated_count(),
-                self.book.pages
-            );
-            let news = match working {
-                _ if paused => Some("paused after errors".to_owned()),
-                Some(page) => Some(format!("working on page {}", page + 1)),
-                None => None,
-            };
-            ui.weak(match news {
-                Some(news) => format!("{} · {}", tr(done), tr(news)),
-                None => tr(done),
-            });
-            if !paused {
-                self.draw_whole_comic_button(ui);
-            } else if ui.button(tr("Continue")).clicked() {
-                self.comic.analysis.forget_failed_translations();
-            }
-        });
     }
 
     fn draw_whole_comic_button(&mut self, ui: &mut egui::Ui) {

@@ -99,7 +99,7 @@ impl Pinboard {
         let mut chosen = None;
         for (group, pins) in shown {
             ui.horizontal(|ui| {
-                ui.strong(&group.name);
+                crate::theme::strong(ui, &group.name);
                 if !group.there {
                     ui.weak(tr("Its file is not there now."));
                 }

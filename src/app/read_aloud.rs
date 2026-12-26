@@ -10,9 +10,9 @@ use crate::translate;
 pub(super) struct ReadAloud {
     pub(super) speaker: Speaker,
     /// A page clicked before its text was there, and where on it (0 to 1).
-    waiting: Option<(usize, (f32, f32))>,
+    pub(super) waiting: Option<(usize, (f32, f32))>,
     /// The language of the last text sent to be spoken.
-    language: Option<&'static str>,
+    pub(super) language: Option<&'static str>,
 }
 
 /// A line to try a voice with, in its language.
@@ -259,7 +259,7 @@ impl CbzApp {
                                     let name = speech::language_name(pack.language());
                                     let text = egui::RichText::new(tr(name));
                                     if wanted.contains(&Some(pack.language())) {
-                                        ui.label(text.strong());
+                                        ui.label(text.family(crate::theme::semibold()));
                                     } else {
                                         ui.label(text);
                                     }
@@ -283,52 +283,5 @@ impl CbzApp {
         self.speech
             .speaker
             .say(ctx, text, language, &self.settings.speech);
-    }
-
-    /// For the status line: whether there is news about reading aloud.
-    pub(super) fn has_speech_news(&self) -> bool {
-        self.settings.speech.on
-            && (self.speech.waiting.is_some()
-                || !matches!(self.speech.speaker.state(), speech::State::Quiet))
-    }
-
-    pub(super) fn draw_speech_status(&mut self, ui: &mut egui::Ui) {
-        if self.speech.waiting.is_some() {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(tr("Reading the text of the page..."));
-            });
-            return;
-        }
-        match self.speech.speaker.state() {
-            speech::State::Quiet => {}
-            speech::State::Preparing => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(tr("Preparing the voice..."));
-                });
-            }
-            speech::State::Speaking(_) => {
-                ui.horizontal(|ui| {
-                    ui.label(tr("🔊 Reading aloud"));
-                    if ui.button(tr("Stop")).clicked() {
-                        self.speech.speaker.stop();
-                    }
-                });
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_millis(250));
-            }
-            speech::State::Failed(message) => {
-                ui.colored_label(ui.visuals().error_fg_color, tr(message));
-                let voice = self.settings.speech.voice;
-                let missing = self.speech.language.and_then(|l| voice.pack_for(l));
-                if let Some(pack) = missing.filter(|p| !p.is_installed()) {
-                    self.draw_download_button(ui, crate::analysis::Downloadable::Voice(pack));
-                }
-                if ui.button(tr("OK")).clicked() {
-                    self.speech.speaker.forget_error();
-                }
-            }
-        }
     }
 }

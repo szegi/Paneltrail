@@ -112,21 +112,23 @@ pub fn focus_reader(ctx: &egui::Context) {
     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
 }
 
-/// Writes a hint on a dark plate, so that it can be read on any picture.
+/// Writes a hint on a plate, so that it can be read on any picture.
 pub fn draw_hint(
     painter: &egui::Painter,
     at: egui::Pos2,
     anchor: egui::Align2,
     text: impl Into<String>,
-    color: egui::Color32,
 ) {
+    let colors = crate::theme::of(&painter.ctx().global_style().visuals);
     let width = (painter.clip_rect().width() - 40.0).max(80.0);
     let font = egui::FontId::proportional(14.0);
-    let text = painter.layout(crate::lang::tr(text.into()), font, color, width);
+    let text = painter.layout(crate::lang::tr(text.into()), font, colors.text, width);
     let place = anchor.anchor_size(at, text.size());
     let plate = place.expand2(egui::vec2(10.0, 5.0));
-    painter.rect_filled(plate, 6.0, egui::Color32::from_black_alpha(190));
-    painter.galley(place.min, text, color);
+    painter.rect_filled(plate, 6.0, colors.surface);
+    let edge = egui::Stroke::new(1.0, colors.line);
+    painter.rect_stroke(plate, 6.0, edge, egui::StrokeKind::Inside);
+    painter.galley(place.min, text, colors.text);
 }
 
 /// Whether the top of a window at this place could be seen: the monitor may have been unplugged.

@@ -48,7 +48,7 @@ impl Online {
                     let languages = source.info.languages.iter().take(3).cloned();
                     let languages: Vec<String> = languages.collect();
                     ui.horizontal(|ui| {
-                        ui.strong(tr(&source.info.name));
+                        crate::theme::strong(ui, tr(&source.info.name));
                         ui.label(egui::RichText::new(tr(languages.join(", "))).weak());
                         match result {
                             None => {

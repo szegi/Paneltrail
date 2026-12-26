@@ -246,7 +246,9 @@ impl Window {
             ui.label(tr(
                 "Or open this address in the browser of a TV or e-reader:",
             ));
-            let address = RichText::new(address).size(20.0).strong();
+            let address = RichText::new(address)
+                .size(20.0)
+                .family(crate::theme::semibold());
             ui.add(egui::Label::new(address).selectable(true));
             if !others.is_empty() {
                 ui.weak(tr(format!("or {}", others.join(", "))));

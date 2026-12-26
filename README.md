@@ -221,7 +221,7 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 ![The library in the browser of another device, then a comic read panel by panel and shown as a whole page](docs/media/devices.gif)
 
-**Other devices...** in the ⋯ menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
+**Other devices...** in the **More** menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
 The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there, and the device goes to the page you read on to elsewhere. After a finished issue the next one waits at the top. Pages and issues read on a device count in the reading stats, but not the time.
 
@@ -235,7 +235,7 @@ It works only while its window is open, ends by itself when nobody read for half
 
 ### Reading online (Aidoku sources)
 
-**Online...** in the ⋯ menu of the library finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
+**Online...** in the **More** menu of the library finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 
@@ -401,8 +401,9 @@ Turn on **Holographic foil** in Settings and the same depth becomes a relief: a 
 Press `S`. The data in the example is made up.
 
 - The time left in the open comic at your own pace, and whether you can finish it before bedtime.
+- The pages of this week, the issues you finished and the days in a row.
 - A calendar of the past year with pages, finished issues or minutes. Click a day to see its diary: the hours, the comics and the pages read. "Time of day" shows at which hours you read.
-- A weekly goal, a rank, milestones, personal bests, and the folders in which you finished every comic.
+- A weekly goal and, folded below, a rank, personal bests, months, milestones and the folders in which you finished every comic. The goal and the bedtime are set in **Settings**, under **Reading**.
 
 Everything is counted in `config/paneltrail_reading.json` on your computer, and counting can be turned off.
 
@@ -438,7 +439,7 @@ Under **Picture**, **Around the page**, choose the color beside the page: dark g
 
 **Just the page** (`O`, or **Turn all off** beside the badges) turns all effects and tools off at once. How each one is set up stays for the next time.
 
-**Shortcuts**: under **Reading**, *Change shortcuts*, click a key and press another one, alone or with `Ctrl`. An action that had it gets the old one.
+**Shortcuts** (`F1`): all keys in one window, found by typing what they do. Click a key, or **Change** beside it, and press another one, alone or with `Ctrl`. An action that had it gets the old one.
 
 **Child lock**: under **General**, a code turns off online reading, the X-ray view and downloads until it is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files.
 
@@ -510,7 +511,8 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Back / Forth after a Jump** | `Alt + Left` / `Alt + Right`, or the side buttons of the mouse |
 | **Menu around the Thumb** | Hold a finger on the page |
 | **Toggle Fullscreen** | `F` or `F11` |
-| **Toggle HUD** | `H` |
+| **Show / Hide the Toolbar** | `H` |
+| **All Shortcuts** | `F1` |
 | **Close Paneltrail** | `Ctrl + Q` |
 | **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
 | **Next / Previous Page or Panel** | `Mouse Wheel` (a zoomed-in page scrolls to its edge first) |
@@ -583,11 +585,13 @@ cargo run --release -- /path/to/comic.cbz
 - `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
 - `src/appearance.rs` — The size of the interface (also with `Ctrl` and `+`, `-`, `0`) and the high-contrast theme.
 - `src/theme.rs` — The colors and sizes that all windows share, and the common parts of the windows where pictures are made.
-- `src/app/toolbar.rs`, `src/app/badges.rs` — The toolbar in one row, and the badges that show what is turned on.
+- `src/app/toolbar.rs`, `src/app/tool_bar.rs`, `src/app/badges.rs` — The toolbar in one row, the bar of a picture tool that takes its place, and the badges that show what is turned on.
+- `src/app/messages.rs` — The one message in the corner of the page, with its buttons.
+- `src/app/shortcuts.rs` — The window with all keys, where they are changed.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.
 - `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
-- `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the HUD and About dialog.
+- `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the toolbar and the Shortcuts window.
 - `src/archive.rs` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
 - `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
 - `src/analysis.rs` — Background worker for panel detection, translation and model downloads.

@@ -2,9 +2,9 @@
 
 use super::CbzApp;
 use super::drawing::ACCENT;
+use super::messages::{Act, Message};
 use crate::analysis::Downloadable;
 use crate::hotkeys::{self, Action};
-use crate::lang::tr;
 use crate::panels::DetectorKind;
 use crate::state::PageNavMode;
 
@@ -125,61 +125,52 @@ impl CbzApp {
     }
 
     /// The first time the guided view is on, offers a model that finds more panels than the
-    /// built-in way does.
-    pub(super) fn offer_detector(&mut self, ctx: &egui::Context) {
+    /// built-in way does. Once it is downloaded, it is used.
+    pub(super) fn offer_detector(&mut self, ctx: &egui::Context) -> Option<Message> {
         let wanted = RUNS_MODELS
             && self.guide.on
             && self.settings.detector == DetectorKind::Heuristic
             && !self.settings.comfort.detector_offered
-            && !self.dialog_open()
             && !self.settings_ui.open
-            && !self.library.is_open()
-            && !self.overview.is_open();
+            && !crate::lock::is_locked();
         if !wanted {
-            return;
+            return None;
         }
         let kind = better_detector(self.direction.rtl());
         let item = Downloadable::Detector(kind);
-        let mut answered = self.stepped_past_offer(ctx)
-            && !matches!(
-                self.downloads.states.get(&item),
-                Some(super::settings_models::DownloadState::Running { .. })
-            );
-        egui::Area::new(egui::Id::unique("detector_offer"))
-            .order(egui::Order::Foreground)
-            .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-12.0, -72.0))
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.set_max_width(320.0);
-                    ui.strong(tr("Are panels missing or joined?"));
-                    ui.label(tr(format!(
-                        "They are found by a quick built-in way now. The model \"{}\" finds them \
-                         better on many pages. It runs on this computer.",
-                        kind.label()
-                    )));
-                    ui.horizontal(|ui| {
-                        if item.is_installed() {
-                            answered = ui.button(tr("Use it")).clicked();
-                            if answered {
-                                self.settings.detector = kind;
-                            }
-                        } else {
-                            self.draw_download_button(ui, item);
-                        }
-                        answered |= ui
-                            .button(tr("No, thanks"))
-                            .on_hover_text(tr("It stays in Settings > Advanced"))
-                            .clicked();
-                    });
-                });
-            });
-        if answered {
-            self.settings.comfort.detector_offered = true;
-            if self.settings.detector == kind {
-                self.guide.pending_stop = Some(super::groups::StopTarget::First);
-            }
-            self.save_state();
+        let state = self.downloads.states.get(&item);
+        if matches!(
+            state,
+            Some(super::settings_models::DownloadState::Running { .. })
+        ) {
+            self.aids.detector_coming = true;
+        } else if self.aids.detector_coming && item.is_installed() {
+            self.answer_detector_offer(Some(kind));
+            return None;
+        } else if self.stepped_past_offer(ctx) {
+            self.answer_detector_offer(None);
+            return None;
         }
+        let text = "Are panels missing or joined? A small model finds them better.";
+        let mut message = Message::new(text)
+            .with_plain("No, thanks", Act::NoDetector)
+            .with_close(Act::NoDetector);
+        if item.is_installed() {
+            message = message.with_main("Use it", Act::UseDetector(kind));
+        } else {
+            message.needed.push(item);
+        }
+        Some(message)
+    }
+
+    pub(super) fn answer_detector_offer(&mut self, taken: Option<DetectorKind>) {
+        self.settings.comfort.detector_offered = true;
+        self.aids.detector_coming = false;
+        if let Some(kind) = taken {
+            self.settings.detector = kind;
+            self.guide.pending_stop = Some(super::groups::StopTarget::First);
+        }
+        self.save_state();
     }
 
     /// Whether the reader went on instead of answering: then the offer is not for them.

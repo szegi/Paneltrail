@@ -63,7 +63,7 @@ impl Online {
                 self.queue.clear_done();
             }
             if paused {
-                ui.label(egui::RichText::new(tr("Paused")).strong());
+                ui.label(egui::RichText::new(tr("Paused")).family(crate::theme::semibold()));
             } else if let Some(speed) = self.queue.bytes_per_second(Instant::now()) {
                 ui.label(tr(format!("{}/s", size_text(speed as u64))));
             }

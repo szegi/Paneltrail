@@ -527,7 +527,7 @@ impl Manager {
 
     fn describe(&self, ui: &mut egui::Ui, model: &Model) {
         for file in &model.files {
-            ui.strong(tr(file.local_name));
+            crate::theme::strong(ui, tr(file.local_name));
             ui.small(tr(format!("From huggingface.co/{}", file.repo)));
             ui.small(tr(format!("SHA-256 {}", file.sha256())));
         }

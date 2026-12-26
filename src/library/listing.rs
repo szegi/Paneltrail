@@ -64,6 +64,8 @@ impl Library {
         if let Some(last) = self.listing.as_ref().filter(|l| l.choices == choices) {
             return last.items.clone();
         }
+        let on = |(_, e): (usize, &crate::history::Entry)| (e.id.clone(), (e.page, e.total_pages));
+        self.pages = history.listed().map(on).collect();
         (self.read, self.finished) = read_in(history);
         let items = Arc::new(self.items(&self.listed(history, settings.order), settings));
         self.listing = Some(Listing {

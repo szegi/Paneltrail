@@ -243,7 +243,8 @@ impl Library {
         active: bool,
         outcome: &mut Outcome,
     ) {
-        ui.set_height(sheet.height(items.len()));
+        let invites = self.invites(items, settings);
+        ui.set_height(sheet.height(items.len() + usize::from(invites)));
         let origin = ui.max_rect().min.to_vec2();
         let painter = ui.painter().clone();
         let rows = |y: f32| (y / sheet.cell.y).max(0.0) as usize;
@@ -289,7 +290,11 @@ impl Library {
                 } else {
                     shown_name(title)
                 };
-                draw_caption(&painter, place, &title, captions, group);
+                let bottom = draw_caption(&painter, place, &title, captions, group);
+                if captions {
+                    let state = self.state_of(item);
+                    draw_state(&painter, pos2(place.left(), bottom + 2.0), &state);
+                }
             }
             let response = ui.interact(
                 place,
@@ -341,6 +346,10 @@ impl Library {
                 }
             }
         }
+        if invites && active {
+            let place = sheet.place(items.len()).translate(origin);
+            outcome.add_folders |= draw_invitation(ui, place) && !self.menu_open;
+        }
         self.bring_selected_into_view(ui, sheet, origin);
         let (folder, stack) = std::mem::take(&mut outcome.enter);
         if let Some(folder) = go.or(folder) {
@@ -352,6 +361,39 @@ impl Library {
             self.open_stack(key);
             ui.ctx().request_repaint();
         }
+    }
+
+    /// Whether there is room and need for a word on how to add more comics.
+    fn invites(&self, items: &[Item], settings: &LibrarySettings) -> bool {
+        const FEW: usize = 12;
+        let at_top = !settings.by_folder || self.at.as_os_str().is_empty();
+        items.len() < FEW
+            && at_top
+            && self.stack.is_none()
+            && self.scanning.is_none()
+            && self.filter.is_empty()
+            && self.shown == super::Shown::All
+    }
+
+    /// How far a comic was read, or how many comics are together there.
+    fn state_of(&self, item: &Item) -> String {
+        let of_group = |finished: usize, all: usize| match (finished, all) {
+            (0, 1) => "1 comic".to_owned(),
+            (0, _) => format!("{all} comics"),
+            _ => format!("{finished} of {all} finished"),
+        };
+        tr(match item {
+            Item::Folder(folder) => of_group(folder.finished, folder.comics.len()),
+            Item::Stack(stack) => of_group(stack.finished, stack.comics.len()),
+            Item::Comic {
+                index, progress, ..
+            } => match (progress, self.pages.get(&self.comics[*index].id)) {
+                (None, _) => "Not read yet".to_owned(),
+                (Some(read), _) if *read >= 1.0 => "Finished".to_owned(),
+                (_, Some((page, all))) => format!("Page {} of {all}", page + 1),
+                (Some(read), None) => format!("{:.0}% read", (read * 100.0).max(1.0)),
+            },
+        })
     }
 
     /// Scrolls to the selected item when asked, and lets go of covers that were not drawn.
@@ -368,6 +410,37 @@ impl Library {
     }
 }
 
+/// A place for a cover that is still empty. Says whether it was clicked.
+fn draw_invitation(ui: &mut egui::Ui, place: Rect) -> bool {
+    let colors = theme::of(ui.visuals());
+    let id = ui.scope_id().with("add_folder");
+    let response = ui.interact(place, id, egui::Sense::click());
+    let lit = response.hovered() || response.has_focus();
+    let edge = if lit { colors.accent } else { colors.outline };
+    let corners = [
+        place.left_top(),
+        place.right_top(),
+        place.right_bottom(),
+        place.left_bottom(),
+        place.left_top(),
+    ];
+    let painter = ui.painter();
+    let stroke = Stroke::new(1.0, edge);
+    painter.extend(egui::Shape::dashed_line(&corners, stroke, 6.0, 4.0));
+    let font = FontId::proportional(14.0);
+    let text = painter.layout(tr("Add folder"), font, colors.text, place.width() - 16.0);
+    let middle = place.center();
+    let plus = FontId::proportional(28.0);
+    let above = middle - vec2(0.0, 4.0);
+    painter.text(above, Align2::CENTER_BOTTOM, "+", plus, colors.text);
+    let left_top = middle + vec2(-text.size().x / 2.0, 4.0);
+    painter.galley(left_top, text, colors.text);
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tr("Choose more folders with comics"))
+        .clicked()
+}
+
 /// How much of a comic or a folder was read, as a line along the bottom of its cover.
 fn draw_progress(painter: &egui::Painter, rect: Rect, progress: f32) {
     let line = Rect::from_min_max(rect.left_bottom() - vec2(0.0, 5.0), rect.max);
@@ -378,7 +451,14 @@ fn draw_progress(painter: &egui::Painter, rect: Rect, progress: f32) {
 
 /// The name below a cover, or across it when covers are too small for names below. A folder
 /// keeps both ends of a long name.
-fn draw_caption(painter: &egui::Painter, place: Rect, title: &str, captions: bool, group: bool) {
+/// Returns where it ends.
+fn draw_caption(
+    painter: &egui::Painter,
+    place: Rect,
+    title: &str,
+    captions: bool,
+    group: bool,
+) -> f32 {
     let color = if captions {
         theme::of(&painter.ctx().global_style().visuals).text
     } else {
@@ -403,7 +483,16 @@ fn draw_caption(painter: &egui::Painter, place: Rect, title: &str, captions: boo
         let back = Rect::from_center_size(place.center(), vec2(place.width(), text.size().y + 6.0));
         painter.rect_filled(back, 0.0, Color32::from_black_alpha(200));
     }
+    let bottom = top.y + text.size().y;
     painter.galley(top, text, color);
+    bottom
+}
+
+/// How far it was read, in smaller letters below the name.
+fn draw_state(painter: &egui::Painter, at: egui::Pos2, state: &str) {
+    let quiet = theme::of(&painter.ctx().global_style().visuals).quiet;
+    let font = FontId::proportional(12.0);
+    painter.text(at, Align2::LEFT_TOP, state, font, quiet);
 }
 
 /// Which of `parts` equal parts of a cover is under the pointer.
@@ -414,7 +503,7 @@ pub(super) fn leaf_at(x: f32, place: Rect, parts: usize) -> usize {
 
 /// A name in two lines at most.
 fn caption(painter: &egui::Painter, name: &str, width: f32, color: Color32) -> Arc<egui::Galley> {
-    let font = FontId::proportional(12.0);
+    let font = FontId::proportional(14.0);
     let name = printable(painter.ctx(), name);
     let mut job = egui::text::LayoutJob::simple(name, font, color, width);
     job.wrap.max_rows = 2;
@@ -463,7 +552,7 @@ pub(super) fn comics_in(items: &[Item]) -> usize {
 
 fn describe_folder(ui: &mut egui::Ui, folder: &Folder) {
     ui.set_max_width(420.0);
-    ui.strong(printable(ui.ctx(), &folder.name));
+    crate::theme::strong(ui, printable(ui.ctx(), &folder.name));
     let comics = folder.comics.len();
     let noun = if comics == 1 { "comic" } else { "comics" };
     ui.label(tr(format!("{comics} {noun}, {} finished", folder.finished)));
@@ -472,7 +561,7 @@ fn describe_folder(ui: &mut egui::Ui, folder: &Folder) {
 
 fn describe_stack(ui: &mut egui::Ui, stack: &Stack) {
     ui.set_max_width(420.0);
-    ui.strong(printable(ui.ctx(), &stack.name));
+    crate::theme::strong(ui, printable(ui.ctx(), &stack.name));
     ui.label(tr(format!(
         "{} comics, {} finished, {} started, {:.0}% read",
         stack.comics.len(),
@@ -485,7 +574,7 @@ fn describe_stack(ui: &mut egui::Ui, stack: &Stack) {
 
 fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Option<&String>) {
     ui.set_max_width(420.0);
-    ui.strong(&comic.title);
+    crate::theme::strong(ui, &comic.title);
     if !comic.folder.as_os_str().is_empty() {
         ui.label(tr(format!("In {}", comic.folder.display())));
     }

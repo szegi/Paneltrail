@@ -299,6 +299,7 @@ impl CbzApp {
                 };
                 let place = lit.on_screen(page_rect);
                 dim_outside(painter, rect, place);
+                self.guide.lit = Some(place);
                 self.draw_ghost(painter, rect, page_rect, place, now);
                 self.draw_next_arrow(painter, rect, page_rect, place, now);
             }
