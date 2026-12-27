@@ -50,8 +50,13 @@ const COVER_PIXELS: u32 = 420;
 /// Width of a place for a cover by its height.
 const SHAPE: f32 = 0.66;
 pub const HEIGHTS: std::ops::RangeInclusive<f32> = 90.0..=420.0;
-const GAP: f32 = 14.0;
-const CAPTION: f32 = 34.0;
+/// Between the covers, and at the sides of the window.
+const GAP: f32 = 16.0;
+const SIDE: f32 = 24.0;
+/// The name in two lines and how far it was read.
+const CAPTION: f32 = 64.0;
+/// How much larger than asked for covers get to fill a row.
+const MOST_GROWN: f32 = 1.6;
 /// Covers shown smaller than this have no name below them.
 const CAPTION_FROM: f32 = 130.0;
 /// Covers kept in graphics memory beyond those on screen.
@@ -66,7 +71,7 @@ const MOST_LEAVES: usize = 12;
 const LEAF_SECONDS: f32 = 0.1;
 /// The row of comics that are being read.
 const MOST_BEGUN: usize = 5;
-const BEGUN_HEIGHTS: std::ops::RangeInclusive<f32> = 84.0..=112.0;
+const BEGUN_HEIGHTS: std::ops::RangeInclusive<f32> = 84.0..=116.0;
 const BEGUN_WIDTHS: std::ops::RangeInclusive<f32> = 190.0..=330.0;
 
 const FOLDER: Color32 = Color32::from_rgb(112, 101, 80);
@@ -216,14 +221,18 @@ struct Sheet {
 impl Sheet {
     fn new(width: f32, height: f32) -> Self {
         let caption = if height >= CAPTION_FROM { CAPTION } else { 0.0 };
-        let cover = vec2(height * SHAPE, height);
-        let cell = cover + vec2(GAP, GAP + caption);
-        let columns = (((width - GAP) / cell.x) as usize).max(1);
+        let least = height * SHAPE;
+        let room = (width - 2.0 * SIDE).max(1.0);
+        let columns = (((room + GAP) / (least + GAP)) as usize).max(1);
+        // They grow until the row is full.
+        let wide = (room + GAP) / columns as f32 - GAP;
+        let grown = wide.clamp(least, least * MOST_GROWN);
+        let cover = vec2(grown, grown / SHAPE);
         Self {
             columns,
             cover,
-            cell,
-            left: GAP,
+            cell: cover + vec2(GAP, GAP + caption),
+            left: SIDE,
         }
     }
 
@@ -253,6 +262,8 @@ struct Begun {
 pub struct Outcome {
     pub open: Option<PathBuf>,
     pub close: bool,
+    /// Asks for the window that tells about the program.
+    pub about: bool,
     /// Asks for the window to add folders to the library.
     pub add_folders: bool,
     /// Comics to show as unread again, by their ids.
@@ -305,6 +316,8 @@ pub struct Library {
     /// With the frame each was last drawn in.
     textures: HashMap<String, (TextureHandle, u64)>,
     failed: HashMap<String, String>,
+    /// The page each begun comic is on, counted from 0, and how many it has.
+    pages: HashMap<String, (usize, usize)>,
     /// Ordinary archives that turned out to be comics.
     proven: HashSet<String>,
     /// All of `comics` that have to be proven.

@@ -211,6 +211,35 @@ pub fn tr(text: impl AsRef<str>) -> String {
     given
 }
 
+/// The words that go with a number, which Polish has three forms of: 1 strona, 3 strony, 5 stron.
+pub fn counted(
+    n: usize,
+    (one, many): (&'static str, &'static str),
+    polish: [&'static str; 3],
+) -> &'static str {
+    if !POLISH.load(Ordering::Relaxed) {
+        return if n == 1 { one } else { many };
+    }
+    polish[polish_form(n)]
+}
+
+fn polish_form(n: usize) -> usize {
+    match (n, n % 10, n % 100) {
+        (1, ..) => 0,
+        (_, 2..=4, tens) if !(12..=14).contains(&tens) => 1,
+        _ => 2,
+    }
+}
+
+/// "p." or what a page is called in the reader's language, before its number.
+pub fn page_mark() -> &'static str {
+    if POLISH.load(Ordering::Relaxed) {
+        "s."
+    } else {
+        "p."
+    }
+}
+
 const MONTHS: [(&str, &str, &str); 12] = [
     ("styczeń", "stycznia", "sty"),
     ("luty", "lutego", "lut"),
@@ -348,5 +377,11 @@ mod tests {
         assert_eq!(code_of("pl_PL.UTF-8"), "pl");
         assert_eq!(code_of("C"), "en");
         assert_eq!(of_system().len(), 2);
+    }
+
+    #[test]
+    fn polish_has_three_forms_for_numbers() {
+        let forms = [0, 1, 2, 4, 5, 12, 21, 22, 112, 104].map(polish_form);
+        assert_eq!(forms, [2, 0, 1, 1, 2, 2, 2, 1, 2, 1]);
     }
 }

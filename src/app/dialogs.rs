@@ -1,5 +1,5 @@
-//! The windows over the pages, of which one is open at a time: Settings, About, the reading
-//! stats, the pinboard and reading online. Opening one closes the others here, and nowhere else.
+//! The windows over the pages, of which one is open at a time: Settings, About, the
+//! shortcuts, the reading stats, the pinboard and reading online. Opening one closes the others here, and nowhere else.
 
 use super::CbzApp;
 
@@ -8,6 +8,7 @@ use super::CbzApp;
 pub(super) enum Dialog {
     Settings,
     About,
+    Shortcuts,
     /// The reading stats.
     Habits,
     /// The pinboard inside the main window; one in a window of its own stays open beside them.
@@ -20,6 +21,7 @@ impl Dialog {
     const ALL: &[Dialog] = &[
         Dialog::Settings,
         Dialog::About,
+        Dialog::Shortcuts,
         Dialog::Habits,
         Dialog::Pinboard,
         #[cfg(feature = "online")]
@@ -32,6 +34,7 @@ impl CbzApp {
         match dialog {
             Dialog::Settings => self.settings_ui.open,
             Dialog::About => self.chrome.about,
+            Dialog::Shortcuts => self.chrome.shortcuts.open,
             Dialog::Habits => self.habits.open,
             Dialog::Pinboard => self.pins.is_open(),
             #[cfg(feature = "online")]
@@ -57,6 +60,7 @@ impl CbzApp {
         match dialog {
             Dialog::Settings => self.settings_ui.open = true,
             Dialog::About => self.chrome.about = true,
+            Dialog::Shortcuts => self.chrome.shortcuts.open = true,
             Dialog::Habits => {
                 let bedtime = self.settings.bedtime_on.then_some(self.settings.bedtime);
                 self.habits.news = self
@@ -74,6 +78,7 @@ impl CbzApp {
         match dialog {
             Dialog::Settings => self.settings_ui.open = false,
             Dialog::About => self.chrome.about = false,
+            Dialog::Shortcuts => self.chrome.shortcuts.open = false,
             Dialog::Habits => self.habits.open = false,
             Dialog::Pinboard => self.pins.close(),
             #[cfg(feature = "online")]

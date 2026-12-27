@@ -429,7 +429,7 @@ fn next_state(state: Option<bool>, can_exclude: bool) -> Option<bool> {
 fn state_text(name: &str, state: Option<bool>) -> egui::RichText {
     match state {
         None => egui::RichText::new(tr(name)),
-        Some(true) => egui::RichText::new(tr(format!("✔ {name}"))).strong(),
+        Some(true) => egui::RichText::new(tr(format!("✔ {name}"))).family(crate::theme::semibold()),
         Some(false) => egui::RichText::new(tr(format!("✖ {name}"))).strikethrough(),
     }
 }

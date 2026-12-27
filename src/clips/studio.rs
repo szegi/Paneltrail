@@ -507,7 +507,7 @@ impl Studio {
             .collect();
         let before = hidden.clone();
         ui.horizontal(|ui| {
-            ui.strong(tr("From these comics:"));
+            crate::theme::strong(ui, tr("From these comics:"));
             let all = egui::Button::new(tr("All"));
             if ui.add_enabled(!hidden.is_empty(), all).clicked() {
                 hidden.clear();

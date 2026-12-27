@@ -103,7 +103,6 @@ impl CbzApp {
             self.riffle_on(ctx);
             self.scroll_keys(ctx);
         }
-        let now = Self::now(ctx);
         for action in actions {
             // The rest is about the page being read.
             if in_overview
@@ -125,7 +124,7 @@ impl CbzApp {
             {
                 continue;
             }
-            self.do_action(ctx, action, now);
+            self.do_action(ctx, action);
         }
 
         let zoom_delta = ctx.input(|i| i.zoom_delta());
@@ -193,7 +192,7 @@ impl CbzApp {
         }
     }
 
-    /// Keys while About, the reading habits, the pinboard or reading online is open: Esc closes
+    /// Keys while About, the shortcuts, the reading habits, the pinboard or reading online is open: Esc closes
     /// them, the keys of dialogs open or close theirs, page keys wait.
     fn keys_in_dialog(&mut self, ctx: &egui::Context, actions: &[Action]) {
         if actions.contains(&Action::Escape) {
@@ -201,9 +200,13 @@ impl CbzApp {
             self.close_dialogs();
             return;
         }
+        if self.chrome.shortcuts.open && !actions.contains(&Action::ToggleAbout) {
+            // What is typed there is looked for, also when the field was left.
+            return;
+        }
         for action in actions {
             match action {
-                Action::ToggleAbout => self.toggle_dialog(Dialog::About),
+                Action::ToggleAbout => self.toggle_dialog(Dialog::Shortcuts),
                 Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
                 Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
                 Action::TogglePinboard => self.toggle_pinboard(),
@@ -240,7 +243,7 @@ impl CbzApp {
             match action {
                 Action::Open => self.pick_file(),
                 Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
-                Action::ToggleAbout => self.toggle_dialog(Dialog::About),
+                Action::ToggleAbout => self.toggle_dialog(Dialog::Shortcuts),
                 Action::Incognito => self.toggle_incognito(ctx),
                 Action::ToggleDevices => self.toggle_devices(ctx),
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
@@ -256,7 +259,7 @@ impl CbzApp {
         self.book.pages > 0 || self.book.opening.is_some()
     }
 
-    pub(super) fn do_action(&mut self, ctx: &egui::Context, action: Action, now: f64) {
+    pub(super) fn do_action(&mut self, ctx: &egui::Context, action: Action) {
         let needs_comic = matches!(
             action,
             Action::ToggleGuided
@@ -295,7 +298,7 @@ impl CbzApp {
             Action::ToggleClip => self.toggle_clip(),
             Action::NextColorFilter => {
                 self.settings.color_filter = self.settings.color_filter.next();
-                self.effects.filter_changed = Some(now);
+                self.say_briefly(ctx, self.settings.color_filter.label());
             }
             Action::ToggleCover => {
                 self.settings.cover_unread = !self.settings.cover_unread;
@@ -341,7 +344,7 @@ impl CbzApp {
             Action::ToggleHud => self.toggle_hud(),
             Action::ToggleFullscreen => self.toggle_fullscreen(ctx),
             Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
-            Action::ToggleAbout => self.toggle_dialog(Dialog::About),
+            Action::ToggleAbout => self.toggle_dialog(Dialog::Shortcuts),
             Action::Incognito => self.toggle_incognito(ctx),
             Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
             Action::PlainReading => self.read_plainly(ctx),

@@ -16,11 +16,17 @@ pub(super) struct XrayPopup {
     pub(super) request: u64,
     page: usize,
     target: crate::xray::Target,
+    asked: std::time::Instant,
     pub(super) result: Option<Result<crate::xray::XrayResult, String>>,
 }
 
+/// After this long without an answer the reader is told why it may take so long.
+const SLOW: std::time::Duration = std::time::Duration::from_secs(10);
+
 enum XrayChoice {
     Retry,
+    /// Stop waiting for the answer.
+    Cancel,
     /// To the choice of the model.
     Settings,
     /// Move the answer to a window of its own, or back.
@@ -68,6 +74,7 @@ impl CbzApp {
             request: self.pick.xray_requests,
             page,
             target,
+            asked: std::time::Instant::now(),
             result: None,
         });
         self.analyzer.xray(
@@ -173,6 +180,7 @@ impl CbzApp {
                     self.start_xray(page, target);
                 }
             }
+            XrayChoice::Cancel => self.comic.picks.xray_popup = None,
             XrayChoice::Settings => {
                 self.open_dialog(Dialog::Settings);
                 self.settings_ui.tab = crate::options::Tab::Advanced;
@@ -333,7 +341,19 @@ fn draw_xray_answer(ui: &mut egui::Ui, popup: &XrayPopup, own: bool) -> Option<X
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(tr("Looking at it..."));
+                if ui.button(tr("Cancel")).clicked() {
+                    choice = Some(XrayChoice::Cancel);
+                }
             });
+            match SLOW.checked_sub(popup.asked.elapsed()) {
+                Some(left) => ui.ctx().request_repaint_after(left),
+                None => {
+                    ui.weak(tr(
+                        "It takes long. The model may still be loading, or be too large for this \
+                         computer.",
+                    ));
+                }
+            }
         }
         Some(Err(message)) => {
             if no_answer(message) {

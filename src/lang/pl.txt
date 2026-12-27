@@ -210,8 +210,6 @@ karta s{}
 Znaleziono: 1
 {} found
 Znaleziono: {}
-Rotate the page by 90° ({})
-Obróć stronę o 90° ({})
 Click to use only this comic
 Kliknij, żeby użyć tylko tego komiksu
 The downloaded voices need Paneltrail built with the `onnx` feature.
@@ -502,136 +500,44 @@ The same, but the whole page waits for your click or key each time.
 To samo, ale cała strona za każdym razem czeka na kliknięcie lub klawisz.
 
 ## hotkeys.rs
-Next page, or further down a page higher than the window
-Następna strona, albo dalej w dół strony wyższej niż okno
 Previous page
 Poprzednia strona
 First page
 Pierwsza strona
 Last page
 Ostatnia strona
-One page, two pages side by side, or all pages in one strip to scroll
-Jedna strona, dwie obok siebie albo wszystkie w jednym pasku do przewijania
-Two pages: move the pairs by one page, where the wrong pages lie side by side
-Dwie strony: przesuń pary o jedną stronę, gdy obok siebie leżą niewłaściwe
-Fit pages to the width of the window, or whole into it
-Dopasuj strony do szerokości okna albo pokaż całe
-Zoom in on the page
-Przybliż stronę
 Zoom out
 Oddal
 Back to the usual size and place of the page
 Zwykła wielkość i położenie strony
-Toggle Manga Right-to-Left (RTL)
-Kierunek czytania: od lewej lub od prawej (manga)
-Toggle guided view (panel by panel)
-Włącz lub wyłącz widok kadr po kadrze
-Show / Hide panel map
-Pokaż lub ukryj mapę kadrów
-Show / Hide page translation
-Pokaż lub ukryj tłumaczenie strony
-X-ray view: click anything to learn what it is
-Rentgen: kliknij cokolwiek, żeby dowiedzieć się, co to jest
-Extract objects: click to cut out, Shift+click to add, right-click to remove, Ctrl+Z to undo
-Wycinanie obiektów: kliknięcie wycina, Shift+kliknięcie dodaje, prawy przycisk odejmuje, Ctrl+Z cofa
-Make a card: click a balloon or panel, or drag over an area, for a 16:9, 1:1 or 9:16 picture
-Zrób kartę: kliknij dymek lub kadr albo zaznacz obszar, a powstanie obrazek 16:9, 1:1 lub 9:16
-Collect panels: click them on several pages and save them as pictures, a GIF or a video
-Zbieranie kadrów: klikaj je na różnych stronach i zapisz jako obrazki, GIF lub film
-Next color filter (color blindness, high contrast, low saturation)
-Następny filtr kolorów (daltonizm, wysoki kontrast, słabsze kolory)
-Spoiler cover: hide panels until you step forward to them
-Zasłona na spoilery: kadry są ukryte, dopóki do nich nie dojdziesz
-Bubble pop: enlarge the speech balloon under the pointer
-Powiększanie dymków: powiększa dymek pod wskaźnikiem
-Read aloud: Ctrl+click a balloon to hear its text
-Czytanie na głos: Ctrl+kliknięcie dymka czyta jego tekst
-Depth effect: pictures get 3D layers that follow the mouse
-Efekt głębi: obrazki mają warstwy, które podążają za myszą
-Just the page: turn all effects and tools off
-Sama strona: wyłącz wszystkie efekty i narzędzia
-Bird's-eye view of all pages
-Wszystkie strony z lotu ptaka
-Pin the current panel or view to the pinboard; with Shift, the panel under the pointer
-Przypnij bieżący kadr lub widok do tablicy; z Shiftem kadr pod wskaźnikiem
-Pinboard: pictures of what you pinned, to jump back to
-Tablica: obrazki tego, co masz przypięte, żeby szybko tam wrócić
-Library: covers of all comics in a folder, with a filter
-Biblioteka: okładki wszystkich komiksów z folderu, z filtrem
-Open the next comic in the folder
-Otwórz następny komiks w folderze
 Go to a page by its number
 Przejdź do strony o podanym numerze
-Rotate the page by 90° until Paneltrail is closed; the file stays as it is
-Obróć stronę o 90° do zamknięcia programu; plik się nie zmienia
-Reading stats: time left, bedtime and calendar
-Statystyki: ile czasu zostało, pora snu i kalendarz
-Read on a TV, tablet, phone or e-reader at home
-Czytaj na telewizorze, tablecie, telefonie lub czytniku w domu
-Incognito: keep what you read out of the history, the library and the stats
-Incognito: to, co czytasz, nie trafia do historii, biblioteki ani statystyk
-Show / Hide HUD
-Pokaż lub ukryj pasek narzędzi
-Toggle Fullscreen
-Pełny ekran
-Close dialog / Exit fullscreen / Reset view
-Zamknij okno, wyjdź z pełnego ekranu, przywróć widok
-Open comic archive
-Otwórz plik z komiksem
 Close Paneltrail
 Zamknij program
-Toggle Settings
-Ustawienia
-Toggle About
-O programie
 Left / Right
 Strzałka w lewo / w prawo
-Previous / Next page, or panel in guided view or with the spoiler cover (flips in RTL)
-Poprzednia lub następna strona albo kadr, gdy czytasz kadr po kadrze lub z zasłoną (w mandze odwrotnie)
-Open the previous comic in the folder
-Otwórz poprzedni komiks w folderze
 {}+Left / {}+Right
 {}+strzałka w lewo / {}+strzałka w prawo
 Back to the page you jumped from, and forth again
 Wróć na stronę, z której był skok, i z powrotem
 Click Left / Right
 Kliknięcie z lewej lub z prawej
-Previous / Next page (flips in RTL)
-Poprzednia lub następna strona (w mandze odwrotnie)
-Hold PageDown / PageUp, or Shift+Right / Shift+Left
-Przytrzymaj PageDown / PageUp albo Shift+strzałkę w prawo / w lewo
-Riffle through the pages; they stop for a moment at chapters, pins and spreads
-Kartkowanie; strony zatrzymują się na chwilę przy rozdziałach, pinezkach i rozkładówkach
-Next / Previous page, in any view; a window further in the scroll view
-Następna lub poprzednia strona w każdym widoku; w pasku o jedno okno dalej
 Up / Down
 Strzałka w górę / w dół
-Scroll a page that is larger than the window, or the strip of the scroll view
-Przewija stronę większą niż okno albo pasek stron
 Right-click
 Prawy przycisk myszy
-Menu for the page: pin, card, save as a picture, turn
-Menu strony: przypnij, zrób kartę, zapisz jako obrazek, obróć
 Scroll
 Pasek stron
-Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)
-Następna lub poprzednia strona albo kadr (przybliżoną stronę najpierw przewija)
 {} + Scroll
 {} + kółko myszy
-Zoom in / out
-Przybliż lub oddal
 Middle Click
 Środkowy przycisk
 Zoom in on that spot, and back out
 Przybliż to miejsce i z powrotem
-With bubble pop: next / previous speech balloon
-Przy powiększaniu dymków: następny lub poprzedni dymek
 {} + Mouse Drag
 {} + przeciąganie myszą
 Mouse Drag
 Przeciąganie myszą
-Move the page; one larger than the window also with a plain drag
-Przesuwa stronę; większą niż okno także zwykłe przeciąganie
 Left
 strzałka w lewo
 Right
@@ -760,22 +666,12 @@ Page {}: {}
 Strona {}: {}
 Retry
 Spróbuj ponownie
-X-ray: click a panel or an object · drag over an area · Tab and Enter: by keys · Esc to stop
-Rentgen: kliknij kadr lub przedmiot · zaznacz obszar · Tab i Enter: z klawiatury · Esc kończy
-Extract: rest the pointer on an object to see its outline, click to cut it out · Shift+click adds to it · right-click removes a part · Esc to stop
-Wycinanie: zatrzymaj wskaźnik na obiekcie, żeby zobaczyć obrys, kliknij, żeby wyciąć · Shift+kliknięcie dodaje · prawy przycisk odejmuje · Esc kończy
-Translation and the tools for pictures need a page that is not turned ({} turns it)
-Tłumaczenie i narzędzia do obrazków działają tylko na nieobróconej stronie ({} obraca)
 Loading page...
 Wczytuję stronę...
 
 ## app/cutting.rs
-This page is turned. Its panels can be cut once it stands upright.
-Ta strona jest obrócona. Kadry można rozciąć, gdy stoi prosto.
 Looking for the panels...
 Szukam kadrów...
-Click where one panel ends and the next begins. A right click turns the line.
-Kliknij tam, gdzie kończy się jeden kadr, a zaczyna następny. Prawy przycisk obraca linię.
 Forget the cuts on this page
 Zapomnij cięcia na tej stronie
 Forget the cuts on these pages
@@ -801,7 +697,7 @@ Siła
 
 ## app/first_steps.rs
 Click here, or press {}
-Kliknij tutaj albo naciśnij {}
+Kliknij tutaj albo użyj klawisza: {}
 The arrow at the edge, or press {}
 Strzałka przy krawędzi albo {}
 {} zooms in on one panel after another
@@ -816,10 +712,6 @@ All pages
 Wszystkie strony
 Move the pointer to the lower edge. Click anywhere to start reading
 Przesuń wskaźnik do dolnej krawędzi. Kliknij gdziekolwiek, żeby zacząć czytać
-Are panels missing or joined?
-Brakuje kadrów albo są połączone?
-They are found by a quick built-in way now. The model "{}" finds them better on many pages. It runs on this computer.
-Teraz szuka ich szybki wbudowany sposób. Model „{}” na wielu stronach znajduje je lepiej. Działa na tym komputerze.
 Use it
 Użyj go
 No, thanks
@@ -872,10 +764,6 @@ Lock
 Zablokuj
 That is another code.
 To nie ten kod.
-Change shortcuts
-Zmień skróty
-Click a key, then press another one, alone or with Ctrl. An action that had it gets the old one.
-Kliknij klawisz, a potem naciśnij inny, sam albo z Ctrl. Czynność, która go miała, dostaje stary.
 Back to the usual shortcuts
 Przywróć zwykłe skróty
 Press a key...
@@ -884,6 +772,196 @@ None
 Brak
 This key cannot be changed. Try another one
 Tego klawisza nie można użyć. Spróbuj innego
+
+## the 0.13 audit: messages, tool bar, shortcuts, stats, library
+{} was taken. Without a key now: {}
+{} było zajęte. Bez klawisza jest teraz: {}
+{} was taken. The key is now {} for: {}
+{} było zajęte. Klawisz {} ma teraz: {}
+It takes long. The model may still be loading, or be too large for this computer.
+To długo trwa. Model może się jeszcze wczytywać albo być za duży na ten komputer.
+Mouse Wheel
+Kółko myszy
+Read on
+Czytaj
+pages a day
+strony dziennie
+finished issues a day
+przeczytane zeszyty dziennie
+minutes a day
+minuty dziennie
+Next page, or further down a large page
+Następna strona albo dalej w dół dużej strony
+One page, two pages or a strip to scroll
+Jedna strona, dwie albo pasek do przewijania
+Two pages: move the pairs by one page
+Dwie strony: przesuń pary o jedną stronę
+Fit to the width of the window, or the whole page
+Dopasuj do szerokości okna albo pokaż całą stronę
+Zoom in
+Przybliż
+Read from the right or from the left
+Czytaj od prawej albo od lewej
+Translate the page
+Przetłumacz stronę
+X-ray: learn what is in the picture
+Rentgen: dowiedz się, co jest na obrazku
+Collect panels for pictures, a GIF or a video
+Zbieraj kadry na obrazki, GIF lub film
+Next color filter
+Następny filtr kolorów
+Spoiler cover: hide panels until you get to them
+Zasłona: ukrywa kadry, dopóki do nich nie dojdziesz
+Bubble pop: enlarge the balloon under the pointer
+Powiększanie dymków: powiększa dymek pod wskaźnikiem
+Read aloud: Ctrl+click a balloon to hear it
+Czytanie na głos: Ctrl+kliknięcie dymka
+Depth effect: layers that follow the mouse
+Efekt głębi: warstwy podążające za myszą
+Turn all effects and tools off
+Wyłącz wszystkie efekty i narzędzia
+All pages at once
+Wszystkie strony naraz
+Pin what is on screen; with Shift, the panel pointed at
+Przypnij to, co na ekranie; z Shiftem wskazany kadr
+Next comic in the folder
+Następny komiks w folderze
+Read on other devices at home
+Czytaj na innych urządzeniach w domu
+Incognito: keep what you read out of the history
+Incognito: to, co czytasz, nie trafia do historii
+Close, finish or go back
+Zamknij, zakończ albo wróć
+Open a comic
+Otwórz komiks
+Tools
+Narzędzia
+Windows
+Okna
+Previous or next page or panel
+Poprzednia lub następna strona albo kadr
+Previous comic in the folder
+Poprzedni komiks w folderze
+Previous or next page
+Poprzednia lub następna strona
+Next or previous page in any view
+Następna lub poprzednia strona w każdym widoku
+Hold PageDown / PageUp
+Przytrzymaj PageDown / PageUp
+Riffle through the pages
+Kartkowanie stron
+Scroll a large page or the strip
+Przewija dużą stronę albo pasek stron
+Next or previous page, or scroll a large page
+Następna lub poprzednia strona; dużą stronę przewija
+Bubble pop: next or previous balloon
+Powiększanie dymków: następny lub poprzedni dymek
+Menu for the page
+Menu strony
+Zoom in or out
+Przybliż lub oddal
+Move the page
+Przesuń stronę
+No text was found on this page
+Na tej stronie nie ma tekstu
+Turn the page upright first, then cut its panels
+Najpierw obróć stronę prosto, potem rozetnij kadry
+Are panels missing or joined? A small model finds them better.
+Brakuje kadrów albo są połączone? Mały model znajduje je lepiej.
+Japanese model
+Model do japońskiego
+not downloaded yet
+jeszcze niepobrany
+Download {} MB
+Pobierz {} MB
+{} of {} MB
+{} z {} MB
+Cutting out objects needs a small model, once.
+Wycinanie obiektów potrzebuje małego modelu, pobieranego raz.
+Finding speech balloons needs a small model, once.
+Szukanie dymków potrzebuje małego modelu, pobieranego raz.
+Translating needs models that read and translate the text on this computer.
+Tłumaczenie potrzebuje modeli, które czytają i tłumaczą tekst na tym komputerze.
+Reading aloud needs a voice for this language.
+Czytanie na głos potrzebuje głosu dla tego języka.
+The depth effect needs a small model, once.
+Efekt głębi potrzebuje małego modelu, pobieranego raz.
+Translation and the picture tools need a page that is not turned.
+Tłumaczenie i narzędzia do obrazków działają tylko na nieobróconej stronie.
+Turn the page
+Obróć stronę
+No separate panels were found on this page. Drag over the one you want.
+Nie znaleziono tu osobnych kadrów. Zaznacz ten, który chcesz.
+Copy and save
+Kopiuj i zapisz
+Page view
+Widok strony
+See and change the shortcuts...
+Zobacz i zmień skróty...
+What are you looking for?
+Czego szukasz?
+No shortcut fits. Try another word.
+Żaden skrót nie pasuje. Spróbuj innego słowa.
+Change
+Zmień
+No more panels fit in. Click one again to take it out
+Więcej kadrów się nie zmieści. Kliknij któryś jeszcze raz, żeby go usunąć
+Cut panels
+Rozetnij kadry
+Click an object to cut it out. Shift+click adds to it
+Kliknij obiekt, by go wyciąć. Shift+klik dodaje kolejny
+Click a balloon or a panel, or drag over an area
+Kliknij dymek lub kadr albo zaznacz obszar
+Click panels in their order, on any pages
+Klikaj kadry po kolei, na dowolnych stronach
+Click where one panel ends and the next begins
+Kliknij między jednym kadrem a następnym
+Click anything, or drag over an area, to learn what it is
+Kliknij cokolwiek lub zaznacz obszar, by poznać, co to jest
+Tab and Enter choose a panel without a mouse.
+Tab i Enter wybierają kadr bez myszy.
+Rest the pointer on an object to see its outline.
+Zatrzymaj wskaźnik na obiekcie, żeby zobaczyć obrys.
+A right click takes a part away.
+Prawy przycisk odejmuje część.
+Ctrl+Z takes the last step back.
+Ctrl+Z cofa ostatni krok.
+The card opens in a window of its own.
+Karta otwiera się w osobnym oknie.
+Click a panel again to take it out.
+Kliknij kadr jeszcze raz, żeby go usunąć.
+Drag over an area to take just that.
+Zaznacz obszar, żeby wziąć tylko jego.
+The panels may come from several comics.
+Kadry mogą pochodzić z kilku komiksów.
+A right click turns the line.
+Prawy przycisk obraca linię.
+The buttons below undo a cut or forget them all.
+Przyciski na dole cofają cięcie albo usuwają wszystkie.
+The pins are on the pinboard, to jump back to.
+Pinezki są na tablicy, żeby szybko do nich wrócić.
+The answer opens beside the page.
+Odpowiedź otwiera się obok strony.
+Finish ({})
+Zakończ ({})
+Help
+Pomoc
+Bedtime and weekly goal...
+Pora snu i cel tygodnia...
+Records
+Rekordy
+The stats tell whether the comic can be finished before it
+Statystyki powiedzą, czy zdążysz skończyć komiks przed nią
+1 comic
+1 komiks
+{} of {} finished
+przeczytane: {} z {}
+Not read yet
+Nieprzeczytany
+Add folder
+Dodaj folder
+Choose more folders with comics
+Wybierz kolejne foldery z komiksami
 
 ## app/losing.rs
 the card
@@ -1016,8 +1094,6 @@ Reading the text of the page...
 Czytam tekst ze strony...
 Preparing the voice...
 Przygotowuję głos...
-🔊 Reading aloud
-🔊 Czytam na głos
 
 ## app/riffle.rs
 Spread
@@ -1070,8 +1146,6 @@ For Ollama or an online service. The model gets only names from the file names, 
 Dla Ollamy lub usługi w internecie. Model dostaje tylko nazwy z nazw plików i tylko po naciśnięciu przycisku. Model na tym komputerze, jak w Ollamie, nigdzie ich nie wysyła. Może się pomylić; „Zapomnij jego nazwy” wszystko cofa.
 {} turns a page that was scanned on its side. {}+Left goes back to the page you jumped from.
 {} obraca stronę zeskanowaną bokiem. {}+strzałka w lewo wraca na stronę, z której był skok.
-All shortcuts...
-Wszystkie skróty...
 Settings
 Ustawienia
 Every option goes back to what it was at first.
@@ -1396,18 +1470,10 @@ Click to type a page ({})
 Kliknij, żeby wpisać numer strony ({})
 
 ## app/status.rs
-Finding speech balloons needs a small model, once:
-Do szukania dymków potrzebny jest mały model, pobierany raz:
 Not now
 Nie teraz
-The depth effect needs a small model, once:
-Efekt głębi potrzebuje małego modelu, pobieranego raz:
-Turns the depth effect off
-Wyłącza efekt głębi
 Finding out what is near and far...
 Sprawdzam, co jest blisko, a co daleko...
-Detecting panels ({})...
-Szukam kadrów ({})...
 Page {} · Panel {} / {}
 Strona {} · Kadr {} / {}
 Page {} · Whole page
@@ -1418,24 +1484,14 @@ No separate panels were found on this page. The finders in the settings may see 
 Nie znaleziono tu osobnych kadrów. Może zobaczą je modele z ustawień
 Cut the page into its panels by hand
 Podziel stronę na kadry ręcznie
-Reading the page whole instead
-Czytam całą stronę naraz
 Translating {} of {} pages in view...
 Tłumaczę strony na ekranie: {} z {}...
-Already in {}
-Już w języku: {}
 Translating page {}...
 Tłumaczę stronę {}...
 Page {}: already in {}
 Strona {}: już w języku {}
-Retranslate
-Przetłumacz ponownie
-Translate only this page again
-Przetłumacz ponownie tylko tę stronę
 Open Settings
 Otwórz ustawienia
-Open the settings this message names
-Otwórz ustawienia, o których mówi ta wiadomość
 {} is not downloaded, so every page counts as one panel.
 {} nie jest pobrany, więc każda strona liczy się jako jeden kadr.
 Panel {} / {}
@@ -1448,12 +1504,6 @@ Color filters do not work on this computer: {}
 Filtry kolorów nie działają na tym komputerze: {}
 
 ## app/studio.rs
-Click panels in their order, on any pages and in any comics. Click one again to take it out. Drag over an area to take just that. Tab and Enter do it without a mouse.
-Klikaj kadry po kolei, na dowolnych stronach i w dowolnych komiksach. Kliknij jeszcze raz, żeby usunąć. Zaznacz obszar, żeby wziąć tylko jego część. Tab i Enter robią to bez myszy.
-No more panels fit in. Click one again to take it out.
-Więcej kadrów się nie zmieści. Kliknij któryś jeszcze raz, żeby go usunąć.
-No separate panels were found on this page: drag over the one you want, or cut them apart with Tools → Cut panels.
-Nie znaleziono tu osobnych kadrów: zaznacz ten, który chcesz, albo rozetnij je w Narzędzia → Rozetnij kadry.
 {} panels from {} comics so far.
 Na razie kadry: {}, z komiksów: {}.
 Save as pictures ({})
@@ -1470,10 +1520,6 @@ Take all panels out, also those of other comics
 Usuń wszystkie kadry, także z innych komiksów
 Put {} back
 Przywróć ({})
-Card: click a balloon or a panel · drag over an area · Tab and Enter: by keys · Esc to stop
-Karta: kliknij dymek lub kadr · zaznacz obszar · Tab i Enter: z klawiatury · Esc kończy
-Pin: click a panel · drag over an area · Tab and Enter: by keys · Esc to stop
-Pinezka: kliknij kadr · zaznacz obszar · Tab i Enter: z klawiatury · Esc kończy
 
 ## app/toolbar.rs
 Show toolbar
@@ -1538,8 +1584,6 @@ What you read stays out of the history, the library's row of begun comics and th
 Nic z tego, co czytasz, nie trafia do historii, rzędu zaczętych komiksów ani statystyk. Ostatnia strona i tak jest zapamiętana.
 
 ## app/translation.rs
-Continue
-Dalej
 Stop translating the whole comic; finished pages are kept
 Przestań tłumaczyć cały komiks; gotowe strony zostają
 Translate whole comic
@@ -1578,8 +1622,6 @@ Opens RAR archives with UnRAR by Alexander Roshal.
 Pliki RAR otwiera UnRAR Alexandra Roshala.
 All libraries and licences
 Wszystkie biblioteki i licencje
-Hotkeys
-Skróty klawiszowe
 
 ## app/xray_view.rs
 Describe with:
@@ -2066,8 +2108,6 @@ Weekly goal:
 Cel na tydzień:
 From Monday to Sunday. Weeks in which you reached it have a frame in the calendar.
 Od poniedziałku do niedzieli. Tygodnie, w których go osiągniesz, mają ramkę w kalendarzu.
-{} / {} this week
-{} / {} w tym tygodniu
 {}:00 to {}:00
 {}:00 do {}:00
 Nothing read
@@ -2741,22 +2781,10 @@ Translation and voice
 Tłumaczenie i głos
 Advanced
 Zaawansowane
-Cutting out objects
-Wycinanie obiektów
-Making a card
-Robienie karty
-Collecting panels
-Zbieranie kadrów
-Cutting panels
-Rozcinanie kadrów
-Pinning
-Przypinanie
 Turn it off
 Wyłącz
 Turn all off ({})
 Wyłącz wszystko ({})
-It stays in Settings > Advanced
-Zostaje w Ustawienia > Zaawansowane
 Opened: {}
 Otwarto: {}
 Spoiler cover on. A click uncovers the next panel, Esc turns it off
@@ -2809,18 +2837,12 @@ Collect panels
 Zbieraj kadry
 Reading stats
 Statystyki czytania
-About and shortcuts
-O programie i skróty
 Picture tools, stats, settings and shortcuts
 Narzędzia, statystyki, ustawienia i skróty
 Fit to width
 Dopasuj do szerokości
 {} of {} pages translated
 Przetłumaczone strony: {} z {}
-paused after errors
-wstrzymane po błędach
-working on page {}
-teraz strona {}
 Show the introduction
 Pokaż wprowadzenie
 Place and size

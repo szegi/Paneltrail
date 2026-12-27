@@ -58,6 +58,57 @@ fn candidates() -> Vec<PathBuf> {
     list
 }
 
+/// The family for headings and the main buttons.
+pub const SEMIBOLD: &str = "semibold";
+
+/// The usual letters and heavier ones of the same kind, the first pair that is there. Those of
+/// egui are thin, and there is only one weight of them.
+fn faces() -> Option<(Vec<u8>, Vec<u8>)> {
+    let pairs: Vec<(PathBuf, PathBuf)> = if cfg!(windows) {
+        let dir = std::env::var_os("WINDIR").map(PathBuf::from);
+        let dir = dir.unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        let dir = dir.join("Fonts");
+        vec![(dir.join("segoeui.ttf"), dir.join("seguisb.ttf"))]
+    } else if cfg!(target_os = "macos") {
+        let dir = PathBuf::from("/System/Library/Fonts/Supplemental");
+        vec![(dir.join("Arial.ttf"), dir.join("Arial Bold.ttf"))]
+    } else {
+        [
+            ("noto/NotoSans-Regular.ttf", "noto/NotoSans-SemiBold.ttf"),
+            ("noto/NotoSans-Regular.ttf", "noto/NotoSans-Bold.ttf"),
+            ("ubuntu/Ubuntu-R.ttf", "ubuntu/Ubuntu-M.ttf"),
+            ("dejavu/DejaVuSans.ttf", "dejavu/DejaVuSans-Bold.ttf"),
+        ]
+        .map(|(regular, heavy)| {
+            let dir = PathBuf::from("/usr/share/fonts/truetype");
+            (dir.join(regular), dir.join(heavy))
+        })
+        .into()
+    };
+    let read = |(regular, heavy)| Some((std::fs::read(regular).ok()?, std::fs::read(heavy).ok()?));
+    pairs.into_iter().find_map(read)
+}
+
+/// Puts the letters of the system before those of egui, and adds the heavier family.
+pub fn add_faces(fonts: &mut egui::FontDefinitions) {
+    let mut heavy_family = fonts.families[&egui::FontFamily::Proportional].clone();
+    if let Some((regular, heavy)) = faces() {
+        for (name, bytes, family) in [
+            ("text", regular, None),
+            (SEMIBOLD, heavy, Some(&mut heavy_family)),
+        ] {
+            let data = Arc::new(egui::FontData::from_owned(bytes));
+            fonts.font_data.insert(name.to_owned(), data);
+            let usual = fonts.families.get_mut(&egui::FontFamily::Proportional);
+            if let Some(family) = family.or(usual) {
+                family.insert(0, name.to_owned());
+            }
+        }
+    }
+    let family = egui::FontFamily::Name(SEMIBOLD.into());
+    fonts.families.insert(family, heavy_family);
+}
+
 /// Adds the fonts that are there behind egui's own, for both proportional and monospace text.
 pub fn add_fallbacks(fonts: &mut egui::FontDefinitions) {
     for (number, path) in candidates().into_iter().enumerate() {

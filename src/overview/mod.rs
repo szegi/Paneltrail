@@ -489,7 +489,7 @@ impl Overview {
     }
 
     fn describe(&self, ui: &mut egui::Ui, page: usize) {
-        ui.strong(tr(format!("Page {}", page + 1)));
+        crate::theme::strong(ui, tr(format!("Page {}", page + 1)));
         let Some(small) = self.small.get(&page) else {
             ui.label(tr("Loading..."));
             return;

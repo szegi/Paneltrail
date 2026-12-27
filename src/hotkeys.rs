@@ -68,7 +68,7 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ReadOn,
         keys: &[egui::Key::Space],
         ctrl: false,
-        description: "Next page, or further down a page higher than the window",
+        description: "Next page, or further down a large page",
     },
     Keybind {
         action: Action::PrevPage,
@@ -92,25 +92,25 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleSpread,
         keys: &[egui::Key::D],
         ctrl: false,
-        description: "One page, two pages side by side, or all pages in one strip to scroll",
+        description: "One page, two pages or a strip to scroll",
     },
     Keybind {
         action: Action::MovePairs,
         keys: &[egui::Key::Y],
         ctrl: false,
-        description: "Two pages: move the pairs by one page, where the wrong pages lie side by side",
+        description: "Two pages: move the pairs by one page",
     },
     Keybind {
         action: Action::ToggleFit,
         keys: &[egui::Key::Q],
         ctrl: false,
-        description: "Fit pages to the width of the window, or whole into it",
+        description: "Fit to the width of the window, or the whole page",
     },
     Keybind {
         action: Action::ZoomIn,
         keys: &[egui::Key::Plus, egui::Key::Equals],
         ctrl: false,
-        description: "Zoom in on the page",
+        description: "Zoom in",
     },
     Keybind {
         action: Action::ZoomOut,
@@ -128,117 +128,115 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleRtl,
         keys: &[egui::Key::M],
         ctrl: false,
-        description: "Toggle Manga Right-to-Left (RTL)",
+        description: "Read from the right or from the left",
     },
     Keybind {
         action: Action::ToggleGuided,
         keys: &[egui::Key::G],
         ctrl: false,
-        description: "Toggle guided view (panel by panel)",
+        description: "Panel by panel",
     },
     Keybind {
         action: Action::TogglePanelMap,
         keys: &[egui::Key::P],
         ctrl: false,
-        description: "Show / Hide panel map",
+        description: "Panel map",
     },
     Keybind {
         action: Action::ToggleTranslation,
         keys: &[egui::Key::T],
         ctrl: false,
-        description: "Show / Hide page translation",
+        description: "Translate the page",
     },
     Keybind {
         action: Action::ToggleXray,
         keys: &[egui::Key::X],
         ctrl: false,
-        description: "X-ray view: click anything to learn what it is",
+        description: "X-ray: learn what is in the picture",
     },
     Keybind {
         action: Action::ToggleExtract,
         keys: &[egui::Key::E],
         ctrl: false,
-        description: "Extract objects: click to cut out, Shift+click to add, right-click to remove, \
-                      Ctrl+Z to undo",
+        description: "Cut out objects",
     },
     Keybind {
         action: Action::ToggleCard,
         keys: &[egui::Key::K],
         ctrl: false,
-        description: "Make a card: click a balloon or panel, or drag over an area, for a 16:9, 1:1 or 9:16 picture",
+        description: "Make a card",
     },
     Keybind {
         action: Action::ToggleClip,
         keys: &[egui::Key::A],
         ctrl: false,
-        description: "Collect panels: click them on several pages and save them as pictures, a GIF or a video",
+        description: "Collect panels for pictures, a GIF or a video",
     },
     Keybind {
         action: Action::NextColorFilter,
         keys: &[egui::Key::C],
         ctrl: false,
-        description: "Next color filter (color blindness, high contrast, low saturation)",
+        description: "Next color filter",
     },
     Keybind {
         action: Action::ToggleCover,
         keys: &[egui::Key::V],
         ctrl: false,
-        description: "Spoiler cover: hide panels until you step forward to them",
+        description: "Spoiler cover: hide panels until you get to them",
     },
     Keybind {
         action: Action::ToggleBubblePop,
         keys: &[egui::Key::U],
         ctrl: false,
-        description: "Bubble pop: enlarge the speech balloon under the pointer",
+        description: "Bubble pop: enlarge the balloon under the pointer",
     },
     Keybind {
         action: Action::ToggleReadAloud,
         keys: &[egui::Key::W],
         ctrl: false,
-        description: "Read aloud: Ctrl+click a balloon to hear its text",
+        description: "Read aloud: Ctrl+click a balloon to hear it",
     },
     Keybind {
         action: Action::ToggleDepth,
         keys: &[egui::Key::Z],
         ctrl: false,
-        description: "Depth effect: pictures get 3D layers that follow the mouse",
+        description: "Depth effect: layers that follow the mouse",
     },
     Keybind {
         action: Action::PlainReading,
         keys: &[egui::Key::O],
         ctrl: false,
-        description: "Just the page: turn all effects and tools off",
+        description: "Turn all effects and tools off",
     },
     Keybind {
         action: Action::ToggleOverview,
         keys: &[egui::Key::B],
         ctrl: false,
-        description: "Bird's-eye view of all pages",
+        description: "All pages at once",
     },
     Keybind {
         action: Action::Pin,
         keys: &[egui::Key::I],
         ctrl: false,
-        description: "Pin the current panel or view to the pinboard; with Shift, the panel under the \
-                      pointer",
+        description: "Pin what is on screen; with Shift, the panel pointed at",
     },
     Keybind {
         action: Action::TogglePinboard,
         keys: &[egui::Key::J],
         ctrl: false,
-        description: "Pinboard: pictures of what you pinned, to jump back to",
+        description: "Pinboard",
     },
     Keybind {
         action: Action::ToggleLibrary,
         keys: &[egui::Key::L],
         ctrl: false,
-        description: "Library: covers of all comics in a folder, with a filter",
+        description: "Library",
     },
     Keybind {
         action: Action::NextComic,
         keys: &[egui::Key::N],
         ctrl: false,
-        description: "Open the next comic in the folder",
+        description: "Next comic in the folder",
     },
     Keybind {
         action: Action::GoToPage,
@@ -250,49 +248,49 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::TurnPage,
         keys: &[egui::Key::R],
         ctrl: false,
-        description: "Rotate the page by 90° until Paneltrail is closed; the file stays as it is",
+        description: "Rotate the page by 90°",
     },
     Keybind {
         action: Action::ToggleReading,
         keys: &[egui::Key::S],
         ctrl: false,
-        description: "Reading stats: time left, bedtime and calendar",
+        description: "Reading stats",
     },
     Keybind {
         action: Action::ToggleDevices,
         keys: &[egui::Key::D],
         ctrl: true,
-        description: "Read on a TV, tablet, phone or e-reader at home",
+        description: "Read on other devices at home",
     },
     Keybind {
         action: Action::Incognito,
         keys: &[egui::Key::N],
         ctrl: true,
-        description: "Incognito: keep what you read out of the history, the library and the stats",
+        description: "Incognito: keep what you read out of the history",
     },
     Keybind {
         action: Action::ToggleHud,
         keys: &[egui::Key::H],
         ctrl: false,
-        description: "Show / Hide HUD",
+        description: "Show or hide the toolbar",
     },
     Keybind {
         action: Action::ToggleFullscreen,
         keys: &[egui::Key::F, egui::Key::F11],
         ctrl: false,
-        description: "Toggle Fullscreen",
+        description: "Full screen",
     },
     Keybind {
         action: Action::Escape,
         keys: &[egui::Key::Escape],
         ctrl: false,
-        description: "Close dialog / Exit fullscreen / Reset view",
+        description: "Close, finish or go back",
     },
     Keybind {
         action: Action::Open,
         keys: &[egui::Key::O],
         ctrl: true,
-        description: "Open comic archive",
+        description: "Open a comic",
     },
     Keybind {
         action: Action::Quit,
@@ -304,13 +302,13 @@ pub const KEYBINDS: &[Keybind] = &[
         action: Action::ToggleSettings,
         keys: &[egui::Key::Comma],
         ctrl: true,
-        description: "Toggle Settings",
+        description: "Settings",
     },
     Keybind {
         action: Action::ToggleAbout,
         keys: &[egui::Key::F1],
         ctrl: false,
-        description: "Toggle About",
+        description: "Shortcuts",
     },
 ];
 
@@ -387,8 +385,9 @@ fn keys_of(kb: &Keybind) -> Vec<(egui::Key, bool)> {
     usual.map(|key| (key, kb.ctrl)).collect()
 }
 
-/// Gives a key to an action. One that had it before gets the key this action had.
-pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool) {
+/// Gives a key to an action. One that had it before gets the key this action had. Says which
+/// one that was.
+pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool) -> Option<Action> {
     set_own(own);
     let of = |action| KEYBINDS.iter().find(|kb: &&Keybind| kb.action == action);
     let before = of(action).and_then(|kb| keys_of(kb).first().copied());
@@ -416,6 +415,15 @@ pub fn choose(own: &mut Vec<OwnKey>, action: Action, key: egui::Key, ctrl: bool)
     }
     give(action, (key, ctrl));
     set_own(own);
+    had.map(|kb| kb.action).filter(|had| *had != action)
+}
+
+/// What an action is called in the list of shortcuts, and its keys now.
+pub fn name_and_keys(action: Action) -> Option<(&'static str, String)> {
+    let kb = KEYBINDS.iter().find(|kb| kb.action == action)?;
+    let keys = keys_of(kb).into_iter();
+    let keys: Vec<String> = keys.map(|(key, ctrl)| format_key(key, ctrl)).collect();
+    Some((kb.description, keys.join(" / ")))
 }
 
 /// What the key that egui calls `command` is named: on a Mac, Ctrl and a click is a right click.
@@ -529,74 +537,142 @@ pub fn primary_label(action: Action) -> String {
     first.map_or_else(String::new, |(key, ctrl)| format_key(key, ctrl))
 }
 
-/// Builds the complete hotkey reference list for the About dialog.
-pub fn about_rows(ctrl_pan: bool, click_zones: bool) -> Vec<(String, &'static str)> {
-    let mut rows = vec![(
-        "Left / Right".to_string(),
-        "Previous / Next page, or panel in guided view or with the spoiler cover (flips in RTL)",
-    )];
+/// What a shortcut is about, for the window that lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Group {
+    Reading,
+    View,
+    Tools,
+    Library,
+    Windows,
+}
 
+impl Group {
+    pub const ALL: [Self; 5] = [
+        Self::Reading,
+        Self::View,
+        Self::Tools,
+        Self::Library,
+        Self::Windows,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Reading => "Reading",
+            Self::View => "View",
+            Self::Tools => "Tools",
+            Self::Library => "Library",
+            Self::Windows => "Windows",
+        }
+    }
+
+    fn of(action: Action) -> Self {
+        use Action as A;
+        match action {
+            A::NextPage | A::ReadOn | A::PrevPage | A::FirstPage | A::LastPage => Self::Reading,
+            A::GoToPage | A::JumpBack | A::JumpOnwards | A::ToggleGuided => Self::Reading,
+            A::ToggleTranslation | A::ToggleReadAloud | A::ToggleRtl => Self::Reading,
+            A::ToggleXray | A::ToggleExtract | A::ToggleCard | A::ToggleClip => Self::Tools,
+            A::Pin | A::TogglePinboard => Self::Tools,
+            A::Open | A::ToggleLibrary | A::NextComic | A::PreviousComic => Self::Library,
+            A::Incognito | A::ToggleDevices | A::ToggleReading => Self::Library,
+            A::ToggleSettings | A::ToggleAbout | A::Quit | A::Escape => Self::Windows,
+            _ => Self::View,
+        }
+    }
+}
+
+/// A line of the list of shortcuts.
+pub struct Row {
+    pub keys: String,
+    pub about: &'static str,
+    pub group: Group,
+    /// What the keys do, if they are those of an action and can be others.
+    pub action: Option<Action>,
+}
+
+/// All shortcuts, also those of the mouse.
+pub fn rows(ctrl_pan: bool, click_zones: bool) -> Vec<Row> {
+    let fixed = |keys: &str, about, group| Row {
+        keys: keys.to_owned(),
+        about,
+        group,
+        action: None,
+    };
+    let mut rows = vec![fixed(
+        "Left / Right",
+        "Previous or next page or panel",
+        Group::Reading,
+    )];
     for kb in KEYBINDS {
-        let keys = keys_of(kb)
+        let keys: Vec<String> = keys_of(kb)
             .into_iter()
             .map(|(key, ctrl)| format_key(key, ctrl))
-            .collect::<Vec<_>>()
-            .join(" / ");
-        rows.push((keys, kb.description));
+            .collect();
+        rows.push(Row {
+            keys: keys.join(" / "),
+            about: kb.description,
+            group: Group::of(kb.action),
+            action: Some(kb.action),
+        });
     }
-
-    rows.push((
-        primary_label(Action::PreviousComic),
-        "Open the previous comic in the folder",
+    rows.push(fixed(
+        &primary_label(Action::PreviousComic),
+        "Previous comic in the folder",
+        Group::Library,
     ));
-    rows.push((
-        format!("{ALT}+Left / {ALT}+Right"),
+    rows.push(fixed(
+        &format!("{ALT}+Left / {ALT}+Right"),
         "Back to the page you jumped from, and forth again",
+        Group::Reading,
     ));
     if click_zones {
-        rows.push((
-            "Click Left / Right".to_string(),
-            "Previous / Next page (flips in RTL)",
-        ));
+        let about = "Previous or next page";
+        rows.push(fixed("Click Left / Right", about, Group::Reading));
     }
-    rows.push((
-        "Hold PageDown / PageUp, or Shift+Right / Shift+Left".to_string(),
-        "Riffle through the pages; they stop for a moment at chapters, pins and spreads",
-    ));
-    rows.push((
-        "PageDown / PageUp".to_string(),
-        "Next / Previous page, in any view; a window further in the scroll view",
-    ));
-    rows.push((
-        "Up / Down".to_string(),
-        "Scroll a page that is larger than the window, or the strip of the scroll view",
-    ));
-    rows.push((
-        "Right-click".to_string(),
-        "Menu for the page: pin, card, save as a picture, turn",
-    ));
-    rows.push((
-        "Scroll".to_string(),
-        "Next / Previous page, or panel in guided view (scrolls a zoomed-in page first)",
-    ));
-    rows.push((format!("{CTRL} + Scroll"), "Zoom in / out"));
-    rows.push((
-        "Middle Click".to_string(),
-        "Zoom in on that spot, and back out",
-    ));
-    rows.push((
-        "Tab / Shift+Tab".to_string(),
-        "With bubble pop: next / previous speech balloon",
-    ));
-    let pan_key = if ctrl_pan {
+    let pan = if ctrl_pan {
         format!("{CTRL} + Mouse Drag")
     } else {
-        "Mouse Drag".to_string()
+        "Mouse Drag".to_owned()
     };
-    rows.push((
-        pan_key,
-        "Move the page; one larger than the window also with a plain drag",
-    ));
+    let zoom = format!("{CTRL} + Scroll");
+    for (keys, about, group) in [
+        (
+            "PageDown / PageUp",
+            "Next or previous page in any view",
+            Group::Reading,
+        ),
+        (
+            "Hold PageDown / PageUp",
+            "Riffle through the pages",
+            Group::Reading,
+        ),
+        (
+            "Up / Down",
+            "Scroll a large page or the strip",
+            Group::Reading,
+        ),
+        (
+            "Mouse Wheel",
+            "Next or previous page, or scroll a large page",
+            Group::Reading,
+        ),
+        (
+            "Tab / Shift+Tab",
+            "Bubble pop: next or previous balloon",
+            Group::Reading,
+        ),
+        ("Right-click", "Menu for the page", Group::Tools),
+        (&zoom, "Zoom in or out", Group::View),
+        (
+            "Middle Click",
+            "Zoom in on that spot, and back out",
+            Group::View,
+        ),
+        (&pan, "Move the page", Group::View),
+    ] {
+        rows.push(fixed(keys, about, group));
+    }
     rows
 }
 
@@ -692,7 +768,10 @@ mod tests {
         assert_eq!(primary_label(Action::ToggleHud), "F9");
         choose(&mut own, Action::ToggleHud, egui::Key::H, false);
         assert!(own.is_empty());
-        choose(&mut own, Action::ToggleHud, egui::Key::F1, false);
+        let had = choose(&mut own, Action::ToggleHud, egui::Key::F1, false);
+        assert_eq!(had, Some(Action::ToggleAbout));
+        let (_, keys) = name_and_keys(Action::ToggleAbout).unwrap();
+        assert_eq!(keys, "H");
         assert_eq!(named(&own, Action::ToggleAbout).as_deref(), Some("H"));
         set_own(&[]);
         assert_eq!(primary_label(Action::ToggleHud), "H");

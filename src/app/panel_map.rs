@@ -131,7 +131,7 @@ impl CbzApp {
     pub(super) fn draw_panel_map(&mut self, ui: &mut egui::Ui) {
         let now = Self::now(ui.ctx());
         ui.horizontal(|ui| {
-            ui.strong(tr("Panel map"));
+            crate::theme::strong(ui, tr("Panel map"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .button(tr("x"))

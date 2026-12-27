@@ -22,8 +22,21 @@ impl CbzApp {
         self.slider.in_bar = false;
         if self.library.is_open() {
             // It has a bar of its own with all that is needed there.
-        } else if self.chrome.hud {
-            if floating {
+            return;
+        }
+        let tool = self.has_tool_bar();
+        if tool {
+            // These two have a row of buttons at the top, which a floating bar would cover.
+            let buttons = matches!(self.pick.tool, PickTool::Clip | PickTool::Cut);
+            let docked = buttons || (self.chrome.hud && !floating);
+            self.draw_tool_bar(ui, ctx, viewport_rect, docked);
+        } else {
+            self.aids.tool_since = None;
+        }
+        if self.chrome.hud {
+            if tool {
+                // Its bar is there instead.
+            } else if floating {
                 self.draw_floating_toolbar(ctx, viewport_rect);
             } else {
                 egui::Panel::top("top_bar").show(ui, |ui| self.draw_toolbar(ui, ctx));
@@ -34,7 +47,7 @@ impl CbzApp {
                     self.slider.dragging = self.draw_page_slider(ui);
                 });
             }
-        } else if ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| pos.y < 60.0)) {
+        } else if !tool && ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| pos.y < 60.0)) {
             egui::Area::new(egui::Id::unique("show_hud_overlay"))
                 .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-10.0, 10.0))
                 .show(ctx, |ui| {
@@ -201,7 +214,7 @@ impl CbzApp {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             ui.separator();
             if self.incognito.on {
-                let name = egui::RichText::new(tr("Incognito")).strong();
+                let name = egui::RichText::new(tr("Incognito")).family(crate::theme::semibold());
                 ui.label(name).on_hover_text(tr(INCOGNITO));
             }
             let name = crate::library::shown_name(&crate::library::title_of(&file));
@@ -228,7 +241,7 @@ impl CbzApp {
     /// Does what a toolbar button asks for, once the toolbar is drawn.
     fn click(&mut self, ctx: &egui::Context, click: Click) {
         match click {
-            Click::Key(action) => self.do_action(ctx, action, Self::now(ctx)),
+            Click::Key(action) => self.do_action(ctx, action),
             Click::Library => {
                 if self.library.is_open() {
                     self.library.close();
@@ -239,7 +252,7 @@ impl CbzApp {
             Click::Layout(layout) => {
                 if self.guide.on {
                     // Says what the guided view does with pages.
-                    self.do_action(ctx, Action::ToggleSpread, Self::now(ctx));
+                    self.do_action(ctx, Action::ToggleSpread);
                     return;
                 }
                 while self.spread_mode != layout {
@@ -258,6 +271,12 @@ impl CbzApp {
             Click::Reel => self.start_reel(ctx),
             Click::CutPanels => self.toggle_cutting(Self::now(ctx)),
             Click::Cutouts => self.studios.cutouts.open = !self.studios.cutouts.open,
+            Click::About => self.open_dialog(super::dialogs::Dialog::About),
+            Click::ShowFile => {
+                if let Some(path) = self.book.path.clone() {
+                    self.show_file(&path);
+                }
+            }
             Click::Zoom(factor) => self.apply_zoom(factor),
             Click::ResetView => self.reset_view(),
             #[cfg(feature = "online")]
@@ -284,6 +303,17 @@ impl CbzApp {
                 {
                     clicks.push(Click::Online);
                     ui.close();
+                }
+                if self.book.path.is_some() {
+                    let action = Action::PreviousComic;
+                    if entry(ui, true, false, "Previous comic", Some(action)).clicked() {
+                        clicks.push(Click::Key(action));
+                        ui.close();
+                    }
+                    if entry(ui, true, false, "Show in folder", None).clicked() {
+                        clicks.push(Click::ShowFile);
+                        ui.close();
+                    }
                 }
                 let mut on = self.incognito.on;
                 let label = format!("Incognito ({})", hotkeys::primary_label(Action::Incognito));
@@ -521,11 +551,14 @@ impl CbzApp {
             for (name, action) in [
                 ("Reading stats", Action::ToggleReading),
                 ("Settings", Action::ToggleSettings),
-                ("About and shortcuts", Action::ToggleAbout),
+                ("Shortcuts", Action::ToggleAbout),
             ] {
                 if entry(ui, true, false, name, Some(action)).clicked() {
                     clicks.push(Click::Key(action));
                 }
+            }
+            if entry(ui, true, false, "About Paneltrail", None).clicked() {
+                clicks.push(Click::About);
             }
         });
         menu.0
@@ -579,6 +612,8 @@ enum Click {
     Reel,
     CutPanels,
     Cutouts,
+    About,
+    ShowFile,
     Zoom(f32),
     ResetView,
     #[cfg(feature = "online")]

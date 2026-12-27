@@ -4,6 +4,7 @@
 use crate::lang::tr;
 use eframe::egui;
 use egui::{Color32, FontFamily, FontId, Stroke, TextStyle, vec2};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Marks what is chosen or being read, on pictures and on dark ground only.
 pub const GLOW: Color32 = Color32::from_rgb(255, 170, 40);
@@ -11,8 +12,14 @@ pub const GLOW: Color32 = Color32::from_rgb(255, 170, 40);
 /// Behind a picture that is being made into something: a card, a clip or a cut-out.
 pub const TABLE: Color32 = Color32::from_gray(40);
 
-/// How high a button is, so that it is easily hit.
+/// How high a button is on a bar, so that it is easily hit.
 pub const CONTROL: f32 = 28.0;
+
+/// The same in a window.
+pub const WINDOW_CONTROL: f32 = 32.0;
+
+/// How long a window or a message takes to appear.
+pub const APPEARING: f32 = 0.12;
 
 /// The width of the panel beside a picture that is being made into something.
 const SIDE_PANEL: f32 = 280.0;
@@ -118,6 +125,27 @@ pub fn of(visuals: &egui::Visuals) -> &'static Palette {
     }
 }
 
+static HAS_SEMIBOLD: AtomicBool = AtomicBool::new(false);
+
+/// Called once the fonts are installed: without them egui knows no such family.
+pub fn semibold_is_there() {
+    HAS_SEMIBOLD.store(true, Ordering::Relaxed);
+}
+
+/// The letters of headings, names of parts and main buttons.
+pub fn semibold() -> FontFamily {
+    if HAS_SEMIBOLD.load(Ordering::Relaxed) {
+        FontFamily::Name(crate::fonts::SEMIBOLD.into())
+    } else {
+        FontFamily::Proportional
+    }
+}
+
+/// A word or a line that stands out from the text around it.
+pub fn strong(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
+    ui.label(egui::RichText::new(text).family(semibold()))
+}
+
 /// What egui draws its buttons, windows and texts with.
 pub fn visuals(colors: &Palette) -> egui::Visuals {
     let strong = *colors == CONTRAST;
@@ -179,7 +207,7 @@ pub fn set_sizes(style: &mut egui::Style) {
         (TextStyle::Small, font(12.0)),
         (TextStyle::Body, font(14.0)),
         (TextStyle::Button, font(14.0)),
-        (TextStyle::Heading, font(20.0)),
+        (TextStyle::Heading, FontId::new(20.0, semibold())),
         (
             TextStyle::Monospace,
             FontId::new(13.0, FontFamily::Monospace),
@@ -189,11 +217,11 @@ pub fn set_sizes(style: &mut egui::Style) {
     let spacing = &mut style.spacing;
     spacing.interact_size = vec2(40.0, CONTROL);
     spacing.button_padding = vec2(8.0, 4.0);
-    spacing.item_spacing = vec2(8.0, 4.0);
+    spacing.item_spacing = vec2(8.0, 8.0);
     spacing.icon_width = 16.0;
     spacing.icon_width_inner = 10.0;
     spacing.icon_spacing = 6.0;
-    spacing.window_margin = 12.into();
+    spacing.window_margin = 16.into();
     spacing.menu_margin = 6.into();
 }
 
@@ -205,10 +233,12 @@ pub fn primary(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
 
 pub fn primary_button(ui: &egui::Ui, text: impl Into<String>) -> egui::Button<'static> {
     let colors = of(ui.visuals());
-    let text = egui::RichText::new(text).color(colors.on_accent);
+    let text = egui::RichText::new(text)
+        .family(semibold())
+        .color(colors.on_accent);
     egui::Button::new(text)
         .fill(colors.accent)
-        .min_size(vec2(0.0, 32.0))
+        .min_size(vec2(0.0, WINDOW_CONTROL))
 }
 
 /// Where in the panel beside a picture something is drawn.
@@ -248,12 +278,16 @@ pub fn side_panel(ui: &mut egui::Ui, name: &str, mut draw: impl FnMut(&mut egui:
         });
 }
 
+pub fn section_name(name: impl Into<String>) -> egui::RichText {
+    egui::RichText::new(name).family(semibold()).size(16.0)
+}
+
 /// The name of a group of options in such a panel.
 pub fn section(ui: &mut egui::Ui, name: &str) {
     if ui.cursor().top() > ui.max_rect().top() + 1.0 {
-        ui.add_space(12.0);
+        ui.add_space(24.0 - ui.spacing().item_spacing.y);
     }
-    ui.strong(tr(name));
+    ui.label(section_name(tr(name)));
 }
 
 /// A choice of one of a few, side by side on one plate.

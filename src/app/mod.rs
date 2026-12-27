@@ -3,6 +3,7 @@
 use crate::accordion::Accordion;
 use crate::analysis::Analyzer;
 use crate::identity;
+use crate::lang::tr;
 use crate::library::Library;
 use crate::pins;
 use crate::shelf::Shelf;
@@ -36,6 +37,7 @@ mod guided_view;
 mod input;
 mod locking;
 mod losing;
+mod messages;
 mod navigation;
 mod objects;
 mod page_curl;
@@ -54,11 +56,13 @@ mod settings_effects;
 mod settings_interface;
 mod settings_keys;
 mod settings_models;
+mod shortcuts;
 mod slider;
 mod status;
 mod strip;
 mod studio;
 mod tool;
+mod tool_bar;
 mod toolbar;
 mod translation;
 mod windows;
@@ -331,7 +335,7 @@ impl eframe::App for CbzApp {
         } else {
             drawing::CANVAS_COLOR
         };
-        egui::CentralPanel::default()
+        let page = egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(around))
             .show(ui, |ui| {
                 self.draw_canvas(ui);
@@ -346,24 +350,29 @@ impl eframe::App for CbzApp {
 
         self.draw_settings_window(&ctx, viewport_rect);
         self.draw_about_window(&ctx);
-        let name = self
-            .book
-            .path
-            .as_ref()
-            .and_then(|p| p.file_name())
-            .map(|n| n.to_string_lossy());
-        let comic = name.as_deref().map(|n| (n, self.reading.estimate()));
-        self.habits
-            .show(&ctx, &self.reading.log, comic, &mut self.settings);
+        self.draw_shortcuts_window(&ctx);
+        let name = self.book.path.as_ref().and_then(|p| p.file_name());
+        let name = name.map(|name| {
+            crate::library::shown_name(&crate::library::title_of(&name.to_string_lossy()))
+        });
+        let comic = name.as_deref().map(|name| crate::habits::Comic {
+            name,
+            page: self.book.page + 1,
+            pages: self.book.pages,
+            estimate: self.reading.estimate(),
+        });
+        let settings = &mut self.settings;
+        if self.habits.show(&ctx, &self.reading.log, comic, settings) {
+            self.settings_ui.tab = crate::options::Tab::Reading;
+            self.settings_ui.search = tr("Reading stats");
+            self.open_dialog(dialogs::Dialog::Settings);
+        }
         self.draw_pins(&ctx);
         self.draw_overview_window(&ctx);
         self.draw_pins_window(&ctx);
         self.draw_xray_window(&ctx);
         self.watch_reading(&ctx);
-        self.draw_end_note(&ctx);
-        self.offer_detector(&ctx);
-        self.draw_notice(&ctx);
-        self.draw_undo(&ctx);
+        self.draw_messages(&ctx, page.response.rect);
         self.watch_quitting(&ctx);
         self.keep_collected();
         self.arrange_pages(&ctx);

@@ -87,6 +87,8 @@ pub(super) fn enlarge_small_text(ctx: &egui::Context) {
 pub(super) fn install_lettering_font(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     crate::fonts::add_fallbacks(&mut fonts);
+    crate::fonts::add_faces(&mut fonts);
+    crate::theme::semibold_is_there();
     let mut family = fonts.families[&egui::FontFamily::Proportional].clone();
     let file = std::env::var_os("WINDIR")
         .map(|dir| std::path::Path::new(&dir).join("Fonts").join("comic.ttf"))

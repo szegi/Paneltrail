@@ -2,16 +2,20 @@
 //! with a way to turn it off.
 
 use super::CbzApp;
+use super::dialogs::Dialog;
 use super::tool::PickTool;
 use crate::colorfilter::ColorFilter;
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
+use crate::options::Tab;
+use crate::panels::DetectorKind;
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Guided,
-    Tool(PickTool),
+    /// The picture tool that is on. Its bar shows it, not a badge.
+    Tool,
     Translation,
     Cover,
     Depth,
@@ -21,6 +25,11 @@ pub(super) enum Mode {
     Night,
     Filter,
     PanelMap,
+    /// Every page of the comic is being translated.
+    WholeComic {
+        done: usize,
+        of: usize,
+    },
 }
 
 /// Badges side by side; the others are only counted.
@@ -36,17 +45,10 @@ pub(super) struct Badges {
 }
 
 impl Mode {
-    fn name(self) -> &'static str {
-        match self {
+    fn name(self) -> String {
+        let name = match self {
             Self::Guided => "Panel by panel",
-            Self::Tool(tool) => match tool {
-                PickTool::Extract => "Cutting out objects",
-                PickTool::Card => "Making a card",
-                PickTool::Clip => "Collecting panels",
-                PickTool::Cut => "Cutting panels",
-                PickTool::Pin => "Pinning",
-                PickTool::Xray | PickTool::None => "X-ray",
-            },
+            Self::Tool => "Tools",
             Self::Translation => "Translation",
             Self::Cover => "Spoiler cover",
             Self::Depth => "Depth effect",
@@ -56,7 +58,17 @@ impl Mode {
             Self::Night => "Night mode",
             Self::Filter => "Color filter",
             Self::PanelMap => "Panel map",
-        }
+            Self::WholeComic { done, of } => {
+                return tr(format!("{done} of {of} pages translated"));
+            }
+        };
+        tr(name)
+    }
+
+    /// Whether these are the same, however far their work is.
+    fn is_same(self, other: Self) -> bool {
+        std::mem::discriminant(&self) == std::mem::discriminant(&other)
+            && (matches!(self, Self::WholeComic { .. }) || self == other)
     }
 }
 
@@ -65,7 +77,6 @@ impl CbzApp {
         let settings = &self.settings;
         [
             (self.guide.on, Mode::Guided),
-            (self.pick.is_on(), Mode::Tool(self.pick.tool)),
             (self.overlays.translation, Mode::Translation),
             (settings.cover_unread, Mode::Cover),
             (settings.depth_effect, Mode::Depth),
@@ -78,13 +89,14 @@ impl CbzApp {
         ]
         .into_iter()
         .filter_map(|(on, mode)| on.then_some(mode))
+        .chain(self.whole_comic_mode())
         .collect()
     }
 
-    fn turn_off(&mut self, mode: Mode) {
+    pub(super) fn turn_off(&mut self, mode: Mode) {
         match mode {
             Mode::Guided => self.exit_guided(),
-            Mode::Tool(_) => {
+            Mode::Tool => {
                 self.pick.tool = PickTool::None;
                 self.drop_xray_answer();
             }
@@ -100,6 +112,7 @@ impl CbzApp {
             }
             Mode::Filter => self.settings.color_filter = ColorFilter::Off,
             Mode::PanelMap => self.overlays.panel_map = false,
+            Mode::WholeComic { .. } => self.comic.translate_whole = false,
         }
     }
 
@@ -109,7 +122,9 @@ impl CbzApp {
         let modes = self.modes();
         let now = Self::now(ctx);
         let badges = &mut self.aids.badges;
-        if badges.known != modes {
+        let same = badges.known.len() == modes.len()
+            && (badges.known.iter().zip(&modes)).all(|(a, b)| a.is_same(*b));
+        if !same {
             badges.known.clone_from(&modes);
             badges.changed = now;
         }
@@ -133,22 +148,50 @@ impl CbzApp {
         modes
     }
 
-    pub(super) fn draw_badges(&mut self, ui: &mut egui::Ui, modes: &[Mode]) {
-        if modes.is_empty() {
+    /// What is on, and in front of it the `place` among the panels, which is always shown.
+    pub(super) fn draw_badges(&mut self, ui: &mut egui::Ui, modes: &[Mode], place: Option<&str>) {
+        if modes.is_empty() && place.is_none() {
             return;
         }
+        let colors = crate::theme::of(ui.visuals());
         let mut off = None;
         let mut all_off = false;
+        let mut cut = false;
+        let mut finder = false;
         ui.horizontal_wrapped(|ui| {
+            if let Some(place) = place {
+                egui::Frame::new()
+                    .fill(colors.surface)
+                    .stroke(egui::Stroke::new(1.0, colors.line))
+                    .corner_radius(6)
+                    .inner_margin(egui::Margin::symmetric(8, 5))
+                    .show(ui, |ui| ui.label(place));
+            }
+            // Panels that touch or lie at an angle are often taken for one.
+            if !modes.is_empty() && self.is_one_panel() {
+                let button = ui.button(tr("Cut panels..."));
+                cut = button
+                    .on_hover_text(tr("Cut the page into its panels by hand"))
+                    .clicked();
+                if self.settings.detector == DetectorKind::Heuristic {
+                    let button = ui.button(tr("Another finder..."));
+                    finder = button
+                        .on_hover_text(tr(
+                            "No separate panels were found on this page. The finders in the \
+                             settings may see them",
+                        ))
+                        .clicked();
+                }
+            }
             for &mode in modes.iter().take(MOST) {
-                let name = format!("{}  ×", tr(mode.name()));
+                let name = format!("{}  ×", mode.name());
                 let badge = ui.add(egui::Button::new(name).selected(true));
                 if badge.on_hover_text(tr("Turn it off")).clicked() {
                     off = Some(mode);
                 }
             }
             if let Some(others) = modes.get(MOST..).filter(|others| !others.is_empty()) {
-                let names: Vec<String> = others.iter().map(|mode| tr(mode.name())).collect();
+                let names: Vec<String> = others.iter().map(|mode| mode.name()).collect();
                 ui.menu_button(format!("+{}", others.len()), |ui| {
                     for (mode, name) in others.iter().zip(&names) {
                         if ui.button(format!("{name}  ×")).clicked() {
@@ -164,7 +207,12 @@ impl CbzApp {
                 all_off = ui.button(tr(format!("Turn all off ({key})"))).clicked();
             }
         });
-        if all_off {
+        if cut {
+            self.toggle_cutting(Self::now(ui.ctx()));
+        } else if finder {
+            self.settings_ui.tab = Tab::Advanced;
+            self.open_dialog(Dialog::Settings);
+        } else if all_off {
             self.read_plainly(ui.ctx());
         } else if let Some(mode) = off {
             self.turn_off(mode);

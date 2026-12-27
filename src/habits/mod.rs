@@ -12,7 +12,8 @@ mod calendar;
 mod goals;
 mod words;
 use calendar::{draw_months, top_value};
-use goals::{draw_bars, draw_goal, draw_milestones, draw_new, draw_rank, draw_runs};
+pub use goals::draw_goal;
+use goals::{draw_bars, draw_goal_progress, draw_milestones, draw_new, draw_rank, draw_runs};
 pub use words::short_text;
 use words::{about, count, duration, habit, hours, pace, pages_text, summary, verdict};
 
@@ -21,9 +22,6 @@ const STEP: f32 = CELL + 3.0;
 const WEEKDAYS_WIDTH: f32 = 34.0;
 const MONTHS_HEIGHT: f32 = 18.0;
 const MOST_WEEKS: usize = 53;
-/// One hue, from little to much, for light and for dark windows.
-const LIGHT_STEPS: [u32; 4] = [0x84b9f3, 0x338ced, 0x1757ac, 0x0e3d7e];
-const DARK_STEPS: [u32; 4] = [0x1757ac, 0x257de0, 0x6aabf1, 0xcce3fd];
 
 const TOP_GAP: f32 = 40.0;
 const BARS_HEIGHT: f32 = 120.0;
@@ -86,6 +84,16 @@ impl Week {
     }
 }
 
+/// The comic that is open, for the time that is left.
+#[derive(Clone, Copy)]
+pub struct Comic<'a> {
+    pub name: &'a str,
+    /// Counted from 1.
+    pub page: usize,
+    pub pages: usize,
+    pub estimate: Option<Estimate>,
+}
+
 #[derive(Default)]
 pub struct Window {
     pub open: bool,
@@ -102,15 +110,16 @@ pub struct Window {
 }
 
 impl Window {
+    /// Says whether the settings of the stats are asked for.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         log: &Log,
-        comic: Option<(&str, Option<Estimate>)>,
+        comic: Option<Comic>,
         settings: &mut AppSettings,
-    ) {
+    ) -> bool {
         if !self.open {
-            return;
+            return false;
         }
         let screen = ctx.content_rect();
         let weeks = ((screen.width() - 70.0 - WEEKDAYS_WIDTH) / STEP) as usize;
@@ -118,6 +127,7 @@ impl Window {
         let width = WEEKDAYS_WIDTH + weeks as f32 * STEP;
         let mut open = true;
         let mut closed = false;
+        let mut options = false;
         egui::Window::new(tr("Stats"))
             .open(&mut open)
             .collapsible(false)
@@ -131,8 +141,8 @@ impl Window {
                     .max_height((screen.height() - 120.0).max(150.0))
                     .show(ui, |ui| {
                         ui.set_width(width);
-                        draw_time_left(ui, log, comic, settings);
-                        ui.separator();
+                        draw_time_left(ui, comic, settings);
+                        ui.add_space(8.0);
                         self.draw_calendar(ui, log, weeks, settings.weekly_goal);
                         ui.separator();
                         ui.checkbox(&mut settings.track_reading, tr("Keep count of what I read"))
@@ -143,12 +153,14 @@ impl Window {
                     });
                 // In a row of its own height, or it would take all the room the window may have.
                 ui.horizontal(|ui| {
+                    options = ui.button(tr("Bedtime and weekly goal...")).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         closed = ui.button(tr("Close (Esc)")).clicked();
                     });
                 });
             });
         self.open = open && !closed;
+        options
     }
 
     fn draw_calendar(&mut self, ui: &mut egui::Ui, log: &Log, weeks: usize, goal: Goal) {
@@ -161,14 +173,11 @@ impl Window {
             total.add(day);
             days_read += usize::from(day.pages > 0);
         }
-        self.draw_totals(ui, log, &total, days_read, (start, today));
-        draw_rank(
-            ui,
-            log.days
-                .values()
-                .fold(0, |all, d| all.saturating_add(d.issues)),
-        );
-        ui.add_space(6.0);
+        self.draw_numbers(ui, log, &total, today);
+        if goal.on {
+            draw_goal_progress(ui, log, goal);
+        }
+        ui.add_space(8.0);
         self.draw_measure_picker(ui);
         ui.add_space(4.0);
 
@@ -196,11 +205,67 @@ impl Window {
             );
         }
 
+        if days_read > 0 {
+            self.draw_records(ui, log, &total, days_read, (start, today));
+        }
         draw_more(ui, log, today, days_read);
     }
 
-    /// What was read since `start`, and the bests.
-    fn draw_totals(
+    /// The three numbers that matter most.
+    fn draw_numbers(&self, ui: &mut egui::Ui, log: &Log, total: &Day, today: NaiveDate) {
+        let mut week = Day::default();
+        for (_, day) in log.days.range(rewards::monday_of(today)..=today) {
+            week.add(day);
+        }
+        let (streak, _) = log.streaks(today);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 40.0;
+            for (value, label) in [
+                (
+                    week.pages as usize,
+                    lang::counted(
+                        week.pages as usize,
+                        ("page this week", "pages this week"),
+                        [
+                            "strona w tym tygodniu",
+                            "strony w tym tygodniu",
+                            "stron w tym tygodniu",
+                        ],
+                    ),
+                ),
+                (
+                    total.issues as usize,
+                    lang::counted(
+                        total.issues as usize,
+                        ("finished issue", "finished issues"),
+                        [
+                            "przeczytany zeszyt",
+                            "przeczytane zeszyty",
+                            "przeczytanych zeszytów",
+                        ],
+                    ),
+                ),
+                (
+                    streak as usize,
+                    lang::counted(
+                        streak as usize,
+                        ("day in a row", "days in a row"),
+                        ["dzień z rzędu", "dni z rzędu", "dni z rzędu"],
+                    ),
+                ),
+            ] {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let value = RichText::new(value.to_string()).size(20.0);
+                    ui.label(value.family(crate::theme::semibold()));
+                    ui.label(RichText::new(label).small().weak());
+                });
+            }
+        });
+    }
+
+    /// The bests, and all that was read since `start`. Open if there is a new best.
+    fn draw_records(
         &self,
         ui: &mut egui::Ui,
         log: &Log,
@@ -208,49 +273,69 @@ impl Window {
         days_read: usize,
         (start, today): (NaiveDate, NaiveDate),
     ) {
-        let (streak, longest) = log.streaks(today);
-        ui.label(
-            RichText::new(tr(format!("Since {}", lang::day(start))))
-                .small()
-                .weak(),
-        );
-        let bests = rewards::bests(log);
-        let best_day = match bests.pages {
-            0 => "best day".to_owned(),
-            _ => format!("best day ({})", lang::day_short(bests.day)),
-        };
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 20.0;
-            for (value, label, new) in [
-                (total.pages.to_string(), "pages", false),
-                (total.issues.to_string(), "finished issues", false),
-                (duration(total.seconds), "reading", false),
-                (days_read.to_string(), "days with reading", false),
-                (streak.to_string(), "days in a row", false),
-                (longest.to_string(), "longest streak", false),
-                (
-                    count(bests.pages as usize, "page"),
-                    &best_day,
-                    self.news.best_day,
-                ),
-                (
-                    duration(f64::from(bests.session)),
-                    "longest session",
-                    self.news.longest_session,
-                ),
-            ] {
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 5.0;
-                        ui.label(RichText::new(tr(value)).size(18.0).strong());
-                        if new {
-                            draw_new(ui);
-                        }
-                    });
-                    ui.label(RichText::new(tr(label)).small().weak());
+        let news = self.news.best_day || self.news.longest_session;
+        egui::CollapsingHeader::new(tr("Records"))
+            .id_salt(("records", news))
+            .default_open(news)
+            .show(ui, |ui| {
+                let issues = log.days.values();
+                draw_rank(ui, issues.fold(0, |all, d| all.saturating_add(d.issues)));
+                let (_, longest) = log.streaks(today);
+                let bests = rewards::bests(log);
+                let best_day = match bests.pages {
+                    0 => "best day".to_owned(),
+                    _ => format!("best day ({})", lang::day_short(bests.day)),
+                };
+                let since = format!("Since {}", lang::day(start));
+                ui.label(RichText::new(tr(since)).small().weak());
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 24.0;
+                    for (value, label, new) in [
+                        (
+                            total.pages.to_string(),
+                            lang::counted(
+                                total.pages as usize,
+                                ("page", "pages"),
+                                ["strona", "strony", "stron"],
+                            ),
+                            false,
+                        ),
+                        (duration(total.seconds), "reading", false),
+                        (
+                            days_read.to_string(),
+                            lang::counted(
+                                days_read,
+                                ("day with reading", "days with reading"),
+                                ["dzień z czytaniem", "dni z czytaniem", "dni z czytaniem"],
+                            ),
+                            false,
+                        ),
+                        (longest.to_string(), "longest streak", false),
+                        (
+                            count(bests.pages as usize, "page"),
+                            &best_day,
+                            self.news.best_day,
+                        ),
+                        (
+                            duration(f64::from(bests.session)),
+                            "longest session",
+                            self.news.longest_session,
+                        ),
+                    ] {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 5.0;
+                                crate::theme::strong(ui, tr(value));
+                                if new {
+                                    draw_new(ui);
+                                }
+                            });
+                            ui.label(RichText::new(tr(label)).small().weak());
+                        });
+                    }
                 });
-            }
-        });
+            });
     }
 
     fn draw_measure_picker(&mut self, ui: &mut egui::Ui) {
@@ -280,7 +365,7 @@ impl Window {
         let frame = egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.strong(lang::day_long(date));
+                crate::theme::strong(ui, lang::day_long(date));
                 ui.label(RichText::new(tr(summary(&day))).weak());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(tr("Hide")).clicked() {
@@ -301,7 +386,7 @@ impl Window {
                 ui.horizontal_top(|ui| {
                     ui.scope(|ui| {
                         ui.set_min_width(82.0);
-                        ui.strong(tr(hours(session.start, session.end)));
+                        crate::theme::strong(ui, tr(hours(session.start, session.end)));
                     });
                     ui.vertical(|ui| {
                         for read in &session.comics {
@@ -322,7 +407,11 @@ impl Window {
     fn draw_hours(&mut self, ui: &mut egui::Ui, log: &Log, start: NaiveDate, today: NaiveDate) {
         let diary = || log.diary.range(start..=today).map(|(date, d)| (*date, d));
         if let Some(habit) = habit(diary()) {
-            ui.label(RichText::new(tr(habit)).size(16.0).strong());
+            ui.label(
+                RichText::new(tr(habit))
+                    .size(16.0)
+                    .family(crate::theme::semibold()),
+            );
         }
         ui.horizontal(|ui| {
             for week in Week::ALL {
@@ -352,49 +441,43 @@ impl Window {
     }
 }
 
-fn draw_time_left(
-    ui: &mut egui::Ui,
-    log: &Log,
-    comic: Option<(&str, Option<Estimate>)>,
-    settings: &mut AppSettings,
-) {
-    match comic {
-        None => {
-            ui.label(
-                RichText::new(tr("Open a comic to see how long the rest of it takes.")).weak(),
-            );
-        }
-        Some((name, estimate)) => {
-            ui.label(RichText::new(tr(name)).weak());
-            match estimate {
-                _ if !settings.track_reading => {
-                    ui.label(tr(
-                        "The time left needs the count of what you read, see below.",
-                    ));
-                }
-                None => {
-                    ui.label(tr("Read a few pages to see how long the rest takes."));
-                }
-                Some(estimate) => {
-                    ui.label(
-                        RichText::new(tr(format!("{} left", about(estimate.seconds))))
-                            .size(26.0)
-                            .strong(),
-                    );
-                    ui.label(tr(format!(
-                        "{} to go at your pace of {} a page",
-                        count(estimate.pages_left, "page"),
-                        pace(estimate.seconds_per_page)
-                    )));
-                    if let Some(verdict) = verdict(&estimate, settings) {
-                        ui.label(RichText::new(tr(verdict)).strong());
-                    }
-                }
-            }
-        }
+fn draw_time_left(ui: &mut egui::Ui, comic: Option<Comic>, settings: &AppSettings) {
+    let Some(comic) = comic else {
+        ui.label(RichText::new(tr("Open a comic to see how long the rest of it takes.")).weak());
+        return;
+    };
+    let estimate = comic.estimate.filter(|_| settings.track_reading);
+    if let Some(estimate) = &estimate {
+        let left = RichText::new(tr(format!("{} left", about(estimate.seconds))));
+        let left = ui.label(left.size(28.0).family(crate::theme::semibold()));
+        left.on_hover_text(tr(format!(
+            "{} to go at your pace of {} a page",
+            count(estimate.pages_left, "page"),
+            pace(estimate.seconds_per_page)
+        )));
     }
+    let page = tr(format!("Page {} of {}", comic.page, comic.pages));
+    ui.label(RichText::new(format!("{} · {page}", comic.name)).weak());
+    if !settings.track_reading {
+        ui.label(tr(
+            "The time left needs the count of what you read, see below.",
+        ));
+    } else if let Some(estimate) = &estimate {
+        if let Some(verdict) = verdict(estimate, settings) {
+            ui.label(tr(verdict));
+        }
+    } else {
+        ui.label(tr("Read a few pages to see how long the rest takes."));
+    }
+}
+
+/// When the reader goes to sleep, for the settings.
+pub fn draw_bedtime(ui: &mut egui::Ui, settings: &mut AppSettings) {
     ui.horizontal_wrapped(|ui| {
-        ui.checkbox(&mut settings.bedtime_on, tr("Bedtime at"));
+        ui.checkbox(&mut settings.bedtime_on, tr("Bedtime at"))
+            .on_hover_text(tr(
+                "The stats tell whether the comic can be finished before it",
+            ));
         let (mut hour, mut minute) = (settings.bedtime / 60, settings.bedtime % 60);
         ui.add_enabled_ui(settings.bedtime_on, |ui| {
             ui.horizontal(|ui| {
@@ -413,8 +496,6 @@ fn draw_time_left(
             });
         });
         settings.bedtime = hour.min(23) * 60 + minute.min(59);
-        ui.add_space(16.0);
-        draw_goal(ui, log, &mut settings.weekly_goal);
     });
 }
 

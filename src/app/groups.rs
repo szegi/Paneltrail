@@ -82,6 +82,8 @@ pub(super) struct GuidedView {
     pub(super) spread_before: Option<SpreadMode>,
     /// The page and the panel where the reader left the guided view.
     pub(super) left: Option<(usize, usize)>,
+    /// Where the panel that is read is on screen, while the view stands still.
+    pub(super) lit: Option<egui::Rect>,
 }
 
 impl GuidedView {
@@ -104,6 +106,7 @@ impl Default for GuidedView {
             pending_stop: Default::default(),
             spread_before: Default::default(),
             left: Default::default(),
+            lit: None,
         }
     }
 }
@@ -229,8 +232,6 @@ pub(super) struct Effects {
     pub(super) sway: parallax::Sway,
     pub(super) foil: crate::foil::Renderer,
     pub(super) curl: super::page_curl::PageCurl,
-    /// When the filter was last changed with the key; its name shows for a moment.
-    pub(super) filter_changed: Option<f64>,
 }
 
 /// Cleaning up and coloring pages: the worker, the job it is on, and what went wrong.
@@ -395,6 +396,10 @@ pub(super) struct ReadingAids {
     pub(super) introducing_since: Option<f64>,
     /// Where the reader was when the better model was offered, and when that was.
     pub(super) offered_at: Option<(usize, crate::guided::Place, f64)>,
+    /// Since when a picture tool has been on.
+    pub(super) tool_since: Option<(PickTool, f64)>,
+    /// That model is being downloaded, to be used at once.
+    pub(super) detector_coming: bool,
     pub(super) badges: super::badges::Badges,
 }
 
@@ -408,6 +413,8 @@ impl Default for ReadingAids {
             just_introduced: false,
             introducing_since: None,
             offered_at: None,
+            detector_coming: false,
+            tool_since: None,
             badges: Default::default(),
         }
     }
@@ -417,6 +424,7 @@ impl Default for ReadingAids {
 pub(super) struct Chrome {
     pub(super) hud: bool,
     pub(super) about: bool,
+    pub(super) shortcuts: super::shortcuts::Shortcuts,
     pub(super) status: Option<String>,
     /// Something the user has to know, as that settings cannot be saved; shown until it is closed.
     pub(super) notice: Option<String>,
@@ -427,6 +435,8 @@ pub(super) struct Chrome {
     /// The comic and page that were left for the next one of the folder.
     pub(super) came_from: Option<(PathBuf, usize)>,
     pub(super) quitting: super::losing::Quitting,
+    /// Since when something is being worked on that the reader waits for.
+    pub(super) busy_since: Option<f64>,
     /// The reader does not want the model that finds balloons now.
     pub(super) no_finder_wanted: bool,
     /// The settings as they were written last, and when that was looked at.
@@ -448,9 +458,11 @@ impl Default for Chrome {
             undo: Default::default(),
             came_from: Default::default(),
             quitting: Default::default(),
+            busy_since: None,
             no_finder_wanted: Default::default(),
             saved_settings: Default::default(),
             about: Default::default(),
+            shortcuts: Default::default(),
             status: Default::default(),
             notice: Default::default(),
             fullscreen_fallback: Default::default(),

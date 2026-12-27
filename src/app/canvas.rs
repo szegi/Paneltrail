@@ -5,8 +5,7 @@ use super::CbzApp;
 use super::arrival::Start;
 #[cfg(feature = "online")]
 use super::dialogs::Dialog;
-use super::drawing::ACCENT;
-use super::drawing::{draw_tool_hint, to_page};
+use super::drawing::to_page;
 use super::groups::SpreadMode;
 use super::tool::PickTool;
 use crate::geometry::NormRect;
@@ -114,14 +113,9 @@ impl CbzApp {
                 self.filter_colors(&painter, *page_rect);
             }
         }
-        if !drawn.turned.is_empty() && (self.overlays.translation || self.pick.is_on()) {
-            draw_turned_note(&painter, rect);
-        }
-        self.draw_color_filter_name(&painter, rect, now);
         self.use_picture_tool(ui, &canvas, &response, &drawn.plain, pointer.can_pan);
         let content = self.let_go_of_pan(ui, &canvas, &response, &drawn);
         self.handle_wheel(ui, rect, content.unwrap_or(rect));
-        self.draw_reading_status(ui, rect);
         // In the guided view and under the cover, a right click may go back instead.
         let pages = drawn.plain.iter().chain(&drawn.turned);
         let at = response.interact_pointer_pos();
@@ -246,7 +240,9 @@ impl CbzApp {
             let first = !going_on;
             let open = format!("Open a comic... ({})", hotkeys::primary_label(Action::Open));
             let open = if first {
-                let text = egui::RichText::new(tr(open)).size(18.0).strong();
+                let text = egui::RichText::new(tr(open))
+                    .size(18.0)
+                    .family(crate::theme::semibold());
                 egui::Button::new(text).min_size(egui::vec2(260.0, 48.0))
             } else {
                 egui::Button::new(tr(open))
@@ -474,7 +470,7 @@ impl CbzApp {
         drawn: &[(usize, egui::Rect)],
         can_pan: bool,
     ) {
-        let Canvas { painter, rect, .. } = *canvas;
+        let Canvas { painter, .. } = *canvas;
         if self.pick.tool == PickTool::Xray {
             if response.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
@@ -500,10 +496,6 @@ impl CbzApp {
                 let area = NormRect::new(x0, y0, x1, y1);
                 self.start_xray(page, crate::xray::Target::Area(area));
             }
-            if self.comic.picks.xray_popup.is_none() {
-                let hint = "X-ray: click a panel or an object · drag over an area · Tab and Enter: by keys · Esc to stop";
-                draw_tool_hint(painter, rect, hint, false);
-            }
         }
         self.draw_xray(ui, painter, drawn);
         if self.pick.tool == PickTool::Card {
@@ -520,12 +512,6 @@ impl CbzApp {
         }
         if self.pick.tool == PickTool::Extract {
             self.handle_extract_clicks(ui, painter, response, drawn, can_pan);
-            let hint = self.pick.extract_error.clone().unwrap_or_else(|| {
-                "Extract: rest the pointer on an object to see its outline, click to cut it out · \
-                 Shift+click adds to it · right-click removes a part · Esc to stop"
-                    .into()
-            });
-            draw_tool_hint(painter, rect, &hint, self.pick.extract_error.is_some());
         }
     }
 
@@ -653,22 +639,6 @@ impl Drawn {
         };
         pages.push((page, place));
     }
-}
-
-/// Translation and the picture tools can't work on a turned page.
-fn draw_turned_note(painter: &egui::Painter, rect: egui::Rect) {
-    let galley = painter.layout_no_wrap(
-        format!(
-            "Translation and the tools for pictures need a page that is not turned ({} turns it)",
-            hotkeys::primary_label(Action::TurnPage)
-        ),
-        egui::FontId::proportional(14.0),
-        ACCENT,
-    );
-    let size = galley.size() + egui::vec2(16.0, 8.0);
-    let place = egui::Align2::CENTER_BOTTOM.align_size_within_rect(size, rect.shrink(10.0));
-    painter.rect_filled(place, 4.0, egui::Color32::from_black_alpha(200));
-    painter.galley(place.min + egui::vec2(8.0, 4.0), galley, ACCENT);
 }
 
 pub(super) fn draw_loading(painter: &egui::Painter, rect: egui::Rect) {

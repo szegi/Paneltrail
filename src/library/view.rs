@@ -5,7 +5,7 @@ use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
     BEGUN_HEIGHTS, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library, LibrarySettings, Order,
-    Outcome, SHAPE, Sheet, Shown, draw_folders, names_of, shown_name,
+    Outcome, SHAPE, SIDE, Sheet, Shown, draw_folders, names_of, shown_name,
 };
 use crate::app::menu_name;
 use crate::history::History;
@@ -261,8 +261,8 @@ impl Library {
         /// Below this width the name leaves its room to the filter.
         const NAME_FROM: f32 = 760.0;
         let frame = egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin {
-            left: GAP as i8,
-            right: GAP as i8,
+            left: SIDE as i8,
+            right: SIDE as i8,
             top: 8,
             bottom: 8,
         });
@@ -322,7 +322,9 @@ impl Library {
         settings: &mut LibrarySettings,
         outcome: &mut Outcome,
     ) {
-        lasting_menu("⋯")
+        ui.spacing_mut().item_spacing.x = 4.0;
+        crate::theme::make_bar(ui);
+        lasting_menu(&menu_name("More"))
             .ui(ui, |ui| draw_rest(ui, settings, outcome))
             .0
             .on_hover_text(tr("Folders, other devices, stats and settings"));
@@ -407,8 +409,8 @@ impl Library {
             return;
         }
         let margin = egui::Margin {
-            left: GAP as i8,
-            right: GAP as i8,
+            left: SIDE as i8,
+            right: SIDE as i8,
             top: 6,
             bottom: 0,
         };
@@ -469,18 +471,26 @@ impl Library {
         } else {
             BEGUN_HEIGHTS.end()
         };
-        let width = ui.available_width() - GAP;
+        // Half a gap less at each side than the margins, as every card has a gap after it.
+        let width = ui.available_width() - 2.0 * SIDE + GAP;
         let least = BEGUN_WIDTHS.start() + GAP;
         let count = ((width / least + 1.0 - FIRST) as usize).clamp(1, begun.len());
         let parts = count as f32 - 1.0 + FIRST;
         let each = ((width - GAP * count as f32) / parts).min(*BEGUN_WIDTHS.end());
         egui::Frame::NONE
-            .inner_margin(egui::Margin::symmetric(GAP as i8, 6))
-            .show(ui, |ui| ui.strong(tr("Continue reading")));
-        let size = vec2(ui.available_width(), height + 6.0);
+            .inner_margin(egui::Margin {
+                left: SIDE as i8,
+                right: SIDE as i8,
+                top: 12,
+                bottom: 0,
+            })
+            .show(ui, |ui| {
+                ui.label(crate::theme::section_name(tr("Continue reading")))
+            });
+        let size = vec2(ui.available_width(), height + 16.0);
         let (strip, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let painter = ui.painter_at(strip);
-        let mut left = strip.left() + GAP;
+        let mut left = strip.left() + SIDE;
         for (i, comic) in begun.iter().take(count).enumerate() {
             let wide = if i == 0 { each * FIRST } else { each };
             let card = Rect::from_min_size(egui::pos2(left, strip.top()), vec2(wide, *height));
@@ -503,11 +513,21 @@ impl Library {
                 .with_min_x(place.right() + 10.0)
                 .shrink2(vec2(2.0, 2.0));
             let name = printable(ui.ctx(), &shown_name(&comic.title));
-            let font = FontId::proportional(if i == 0 { 16.0 } else { 14.0 });
+            let font = if i == 0 {
+                FontId::new(16.0, crate::theme::semibold())
+            } else {
+                FontId::proportional(14.0)
+            };
             let mut job = egui::text::LayoutJob::simple(name, font, colors.text, beside.width());
             job.wrap.max_rows = 2;
             painter.galley(beside.min, painter.layout_job(job), colors.text);
-            let line = beside.with_min_y(beside.bottom() - 4.0);
+            // The first one has the button that this row is for.
+            let read = (i == 0 && beside.width() >= 200.0).then(|| {
+                let size = vec2(84.0, crate::theme::WINDOW_CONTROL);
+                Align2::RIGHT_BOTTOM.align_size_within_rect(size, beside)
+            });
+            let free = read.map_or(beside.right(), |button| button.left() - 12.0);
+            let line = beside.with_max_x(free).with_min_y(beside.bottom() - 4.0);
             painter.text(
                 line.left_top() - vec2(0.0, 4.0),
                 Align2::LEFT_BOTTOM,
@@ -520,23 +540,29 @@ impl Library {
                 colors.quiet,
             );
             if comic.total > 0 {
-                let read = (comic.page + 1) as f32 / comic.total as f32;
+                let part = (comic.page + 1) as f32 / comic.total as f32;
                 painter.rect_filled(line, 2.0, colors.line);
-                let done = line.with_max_x(line.left() + line.width() * read.min(1.0));
+                let done = line.with_max_x(line.left() + line.width() * part.min(1.0));
                 painter.rect_filled(done, 2.0, colors.accent);
             }
+            let button = read.is_some_and(|place| {
+                let button = crate::theme::primary_button(ui, tr("Read on"));
+                // Not in this one, which would go on right below the button.
+                let mut own = ui.new_child(egui::UiBuilder::new().max_rect(place));
+                own.put(place, button).clicked()
+            });
             if hovered {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 outcome.pointed = Some(comic.path.clone());
             }
-            if response.clicked() && active && !self.menu_open {
+            if (response.clicked() || button) && active && !self.menu_open {
                 outcome.open = Some(comic.path.clone());
             }
             let file = (comic.id.clone(), comic.path.clone());
             self.offer_menu(&response, &file, &[], active, outcome);
             response.on_hover_ui(|ui| {
                 ui.set_max_width(420.0);
-                ui.strong(printable(ui.ctx(), &comic.title));
+                crate::theme::strong(ui, printable(ui.ctx(), &comic.title));
                 ui.label(comic.path.display().to_string());
                 ui.weak(tr(super::menu::HINT));
             });
@@ -588,7 +614,7 @@ impl Library {
                 }
                 let name = printable(ui.ctx(), &name);
                 if i == here {
-                    ui.strong(tr(name));
+                    crate::theme::strong(ui, tr(name));
                 } else if ui.button(tr(name)).clicked() {
                     go = Some(path);
                 }
@@ -706,7 +732,7 @@ fn draw_rest(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcom
         ("Incognito", Action::Incognito),
         ("Full screen", Action::ToggleFullscreen),
         ("Settings", Action::ToggleSettings),
-        ("About and shortcuts", Action::ToggleAbout),
+        ("Shortcuts", Action::ToggleAbout),
     ];
     for (name, action) in actions {
         if action == Action::ToggleDevices && settings.folders.is_empty() {
@@ -715,6 +741,9 @@ fn draw_rest(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcom
         if entry(ui, name, Some(action)).clicked() {
             outcome.key = Some(action);
         }
+    }
+    if entry(ui, "About Paneltrail", None).clicked() {
+        outcome.about = true;
     }
 }
 

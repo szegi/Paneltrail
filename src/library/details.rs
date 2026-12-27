@@ -149,7 +149,7 @@ impl Details {
 /// The fields for what the reader writes about the comic.
 fn draw_own(ui: &mut egui::Ui, own: &mut OwnDetails) {
     ui.separator();
-    ui.strong(tr("Your own details for captions"));
+    crate::theme::strong(ui, tr("Your own details for captions"));
     ui.label(tr(
         "For cards, pins, clips and cut-outs of this comic. An empty field is left out; the file \
          itself stays as it is.",

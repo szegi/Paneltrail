@@ -206,10 +206,9 @@ impl CbzApp {
                     .small()
                     .weak(),
                 );
-                if ui.button(tr("All shortcuts...")).clicked() {
-                    self.open_dialog(Dialog::About);
+                if ui.button(tr("See and change the shortcuts...")).clicked() {
+                    self.open_dialog(Dialog::Shortcuts);
                 }
-                self.draw_own_keys(ui);
             }
             Item::Colors => self.draw_color_filter_choice(ui, true),
             Item::Cleanup => self.draw_cleanup_settings(ui),
@@ -228,6 +227,8 @@ impl CbzApp {
             Item::Xray => self.draw_xray_settings(ui),
             Item::Models => self.draw_model_list(ui),
             Item::Lock => self.draw_lock(ui),
+            Item::Bedtime => crate::habits::draw_bedtime(ui, &mut self.settings),
+            Item::WeeklyGoal => crate::habits::draw_goal(ui, &mut self.settings.weekly_goal),
             _ => plain_option(ui, &mut self.settings, item),
         }
     }
@@ -385,10 +386,10 @@ impl CbzApp {
         for entry in entries {
             if above != Some((entry.tab, entry.heading)) {
                 if above.is_some() {
-                    ui.add_space(14.0);
+                    ui.add_space(12.0);
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(egui::RichText::new(tr(entry.heading)).strong().size(15.0));
+                    ui.label(crate::theme::section_name(tr(entry.heading)));
                     if searching {
                         ui.weak(tr(format!("in {}", entry.tab.label())));
                     }

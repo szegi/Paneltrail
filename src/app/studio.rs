@@ -3,7 +3,7 @@
 
 use super::CbzApp;
 use super::drawing::ACCENT;
-use super::drawing::{draw_tool_hint, to_page};
+use super::drawing::to_page;
 use super::groups::Studios;
 use super::tool::PickTool;
 use crate::analysis::PageIndex;
@@ -158,7 +158,7 @@ impl CbzApp {
     }
 
     /// The panels of the pages on screen are known, and each page is one.
-    fn is_without_panels(&self) -> bool {
+    pub(super) fn is_without_panels(&self) -> bool {
         let pages = self.visible_pages();
         let detector = self.settings.detector;
         let one = |page: &usize| {
@@ -171,6 +171,12 @@ impl CbzApp {
         !pages.is_empty() && pages.iter().all(one)
     }
 
+    /// What the bar of the tool says in place of its usual line.
+    pub(super) fn collecting_state(&self) -> Option<&'static str> {
+        (self.studios.collected.len() >= crate::clips::MOST_PANELS)
+            .then_some("No more panels fit in. Click one again to take it out")
+    }
+
     /// What to do with the collected panels. Its buttons turn the pages too, because a click on
     /// the page picks a panel now.
     pub(super) fn draw_collect_bar(&mut self, ui: &mut egui::Ui) {
@@ -180,22 +186,6 @@ impl CbzApp {
         let mut turn = None;
         let mut make = None;
         ui.vertical_centered(|ui| {
-            ui.label(tr(if count < crate::clips::MOST_PANELS {
-                "Click panels in their order, on any pages and in any comics. \
-                         Click one again to take it out. Drag over an area to take just that. \
-                         Tab and Enter do it without a mouse."
-            } else {
-                "No more panels fit in. Click one again to take it out."
-            }));
-            if self.is_without_panels() {
-                ui.colored_label(
-                    ACCENT,
-                    tr(
-                        "No separate panels were found on this page: drag over the one you want, \
-                     or cut them apart with Tools → Cut panels.",
-                    ),
-                );
-            }
             if comics > 1 {
                 ui.label(tr(format!("{count} panels from {comics} comics so far.")));
             }
@@ -240,13 +230,10 @@ impl CbzApp {
                 {
                     self.studios.collected = std::mem::take(&mut self.studios.cleared);
                 }
-                if ui.button(tr("Close")).on_hover_text(tr("Esc")).clicked() {
-                    self.pick.tool = PickTool::None;
-                }
             });
         });
         if let Some(action) = turn {
-            self.do_action(ctx, action, Self::now(ctx));
+            self.do_action(ctx, action);
         }
         if let Some(make) = make {
             let rtl = self.direction.rtl();
@@ -311,14 +298,6 @@ impl CbzApp {
         if let Some((_, spot)) = self.comic.picks.card_pending {
             painter.circle_filled(spot, 6.0, ACCENT);
         }
-
-        let failed = drawn
-            .iter()
-            .find_map(|(page, _)| self.comic.analysis.balloon_boxes.get(page)?.as_ref().err());
-        let error = self.comic.card_error.as_ref().or(failed).cloned();
-        let hint = "Card: click a balloon or a panel · drag over an area · Tab and Enter: by keys · Esc to stop";
-        let text = error.as_deref().unwrap_or(hint);
-        draw_tool_hint(painter, response.rect, text, error.is_some());
     }
 
     /// Has a card made of a part of a page. `note` can become its caption.
@@ -372,13 +351,6 @@ impl CbzApp {
         if let Some((page, area)) = picked {
             self.pin_parts(ui.ctx(), vec![crate::pins::Part { page, area }]);
         }
-        crate::side::draw_hint(
-            painter,
-            response.rect.center_top() + egui::vec2(0.0, 14.0),
-            egui::Align2::CENTER_TOP,
-            "Pin: click a panel · drag over an area · Tab and Enter: by keys · Esc to stop",
-            ACCENT,
-        );
     }
 
     /// The panel at a place of the window, or the whole page outside of all panels, with where

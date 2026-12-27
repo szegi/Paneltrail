@@ -301,7 +301,6 @@ impl Board {
                 frame.center(),
                 egui::Align2::CENTER_CENTER,
                 "Press E in the reader and click objects to collect them here, or paste a picture",
-                egui::Color32::WHITE,
             );
         }
     }

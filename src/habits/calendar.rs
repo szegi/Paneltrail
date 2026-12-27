@@ -1,8 +1,6 @@
 //! The calendar of the past year: the heatmap of days, its legend, the month list and the colors.
 
-use super::{
-    CELL, DARK_STEPS, LIGHT_STEPS, MONTHS_HEIGHT, STEP, WEEKDAYS_WIDTH, Window, duration, summary,
-};
+use super::{CELL, MONTHS_HEIGHT, STEP, WEEKDAYS_WIDTH, Window, duration, summary};
 use crate::lang::{self, tr};
 use crate::reading::{Day, Log};
 use crate::rewards::Goal;
@@ -55,7 +53,7 @@ impl Window {
                 painter.rect_stroke(
                     column.expand(1.5),
                     3.0,
-                    egui::Stroke::new(1.0, color(ui.visuals(), 2)),
+                    egui::Stroke::new(1.0, color(ui.visuals(), 4)),
                     egui::StrokeKind::Middle,
                 );
             }
@@ -83,7 +81,7 @@ impl Window {
                     painter.rect_stroke(
                         cell,
                         2.0,
-                        egui::Stroke::new(2.5, ui.visuals().warn_fg_color),
+                        egui::Stroke::new(2.5, ui.visuals().text_color()),
                         egui::StrokeKind::Outside,
                     );
                 } else if date == today || pointed == Some(date) {
@@ -101,7 +99,7 @@ impl Window {
         let active = day != Day::default();
         let clicked = active && response.clicked();
         let response = response.on_hover_ui_at_pointer(|ui| {
-            ui.strong(lang::day_long(date));
+            crate::theme::strong(ui, lang::day_long(date));
             ui.label(tr(summary(&day)));
         });
         if active {
@@ -156,7 +154,7 @@ pub(super) fn draw_months(ui: &mut egui::Ui, log: &Log) {
         .spacing([24.0, 4.0])
         .show(ui, |ui| {
             for title in ["Month", "Pages", "Finished issues", "Time", "Days"] {
-                ui.strong(tr(title));
+                crate::theme::strong(ui, tr(title));
             }
             ui.end_row();
             for (month, sum, days) in months {
@@ -192,18 +190,16 @@ pub(super) fn range(level: usize, top: u32) -> (u32, u32) {
     (end(level - 1) + 1, end(level))
 }
 
+/// From a line that hardly shows to the accent of the interface, in four steps.
 pub(super) fn color(visuals: &egui::Visuals, level: usize) -> Color32 {
-    let steps = if visuals.dark_mode {
-        DARK_STEPS
+    let colors = crate::theme::of(visuals);
+    let least = if *colors == crate::theme::CONTRAST {
+        colors.pressed
     } else {
-        LIGHT_STEPS
+        colors.line
     };
-    match level.checked_sub(1) {
-        None if visuals.dark_mode => Color32::from_gray(48),
-        None => Color32::from_gray(228),
-        Some(i) => {
-            let [_, r, g, b] = steps[i.min(3)].to_be_bytes();
-            Color32::from_rgb(r, g, b)
-        }
+    match level {
+        0 => colors.button,
+        _ => least.lerp_to_gamma(colors.accent, [0.35, 0.55, 0.78, 1.0][level.min(4) - 1]),
     }
 }

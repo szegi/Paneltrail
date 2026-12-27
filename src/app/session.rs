@@ -44,6 +44,8 @@ pub(super) struct ComicSession {
     /// The reader tried to go on after the last page.
     pub(super) past_the_end: bool,
     pub(super) card_error: Option<String>,
+    /// Errors and offers the reader closed.
+    pub(super) closed: std::collections::HashSet<String>,
     /// Pages the reader asked to translate again.
     pub(super) retranslate: std::collections::VecDeque<usize>,
     pub(super) translate_whole: bool,

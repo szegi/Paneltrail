@@ -1,7 +1,25 @@
 //! The wording of the citation: the usual one, a note from the pinboard, or one the reader keeps
 //! for all cards.
 
-const USUAL: &str = "{comic} · p. {page}";
+/// What stands between a comic and its page, in each language of the program.
+const BEFORE_PAGE: [&str; 2] = [" · p. ", " · s. "];
+
+/// "Comic · p. 12", or "Comic · s. 12" in Polish. The page may also be several, as "3–7".
+pub fn cited(comic: &str, page: impl std::fmt::Display) -> String {
+    format!("{comic} · {} {page}", crate::lang::page_mark())
+}
+
+/// The comic and what follows "p." in a citation, split at the first one.
+pub fn split_citation(citation: &str) -> Option<(&str, &str)> {
+    let splits = BEFORE_PAGE
+        .iter()
+        .filter_map(|mark| citation.split_once(mark));
+    splits.min_by_key(|(comic, _)| comic.len())
+}
+
+fn usual_wording() -> String {
+    cited("{comic}", "{page}")
+}
 
 /// Where a picture is from, for its caption.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -22,9 +40,8 @@ impl Origin {
     /// Reads "Comic · p. 12". What is written in another way is a name altogether.
     pub fn of_citation(citation: &str) -> Self {
         let number = |page: &str| page.chars().all(|c| c.is_ascii_digit() || c == '–');
-        let split = citation.rsplit_once(" · p. ");
-        let (comic, page) = split
-            .filter(|(comic, page)| number(page) && !comic.contains(" · p. "))
+        let (comic, page) = split_citation(citation)
+            .filter(|(_, page)| number(page))
             .unwrap_or((citation, ""));
         Self {
             comic: comic.to_owned(),
@@ -34,7 +51,7 @@ impl Origin {
     }
 
     pub fn usual(&self) -> String {
-        self.fill(USUAL)
+        self.fill(&usual_wording())
     }
 
     /// Puts the comic, the page and the note in their places. Signs around a note that is not
@@ -42,7 +59,10 @@ impl Origin {
     fn fill(&self, wording: &str) -> String {
         let mut text = wording.to_owned();
         if self.page.is_empty() {
-            text = without(&text.replace("p. {page}", "{page}"), "{page}");
+            let bare = text
+                .replace("p. {page}", "{page}")
+                .replace("s. {page}", "{page}");
+            text = without(&bare, "{page}");
         }
         if self.note.is_empty() {
             text = without(&text, "{note}");
@@ -109,7 +129,7 @@ pub fn wording(origin: &Origin, own: Option<&str>) -> String {
         // A pasted picture is from nowhere.
         return String::new();
     }
-    origin.fill(own.unwrap_or(USUAL))
+    own.map_or_else(|| origin.usual(), |own| origin.fill(own))
 }
 
 #[cfg(test)]
@@ -150,6 +170,7 @@ mod tests {
         let many = Origin::of_citation("Day · p. 3–7, Night · p. 2");
         assert_eq!(many.usual(), "Day · p. 3–7, Night · p. 2");
         assert_eq!(wording(&many, Some("{note}")), "");
+        assert_eq!(Origin::of_citation("Dzień · s. 4").page, "4");
         let some = Origin::of_citation("Day · p. 3–7");
         assert_eq!(wording(&some, Some("{comic} ({page})")), "Day (3–7)");
     }

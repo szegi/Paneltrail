@@ -3,13 +3,12 @@
 
 use super::CbzApp;
 use super::arrival::Start;
-#[cfg(feature = "online")]
 use super::dialogs::Dialog;
 use crate::accordion;
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
 use crate::library;
-use crate::state::{PageNavMode, PanMode, ResumeMode};
+use crate::state::ResumeMode;
 
 const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
@@ -109,8 +108,11 @@ impl CbzApp {
         if outcome.online {
             self.open_dialog(Dialog::Online);
         }
+        if outcome.about {
+            self.open_dialog(Dialog::About);
+        }
         if let Some(action) = outcome.key {
-            self.do_action(ui.ctx(), action, Self::now(ui.ctx()));
+            self.do_action(ui.ctx(), action);
         }
         if let Some(path) = outcome.restart {
             self.read_again(path);
@@ -147,6 +149,7 @@ impl CbzApp {
 
         let mut open = self.chrome.about;
         let mut close_clicked = false;
+        let mut shortcuts = false;
 
         egui::Window::new(tr("About Paneltrail"))
             .open(&mut open)
@@ -155,13 +158,13 @@ impl CbzApp {
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 let room = ui.ctx().content_rect().width() - 40.0;
-                ui.set_max_width(room.clamp(200.0, 1000.0));
+                ui.set_max_width(room.clamp(200.0, 520.0));
                 // All of it scrolls: with large letters it is higher than the window.
                 let height = (ui.ctx().content_rect().height() - 110.0).max(100.0);
                 egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.heading(tr("Paneltrail"));
                 ui.horizontal(|ui| {
-                    ui.strong(tr(format!("Version {}", env!("CARGO_PKG_VERSION"))));
+                    crate::theme::strong(ui, tr(format!("Version {}", env!("CARGO_PKG_VERSION"))));
                 });
                 ui.add_space(4.0);
                 ui.label(
@@ -193,26 +196,9 @@ impl CbzApp {
                     self.settings.comfort.introduced = false;
                     close_clicked = true;
                 }
-                ui.separator();
-                ui.strong(tr("Hotkeys"));
-                ui.add_space(4.0);
-
-                let descriptions = (ui.available_width() * 0.62).max(120.0);
-                egui::Grid::new("about_hotkeys")
-                    .num_columns(2)
-                    .max_col_width(descriptions)
-                    .striped(true)
-                    .spacing([20.0, 6.0])
-                    .show(ui, |ui| {
-                        let ctrl_pan = self.settings.pan_mode == PanMode::CtrlDrag;
-                        let click_zones =
-                            self.settings.page_nav_mode == PageNavMode::ClickZones;
-                        for (key, desc) in hotkeys::about_rows(ctrl_pan, click_zones) {
-                            ui.add(egui::Label::new(egui::RichText::new(tr(key)).monospace()).wrap());
-                            ui.add(egui::Label::new(tr(desc)).wrap());
-                            ui.end_row();
-                        }
-                    });
+                if ui.button(tr("Shortcuts")).clicked() {
+                    shortcuts = true;
+                }
                 });
 
                 ui.add_space(8.0);
@@ -230,6 +216,9 @@ impl CbzApp {
             });
 
         self.chrome.about = open && !close_clicked;
+        if shortcuts {
+            self.open_dialog(Dialog::Shortcuts);
+        }
     }
 
     /// The pointer may go from the strip to the cards, and a click opens the one under it.

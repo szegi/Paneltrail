@@ -89,6 +89,8 @@ pub enum Item {
     Xray,
     Models,
     Lock,
+    Bedtime,
+    WeeklyGoal,
 }
 
 pub struct Entry {
@@ -251,6 +253,20 @@ pub const ENTRIES: &[Entry] = &[
         "Toolbar and touch",
         "thumb finger hold long press menu tablet touch screen arc \
          kciuk palec przytrzymanie dotyk ekran półkoliste",
+    ),
+    entry(
+        Item::Bedtime,
+        Tab::Reading,
+        "Reading stats",
+        "bedtime sleep night evening hour late clock \
+         pora snu spać sen godzina wieczór noc zegar",
+    ),
+    entry(
+        Item::WeeklyGoal,
+        Tab::Reading,
+        "Reading stats",
+        "weekly goal target week pages issues habit calendar \
+         cel tygodnia tygodniowy tydzień strony zeszyty kalendarz",
     ),
     entry(
         Item::Colors,

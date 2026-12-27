@@ -263,6 +263,16 @@ impl CbzApp {
     ) {
         // Asked to translate it again in the meantime: wait for the new one.
         if self.comic.analysis.translated.contains(&key) {
+            // Or else the reader would go on waiting: nothing on the page changes.
+            if self.overlays.translation && self.visible_pages().contains(&key.0) {
+                if translation.untouched {
+                    let language = &self.settings.translation.target_language;
+                    let text = format!("Page {}: already in {language}", key.0 + 1);
+                    self.say_briefly(ctx, text);
+                } else if translation.bubbles.is_empty() {
+                    self.say_briefly(ctx, "No text was found on this page");
+                }
+            }
             let blank = balloons
                 .into_iter()
                 .map(|balloon| balloon.map(|b| BlankBalloon::new(ctx, b)))

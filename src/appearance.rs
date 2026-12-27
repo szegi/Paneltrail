@@ -89,6 +89,15 @@ impl Appearance {
             self.high_contrast = Some(comfort.high_contrast_ui);
             set_theme(ctx, comfort.high_contrast_ui);
         }
+        // Only their opacity changes: nothing moves.
+        let appearing = if comfort.smooth {
+            theme::APPEARING
+        } else {
+            0.0
+        };
+        if ctx.global_style().animation_time != appearing {
+            ctx.all_styles_mut(|style| style.animation_time = appearing);
+        }
         if self.theme != Some(comfort.theme) {
             self.theme = Some(comfort.theme);
             ctx.set_theme(match comfort.theme {
