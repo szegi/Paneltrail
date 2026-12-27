@@ -5,17 +5,31 @@ use crate::identity::comic_id;
 use crate::lan::Guiding;
 
 impl CbzApp {
-    pub(super) fn toggle_devices(&mut self, ctx: &egui::Context) {
-        if self.lan.is_open() {
+    /// One window at a time: this one takes the place of the others too. When one of them
+    /// opens while comics are shared it only stands aside, as closing it would end the reading elsewhere.
+    pub(super) fn toggle_devices(&mut self) {
+        if self.lan.is_open() && !self.any_dialog_open() {
             self.lan.close();
         } else {
-            let guiding = Guiding::of(&self.settings);
-            self.lan
-                .open(ctx, &self.settings.library, &self.history, &guiding);
+            self.close_dialogs();
+            self.lan.open();
         }
     }
 
+    /// Esc closes the window as long as nothing is shared.
+    pub(super) fn close_idle_devices(&mut self) -> bool {
+        let idle = self.lan.is_open() && !self.lan.is_sharing();
+        if idle {
+            self.lan.close();
+        }
+        idle
+    }
+
     pub(super) fn show_devices(&mut self, ctx: &egui::Context) {
+        let aside = self.any_dialog_open();
+        if aside && !self.lan.is_sharing() {
+            self.lan.close();
+        }
         if !self.lan.is_open() {
             return;
         }
@@ -24,8 +38,8 @@ impl CbzApp {
         }
         let guiding = Guiding::of(&self.settings);
         self.lan.follow(&self.history, self.incognito.on, &guiding);
-        self.lan
-            .show(ctx, &mut self.settings.library, &self.history, &guiding);
+        let library = &mut self.settings.library;
+        self.lan.show(ctx, library, &self.history, &guiding, aside);
     }
 
     /// Notes how far comics were read on other devices. One that is open here as well goes to

@@ -73,16 +73,14 @@ impl Window {
         self.open
     }
 
-    /// Opens the window and starts the server.
-    pub fn open(
-        &mut self,
-        ctx: &egui::Context,
-        library: &LibrarySettings,
-        history: &History,
-        guiding: &Guiding,
-    ) {
+    /// Whether comics can be read elsewhere now.
+    pub fn is_sharing(&self) -> bool {
+        self.running.is_some()
+    }
+
+    /// Opens the window. Nothing is shared before the reader says so in it.
+    pub fn open(&mut self) {
         self.open = true;
-        self.start(ctx, library, history, guiding);
     }
 
     /// Closes the window and ends the server.
@@ -147,43 +145,77 @@ impl Window {
         }
     }
 
+    /// Draws the window unless it stands `aside` for another. Sharing goes on meanwhile.
     pub fn show(
         &mut self,
         ctx: &egui::Context,
         library: &mut LibrarySettings,
         history: &History,
         guiding: &Guiding,
+        aside: bool,
     ) {
         self.keep_up(ctx, library, history, guiding);
+        if aside {
+            return;
+        }
         let mut open = self.open;
-        let mut restart = false;
+        let mut start = false;
+        let (mut stop, mut closed) = (false, false);
         // Beside the page, and below the toolbars.
-        let corner = ctx.content_rect().right_top() + egui::vec2(-390.0, 90.0);
+        let room = crate::theme::room(ctx);
+        let corner = room.right_top() + egui::vec2(-390.0, 16.0);
         egui::Window::new(tr("Read on another device"))
             .open(&mut open)
+            .collapsible(false)
             .resizable(false)
+            .constrain_to(room)
             .default_pos(corner)
             .default_width(340.0)
             .show(ctx, |ui| {
                 ui.set_width(340.0);
-                if let Some(message) = &self.error {
-                    ui.colored_label(ui.visuals().error_fg_color, message);
-                    restart = ui.button(tr("Try again")).clicked();
-                } else {
-                    self.draw_address(ui);
-                    self.draw_devices(ui);
-                }
-                ui.separator();
-                draw_folders(ui, library);
-                ui.add_space(4.0);
-                ui.small(tr(
-                    "Only for your home network: the connection is not encrypted. \
-                     Closing this window ends it.",
-                ));
+                let crossed = crate::theme::wide_cross(ui);
+                // The code to scan and the folders are more than a low window has room for.
+                let height = (room.height() - 100.0).max(120.0);
+                egui::ScrollArea::vertical()
+                    .max_height(height)
+                    .min_scrolled_height(height)
+                    .show(ui, |ui| {
+                        if let Some(message) = &self.error {
+                            ui.colored_label(ui.visuals().error_fg_color, message);
+                            start = crate::theme::primary(ui, tr("Try again")).clicked();
+                            ui.separator();
+                        } else if self.is_sharing() {
+                            self.draw_address(ui);
+                            self.draw_devices(ui);
+                            stop = ui.button(tr("Stop sharing")).clicked();
+                            ui.separator();
+                        } else {
+                            ui.label(tr(
+                                "Read the comics of your library on a phone, a tablet or a TV in your \
+                                 home network.",
+                            ));
+                            ui.add_space(4.0);
+                        }
+                        draw_folders(ui, library);
+                        ui.add_space(4.0);
+                        if !self.is_sharing() && self.error.is_none() && !library.folders.is_empty() {
+                            let button = crate::theme::primary(ui, tr("Share in the home network"));
+                            start |= button.clicked();
+                            ui.add_space(4.0);
+                        }
+                        ui.small(tr(
+                            "Only for your home network: the connection is not encrypted. \
+                             Closing this window ends it.",
+                        ));
+                    });
+                closed = crossed;
             });
-        if !open {
+        if stop {
+            self.running = None;
+        }
+        if !open || closed {
             self.close();
-        } else if restart {
+        } else if start {
             self.start(ctx, library, history, guiding);
         }
     }
@@ -240,7 +272,7 @@ impl Window {
             ui.label(tr("Point the camera of a phone or tablet here:"));
             ui.add_space(4.0);
             if let Some((_, texture)) = &self.qr {
-                ui.add(egui::Image::new(texture).fit_to_exact_size(egui::Vec2::splat(210.0)));
+                ui.add(egui::Image::new(texture).fit_to_exact_size(egui::Vec2::splat(180.0)));
             }
             ui.add_space(6.0);
             ui.label(tr(

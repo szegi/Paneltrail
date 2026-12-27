@@ -246,8 +246,9 @@ impl CbzApp {
         const SIZE: egui::Vec2 = egui::vec2(600.0, 580.0);
         let mut open = self.settings_ui.open;
         let mut close_clicked = false;
-        let corner = egui::pos2(window.right() - SIZE.x - 30.0, window.top() + 60.0);
-        let room = window.height() - 150.0;
+        let free = crate::theme::room(ctx);
+        let corner = egui::pos2(window.right() - SIZE.x - 30.0, free.top());
+        let room = free.height() - 100.0;
 
         let shown = egui::Window::new(tr("Settings"))
             .open(&mut open)
@@ -255,10 +256,12 @@ impl CbzApp {
             // Of one width on every tab.
             .resizable([false, true])
             .default_pos(corner.max(window.min))
+            .constrain_to(free)
             .default_size(egui::vec2(SIZE.x, SIZE.y.min(room)))
             .min_size([420.0, 260.0])
             .max_height(room.max(260.0))
             .show(ctx, |ui| {
+                let crossed = crate::theme::wide_cross(ui);
                 egui::Panel::bottom("settings_buttons").show(ui, |ui| {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -308,6 +311,7 @@ impl CbzApp {
                             keep_focus_in_view(ui);
                         });
                 });
+                close_clicked |= crossed;
             });
 
         self.settings_ui.open &= open && !close_clicked;

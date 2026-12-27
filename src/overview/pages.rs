@@ -1,7 +1,7 @@
 //! Drawing the pages of the bird's-eye view, with their marks.
 
 use super::sheet::Camera;
-use super::{ACCENT, EMPTY_PAGE, GAP_Y, MARK, Overview, Scene};
+use super::{GAP_Y, MARK, Overview, Scene};
 use crate::thumbs::Edges;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 
@@ -17,6 +17,7 @@ impl Overview {
         pixels: f32,
     ) -> Vec<(f32, usize)> {
         let window = scene.window;
+        let colors = crate::theme::of(&painter.ctx().global_style().visuals);
         let tile = camera.scale(window);
         let mut nearest: Vec<(f32, usize)> = Vec::new();
         for page in 0..scene.total {
@@ -41,14 +42,14 @@ impl Overview {
                     painter.image(texture.id(), rect, uv, Color32::WHITE);
                 }
                 None => {
-                    painter.rect_filled(rect, 0.0, EMPTY_PAGE);
+                    painter.rect_filled(rect, 0.0, colors.button);
                     if self.failed.contains(&page) && tile > 60.0 {
                         painter.text(
                             rect.center(),
                             Align2::CENTER_CENTER,
                             "Cannot be read",
                             FontId::proportional((tile * 0.06).clamp(8.0, 14.0)),
-                            Color32::LIGHT_GRAY,
+                            colors.quiet,
                         );
                     }
                 }
@@ -64,9 +65,9 @@ impl Overview {
                 pinned: self.pinned.contains(&page),
                 marked: marked.is_some() && small.map(|s| s.edges) == marked,
                 frame: if page == scene.current {
-                    Some(ACCENT)
+                    Some(colors.accent)
                 } else if page == self.cursor {
-                    Some(Color32::WHITE)
+                    Some(colors.text)
                 } else {
                     None
                 },
@@ -94,6 +95,7 @@ fn draw_page_marks(
     tile: f32,
     highlight: &Highlight,
 ) {
+    let colors = crate::theme::of(&painter.ctx().global_style().visuals);
     if highlight.marked {
         let line = (tile * 0.025).clamp(2.0, 6.0);
         painter.rect_filled(
@@ -110,7 +112,11 @@ fn draw_page_marks(
         let corner = rect.right_top();
         let points = vec![corner - vec2(side, 0.0), corner, corner + vec2(0.0, side)];
         let edge = Stroke::new(1.0, Color32::BLACK);
-        painter.add(egui::Shape::convex_polygon(points, ACCENT, edge));
+        painter.add(egui::Shape::convex_polygon(
+            points,
+            crate::theme::GLOW,
+            edge,
+        ));
     }
     if let Some(color) = highlight.frame {
         let width = (tile * 0.02).clamp(2.0, 4.0);
@@ -122,7 +128,7 @@ fn draw_page_marks(
             Align2::CENTER_CENTER,
             (page + 1).to_string(),
             FontId::proportional((tile * 0.075).round().clamp(8.0, 15.0)),
-            Color32::from_gray(220),
+            colors.quiet,
         );
     }
 }

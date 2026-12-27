@@ -1,7 +1,7 @@
 //! The footer of the bird's-eye view: a strip with one column for each page.
 
 use super::sheet::Strip;
-use super::{ACCENT, COLORS_HEIGHT, MARK, Overview, PANELS_HEIGHT};
+use super::{COLORS_HEIGHT, MARK, Overview, PANELS_HEIGHT};
 use crate::lang::tr;
 use crate::thumbs::Edges;
 use egui::{Color32, Rect, Stroke, StrokeKind, pos2, vec2};
@@ -18,8 +18,10 @@ impl Overview {
         marked: Option<Edges>,
         active: bool,
     ) -> bool {
-        ui.painter()
-            .rect_filled(footer, 0.0, Color32::from_black_alpha(215));
+        let colors = crate::theme::of(ui.visuals());
+        ui.painter().rect_filled(footer, 0.0, colors.surface);
+        let line = Stroke::new(1.0, colors.line);
+        ui.painter().hline(footer.x_range(), footer.top(), line);
         let inside = footer.shrink2(vec2(12.0, 6.0));
         let text = Rect::from_min_size(inside.min, vec2(inside.width(), 22.0));
         let pages: Vec<usize> = (0..total)
@@ -28,7 +30,6 @@ impl Overview {
         let mut jump = None;
         let mut switch = false;
         ui.scope_builder(egui::UiBuilder::new().max_rect(text), |ui| {
-            ui.visuals_mut().override_text_color = Some(Color32::from_gray(215));
             ui.horizontal(|ui| {
                 let loaded = self.small.len() + self.failed.len();
                 ui.label(tr(if loaded < total {
@@ -36,6 +37,7 @@ impl Overview {
                 } else {
                     format!("{total} pages")
                 }));
+                ui.weak(tr("Strip: color of the page, bars: number of panels"));
                 if !pages.is_empty() {
                     jump = self.draw_marked_count(ui, marked, &pages);
                 }
@@ -77,7 +79,6 @@ impl Overview {
             let page = strip.page_under(p);
             response.on_hover_ui_at_pointer(|ui| {
                 self.describe(ui, page);
-                ui.weak(tr("Top: page colors. Bottom: number of panels."));
             });
         }
         switch
@@ -99,11 +100,7 @@ impl Overview {
         let (rect, _) = ui.allocate_exact_size(vec2(12.0, 4.0), egui::Sense::hover());
         ui.painter().rect_filled(rect, 0.0, MARK);
         ui.label(tr(format!("{} {noun} with {kind} edges", pages.len())));
-        let button =
-            egui::Button::new(egui::RichText::new(tr("Show next")).color(Color32::from_gray(20)))
-                .small()
-                .fill(Color32::from_gray(200));
-        if ui.add(button).clicked() {
+        if ui.add(egui::Button::new(tr("Show next")).small()).clicked() {
             let next = pages.iter().find(|p| **p > self.cursor);
             return next.or(pages.first()).copied();
         }
@@ -123,10 +120,7 @@ impl Overview {
                 "Keep all pages in a window of their own, for example on a second monitor",
             )
         };
-        let text = egui::RichText::new(tr(text)).color(Color32::from_gray(20));
-        let button = egui::Button::new(text)
-            .small()
-            .fill(Color32::from_gray(200));
+        let button = egui::Button::new(tr(text)).small();
         let switch = ui.add(button).on_hover_text(tr(hint)).clicked();
         // Not on top of the numbers on the left.
         let help = "Scroll to zoom, drag to move, click a page to read it";
@@ -134,7 +128,7 @@ impl Overview {
         let painter = ui.painter();
         let galley = painter.layout_no_wrap(tr(help), font, Color32::WHITE);
         if ui.available_width() > galley.size().x {
-            ui.label(tr(help));
+            ui.weak(tr(help));
         }
         switch
     }
@@ -147,6 +141,7 @@ impl Overview {
         marked: Option<Edges>,
     ) {
         let rect = strip.rect;
+        let colors = crate::theme::of(&painter.ctx().global_style().visuals);
         let width = strip.width();
         let gap = if width >= 4.0 { 1.0 } else { 0.0 };
         let most = self.small.values().map(|s| s.panels).max().unwrap_or(1);
@@ -155,18 +150,18 @@ impl Overview {
                 Rect::from_min_size(pos2(strip.left(page), top), vec2(width - gap, height))
             };
             let small = self.small.get(&page);
-            let color = small.map_or(Color32::from_gray(50), |s| s.color);
+            let color = small.map_or(colors.button, |s| s.color);
             painter.rect_filled(column(rect.top(), COLORS_HEIGHT), 0.0, color);
             if let Some(small) = small {
                 let height = PANELS_HEIGHT * small.panels as f32 / most.max(6) as f32;
                 let bar = column(rect.bottom() - height, height);
-                painter.rect_filled(bar, 0.0, Color32::from_gray(150));
+                painter.rect_filled(bar, 0.0, colors.quiet);
                 if marked == Some(small.edges) {
                     painter.rect_filled(column(rect.top() + COLORS_HEIGHT, 3.0), 0.0, MARK);
                 }
             }
         }
-        for (page, color) in [(self.cursor, Color32::WHITE), (current, ACCENT)] {
+        for (page, color) in [(self.cursor, colors.text), (current, colors.accent)] {
             let column = Rect::from_min_size(
                 pos2(strip.left(page), rect.top()),
                 vec2(width.max(3.0), rect.height()),

@@ -2,7 +2,7 @@
 
 use super::CbzApp;
 use super::dialogs::Dialog;
-use crate::hotkeys::{self, Action, Group, Row};
+use crate::hotkeys::{self, Group, Row};
 use crate::lang::tr;
 use crate::library::fold;
 use crate::state::{PageNavMode, PanMode};
@@ -66,7 +66,7 @@ impl CbzApp {
         let mut open = true;
         let mut closed = false;
         let mut about = false;
-        let screen = ctx.content_rect();
+        let screen = theme::room(ctx);
         let rows = hotkeys::rows(
             self.settings.pan_mode == PanMode::CtrlDrag,
             self.settings.page_nav_mode == PageNavMode::ClickZones,
@@ -75,9 +75,11 @@ impl CbzApp {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .constrain_to(screen)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 ui.set_width((screen.width() - 72.0).clamp(240.0, 600.0));
+                let crossed = theme::wide_cross(ui);
                 let search = &mut self.chrome.shortcuts.search;
                 let field = egui::TextEdit::singleline(search)
                     .hint_text(tr("What are you looking for?"))
@@ -117,6 +119,7 @@ impl CbzApp {
                         closed = ui.button(tr("Close (Esc)")).clicked();
                     });
                 });
+                closed |= crossed;
             });
         if let Some(window) = window {
             // Tab stays in here instead of going to what lies below.
@@ -243,6 +246,7 @@ impl CbzApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hotkeys::Action;
 
     #[test]
     fn a_shortcut_is_found_by_its_name_or_key() {

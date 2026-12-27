@@ -25,17 +25,18 @@ pub(super) struct Queue {
     pub(super) rest: VecDeque<Job>,
     /// Being made, or finished but not yet picked up.
     pub(super) busy: HashSet<String>,
+    /// Only what is on screen is made.
     pub(super) paused: bool,
     pub(super) closed: bool,
 }
 
 impl Queue {
     pub(super) fn next(&mut self) -> Option<Job> {
-        if self.paused {
-            return None;
-        }
         let job = loop {
             let job = if self.visible.is_empty() {
+                if self.paused {
+                    return None;
+                }
                 self.rest.pop_front()?
             } else {
                 self.visible.remove(0)

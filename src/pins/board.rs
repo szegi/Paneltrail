@@ -223,10 +223,13 @@ impl Pinboard {
         if !self.open {
             return None;
         }
-        let screen = ctx.content_rect();
+        /// Below this width the name has no room beside a button.
+        const SWITCH_FROM: f32 = 480.0;
+        let screen = theme::room(ctx);
         let width = (screen.width() - 90.0).clamp(200.0, 1400.0);
-        let height = (screen.height() - 130.0).max(150.0);
+        let height = (screen.height() - 110.0).max(150.0);
         let mut open = true;
+        let mut crossed = false;
         let mut choice = None;
         egui::Window::new(tr("Pinboard"))
             .open(&mut open)
@@ -234,12 +237,29 @@ impl Pinboard {
             .resizable(false)
             // Above the status line at the edge of the page.
             .order(egui::Order::Foreground)
+            .constrain_to(screen)
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 ui.set_width(width);
+                let header = theme::header(ui);
+                crossed = theme::wide_cross(ui);
+                let switch;
+                if width >= SWITCH_FROM {
+                    let place = header.with_max_x(header.right() - theme::WINDOW_CONTROL - 12.0);
+                    let layout = egui::Layout::right_to_left(egui::Align::Center);
+                    let place = egui::UiBuilder::new().max_rect(place).layout(layout);
+                    let mut bar = ui.new_child(place);
+                    bar.set_clip_rect(screen);
+                    switch = self.draw_switch(&mut bar);
+                } else {
+                    switch = self.draw_switch(ui);
+                }
                 choice = self.contents(ui, width, height, can_add, back, filter);
+                if switch {
+                    choice = Some(Choice::Switch);
+                }
             });
-        if !open || choice.as_ref().is_some_and(Choice::leaves) {
+        if crossed || !open || choice.as_ref().is_some_and(Choice::leaves) {
             self.close();
         }
         choice
@@ -377,6 +397,14 @@ impl Pinboard {
                 self.unsort();
             }
         }
+        if self.outside && self.draw_switch(ui) {
+            choice = Some(Choice::Switch);
+        }
+        choice
+    }
+
+    /// Moves the board to a window of its own, or back.
+    fn draw_switch(&self, ui: &mut egui::Ui) -> bool {
         let (text, hint) = if self.outside {
             (
                 "Back to the main window",
@@ -388,10 +416,7 @@ impl Pinboard {
                 "Keep the pins in a window of their own, for example on a second monitor",
             )
         };
-        if ui.button(tr(text)).on_hover_text(tr(hint)).clicked() {
-            choice = Some(Choice::Switch);
-        }
-        choice
+        ui.button(tr(text)).on_hover_text(tr(hint)).clicked()
     }
 
     fn draw_save_menu(&mut self, ui: &mut egui::Ui) -> Option<Choice> {
@@ -514,7 +539,15 @@ impl Pinboard {
     fn draw_own(&mut self, ui: &mut egui::Ui, width: f32, filter: Filter<'_>) -> Option<Choice> {
         let place = self.place.clone()?;
         let pins = self.pins.clone();
-        let (pin, wish) = self.draw_cards(ui, width, &place, &pins, true, filter)?;
+        let asked = self.draw_cards(ui, width, &place, &pins, true, filter);
+        if (1..=FEW).contains(&pins.len()) {
+            let key = hotkeys::primary_label(Action::Pin);
+            ui.weak(tr(format!(
+                "Press {key} while reading to pin what is on screen, or Shift+{key} to pin the \
+                 panel under the pointer."
+            )));
+        }
+        let (pin, wish) = asked?;
         match wish {
             Wish::Go => return Some(Choice::Jump(pin)),
             Wish::Card => return Some(Choice::Card(pin)),
@@ -601,6 +634,8 @@ impl Pinboard {
                 ui.painter().rect_stroke(frame, 4.0, stroke, kind);
             }
             let mut asked = None;
+            let here = (card.contains_pointer() && !card.dragged()) || card.has_focus();
+            draw_buttons_of(ui, pin, own, frame, (id.with("buttons"), here), &mut asked);
             card.context_menu(|ui| draw_menu(ui, pin, own, &mut asked));
             if card.clicked() {
                 asked = Some(Wish::Go);
@@ -618,24 +653,7 @@ impl Pinboard {
             }
             let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(caption_of(frame)));
             ui.spacing_mut().item_spacing.y = 2.0;
-            ui.horizontal(|ui| {
-                crate::theme::strong(ui, tr(pin.title()));
-                let right = egui::Layout::right_to_left(egui::Align::Center);
-                ui.with_layout(right, |ui| {
-                    if own
-                        && ui
-                            .button(tr("x"))
-                            .on_hover_text(tr("Take it off the pinboard"))
-                            .clicked()
-                    {
-                        asked = Some(Wish::Remove);
-                    }
-                    ui.spacing_mut().button_padding.y = 0.0;
-                    ui.menu_button(tr("..."), |ui| draw_menu(ui, pin, own, &mut asked))
-                        .response
-                        .on_hover_text(tr("Copy, save or share it"));
-                });
-            });
+            crate::theme::strong(&mut ui, tr(pin.title()));
             if own {
                 self.note_line(&mut ui, pin, frame);
             } else if !pin.note.is_empty() {
@@ -649,6 +667,41 @@ impl Pinboard {
         }
         wish
     }
+}
+
+/// The buttons on the picture of a pin, once the pointer is on it.
+fn draw_buttons_of(
+    ui: &mut egui::Ui,
+    pin: &Pin,
+    own: bool,
+    frame: egui::Rect,
+    (id, here): (egui::Id, bool),
+    asked: &mut Option<Wish>,
+) {
+    let corner = frame.shrink(6.0);
+    let place = corner.with_max_y(corner.top() + theme::CONTROL);
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(layout));
+    row.spacing_mut().item_spacing.x = 4.0;
+    theme::on_demand(&mut row, id, here, |ui| {
+        let square = egui::Vec2::splat(theme::CONTROL);
+        let mut keep = false;
+        if own {
+            let cross = ui.add(egui::Button::new("×").min_size(square));
+            keep |= cross.has_focus();
+            if cross
+                .on_hover_text(tr("Take it off the pinboard"))
+                .clicked()
+            {
+                *asked = Some(Wish::Remove);
+            }
+        }
+        let button = egui::Button::new("…").min_size(square);
+        let more = MenuButton::from_button(button).ui(ui, |ui| draw_menu(ui, pin, own, asked));
+        keep |= more.0.has_focus() || more.1.is_some();
+        more.0.on_hover_text(tr("Copy, save or share it"));
+        keep
+    });
 }
 
 /// What can be done with a pin.
@@ -671,6 +724,9 @@ fn draw_menu(ui: &mut egui::Ui, pin: &Pin, own: bool, wish: &mut Option<Wish>) {
         }
     }
 }
+
+/// With no more pins than this the board says how to get more.
+const FEW: usize = 3;
 
 /// Where the title and the note of a picture go.
 pub(super) fn caption_of(frame: egui::Rect) -> egui::Rect {

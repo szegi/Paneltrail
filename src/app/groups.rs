@@ -325,22 +325,11 @@ pub(super) struct Downloads {
     pub(super) lists: ModelLists,
 }
 
-/// What is shown over the pages: the panel map and the translation, with the page to translate again.
+/// What is shown over the pages: the panel map and the translation.
+#[derive(Default)]
 pub(super) struct Overlays {
     pub(super) panel_map: bool,
     pub(super) translation: bool,
-    /// Page number in the "Translate page again" field.
-    pub(super) retranslate_page: usize,
-}
-
-impl Default for Overlays {
-    fn default() -> Self {
-        Self {
-            panel_map: Default::default(),
-            translation: Default::default(),
-            retranslate_page: 1,
-        }
-    }
 }
 
 /// Which comic is open, how many pages it has, and where the reader is in it.

@@ -34,7 +34,7 @@ The recordings of the library, the stats, the settings and the shortcuts show th
 - Right-click a page to pin it or the panel under the pointer, make a card of that panel, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on shows as a small badge over the page; click its × to turn it off.
+- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on lights up in the toolbar, or shows as a small badge over the page when the toolbar does not tell; click its × to turn it off.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. A page copied or saved as a picture comes out the way you turned it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -223,7 +223,7 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 ![The library in the browser of another device, then a comic read panel by panel and shown as a whole page](docs/media/devices.gif)
 
-**Other devices...** in the **More** menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
+**Other devices...** in the **More** menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Sharing begins when you press **Share in the home network**. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
 The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there, and the device goes to the page you read on to elsewhere. After a finished issue the next one waits at the top. Pages and issues read on a device count in the reading stats, but not the time.
 
@@ -233,7 +233,7 @@ The device shows the library with the comics you began at the top, and gets ever
 | Menu | OK | tap in the middle | click in the middle |
 | Back to the library | Back | Library in the menu | Library in the menu |
 
-It works only while its window is open, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations are not shown on other devices yet.
+It works until you press **Stop sharing** or close its window, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations are not shown on other devices yet.
 
 ### Reading online (Aidoku sources)
 
@@ -288,7 +288,7 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
 - **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
 
-See [Translation setup](#translation-setup).
+**Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**. See [Translation setup](#translation-setup).
 
 ### Reading aloud
 
@@ -627,7 +627,7 @@ cargo run --release -- /path/to/comic.cbz
 
 ### Translation setup
 
-Open **Settings → Translation and voice**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
+Open **Settings → Translation and voice** and choose how to translate. For another reader or engine than those, open **Details** there. Add the API key where one is needed (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
 
 Build without ONNX Runtime (heuristic detector only) with `cargo build --release --no-default-features`.
 

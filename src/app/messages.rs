@@ -169,7 +169,9 @@ impl CbzApp {
         } else {
             Vec::new()
         };
-        let place = self.place_in_comic().filter(|_| reading);
+        let place = self
+            .place_in_comic()
+            .filter(|_| reading && !self.toolbar_counts());
         if message.is_none() && badges.is_empty() && place.is_none() {
             return;
         }
@@ -264,15 +266,7 @@ impl CbzApp {
             }
             ui.horizontal_wrapped(|ui| {
                 if !message.needed.is_empty() && !crate::lock::is_locked() {
-                    let megabytes: u64 = message.needed.iter().map(|item| item.megabytes()).sum();
-                    let sources = message.needed.iter().flat_map(|item| item.packs());
-                    let sources: Vec<String> = sources.map(|pack| pack.url()).collect();
-                    let button = theme::primary(ui, tr(format!("Download {megabytes} MB")));
-                    if button.on_hover_text(sources.join("\n")).clicked() {
-                        for &item in &message.needed {
-                            self.start_download(item);
-                        }
-                    }
+                    self.draw_download_all(ui, &message.needed);
                 }
                 if let Some((name, act)) = &message.main
                     && theme::primary(ui, tr(name)).clicked()
@@ -290,9 +284,25 @@ impl CbzApp {
         asked
     }
 
+    /// One button for all of them, with the size of what is still to come.
+    pub(super) fn draw_download_all(&mut self, ui: &mut egui::Ui, needed: &[Downloadable]) {
+        if crate::lock::is_locked() {
+            return;
+        }
+        let megabytes: u64 = needed.iter().map(|item| item.megabytes()).sum();
+        let sources = needed.iter().flat_map(|item| item.packs());
+        let sources: Vec<String> = sources.map(|pack| pack.url()).collect();
+        let button = theme::primary(ui, tr(format!("Download {megabytes} MB")));
+        if button.on_hover_text(sources.join("\n")).clicked() {
+            for &item in needed {
+                self.start_download(item);
+            }
+        }
+    }
+
     /// How far a download is, in place of the buttons. Says whether one is going on; or else
     /// tells why it failed.
-    fn draw_needed(&self, ui: &mut egui::Ui, needed: &[Downloadable]) -> bool {
+    pub(super) fn draw_needed(&self, ui: &mut egui::Ui, needed: &[Downloadable]) -> bool {
         let states = || needed.iter().filter_map(|i| self.downloads.states.get(i));
         let (mut done, mut all) = (0, 0);
         for state in states() {
@@ -655,18 +665,26 @@ impl CbzApp {
         ctx.request_repaint();
     }
 
+    /// The panel among those of the page, for the toolbar, and the same in more words.
+    pub(super) fn panel_in_comic(&self) -> Option<(String, String)> {
+        let place = self.place_in_comic()?;
+        // The number of the page is beside it.
+        let short = place.split_once(" · ").map_or(&*place, |(_, panel)| panel);
+        Some((short.to_owned(), place.clone()))
+    }
+
     /// Where the reader is among the panels, in the guided view and under the cover.
     fn place_in_comic(&self) -> Option<String> {
         if self.guide.on {
             let stops = self.stops_for(self.book.page)?;
             let page = self.book.page + 1;
-            return Some(tr(match self.guide.place {
+            return Some(match self.guide.place {
                 crate::guided::Place::Panel(i) if !self.guide.whole_page => {
                     let panel = (i + 1).min(stops.len());
                     format!("Page {page} · Panel {panel} / {}", stops.len())
                 }
                 _ => format!("Page {page} · Whole page"),
-            }));
+            });
         }
         if !self.covering() {
             return None;
@@ -676,7 +694,7 @@ impl CbzApp {
             clear += self.comic.progress.clear(page, panels?);
             all += panels?;
         }
-        Some(tr(format!("Panel {clear} / {all}")))
+        Some(format!("Panel {clear} / {all}"))
     }
 
     /// Whether the guided view takes the whole page for one panel, which may be wrong.

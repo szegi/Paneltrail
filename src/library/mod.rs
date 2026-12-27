@@ -453,8 +453,37 @@ impl Library {
         self.leaves.clear();
         self.leafing = None;
         if let Some(covers) = &self.covers {
-            covers.change(|queue| queue.paused = true);
+            covers.change(|queue| {
+                queue.paused = true;
+                queue.visible.clear();
+            });
         }
+    }
+
+    /// A cover for a list outside the library. [`Self::make_small_covers`] gets those missing.
+    pub fn draw_small_cover(
+        &mut self,
+        painter: &egui::Painter,
+        id: &str,
+        path: &Path,
+        place: egui::Rect,
+    ) {
+        self.draw_cover(painter, id, path, place);
+    }
+
+    pub fn make_small_covers(&mut self, ctx: &egui::Context) {
+        if self.open {
+            // It does so itself.
+            return;
+        }
+        if self.covers.is_none() {
+            let covers = Covers::spawn(ctx);
+            covers.change(|queue| queue.paused = true);
+            self.covers = Some(covers);
+        }
+        self.frame += 1;
+        self.take_results(ctx);
+        self.ask_for_covers();
     }
 
     fn take_results(&mut self, ctx: &egui::Context) {
@@ -675,7 +704,7 @@ impl Library {
 pub fn draw_folders(ui: &mut egui::Ui, folders: &[PathBuf], outcome: &mut Outcome) {
     for folder in folders {
         ui.horizontal(|ui| {
-            let remove = ui.button(tr("Remove"));
+            let remove = ui.button(tr("Stop showing"));
             let remove = remove.on_hover_text(tr("Only from the library. The files stay"));
             if remove.clicked() {
                 outcome.remove_folder = Some(folder.clone());
@@ -1014,5 +1043,8 @@ mod tests {
         queue.rest.push_back(job("d"));
         queue.paused = true;
         assert!(queue.next().is_none());
+        // What a menu shows is made all the same.
+        queue.visible.push(job("e"));
+        assert_eq!(queue.next().map(|job| job.id).as_deref(), Some("e"));
     }
 }

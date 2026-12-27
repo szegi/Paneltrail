@@ -489,13 +489,17 @@ impl Online {
             return outcome;
         }
         let mut open = self.open;
+        let mut crossed = false;
         egui::Window::new("Online")
             // Below the toolbar, which it would hide.
             .default_pos([24.0, 64.0])
+            .constrain_to(crate::theme::room(ctx))
+            .collapsible(false)
             .open(&mut open)
             .resizable(true)
             .default_size([720.0, 520.0])
             .show(ctx, |ui| {
+                crossed = crate::theme::wide_cross(ui);
                 ui.horizontal(|ui| {
                     for (tab, name) in [
                         (Tab::Browse, "Browse"),
@@ -543,7 +547,7 @@ impl Online {
                     Tab::Repositories => self.draw_repos(ui, ctx),
                 }
             });
-        self.open = open;
+        self.open = open && !crossed;
         outcome
     }
 }
