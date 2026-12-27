@@ -22,6 +22,8 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
+The recordings of the library, the stats, the settings and the shortcuts show the newest version. Others are older, so their toolbar and windows can look different from yours.
+
 ### Pages and spreads
 
 ![Two-page spread, turning pages with a click, and switching to right-to-left](docs/media/pages.gif)
@@ -29,7 +31,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
 - Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Fit to width** in the **View** menu) fits pages to the width of the window. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
-- Right-click a page to pin it or the panel under the pointer, make a card, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once.
+- Right-click a page to pin it or the panel under the pointer, make a card of that panel, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
 - The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on shows as a small badge over the page; click its × to turn it off.
@@ -171,9 +173,9 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ### Library
 
-![Scrolling through the covers of a library and filtering them](docs/media/library.gif)
+![Scrolling through the covers of a library, filtering them, opening a series and going on with a begun comic](docs/media/library.gif)
 
-Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. The folder button at the top, or Settings → Library, adds more and takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
+Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. **Add folder** after the last cover adds more, and **Settings → Library** also takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
 
 Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Mark this and all before as read** does the same for the issues of a series up to this one, after a question. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. There you can also write your own title, number, publisher and year for the captions of cards, pins, clips and cut-outs; they are kept in `config/comic_details.json`, and the file stays as it is. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. An opened series names the issues that are missing between its first and last one. The reading stats keep what they counted.
 
@@ -290,20 +292,20 @@ See [Translation setup](#translation-setup).
 
 ### Reading aloud
 
-Press `W` (or tick "Read aloud" in the effects menu), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; Settings → Translation → Reading aloud can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
+Press `W` (or tick **Read aloud** under **View**, **Effects**), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; **Settings → Translation and voice** can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
 
 - **Voice of the system**: nothing to download. SAPI on Windows (a missing language can be added in Windows Settings → Time & language → Speech), `say` on a Mac, Speech Dispatcher (`spd-say`) on Linux.
 - **Supertonic 3** (400 MB): natural voices in 31 languages, Polish among them, ten speakers, about a second for a balloon on a usual processor.
 - **Coqui VITS** (71 MB per language): Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Hungarian, Latvian, Lithuanian, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish and Ukrainian.
 - **MMS-TTS** (115 MB per language): Arabic, Dutch, English, French, German, Hindi, Indonesian, Polish, Portuguese, Romanian, Russian, Spanish, Thai, Turkish, Ukrainian and Vietnamese.
 
-No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui and MMS, only the languages you pick), and deleted in Settings → Models.
+No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui and MMS, only the languages you pick), and deleted in **Settings → Advanced**.
 
 ### X-ray view
 
 ![Asking what is in the picture](docs/media/xray.gif)
 
-Press `X` and click anything in the picture, or drag over an area. A vision model names and describes it, and the card adds what a lookup finds, with links to the sources. The model can be local (Ollama, LM Studio) or Claude/Gemini. Lookups: Wikipedia (free, no key), Google Search through Gemini, Claude's web search, or the Brave Search API. The example uses the local `gemma3:4b` and Wikipedia. Small models are often wrong about drawings, so take the answer as a hint.
+Press `X` and click anything in the picture, or drag over an area. A vision model names and describes it, and the card adds what a lookup finds, with links to the sources. The model can be local (Ollama, LM Studio) or Claude/Gemini. Lookups: Wikipedia (free, no key), Google Search through Gemini, Claude's web search, or the Brave Search API. The example uses the local `gemma3:4b` and Wikipedia. Small models are often wrong about drawings, so take the answer as a hint. A model that is still loading can take a while: the card says so after ten seconds, and **Cancel** stops the waiting.
 
 ### Object extraction
 
@@ -327,7 +329,7 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Collected panels and clips
 
-Press `A` (or choose **Collect panels** in the **More** menu) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with "Next page" in the bar, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
+Press `A` (or choose **Collect panels** in the **More** menu) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with **Next page** in the bar at the top, which stays there also when the toolbar is hidden, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
 The panels stay collected when you open another comic or close Paneltrail (those of comics read incognito are forgotten when it closes), so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from. Panels moved or removed in the window are moved and removed on the pages too. **Clear** takes all of them out, and **Put back** returns them.
 
@@ -360,13 +362,13 @@ Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or mo
 
 ![The panel reel window, then the saved video: the whole page first, then from panel to panel](docs/media/reel.gif)
 
-Tools → **Panel reel...** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
+**Panel reel...** in the **More** menu films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
 
 ![Cutting off white borders, straightening a crooked scan and removing noise](docs/media/cleanup.gif)
 
-These are off at first and are under Settings → Look. The comic files are never changed.
+These are off at first and are under **Settings → Picture**. The comic files are never changed.
 
 - **Cut off white borders** of scans. Page numbers and dark borders stay.
 - **Straighten crooked scans**, up to 3 degrees.
@@ -396,7 +398,7 @@ Turn on **Holographic foil** in Settings and the same depth becomes a relief: a 
 
 ### Reading stats
 
-![Time left, the reading calendar, milestones and the time of day](docs/media/stats.gif)
+![Time left, the numbers of the week, the reading calendar, the time of day and what was read on one day](docs/media/stats.gif)
 
 Press `S`. The data in the example is made up.
 
@@ -433,13 +435,15 @@ Under **Picture**, **Around the page**, choose the color beside the page: dark g
 
 ![Typing into the search of the settings, then switching the program from English to Polish](docs/media/language.gif)
 
-**Night mode**, under **Picture** and in the Effects menu, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too.
+**Night mode**, under **Picture** and in **View**, **Effects**, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too.
 
-![Turning on the night mode in the Effects menu and reading on](docs/media/night.gif)
+![Turning on the night mode and reading on](docs/media/night.gif)
 
 **Just the page** (`O`, or **Turn all off** beside the badges) turns all effects and tools off at once. How each one is set up stays for the next time.
 
-**Shortcuts** (`F1`): all keys in one window, found by typing what they do. Click a key, or **Change** beside it, and press another one, alone or with `Ctrl`. An action that had it gets the old one.
+**Shortcuts** (`F1`): all keys in one window, found by typing what they do. Click a key, or **Change** beside it, and press another one, alone or with `Ctrl`. An action that had it gets the old one, and the window says which. **Back to the usual shortcuts** undoes all changes.
+
+![Finding a shortcut by typing what it does and giving it another key](docs/media/shortcuts.gif)
 
 **Child lock**: under **General**, a code turns off online reading, the X-ray view and downloads until it is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files.
 
@@ -461,12 +465,12 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - Every series keeps the way you read it: one page, two or Scroll, and the direction. A new comic of a series opens like the one you read last, and one of a series that is new here opens the way it asks for in its `ComicInfo.xml`, or as you usually read.
 - The window opens as large as you left it. Settings, under **General**, can start it in full screen, and can show the page number in the corner of the page all the time.
-- **Incognito** (`Ctrl + N`, or the switch in the History menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
+- **Incognito** (`Ctrl + N`, or the switch in the **Open** menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. On the last page a note names the next comic, and one more press of a key for the next page opens it, in the guided view too; the wheel and clicks do not. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
 **History and the next comic**: a comic opened from the Open menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
 
-![Opening a comic from the History menu, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
+![Opening a comic from the history, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
 
 **Incognito**: the comic read does not show in the history or in the library's row of begun comics.
 
@@ -520,7 +524,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Usual Size of the Page** | `0` |
 | **Scroll a Large Page or the Strip** | `Up` / `Down` |
 | **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
-| **Menu of the Page** | Right click (not in the guided view) |
+| **Menu of the Page** | Right click |
 | **Just the Page** (all effects and tools off) | `O` |
 | **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
 
@@ -562,20 +566,20 @@ cargo run --release -- /path/to/comic.cbz
 ## Project Structure
 
 - `src/main.rs` — Application entry point, CLI argument handling, and `eframe` window configuration.
-- `src/app.rs` — UI state, `egui` rendering (canvas, spreads, HUD, hover arrows), input handling, and VRAM texture caching.
+- `src/app/` — UI state, `egui` rendering (canvas, spreads, toolbar, arrows at the edges), input handling, and VRAM texture caching.
 - `src/lettering.rs` — Finds speech balloons, paints over their lettering and fits translated text to their shape.
 - `src/gpu.rs` — Runs shaders over what is already on screen; the effects below and the color filters use it.
-- `src/fog.rs` — The spoiler cover: which panels were read, the blur over the others, and scratching it away.
+- `src/fog/` — The spoiler cover: which panels were read, the blur over the others, and scratching it away.
 - `src/depth.rs` — Measures the depth of a page's panels with Depth Anything V2.
 - `src/parallax.rs` — Shifts near against far with the mouse.
 - `src/foil.rs` — Holographic foil: a light that follows the mouse over the relief of the depth map.
 - `src/tilt.rs` — Reads how a tablet is tilted.
-- `src/overview.rs` — The bird's-eye view: layout, camera and strip.
+- `src/overview/` — The bird's-eye view: layout, camera and strip.
 - `src/side.rs` — Windows of their own for the bird's-eye view, the pinboard and the X-ray view.
 - `src/thumbs.rs` — Makes the small page pictures for it, the page slider and leafing through covers in the background.
 - `src/reading.rs` — Counts pages, finished comics and time per day, keeps the diary of sessions, and estimates the time left.
 - `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
-- `src/habits.rs` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
+- `src/habits/` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
 - `src/history.rs` — Remembers the last page of every comic.
 - `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving and streaming chapters (`fetch.rs`), the queue of downloads (`queue.rs`), the health check of a source (`health.rs`), filters (`filters.rs`), followed series (`follow.rs`), right-to-left text (`bidi.rs`), and the window (`mod.rs`).
 - `src/streamed.rs` — A comic whose pages are still arriving: the reader waits for a page and asks for it first.
@@ -592,9 +596,9 @@ cargo run --release -- /path/to/comic.cbz
 - `src/scale.rs` — Scaling pages to the size they are drawn at.
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the toolbar and the Shortcuts window.
-- `src/archive.rs` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
+- `src/archive/` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
 - `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
-- `src/analysis.rs` — Background worker for panel detection, translation and model downloads.
+- `src/analysis/` — Background worker for panel detection, translation and model downloads.
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
 - `src/guided.rs` — Guided-view stops (from detected panels) and the pan/zoom maths.
 - `src/cuts.rs` — Panels cut apart by hand: where they are kept, and where a click cuts.
@@ -603,16 +607,16 @@ cargo run --release -- /path/to/comic.cbz
 - `src/geometry.rs` — Page-normalized rectangles and comic reading order.
 - `src/translate/` — Translation providers (Claude, Gemini, OpenAI-compatible, DeepL, Google, LibreTranslate), the offline reader (`ocr.rs` for PaddleOCR, `local.rs` for Japanese), the offline translators (`seq2seq.rs` for OPUS-MT, NLLB and M2M100, `llm.rs` for the GGUF models), the free web translators (`web.rs`), the order pages are translated in (`ahead.rs`) and the per-comic cache.
 - `src/colorfilter.rs` — The color filters: their color matrices and the OpenGL shader that applies them.
-- `src/extract.rs`, `src/cutouts.rs` — Object extraction with MobileSAM and the cut-outs window.
+- `src/extract.rs`, `src/cutouts/` — Object extraction with MobileSAM and the cut-outs window.
 - `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
-- `src/cards.rs` — Social-media cards: cropping, the blurred fill, the citation and the card window.
+- `src/cards/` — Social-media cards: cropping, the blurred fill, the citation and the card window.
 - `src/clips/` — Collected panels: keeping them until the next start (`kept.rs`), the window, pictures (`pictures.rs`, `plan.rs`), pages with frames (`pages.rs`), and clips with their movement, transitions and writing GIF and MP4 files.
 - `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
 - `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
-- `src/library.rs` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.
+- `src/library/` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.
 - `src/series.rs` — Which series a comic belongs to, by its file name or as a language model sorted the names.
 - `src/likeness.rs` — Joining series whose names a small model finds alike.
-- `src/pins.rs` — Pinboard: storing pins and their pictures, the note window and the grid.
+- `src/pins/` — Pinboard: storing pins and their pictures, the note window and the grid.
 - `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
 - `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
@@ -623,7 +627,7 @@ cargo run --release -- /path/to/comic.cbz
 
 ### Translation setup
 
-Open **Settings → Translation**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
+Open **Settings → Translation and voice**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
 
 Build without ONNX Runtime (heuristic detector only) with `cargo build --release --no-default-features`.
 
@@ -639,7 +643,7 @@ Paneltrail is licensed under the [Apache License 2.0](LICENSE) and comes without
 
 No model is part of this repository. Paneltrail downloads one from Hugging Face only when you ask for it, and the licence of its author applies to it. **Some do not allow commercial use, and for two the author states no licence.**
 
-Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. **Settings → Models** lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
+Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. **Settings → Advanced** lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
 
 | Model | Used for | Licence |
 |---|---|---|

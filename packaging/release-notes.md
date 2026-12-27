@@ -7,6 +7,17 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.14.0
+- **One message at a time**, in a corner of the page, with at most two buttons. *Undo* no longer hides behind messages that can wait.
+- **Shortcuts have a window of their own** (`F1`): type what you look for, and change a key right there. It says which action had the key before.
+- **Picture tools have a bar** in place of the toolbar, with a short instruction, *Help* and *Finish*. The buttons for collecting and cutting panels stay in sight when the toolbar is hidden.
+- **Stats** start with this week's pages, finished issues and days in a row. The rest is folded below. Bedtime and the weekly goal are now in Settings under Reading.
+- **Library**: covers fill the row, progress is written under the name, and a tile at the end adds a folder.
+- **The menu of a page** is shorter and in groups, and *Make a card* takes the panel you clicked.
+- **X-ray** can be cancelled, and says why an answer may take long.
+- **In Polish**: the introduction, the right forms of words after numbers, and "s." for the page in captions of pictures.
+- **Fixed**: the page slider no longer opens over Settings, and typing in the Shortcuts window no longer starts other commands after a key was changed.
+
 ### New in 0.13.0
 - **One toolbar row** that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** and **More**. The tools for pictures, stats and settings are under **More**.
 - **What is on shows as badges** over the page, each turned off with its ×. They go away while you read.
@@ -15,7 +26,6 @@ To update, extract the new files over the old ones. Your settings, library and r
 - **Cut-outs, cards, clips, reels and pins** share one layout: options on the right, one main button at the bottom.
 - **Easier to read**: better contrast in the light, dark and high-contrast themes, and larger buttons.
 - **Changed**: a right click in the guided view opens the menu of the page. Settings can make it go back one panel at once, as before. The bedtime reminder and the weekly goal are off until you turn them on.
-- The recordings in the README still show the toolbar as it was in 0.12.0.
 
 ### New in 0.12.0
 - **Polish interface**: choose Polish in Settings under Look. English is the usual language.
