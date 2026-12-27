@@ -264,6 +264,13 @@ impl CbzApp {
         }
     }
 
+    /// Whether the page has its translation, or an answer of why it has none, to get anew.
+    fn is_page_translated(&self, page: usize) -> bool {
+        let key = (page, self.settings.translation.fingerprint());
+        let analysis = &self.comic.analysis;
+        analysis.translated.contains(&key) || analysis.translations.contains_key(&key)
+    }
+
     /// Toolbar menu next to "Translate".
     pub(super) fn draw_translation_menu(&mut self, ui: &mut egui::Ui) {
         let total = self.book.pages;
@@ -277,20 +284,28 @@ impl CbzApp {
             )));
             self.draw_whole_comic_button(ui);
             ui.separator();
-            ui.horizontal(|ui| {
-                ui.label(tr("Translate page"));
-                self.overlays.retranslate_page = self.overlays.retranslate_page.clamp(1, total);
-                ui.add(egui::DragValue::new(&mut self.overlays.retranslate_page).range(1..=total));
-                if ui
-                    .button(tr("again"))
-                    .on_hover_text(tr("All other pages keep their translation"))
-                    .clicked()
-                {
-                    self.overlays.translation = true;
-                    self.retry_translation(self.overlays.retranslate_page - 1);
-                    ui.close();
+            let again = self
+                .visible_pages()
+                .into_iter()
+                .any(|p| self.is_page_translated(p));
+            let name = if again {
+                "Translate this page again"
+            } else {
+                "Translate this page"
+            };
+            let button = super::toolbar::entry(ui, true, false, name, None);
+            if button
+                .on_hover_text(tr("All other pages keep their translation"))
+                .clicked()
+            {
+                self.overlays.translation = true;
+                for page in self.visible_pages() {
+                    if self.is_page_translated(page) {
+                        self.retry_translation(page);
+                    }
                 }
-            });
+                ui.close();
+            }
         }
         ui.separator();
         ui.horizontal(|ui| {

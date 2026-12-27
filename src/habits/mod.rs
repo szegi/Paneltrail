@@ -6,7 +6,7 @@ use crate::reading::{Day, Estimate, Log};
 use crate::rewards::{self, Goal, Milestone, News};
 use crate::state::AppSettings;
 use chrono::{Datelike, Days, Local, NaiveDate};
-use egui::{Align2, RichText, vec2};
+use egui::{Align2, RichText, Vec2};
 
 mod calendar;
 mod goals;
@@ -23,7 +23,6 @@ const WEEKDAYS_WIDTH: f32 = 34.0;
 const MONTHS_HEIGHT: f32 = 18.0;
 const MOST_WEEKS: usize = 53;
 
-const TOP_GAP: f32 = 40.0;
 const BARS_HEIGHT: f32 = 120.0;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -121,7 +120,7 @@ impl Window {
         if !self.open {
             return false;
         }
-        let screen = ctx.content_rect();
+        let screen = crate::theme::room(ctx);
         let weeks = ((screen.width() - 70.0 - WEEKDAYS_WIDTH) / STEP) as usize;
         let weeks = weeks.clamp(8, MOST_WEEKS);
         let width = WEEKDAYS_WIDTH + weeks as f32 * STEP;
@@ -133,12 +132,14 @@ impl Window {
             .collapsible(false)
             .auto_sized()
             // Hung from the top, so that the calendar stays in place when a day is opened below it.
-            .anchor(Align2::CENTER_TOP, vec2(0.0, TOP_GAP))
+            .anchor(Align2::CENTER_TOP, Vec2::ZERO)
+            .constrain_to(screen)
             .show(ctx, |ui| {
                 ui.set_width(width);
+                let crossed = crate::theme::wide_cross(ui);
                 egui::ScrollArea::both()
                     .max_width((screen.width() - 40.0).max(200.0))
-                    .max_height((screen.height() - 120.0).max(150.0))
+                    .max_height((screen.height() - 156.0).max(150.0))
                     .show(ui, |ui| {
                         ui.set_width(width);
                         draw_time_left(ui, comic, settings);
@@ -158,6 +159,7 @@ impl Window {
                         closed = ui.button(tr("Close (Esc)")).clicked();
                     });
                 });
+                closed |= crossed;
             });
         self.open = open && !closed;
         options

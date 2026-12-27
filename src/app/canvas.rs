@@ -269,7 +269,7 @@ impl CbzApp {
                     ))
                     .clicked()
             {
-                self.toggle_devices(ui.ctx());
+                self.toggle_devices();
             }
             #[cfg(feature = "online")]
             if !crate::lock::is_locked()

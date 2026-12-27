@@ -40,10 +40,11 @@ impl CbzApp {
                 choice.on_hover_text(tr(filter.description()));
             }
         }
-        ui.add_enabled(
-            self.settings.color_filter != ColorFilter::Off,
-            percent_slider(&mut self.settings.color_filter_strength),
-        );
+        let on = self.settings.color_filter != ColorFilter::Off;
+        // In the menu only once there is something to set.
+        if on || describe {
+            ui.add_enabled(on, percent_slider(&mut self.settings.color_filter_strength));
+        }
         if let Some(error) = self.effects.color_filters.error() {
             ui.colored_label(
                 ui.visuals().error_fg_color,

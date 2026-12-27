@@ -65,6 +65,7 @@ mod tool;
 mod tool_bar;
 mod toolbar;
 mod translation;
+mod translation_ways;
 mod windows;
 mod xray_view;
 
@@ -306,6 +307,16 @@ impl eframe::App for CbzApp {
             self.chrome.hud && self.settings.always_show_slider && has_slider && !floating;
 
         self.draw_hud(ui, &ctx, viewport_rect, floating, dock_slider);
+        // The library tells of its own bar later in the frame.
+        if !self.library.is_open() {
+            let over = if floating && self.chrome.hud {
+                self.aids.bar_height
+            } else {
+                0.0
+            };
+            let bar = ui.available_rect_before_wrap().top();
+            crate::theme::set_bar_bottom(&ctx, bar.max(viewport_rect.top() + over));
+        }
 
         if self.overlays.panel_map && self.book.pages > 0 && !self.library.is_open() {
             egui::Panel::right("panel_map")

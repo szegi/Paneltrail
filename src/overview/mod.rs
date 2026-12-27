@@ -35,9 +35,6 @@ const UPLOADS_PER_FRAME: usize = 2;
 const FOOTER: f32 = 76.0;
 const COLORS_HEIGHT: f32 = 18.0;
 const PANELS_HEIGHT: f32 = 16.0;
-const BACKGROUND: Color32 = Color32::from_gray(58);
-const EMPTY_PAGE: Color32 = Color32::from_gray(80);
-const ACCENT: Color32 = crate::theme::GLOW;
 pub const MARK: Color32 = Color32::from_rgb(90, 200, 255);
 
 struct Small {
@@ -333,6 +330,7 @@ impl Overview {
             None => self.steer(ui, &response, active, &scene, &mut camera),
         };
 
+        let colors = crate::theme::of(ui.visuals());
         let time = ui.input(|i| i.stable_dt).min(1.0 / 30.0);
         camera = camera.towards(goal, 1.0 - (-FOLLOW * time).exp());
         let arrived = camera.is_near(&goal);
@@ -349,7 +347,7 @@ impl Overview {
         let distance = (camera.height / near - 1.0) / 0.6;
         let color = self
             .around_page
-            .lerp_to_gamma(BACKGROUND, distance.clamp(0.0, 1.0));
+            .lerp_to_gamma(colors.ground, distance.clamp(0.0, 1.0));
         painter.set(background, egui::Shape::rect_filled(window, 0.0, color));
 
         let marked = self.marked_edges();
@@ -385,7 +383,7 @@ impl Overview {
             painter.rect_stroke(
                 rect,
                 0.0,
-                Stroke::new(2.0, Color32::WHITE),
+                Stroke::new(2.0, colors.text),
                 StrokeKind::Outside,
             );
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

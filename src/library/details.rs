@@ -209,6 +209,7 @@ impl Library {
             return;
         };
         let mut open = true;
+        let mut crossed = false;
         let name = details.path.file_stem().unwrap_or_default();
         egui::Window::new(name.to_string_lossy())
             .id(egui::Id::unique("comic_details_window"))
@@ -217,9 +218,13 @@ impl Library {
             .default_width(460.0)
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ui.max_rect().center())
-            .show(ui.ctx(), |ui| details.draw(ui, history));
+            .constrain_to(crate::theme::room(ui.ctx()))
+            .show(ui.ctx(), |ui| {
+                crossed = crate::theme::wide_cross(ui);
+                details.draw(ui, history);
+            });
         let escape = |i: &mut egui::InputState| i.consume_key(Modifiers::NONE, Key::Escape);
-        if !open || (active && ui.input_mut(escape)) {
+        if !open || crossed || (active && ui.input_mut(escape)) {
             self.keep_details();
             self.details = None;
         } else if ui.ctx().memory(|m| m.focused().is_none()) {

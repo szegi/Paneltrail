@@ -155,12 +155,14 @@ impl CbzApp {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .constrain_to(crate::theme::room(ctx))
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 let room = ui.ctx().content_rect().width() - 40.0;
-                ui.set_max_width(room.clamp(200.0, 520.0));
+                ui.set_width(room.clamp(200.0, 520.0));
+                let crossed = crate::theme::wide_cross(ui);
                 // All of it scrolls: with large letters it is higher than the window.
-                let height = (ui.ctx().content_rect().height() - 110.0).max(100.0);
+                let height = (crate::theme::room(ui.ctx()).height() - 126.0).max(100.0);
                 egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.heading(tr("Paneltrail"));
                 ui.horizontal(|ui| {
@@ -213,6 +215,7 @@ impl CbzApp {
                         close_clicked = true;
                     }
                 });
+                close_clicked |= crossed;
             });
 
         self.chrome.about = open && !close_clicked;

@@ -165,7 +165,7 @@ impl CbzApp {
                     .stroke(egui::Stroke::new(1.0, colors.line))
                     .corner_radius(6)
                     .inner_margin(egui::Margin::symmetric(8, 5))
-                    .show(ui, |ui| ui.label(place));
+                    .show(ui, |ui| ui.label(tr(place)));
             }
             // Panels that touch or lie at an angle are often taken for one.
             if !modes.is_empty() && self.is_one_panel() {
@@ -183,6 +183,13 @@ impl CbzApp {
                         .clicked();
                 }
             }
+            // What is lit up in the toolbar is not said once more over the drawing.
+            let width = ui.ctx().content_rect().width();
+            let modes: Vec<Mode> = modes
+                .iter()
+                .copied()
+                .filter(|&mode| !self.toolbar_tells(mode, width))
+                .collect();
             for &mode in modes.iter().take(MOST) {
                 let name = format!("{}  ×", mode.name());
                 let badge = ui.add(egui::Button::new(name).selected(true));

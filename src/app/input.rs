@@ -245,7 +245,7 @@ impl CbzApp {
                 Action::ToggleSettings => self.toggle_dialog(Dialog::Settings),
                 Action::ToggleAbout => self.toggle_dialog(Dialog::Shortcuts),
                 Action::Incognito => self.toggle_incognito(ctx),
-                Action::ToggleDevices => self.toggle_devices(ctx),
+                Action::ToggleDevices => self.toggle_devices(),
                 Action::ToggleFullscreen if ctx.input(|i| i.key_pressed(egui::Key::F11)) => {
                     self.toggle_fullscreen(ctx);
                 }
@@ -353,7 +353,7 @@ impl CbzApp {
             Action::Pin => self.ask_for_pin(),
             Action::TogglePinboard => self.toggle_pinboard(),
             Action::ToggleLibrary => self.open_library(ctx),
-            Action::ToggleDevices => self.toggle_devices(ctx),
+            Action::ToggleDevices => self.toggle_devices(),
             Action::NextComic | Action::PreviousComic => {
                 let here = self.book.path.clone().map(|path| (path, self.book.page));
                 self.chrome.came_from = here;
@@ -410,6 +410,8 @@ impl CbzApp {
     fn escape(&mut self, ctx: &egui::Context) {
         if self.slider.dragging {
             self.slider.scrub_cancelled = true;
+        } else if self.close_idle_devices() {
+            // Only that window goes away.
         } else if self.pins.close_popup() {
             // Only the question for a note goes away.
         } else if self.aids.thumb_menu.close() {

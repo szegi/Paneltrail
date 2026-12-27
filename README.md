@@ -22,8 +22,6 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
-The recordings of the library, the stats, the settings and the shortcuts show the newest version. Others are older, so their toolbar and windows can look different from yours.
-
 ### Pages and spreads
 
 ![Two-page spread, turning pages with a click, and switching to right-to-left](docs/media/pages.gif)
@@ -34,7 +32,7 @@ The recordings of the library, the stats, the settings and the shortcuts show th
 - Right-click a page to pin it or the panel under the pointer, make a card of that panel, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on shows as a small badge over the page; click its × to turn it off.
+- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on lights up in the toolbar, or shows as a small badge over the page when the toolbar does not tell; click its × to turn it off.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. A page copied or saved as a picture comes out the way you turned it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -50,6 +48,14 @@ The recordings of the library, the stats, the settings and the shortcuts show th
 **First steps**: the introduction over the first comic, closed with a click.
 
 ![The introduction for new readers, closed with a click before the first pages are turned](docs/media/first-steps.gif)
+
+**Badges**: what is on shows over the page. Click a × to turn one effect off, or *Turn all off* (`O`) for all of them.
+
+![Turning three effects on with keys, each with its badge over the page, and all of them off at once](docs/media/effects.gif)
+
+**Go to a page**: click the page number in the toolbar, type another one and press Enter. `Alt + Left` goes back.
+
+![Going to page 25 by typing its number, then back with Alt + Left](docs/media/go-to-page.gif)
 
 **Pairs of pages**: the cover stands alone, and `Y` moves the pairs by one page and back.
 
@@ -93,7 +99,7 @@ The recordings of the library, the stats, the settings and the shortcuts show th
 
 **Comic EPUB**: chapters picked from the Contents menu.
 
-![Opening chapters of a comic EPUB from the Contents menu](docs/media/epub.gif)
+![Opening chapters of a comic EPUB from Contents in the View menu](docs/media/epub.gif)
 
 **More room for the page**: the toolbar slides away at rest and comes back when the pointer nears the top edge.
 
@@ -128,7 +134,7 @@ Press `P` to see the page with every detected panel outlined and numbered. Click
 
 **Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **More** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
 
-![Cutting five panels that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
+![Cutting the panels of a page that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
 
 <details>
 <summary>The panel detectors</summary>
@@ -223,7 +229,7 @@ A large language model can sort the names too (**Settings → Library**, off at 
 
 ![The library in the browser of another device, then a comic read panel by panel and shown as a whole page](docs/media/devices.gif)
 
-**Other devices...** in the **More** menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
+**Other devices...** in the **More** menu of the library (`Ctrl + D`) lets a TV, tablet, phone or e-reader at home read your comics in its browser. Sharing begins when you press **Share in the home network**. Nothing is installed on it: point its camera at the QR code, or open the address shown and type the six-digit code. A device let in once can come back to its bookmark without the code.
 
 The device shows the library with the comics you began at the top, and gets every page as a small WebP picture in the size of its screen, made on your computer. It can go **panel by panel** (what a TV starts with), or show a whole page, two pages side by side, or a large page that moves on step by step. Panels are found the way chosen in **Settings** for the guided view; if its model is missing, the simple way is used and the device says so. **E-ink look** is gray with more contrast and without animations. The page you reach is kept on your computer, so you can go on there, and the device goes to the page you read on to elsewhere. After a finished issue the next one waits at the top. Pages and issues read on a device count in the reading stats, but not the time.
 
@@ -233,7 +239,7 @@ The device shows the library with the comics you began at the top, and gets ever
 | Menu | OK | tap in the middle | click in the middle |
 | Back to the library | Back | Library in the menu | Library in the menu |
 
-It works only while its window is open, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations are not shown on other devices yet.
+It works until you press **Stop sharing** or close its window, ends by itself when nobody read for half an hour, and answers only in your home network. The connection is not encrypted, so do not use it in a public network. **New code** locks out every device, and folders you untick stay out of sight. If the page does not open, check that both are in the same network (not a guest network) and that the Windows firewall allows Paneltrail in private networks. Translations are not shown on other devices yet.
 
 ### Reading online (Aidoku sources)
 
@@ -288,7 +294,9 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
 - **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
 
-See [Translation setup](#translation-setup).
+**Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**. See [Translation setup](#translation-setup).
+
+![Choosing between translating on this computer, free on the internet and with an own key, then opening the details](docs/media/translate-setup.gif)
 
 ### Reading aloud
 
@@ -303,7 +311,7 @@ No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui 
 
 ### X-ray view
 
-![Asking what is in the picture](docs/media/xray.gif)
+![Asking a small model on this computer what is in a drawing: it knows Santa Claus, but gets details wrong](docs/media/xray.gif)
 
 Press `X` and click anything in the picture, or drag over an area. A vision model names and describes it, and the card adds what a lookup finds, with links to the sources. The model can be local (Ollama, LM Studio) or Claude/Gemini. Lookups: Wikipedia (free, no key), Google Search through Gemini, Claude's web search, or the Brave Search API. The example uses the local `gemma3:4b` and Wikipedia. Small models are often wrong about drawings, so take the answer as a hint. A model that is still loading can take a while: the card says so after ten seconds, and **Cancel** stops the waiting.
 
@@ -346,7 +354,7 @@ In the window that opens you can still change the order and take panels out.
 
 **Panels of several comics**: panels from a second comic join those already collected, and a comic is left out and taken in again.
 
-![Collecting panels from a second comic and choosing whose panels are on the picture](docs/media/collect-comics.gif)
+![Collecting panels from a second comic, then both comics on one picture](docs/media/collect-comics.gif)
 
 **Page with frames**: the collected panels are laid out on a page and dragged into other frames.
 
@@ -360,7 +368,7 @@ Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or mo
 
 ### Panel reel
 
-![The panel reel window, then the saved video: the whole page first, then from panel to panel](docs/media/reel.gif)
+![The panel reel window, whose preview shows the whole page first and then goes from panel to panel](docs/media/reel.gif)
 
 **Panel reel...** in the **More** menu films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
@@ -413,7 +421,7 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
-Press `I` to keep a picture of the current panel, or of the part of the page you see, with a note if you like. `Shift + I` pins the panel under the pointer. `J` shows everything pinned in the comic; click a picture to go there, or drag it to another place. A right click copies or saves the picture, or makes a card or a clip of it. "Save…" puts all pins on one poster or saves each as a card or a picture, and `Ctrl+Z` brings a removed pin back. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a note if you like. `Shift + I` pins the panel under the pointer. `J` shows everything pinned in the comic; click a picture to go there, or drag it to another place. A right click, or the **...** on the picture, copies or saves it, or makes a card or a clip of it. "Save…" puts all pins on one poster or saves each as a card or a picture, and `Ctrl+Z` brings a removed pin back. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
 
 **All comics**: the pinboard shows the pins of every comic, and a click opens another comic at the pinned panel.
 
@@ -460,7 +468,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 ### Opening files and history
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order.
-- The **...** beside a comic in the Open menu opens it at its first page, shows its file or tells about it. A folder dropped on the window is added to the library.
+- **Recently read** in the Open menu lists comics with their covers and pages. Under the pointer a row shows **...**, to open the comic at its first page, show its file or tell about it, and **×**, to take it off the list, which can be undone. A folder dropped on the window is added to the library.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - Every series keeps the way you read it: one page, two or Scroll, and the direction. A new comic of a series opens like the one you read last, and one of a series that is new here opens the way it asks for in its `ComicInfo.xml`, or as you usually read.
@@ -468,9 +476,9 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 - **Incognito** (`Ctrl + N`, or the switch in the **Open** menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. On the last page a note names the next comic, and one more press of a key for the next page opens it, in the guided view too; the wheel and clicks do not. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
-**History and the next comic**: a comic opened from the Open menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
+**History and the next comic**: a comic taken off the list and brought back, another one opened where it was left, and `N` goes on to the next one in the folder.
 
-![Opening a comic from the history, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
+![Taking a comic off the history and undoing it, opening another one from the list, and going on to the next in the folder with N](docs/media/next.gif)
 
 **Incognito**: the comic read does not show in the history or in the library's row of begun comics.
 
@@ -627,7 +635,7 @@ cargo run --release -- /path/to/comic.cbz
 
 ### Translation setup
 
-Open **Settings → Translation and voice**, pick a reader and an engine, and add the API key (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
+Open **Settings → Translation and voice** and choose how to translate. For another reader or engine than those, open **Details** there. Add the API key where one is needed (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
 
 Build without ONNX Runtime (heuristic detector only) with `cargo build --release --no-default-features`.
 

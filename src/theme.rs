@@ -18,6 +18,9 @@ pub const CONTROL: f32 = 28.0;
 /// The same in a window.
 pub const WINDOW_CONTROL: f32 = 32.0;
 
+/// Between the toolbar and a window below it.
+pub const WINDOW_GAP: f32 = 8.0;
+
 /// How long a window or a message takes to appear.
 pub const APPEARING: f32 = 0.12;
 
@@ -317,6 +320,117 @@ pub fn segments<T: PartialEq + Copy>(
             });
         });
     changed
+}
+
+/// Boxes and circles to tick keep their outline in a menu, where buttons have none.
+pub fn outlined<R>(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let colors = of(ui.visuals());
+    let width = if *colors == CONTRAST { 1.5 } else { 1.0 };
+    let before = ui.visuals().widgets.clone();
+    let widgets = &mut ui.visuals_mut().widgets;
+    for state in [
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+    ] {
+        state.bg_stroke = Stroke::new(width, colors.outline);
+    }
+    let drawn = draw(ui);
+    ui.visuals_mut().widgets = before;
+    drawn
+}
+
+/// A box to tick in a menu, with its key at the end of the line like that of any other entry.
+pub fn menu_check(
+    ui: &mut egui::Ui,
+    on: &mut bool,
+    name: &str,
+    key: Option<String>,
+) -> egui::Response {
+    let mut atoms = egui::Atoms::new(tr(name));
+    if let Some(key) = key {
+        atoms.push_right(egui::Atom::grow());
+        atoms.push_right(egui::RichText::new(key).weak());
+    }
+    outlined(ui, |ui| ui.add(egui::Checkbox::new(on, atoms)))
+}
+
+fn bar_id() -> egui::Id {
+    egui::Id::unique("lower_edge_of_the_bar")
+}
+
+/// Where the toolbar ends, or the bar that stands in its place.
+pub fn set_bar_bottom(ctx: &egui::Context, bottom: f32) {
+    ctx.data_mut(|d| d.insert_temp(bar_id(), bottom));
+}
+
+/// The room for windows: all below the toolbar, whose names they would cut in half.
+pub fn room(ctx: &egui::Context) -> egui::Rect {
+    let all = ctx.content_rect();
+    let bar = ctx.data(|d| d.get_temp::<f32>(bar_id()));
+    let bar = bar.unwrap_or(all.top());
+    all.with_min_y((bar + WINDOW_GAP).clamp(all.top(), all.bottom()))
+}
+
+/// The bar with the name of the window that `ui` is the inside of, without its cross.
+/// Taken before anything is drawn in the window, as it is measured from its top.
+pub fn header(ui: &egui::Ui) -> egui::Rect {
+    let margin = f32::from(ui.spacing().window_margin.top);
+    let row = ui.text_style_height(&TextStyle::Heading);
+    let inside = ui.max_rect();
+    let bottom = ui.cursor().top() - margin;
+    egui::Rect::from_min_max(
+        egui::pos2(inside.left(), bottom - row - 2.0 * margin),
+        egui::pos2(inside.right(), bottom),
+    )
+}
+
+/// Makes the cross of a window as large to hit as any other button. Says whether it was hit.
+/// Called before anything is drawn in the window.
+pub fn wide_cross(ui: &mut egui::Ui) -> bool {
+    let header = header(ui);
+    let row = ui.text_style_height(&TextStyle::Heading);
+    let at = egui::pos2(header.right() - row / 2.0, header.center().y);
+    let place = egui::Rect::from_center_size(at, vec2(WINDOW_CONTROL, WINDOW_CONTROL));
+    let mut over = ui.new_child(egui::UiBuilder::new().max_rect(place));
+    over.set_clip_rect(ui.ctx().content_rect());
+    let id = ui.scope_id().with("wide_cross");
+    over.interact(place, id, egui::Sense::click())
+        .on_hover_text(tr("Close"))
+        .clicked()
+}
+
+/// Whether what shows under the pointer has to be there all the time, as a finger never hovers.
+pub fn is_touched(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.has_touch_screen() && i.pointer.hover_pos().is_none())
+}
+
+/// Buttons that show once the pointer or the keyboard is at the thing they belong to. They
+/// take no clicks before that, so that nobody hits one unseen. `draw` says whether to keep them.
+pub fn on_demand(
+    ui: &mut egui::Ui,
+    id: egui::Id,
+    wanted: bool,
+    draw: impl FnOnce(&mut egui::Ui) -> bool,
+) {
+    let kept = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    let shown = wanted || kept || is_touched(ui);
+    let keep = ui
+        .scope(|ui| {
+            if !shown {
+                ui.disable();
+                ui.set_opacity(0.0);
+            }
+            draw(ui)
+        })
+        .inner;
+    // One frame longer than wanted: in the frame of a Tab the thing has lost the focus already,
+    // and only what is enabled can get it.
+    let keep = wanted || (keep && shown);
+    ui.data_mut(|d| d.insert_temp(id, keep));
+    if kept && !keep {
+        ui.ctx().request_repaint();
+    }
 }
 
 /// The menu with everything that is needed less often.

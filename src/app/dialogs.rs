@@ -50,6 +50,12 @@ impl CbzApp {
             .any(|&dialog| dialog != Dialog::Settings && self.is_dialog_open(dialog))
     }
 
+    pub(super) fn any_dialog_open(&self) -> bool {
+        Dialog::ALL
+            .iter()
+            .any(|&dialog| self.is_dialog_open(dialog))
+    }
+
     /// Opens `dialog` and closes the others.
     pub(super) fn open_dialog(&mut self, dialog: Dialog) {
         for &other in Dialog::ALL {

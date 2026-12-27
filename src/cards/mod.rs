@@ -456,7 +456,9 @@ impl CardSettings {
     fn draw_place(&mut self, ui: &mut egui::Ui) {
         ui.label(tr("Place"));
         for (spot, label) in Spot::ALL {
-            ui.radio_value(&mut self.spot, spot, tr(label));
+            crate::theme::outlined(ui, |ui| {
+                ui.radio_value(&mut self.spot, spot, tr(label));
+            });
         }
         ui.add(
             egui::Slider::new(&mut self.size, 0.6..=2.5)

@@ -7,6 +7,16 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.15.0
+- **Translation is one question**: *How to translate?* On this computer, free on the internet, or with your own key, with one button for all that has to be downloaded. The lists of readers and translators are under *Details*.
+- **Recently read** in the Open menu shows covers, names and pages. A comic can be taken off the list, and that can be undone.
+- **Reading on other devices** starts when you press *Share in the home network*, no longer when the window opens, and *Stop sharing* ends it.
+- **Easier to see**: empty boxes in menus have an outline, keys stand at the edge, and the *Effects* menu is shorter.
+- **Windows** stay below the toolbar and have a larger × to click.
+- **Guided view**: the panel you are on is shown beside the page number in the toolbar.
+- **Pinboard**: the buttons of a pin are on its picture. The view of all pages follows the light and dark theme.
+- **Library**: *Stop showing this folder* says what it does. The files stay.
+
 ### New in 0.14.0
 - **One message at a time**, in a corner of the page, with at most two buttons. *Undo* no longer hides behind messages that can wait.
 - **Shortcuts have a window of their own** (`F1`): type what you look for, and change a key right there. It says which action had the key before.

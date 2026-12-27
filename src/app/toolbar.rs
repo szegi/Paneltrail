@@ -9,7 +9,27 @@ use crate::hotkeys::{self, Action, CTRL};
 use crate::lang::tr;
 use egui::containers::menu::MenuButton;
 
+/// Below this width the guided view has its button in a menu.
+const GUIDED_FROM: f32 = 640.0;
+
 impl CbzApp {
+    /// Whether the toolbar is there all the time, with what is on lit up in it.
+    pub(super) fn toolbar_tells(&self, mode: super::badges::Mode, width: f32) -> bool {
+        use super::badges::Mode;
+        let there = self.chrome.hud && !self.settings.comfort.auto_hide && !self.has_tool_bar();
+        there
+            && match mode {
+                Mode::Guided => width >= GUIDED_FROM,
+                Mode::Translation => true,
+                _ => false,
+            }
+    }
+
+    /// Whether the toolbar says which panel is read.
+    pub(super) fn toolbar_counts(&self) -> bool {
+        self.chrome.hud && !self.settings.comfort.auto_hide && !self.has_tool_bar()
+    }
+
     /// The toolbar, docked or floating, the docked slider, or a button to bring them back.
     pub(super) fn draw_hud(
         &mut self,
@@ -152,7 +172,6 @@ impl CbzApp {
         /// guided view.
         const NAME_FROM: f32 = 1000.0;
         const PIN_FROM: f32 = 800.0;
-        const GUIDED_FROM: f32 = 640.0;
         let mut clicks = Vec::new();
         let width = ui.available_width();
         self.slider.in_bar = self.book.pages > 0;
@@ -193,6 +212,10 @@ impl CbzApp {
                     }
                     if self.book.pages > 0 {
                         ui.separator();
+                        // Beside the page, and not once more over the drawing.
+                        if let Some((panel, hint)) = self.panel_in_comic() {
+                            ui.weak(tr(panel)).on_hover_text(tr(hint));
+                        }
                         let label = self.page_label();
                         self.draw_page_number(ui, label);
                         if width >= NAME_FROM {
@@ -266,7 +289,6 @@ impl CbzApp {
                     self.toggle_overview();
                 }
             }
-            Click::Retranslate => self.overlays.retranslate_page = self.book.page + 1,
             Click::PinTool => self.toggle_pin_tool(),
             Click::Reel => self.start_reel(ctx),
             Click::CutPanels => self.toggle_cutting(Self::now(ctx)),
@@ -316,9 +338,8 @@ impl CbzApp {
                     }
                 }
                 let mut on = self.incognito.on;
-                let label = format!("Incognito ({})", hotkeys::primary_label(Action::Incognito));
-                if ui
-                    .checkbox(&mut on, tr(label))
+                let key = Some(hotkeys::primary_label(Action::Incognito));
+                if crate::theme::menu_check(ui, &mut on, "Incognito", key)
                     .on_hover_text(tr(INCOGNITO))
                     .changed()
                 {
@@ -329,8 +350,12 @@ impl CbzApp {
                 if self.history.recent().next().is_none() {
                     ui.label(tr("Comics you read will be listed here."));
                 }
+                // As far down as the window goes: a menu by itself scrolls much sooner.
+                let below = ui.ctx().content_rect().bottom() - ui.cursor().top() - 24.0;
+                let height = below.clamp(100.0, 420.0);
                 let picked = egui::ScrollArea::vertical()
-                    .max_height(400.0)
+                    .max_height(height)
+                    .min_scrolled_height(height)
                     .show(ui, |ui| self.draw_history(ui, MOST_LISTED));
                 if picked.inner {
                     ui.close();
@@ -344,15 +369,10 @@ impl CbzApp {
     fn draw_translate_button(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         // From right to left. The two halves touch.
         ui.spacing_mut().item_spacing.x = 0.0;
-        let menu =
-            lasting_menu(egui::Button::new(ARROW)).ui(ui, |ui| self.draw_translation_menu(ui));
-        if menu
+        lasting_menu(egui::Button::new(ARROW))
+            .ui(ui, |ui| self.draw_translation_menu(ui))
             .0
-            .on_hover_text(tr("Translate the whole comic or one page again"))
-            .clicked()
-        {
-            clicks.push(Click::Retranslate);
-        }
+            .on_hover_text(tr("Translate this page or the whole comic"));
         ui.spacing_mut().item_spacing.x = 4.0;
         let button = egui::Button::new(tr("Translate")).selected(self.overlays.translation);
         if ui
@@ -449,7 +469,8 @@ impl CbzApp {
             {
                 clicks.push(Click::Key(Action::TogglePanelMap));
             }
-            let effects = egui::Button::new(tr("Effects")).selected(self.settings.has_effects());
+            let effects = egui::Button::selectable(self.settings.has_effects(), tr("Effects"))
+                .right_text(egui::containers::menu::SubMenuButton::arrow_atom(None));
             egui::containers::menu::SubMenuButton::from_button(effects)
                 .config(
                     egui::containers::menu::MenuConfig::new()
@@ -607,7 +628,6 @@ enum Click {
     Library,
     Layout(SpreadMode),
     Overview,
-    Retranslate,
     PinTool,
     Reel,
     CutPanels,

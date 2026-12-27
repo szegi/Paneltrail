@@ -22,54 +22,107 @@ enum MapPick {
 impl CbzApp {
     /// Recently read comics; a click reopens one where reading stopped (and returns true).
     pub(super) fn draw_history(&mut self, ui: &mut egui::Ui, most: usize) -> bool {
+        /// Of the cover, and of the row that it is in.
+        const COVER: egui::Vec2 = egui::vec2(24.0, 32.0);
+        const ROW: f32 = 40.0;
         let mut open = None;
         let mut forget = None;
         let (mut again, mut show, mut about) = (None, None, None);
+        let colors = crate::theme::of(ui.visuals());
+        ui.set_min_width(340.0);
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let width = ui.available_width();
         for (i, entry) in self.history.recent().take(most) {
-            ui.horizontal(|ui| {
-                let is_open = self.book.path.as_ref() == Some(&entry.path);
-                if ui
-                    .add_enabled(!is_open, egui::Button::new(tr("x")).small())
-                    .on_hover_text(tr("Remove from the history"))
-                    .clicked()
-                {
-                    forget = Some(i);
+            let is_open = self.book.path.as_ref() == Some(&entry.path);
+            let (row, _) = ui.allocate_exact_size(egui::vec2(width, ROW), egui::Sense::hover());
+            if !ui.is_rect_visible(row) {
+                continue;
+            }
+            let id = ui.scope_id().with(("read_lately", &entry.id));
+            let response = ui.interact(row, id, egui::Sense::click());
+            let name = entry.name();
+            let name = crate::library::shown_name(&crate::library::title_of(&name));
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, &name)
+            });
+            let here = response.contains_pointer() || response.has_focus();
+            if here || is_open {
+                let fill = if here { colors.hovered } else { colors.button };
+                ui.painter().rect_filled(row, 6.0, fill);
+            }
+            let inside = row.shrink2(egui::vec2(6.0, 4.0));
+            let cover = egui::Rect::from_min_size(inside.min, COVER);
+            self.library
+                .draw_small_cover(ui.painter(), &entry.id, &entry.path, cover);
+            let beside = inside.with_min_x(cover.right() + 10.0);
+            let page = if entry.total_pages > 0 {
+                format!("Page {} of {}", entry.page + 1, entry.total_pages)
+            } else {
+                format!("Page {}", entry.page + 1)
+            };
+            let line = |text: String, size: f32, color, room: f32| {
+                let font = egui::FontId::proportional(size);
+                let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
+                job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+                ui.painter().layout_job(job)
+            };
+            // The buttons at the end lie over nothing.
+            let room = beside.width() - 2.0 * crate::theme::CONTROL - 12.0;
+            let name = line(name, 14.0, colors.text, room);
+            let page = line(tr(page), 12.0, colors.quiet, room);
+            ui.painter().galley(beside.min, name, colors.text);
+            let below = beside.left_bottom() - egui::vec2(0.0, page.size().y);
+            ui.painter().galley(below, page, colors.quiet);
+
+            let layout = egui::Layout::right_to_left(egui::Align::Center);
+            let mut end = ui.new_child(egui::UiBuilder::new().max_rect(inside).layout(layout));
+            end.spacing_mut().item_spacing.x = 4.0;
+            crate::theme::on_demand(&mut end, id.with("buttons"), here, |ui| {
+                let square = egui::Vec2::splat(crate::theme::CONTROL);
+                let mut keep = false;
+                if !is_open {
+                    let cross = ui.add(egui::Button::new("×").min_size(square));
+                    keep |= cross.has_focus();
+                    if cross.on_hover_text(tr("Remove from the history")).clicked() {
+                        forget = Some(i);
+                    }
                 }
                 // Not a right click: a menu cannot open over the menu that this list is in.
-                let more = ui.menu_button(tr("..."), |ui| {
-                    if ui.button(tr("Read from the first page")).clicked() {
-                        again = Some(entry.path.clone());
-                    }
-                    if ui.button(tr("Show in folder")).clicked() {
-                        show = Some(entry.path.clone());
-                    }
-                    if ui.button(tr("About this comic...")).clicked() {
-                        about = Some((entry.id.clone(), entry.path.clone()));
-                    }
-                });
-                more.response.on_hover_text(tr("More about this comic"));
-                let page = if entry.total_pages > 0 {
-                    format!("page {} of {}", entry.page + 1, entry.total_pages)
-                } else {
-                    format!("page {}", entry.page + 1)
-                };
-                let label = format!("{}   ({})", entry.name(), tr(page));
-                let button = ui
-                    .button(label)
-                    .on_hover_text(entry.path.display().to_string());
-                if button.hovered() && !is_open {
-                    self.shelf.point_at(&entry.path, entry.page);
-                }
-                if button.clicked() {
-                    // One that was read to the end begins again.
-                    let page = self.history.start_of(&entry.path);
-                    open = Some((entry.path.clone(), page, entry.id.clone()));
-                }
+                let button = egui::Button::new("…").min_size(square);
+                let more =
+                    egui::containers::menu::SubMenuButton::from_button(button).ui(ui, |ui| {
+                        if ui.button(tr("Read from the first page")).clicked() {
+                            again = Some(entry.path.clone());
+                        }
+                        if ui.button(tr("Show in folder")).clicked() {
+                            show = Some(entry.path.clone());
+                        }
+                        if ui.button(tr("About this comic...")).clicked() {
+                            about = Some((entry.id.clone(), entry.path.clone()));
+                        }
+                    });
+                keep |= more.0.has_focus() || more.1.is_some();
+                more.0.on_hover_text(tr("More about this comic"));
+                keep
             });
+            if here && !is_open {
+                self.shelf.point_at(&entry.path, entry.page);
+            }
+            if response.clicked() {
+                // One that was read to the end begins again.
+                let page = self.history.start_of(&entry.path);
+                open = Some((entry.path.clone(), page, entry.id.clone()));
+            }
+            response
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(entry.path.display().to_string());
         }
+        self.library.make_small_covers(ui.ctx());
         if let Some(i) = forget {
             if let Some(taken) = self.history.forget(i) {
-                let text = format!("{} is out of the history.", taken.1.name());
+                let name = crate::library::title_of(&taken.1.name());
+                let name = crate::library::shown_name(&name);
+                let text = format!("{name} is out of the history.");
                 self.offer_undo(ui.ctx(), text, Lost::Comics(vec![taken]));
             }
             self.save_state();
@@ -131,10 +184,12 @@ impl CbzApp {
     pub(super) fn draw_panel_map(&mut self, ui: &mut egui::Ui) {
         let now = Self::now(ui.ctx());
         ui.horizontal(|ui| {
-            crate::theme::strong(ui, tr("Panel map"));
+            ui.heading(tr("Panel map"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let size = egui::Vec2::splat(crate::theme::WINDOW_CONTROL);
+                let cross = egui::Button::new(egui::RichText::new("×").size(20.0));
                 if ui
-                    .button(tr("x"))
+                    .add(cross.frame(false).min_size(size))
                     .on_hover_text(tr("Hide panel map (P)"))
                     .clicked()
                 {

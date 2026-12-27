@@ -5,7 +5,7 @@ use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
     BEGUN_HEIGHTS, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library, LibrarySettings, Order,
-    Outcome, SHAPE, SIDE, Sheet, Shown, draw_folders, names_of, shown_name,
+    Outcome, SHAPE, SIDE, Sheet, Shown, names_of, shown_name,
 };
 use crate::app::menu_name;
 use crate::history::History;
@@ -266,7 +266,7 @@ impl Library {
             top: 8,
             bottom: 8,
         });
-        frame.show(ui, |ui| {
+        let bar = frame.show(ui, |ui| {
             let width = ui.available_width();
             ui.set_width(width);
             let row = egui::vec2(width, crate::theme::CONTROL);
@@ -288,6 +288,7 @@ impl Library {
                 ui.colored_label(ui.visuals().warn_fg_color, tr(note));
             }
         });
+        crate::theme::set_bar_bottom(ui.ctx(), bar.response.rect.bottom());
     }
 
     fn draw_filter(&mut self, ui: &mut egui::Ui, active: bool) {
@@ -361,9 +362,10 @@ impl Library {
         let mut changed = false;
         ui.weak(tr("Order"));
         for order in Order::ALL {
-            changed |= ui
-                .radio_value(&mut settings.order, order, tr(order.label()))
-                .changed();
+            changed |= crate::theme::outlined(ui, |ui| {
+                ui.radio_value(&mut settings.order, order, tr(order.label()))
+            })
+            .changed();
         }
         ui.separator();
         ui.weak(tr("Size of the covers"));
@@ -383,15 +385,15 @@ impl Library {
                 "Folder by folder; Esc or Backspace goes one up",
             ),
         ] {
-            let picked = ui
-                .radio_value(&mut settings.by_folder, by_folder, tr(label))
-                .on_hover_text(tr(about));
+            let picked = crate::theme::outlined(ui, |ui| {
+                ui.radio_value(&mut settings.by_folder, by_folder, tr(label))
+            })
+            .on_hover_text(tr(about));
             if picked.changed() {
                 self.go_to(PathBuf::new());
             }
         }
-        let stacks = ui
-            .checkbox(&mut settings.stacks, tr("Series on stacks"))
+        let stacks = crate::theme::menu_check(ui, &mut settings.stacks, "Series on stacks", None)
             .on_hover_text(tr("The comics of a series lie on one stack"));
         if stacks.changed() {
             self.stack = None;
@@ -703,7 +705,9 @@ fn draw_rest(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcom
         button
     };
     ui.weak(tr("Comics folders"));
-    draw_folders(ui, &settings.folders, outcome);
+    if entry(ui, "Add folders...", None).clicked() {
+        outcome.add_folders = true;
+    }
     if !settings.folders.is_empty() {
         let refresh = egui::Button::selectable(false, tr("Look for new comics"));
         if ui.add(refresh.shortcut_text("F5")).clicked() {
@@ -711,8 +715,26 @@ fn draw_rest(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcom
             ui.close();
         }
     }
-    if outcome.add_folders {
-        ui.close();
+    // Last, and by a name that nobody takes for deleting comics.
+    let gone = |ui: &mut egui::Ui, folder: &PathBuf, name: String, outcome: &mut Outcome| {
+        let whole = printable(ui.ctx(), &folder.display().to_string());
+        let hint = format!("{whole}\n{}", tr("Only from the library. The files stay"));
+        let button = ui.add(egui::Button::selectable(false, name));
+        if button.on_hover_text(hint).clicked() {
+            outcome.remove_folder = Some(folder.clone());
+            ui.close();
+        }
+    };
+    match &settings.folders[..] {
+        [] => {}
+        [only] => gone(ui, only, tr("Stop showing this folder"), outcome),
+        folders => {
+            ui.menu_button(tr("Stop showing a folder"), |ui| {
+                for (folder, name) in folders.iter().zip(names_of(folders)) {
+                    gone(ui, folder, printable(ui.ctx(), &name), outcome);
+                }
+            });
+        }
     }
     ui.separator();
     #[cfg(feature = "online")]

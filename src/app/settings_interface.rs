@@ -87,6 +87,24 @@ pub(super) fn night_options(ui: &mut egui::Ui, comfort: &mut crate::comfort::Com
     );
 }
 
+/// The night mode in the menu: its sliders are there once it is on.
+pub(super) fn night_menu(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+    let mut night = comfort.is_night();
+    let switch = crate::theme::menu_check(ui, &mut night, "Night mode", None);
+    let about = "Darker and warmer pages, and dark menus";
+    if switch.on_hover_text(tr(about)).changed() {
+        comfort.set_night(night);
+    }
+    // Both may be at nothing for a moment while one is dragged.
+    let held = ui.scope_id().with("night_slider_held");
+    if comfort.is_night() || ui.data(|d| d.get_temp(held)).unwrap_or(false) {
+        let warm = super::drawing::percent_slider(&mut comfort.warmth);
+        let warm = ui.add(warm.text(tr("Warm the page (less blue)"))).dragged();
+        let dim = ui.add(dim_slider(comfort)).dragged();
+        ui.data_mut(|d| d.insert_temp(held, warm || dim));
+    }
+}
+
 /// How much darker the pages are drawn.
 pub(super) fn dim_slider(comfort: &mut crate::comfort::Comfort) -> egui::Slider<'_> {
     egui::Slider::new(&mut comfort.dim, crate::comfort::DIM)

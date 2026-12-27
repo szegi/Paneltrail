@@ -42,3 +42,24 @@ fn the_colors_on_screen_are_known_from_the_visuals() {
         assert_eq!(of(&visuals(colors)), colors);
     }
 }
+
+#[test]
+fn boxes_in_a_menu_keep_their_outline() {
+    for colors in [&LIGHT, &DARK, &CONTRAST] {
+        let ctx = egui::Context::default();
+        ctx.set_visuals_of(egui::Theme::Dark, visuals(colors));
+        ctx.set_visuals_of(egui::Theme::Light, visuals(colors));
+        let mut seen = None;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            egui::containers::menu::menu_style(ui.style_mut());
+            let bare = ui.visuals().widgets.inactive.bg_stroke;
+            assert_eq!(bare, Stroke::NONE);
+            seen = Some(outlined(ui, |ui| ui.visuals().widgets.inactive.bg_stroke));
+            assert_eq!(ui.visuals().widgets.inactive.bg_stroke, bare);
+        });
+        output.textures_delta.clear();
+        let edge = seen.expect("the frame was drawn");
+        assert!(edge.width >= 1.0);
+        assert!(ratio(edge.color, colors.surface) >= 3.0);
+    }
+}

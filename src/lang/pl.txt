@@ -312,8 +312,6 @@ Darmowy limit MyMemory na dziś się skończył. Wróć jutro albo wybierz inne 
 {} · cała strona
 downloaded
 pobrany
-again
-ponownie
 woman
 kobieta
 man
@@ -1338,12 +1336,8 @@ Just the page
 Sama strona
 Turns all effects and tools off. How they are set up stays
 Wyłącza wszystkie efekty i narzędzia. Ich ustawienia zostają
-Enlarges the speech balloon you point at or tap ({})
-Powiększa dymek, który wskażesz lub stukniesz ({})
 Read aloud
 Czytanie na głos
-Ctrl+click a balloon to hear its text ({})
-Ctrl+kliknięcie dymka czyta jego tekst ({})
 Keep the page whole, but hide panels until you step forward to them. Off in the Scroll view.
 Widać całą stronę, ale kadry są ukryte, dopóki do nich nie dojdziesz. Nie działa w pasku stron.
 Characters shift against the background as you move the mouse
@@ -1544,8 +1538,6 @@ Panels
 Kadry
 Overlay a translation of every balloon ({})
 Nałóż tłumaczenie na każdy dymek ({})
-Translate the whole comic or one page again
-Przetłumacz cały komiks albo jedną stronę ponownie
 Effects
 Efekty
 Click objects to cut them out and collect them in the cut-outs window
@@ -1594,8 +1586,6 @@ Open a comic to translate it.
 Otwórz komiks, żeby go przetłumaczyć.
 {} of {} pages translated to {}
 Przetłumaczone strony: {} z {}, na język: {}
-Translate page
-Przetłumacz stronę
 All other pages keep their translation
 Pozostałe strony zachowują tłumaczenie
 Pages to translate ahead:
@@ -2422,8 +2412,6 @@ Sprawdź
 Wczytane strony: {} z {}
 {} pages
 Strony: {}
-Top: page colors. Bottom: number of panels.
-U góry: kolory stron. U dołu: liczba kadrów.
 Show next
 Pokaż następne
 Back to the main window
@@ -2897,3 +2885,55 @@ Length
 Długość
 Camera
 Kamera
+Translate this page or the whole comic
+Przetłumacz tę stronę albo cały komiks
+Translate this page
+Przetłumacz tę stronę
+Translate this page again
+Przetłumacz tę stronę ponownie
+Enlarges the speech balloon you point at or tap
+Powiększa dymek, który wskażesz lub dotkniesz
+Ctrl+click a balloon to hear its text
+Ctrl+kliknięcie dymka czyta jego tekst na głos
+Color filter: none
+Filtr kolorów: brak
+Stop showing
+Przestań pokazywać
+Stop showing this folder
+Przestań pokazywać ten folder
+Stop showing a folder
+Przestań pokazywać folder
+Strip: color of the page, bars: number of panels
+Pasek: kolor strony, słupki: liczba kadrów
+Press {} while reading to pin what is on screen, or Shift+{} to pin the panel under the pointer.
+Naciśnij {} podczas czytania, żeby przypiąć to, co na ekranie, albo Shift+{}, żeby przypiąć kadr pod wskaźnikiem.
+Read the comics of your library on a phone, a tablet or a TV in your home network.
+Czytaj komiksy z biblioteki na telefonie, tablecie albo telewizorze w sieci domowej.
+Share in the home network
+Udostępnij w sieci domowej
+Stop sharing
+Zakończ udostępnianie
+How to translate?
+Jak tłumaczyć?
+On this computer
+Na tym komputerze
+Free on the internet
+Darmowo przez internet
+With my own key
+Z własnym kluczem
+Nothing leaves the computer. The models are downloaded once.
+Nic nie opuszcza komputera. Modele pobiera się raz.
+The text of the balloons goes to Google, the pictures stay here. One page ahead at most.
+Tekst dymków trafia do Google, obrazy zostają tutaj. Najwyżej jedna strona naprzód.
+The pages go to the service whose key you have. It may cost money.
+Strony trafiają do usługi, do której masz klucz. Może to kosztować.
+Own set-up
+Własne ustawienie
+Details
+Szczegóły
+OpenAI or own server
+OpenAI lub własny serwer
+Check the key
+Sprawdź klucz
+The key works
+Klucz działa
