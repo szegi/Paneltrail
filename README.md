@@ -22,8 +22,6 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
-The recordings of the history, the translation settings, the pinboard, the library, the stats, the settings and the shortcuts show the present look. Others are older, so their toolbar and windows can look different from yours.
-
 ### Pages and spreads
 
 ![Two-page spread, turning pages with a click, and switching to right-to-left](docs/media/pages.gif)
@@ -50,6 +48,14 @@ The recordings of the history, the translation settings, the pinboard, the libra
 **First steps**: the introduction over the first comic, closed with a click.
 
 ![The introduction for new readers, closed with a click before the first pages are turned](docs/media/first-steps.gif)
+
+**Badges**: what is on shows over the page. Click a × to turn one effect off, or *Turn all off* (`O`) for all of them.
+
+![Turning three effects on with keys, each with its badge over the page, and all of them off at once](docs/media/effects.gif)
+
+**Go to a page**: click the page number in the toolbar, type another one and press Enter. `Alt + Left` goes back.
+
+![Going to page 25 by typing its number, then back with Alt + Left](docs/media/go-to-page.gif)
 
 **Pairs of pages**: the cover stands alone, and `Y` moves the pairs by one page and back.
 
@@ -93,7 +99,7 @@ The recordings of the history, the translation settings, the pinboard, the libra
 
 **Comic EPUB**: chapters picked from the Contents menu.
 
-![Opening chapters of a comic EPUB from the Contents menu](docs/media/epub.gif)
+![Opening chapters of a comic EPUB from Contents in the View menu](docs/media/epub.gif)
 
 **More room for the page**: the toolbar slides away at rest and comes back when the pointer nears the top edge.
 
@@ -128,7 +134,7 @@ Press `P` to see the page with every detected panel outlined and numbered. Click
 
 **Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **More** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
 
-![Cutting five panels that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
+![Cutting the panels of a page that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
 
 <details>
 <summary>The panel detectors</summary>
@@ -305,7 +311,7 @@ No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui 
 
 ### X-ray view
 
-![Asking what is in the picture](docs/media/xray.gif)
+![Asking a small model on this computer what is in a drawing: it knows Santa Claus, but gets details wrong](docs/media/xray.gif)
 
 Press `X` and click anything in the picture, or drag over an area. A vision model names and describes it, and the card adds what a lookup finds, with links to the sources. The model can be local (Ollama, LM Studio) or Claude/Gemini. Lookups: Wikipedia (free, no key), Google Search through Gemini, Claude's web search, or the Brave Search API. The example uses the local `gemma3:4b` and Wikipedia. Small models are often wrong about drawings, so take the answer as a hint. A model that is still loading can take a while: the card says so after ten seconds, and **Cancel** stops the waiting.
 
@@ -348,7 +354,7 @@ In the window that opens you can still change the order and take panels out.
 
 **Panels of several comics**: panels from a second comic join those already collected, and a comic is left out and taken in again.
 
-![Collecting panels from a second comic and choosing whose panels are on the picture](docs/media/collect-comics.gif)
+![Collecting panels from a second comic, then both comics on one picture](docs/media/collect-comics.gif)
 
 **Page with frames**: the collected panels are laid out on a page and dragged into other frames.
 
@@ -362,7 +368,7 @@ Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or mo
 
 ### Panel reel
 
-![The panel reel window, then the saved video: the whole page first, then from panel to panel](docs/media/reel.gif)
+![The panel reel window, whose preview shows the whole page first and then goes from panel to panel](docs/media/reel.gif)
 
 **Panel reel...** in the **More** menu films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
