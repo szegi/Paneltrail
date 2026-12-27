@@ -350,8 +350,12 @@ impl CbzApp {
                 if self.history.recent().next().is_none() {
                     ui.label(tr("Comics you read will be listed here."));
                 }
+                // As far down as the window goes: a menu by itself scrolls much sooner.
+                let below = ui.ctx().content_rect().bottom() - ui.cursor().top() - 24.0;
+                let height = below.clamp(100.0, 420.0);
                 let picked = egui::ScrollArea::vertical()
-                    .max_height(420.0)
+                    .max_height(height)
+                    .min_scrolled_height(height)
                     .show(ui, |ui| self.draw_history(ui, MOST_LISTED));
                 if picked.inner {
                     ui.close();

@@ -22,7 +22,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 | | | [Color vision filters](#color-vision-filters) | |
 | | | [Depth effect](#depth-effect) | |
 
-The recordings of the library, the stats, the settings and the shortcuts show the newest version. Others are older, so their toolbar and windows can look different from yours.
+The recordings of the history, the translation settings, the pinboard, the library, the stats, the settings and the shortcuts show the present look. Others are older, so their toolbar and windows can look different from yours.
 
 ### Pages and spreads
 
@@ -290,6 +290,8 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 
 **Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**. See [Translation setup](#translation-setup).
 
+![Choosing between translating on this computer, free on the internet and with an own key, then opening the details](docs/media/translate-setup.gif)
+
 ### Reading aloud
 
 Press `W` (or tick **Read aloud** under **View**, **Effects**), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; **Settings → Translation and voice** can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
@@ -413,7 +415,7 @@ Everything is counted in `config/paneltrail_reading.json` on your computer, and 
 
 ![Pinning two panels with a note and going back to one of them](docs/media/pins.gif)
 
-Press `I` to keep a picture of the current panel, or of the part of the page you see, with a note if you like. `Shift + I` pins the panel under the pointer. `J` shows everything pinned in the comic; click a picture to go there, or drag it to another place. A right click copies or saves the picture, or makes a card or a clip of it. "Save…" puts all pins on one poster or saves each as a card or a picture, and `Ctrl+Z` brings a removed pin back. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
+Press `I` to keep a picture of the current panel, or of the part of the page you see, with a note if you like. `Shift + I` pins the panel under the pointer. `J` shows everything pinned in the comic; click a picture to go there, or drag it to another place. A right click, or the **...** on the picture, copies or saves it, or makes a card or a clip of it. "Save…" puts all pins on one poster or saves each as a card or a picture, and `Ctrl+Z` brings a removed pin back. "All comics" shows the pins of every comic, except those read incognito, and a click opens the comic at that place. Its field finds pins by their notes and the names of the comics, and "Newest first" puts the latest at the top. `Alt + Left` goes back to where you were, also in another comic. Pins are stored in `config/pins` and follow the comic when its file is moved or renamed.
 
 **All comics**: the pinboard shows the pins of every comic, and a click opens another comic at the pinned panel.
 
@@ -460,7 +462,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 ### Opening files and history
 
 - Opens `.cbz`, `.cbr`, `.cb7`, `.7z`, `.zip` and `.rar` archives with `JPG`, `JPEG`, `PNG`, `WebP`, `GIF` or `BMP` pictures, in natural order.
-- The **...** beside a comic in the Open menu opens it at its first page, shows its file or tells about it. A folder dropped on the window is added to the library.
+- **Recently read** in the Open menu lists comics with their covers and pages. Under the pointer a row shows **...**, to open the comic at its first page, show its file or tell about it, and **×**, to take it off the list, which can be undone. A folder dropped on the window is added to the library.
 - Open a file with the dialog, drag and drop, a path on the command line, or "Open with" (not on a Mac).
 - Paneltrail remembers the page you stopped at in every comic, even after its file is moved or renamed. It knows a comic again by a BLAKE3 fingerprint of the beginning and end of the file, and a CBZ also by its pages, so new tags do no harm. Pins, translations and stats stay with the comic as well. This works for comics that were opened in Paneltrail before they were renamed. Settings decides whether it asks to continue, continues by itself, or starts fresh.
 - Every series keeps the way you read it: one page, two or Scroll, and the direction. A new comic of a series opens like the one you read last, and one of a series that is new here opens the way it asks for in its `ComicInfo.xml`, or as you usually read.
@@ -468,9 +470,9 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 - **Incognito** (`Ctrl + N`, or the switch in the **Open** menu) keeps what you read from showing: not in the history, not in the library's row of begun comics, no progress on its cover, not offered at the next start, and not counted in the stats. The page is still remembered, so the comic opens where you stopped. A comic that was in the history leaves it. Incognito ends when you turn it off or close Paneltrail, and a comic read with it shows up again once you open it without it.
 - `N` goes on to the next comic in the folder, and `Shift + N` back to the previous one. In a series it follows the numbers of the issues, so 2 comes before 10 and a file named a little differently does not break the order. On the last page a note names the next comic, and one more press of a key for the next page opens it, in the guided view too; the wheel and clicks do not. After a finished comic, the start screen offers the next one; a comic that cannot be opened does not stop `N` either. Comics whose `ComicInfo.xml` marks chapters get a Contents menu, which opens at the chapter you are reading and marks it.
 
-**History and the next comic**: a comic opened from the Open menu, `N` goes on to the next one in the folder, and Contents picks a chapter.
+**History and the next comic**: a comic taken off the list and brought back, another one opened where it was left, and `N` goes on to the next one in the folder.
 
-![Opening a comic from the history, going on to the next one in the folder with N, and choosing a chapter in Contents](docs/media/next.gif)
+![Taking a comic off the history and undoing it, opening another one from the list, and going on to the next in the folder with N](docs/media/next.gif)
 
 **Incognito**: the comic read does not show in the history or in the library's row of begun comics.
 
