@@ -589,6 +589,7 @@ impl Library {
             .collect();
         match order {
             Order::Name => {}
+            Order::NameBack => listed.reverse(),
             Order::Newest => {
                 listed.sort_by_key(|(i, _)| std::cmp::Reverse(self.comics[*i].added));
             }
@@ -650,8 +651,8 @@ impl Library {
             }
         }
         // In the other orders the folder with the newest or last read comic already leads.
-        if settings.order == Order::Name {
-            folders.sort_by(|a, b| natord::compare_ignore_case(&a.name, &b.name));
+        if settings.order.is_by_name() {
+            folders.sort_by(|a, b| settings.order.compare(&a.name, &b.name));
         }
         // A folder with nothing but one series is that series already.
         let alone = folders.is_empty() && self.stack.is_none() && !self.at.as_os_str().is_empty();
@@ -757,6 +758,9 @@ mod tests {
         };
         let all = ["Red Skull 01", "Saga 2", "Saga 10", "Saga 10"];
         assert_eq!(titles(&library), all);
+        let mut back = library.listed(&History::default(), Order::NameBack);
+        back.reverse();
+        assert_eq!(back, library.listed(&History::default(), Order::Name));
         library.proven = library.comics.iter().map(|c| c.id.clone()).collect();
         assert_eq!(titles(&library)[0], "pack");
         library.filter = "SKULL red".into();

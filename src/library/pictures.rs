@@ -25,6 +25,7 @@ impl View {
             Self::Order(order) => {
                 let gives = match order {
                     Order::Name => "From A to Z, issues by their number",
+                    Order::NameBack => "From Z to A, stacks keep issue 1 on top",
                     Order::Newest => "The files that came last are at the top",
                     Order::LastRead => "What you read last is at the top",
                 };
@@ -51,8 +52,13 @@ impl View {
     fn draw(self, pen: &Pen<'_>) {
         let accent = pen.colors.accent;
         match self {
-            Self::Order(Order::Name) => {
-                for (i, letter) in ["A", "B", "C"].into_iter().enumerate() {
+            Self::Order(order @ (Order::Name | Order::NameBack)) => {
+                let letters = if order == Order::Name {
+                    ["A", "B", "C"]
+                } else {
+                    ["Z", "Y", "X"]
+                };
+                for (i, letter) in letters.into_iter().enumerate() {
                     let x = 20.0 + 42.0 * i as f32;
                     pen.sheet(pen.area(x, 10.0, 36.0, 52.0));
                     let color = if i == 0 { accent } else { pen.colors.text };
@@ -298,10 +304,10 @@ impl Library {
             #[cfg(feature = "online")]
             Rest::Online => {
                 how = tr(
-                    "Find manga through Aidoku sources from repositories you add, \
+                    "Find comics through Aidoku sources from repositories you add, \
                           and save chapters here to read",
                 );
-                (tr(online_label()), "Manga from websites")
+                (tr(online_label()), "Comics from websites")
             }
             Rest::Devices => {
                 key = Some(hotkeys::primary_label(Action::ToggleDevices));

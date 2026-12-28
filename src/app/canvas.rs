@@ -280,7 +280,7 @@ impl CbzApp {
                 && ui
                     .button(tr("Online..."))
                     .on_hover_text(tr(
-                        "Find manga through Aidoku sources and save chapters to read",
+                        "Find comics through Aidoku sources and save chapters to read",
                     ))
                     .clicked()
             {

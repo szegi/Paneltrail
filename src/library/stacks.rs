@@ -1,6 +1,6 @@
 //! Series in the library: stacks of comics, joined names and the names a model gives.
 
-use super::{Comic, Item, Library, LibrarySettings, Order, Stack};
+use super::{Comic, Item, Library, LibrarySettings, Stack};
 use crate::analysis::Downloadable;
 use crate::lang::tr;
 use crate::likeness::{self, Series};
@@ -159,7 +159,8 @@ impl Library {
         };
         if let Some(open) = &self.stack {
             items.retain(|item| key_of(item).is_some_and(|(key, _)| key == open));
-            if settings.order == Order::Name {
+            // Read from the first issue on, also where the names go from Z to A.
+            if settings.order.is_by_name() {
                 items.sort_by_cached_key(|item| match item {
                     Item::Comic { index, .. } => Some(self.issue_of(*index)),
                     _ => None,
@@ -202,7 +203,7 @@ impl Library {
         }
         // Equal titles without a number are no series.
         stacks.retain(|_, stack| stack.comics.len() > 1 && !stack.name.is_empty());
-        if settings.order == Order::Name {
+        if settings.order.is_by_name() {
             // The first issue lies on top.
             for stack in stacks.values_mut() {
                 (stack.comics).sort_by_cached_key(|index| self.issue_of(*index));
@@ -225,8 +226,8 @@ impl Library {
                 Some(_) => {}
             }
         }
-        if settings.order == Order::Name {
-            sheet.sort_by(|a, b| natord::compare_ignore_case(self.name_of(a), self.name_of(b)));
+        if settings.order.is_by_name() {
+            sheet.sort_by(|a, b| settings.order.compare(self.name_of(a), self.name_of(b)));
         }
         sheet
     }

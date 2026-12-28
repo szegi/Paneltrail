@@ -44,10 +44,10 @@ waiting
 czeka
 Online...
 Przez internet...
-Find manga through Aidoku sources and save chapters to read
-Szukaj mangi w źródłach Aidoku i zapisuj rozdziały do czytania
-Find manga through Aidoku sources from repositories you add, and save chapters here to read
-Szukaj mangi w dodanych przez siebie źródłach Aidoku i zapisuj tu rozdziały do czytania
+Find comics through Aidoku sources and save chapters to read
+Szukaj komiksów w źródłach Aidoku i zapisuj rozdziały do czytania
+Find comics through Aidoku sources from repositories you add, and save chapters here to read
+Szukaj komiksów w dodanych przez siebie źródłach Aidoku i zapisuj tu rozdziały do czytania
 Online... ({} new)
 Przez internet... (nowe: {})
 Install a source first, from the Sources tab.
@@ -167,5 +167,5 @@ The source works.
 The site may have changed. Look for an update of the source, or find the title in another source.
 Strona mogła się zmienić. Poszukaj aktualizacji źródła albo znajdź tytuł w innym.
 
-Manga from websites
-Manga ze stron internetowych
+Comics from websites
+Komiksy ze stron internetowych

@@ -2284,8 +2284,10 @@ Pages, size and what is written in it
 Strony, wielkość i to, co jest w nim zapisane
 
 ## library/settings.rs
-By name
-Według nazwy
+By name A–Z
+Według nazwy A–Z
+By name Z–A
+Według nazwy Z–A
 Newest first
 Najpierw najnowsze
 Last read first
@@ -3427,6 +3429,8 @@ Włączone
 
 From A to Z, issues by their number
 Od A do Z, zeszyty według numerów
+From Z to A, stacks keep issue 1 on top
+Od Z do A, w stosach zeszyt 1 na wierzchu
 The files that came last are at the top
 Na górze pliki, które przybyły ostatnio
 What you read last is at the top

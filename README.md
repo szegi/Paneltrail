@@ -195,7 +195,7 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ![Scrolling through the covers of a library, filtering them, opening a series and going on with a begun comic](docs/media/library.gif)
 
-Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. **Add folder** after the last cover adds more, and **Settings → Library** also takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
+Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. **Add folder** after the last cover adds more, and **Settings → Library** also takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name (A–Z or Z–A), newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
 
 **View** and **More** in the bar of the library are made of drawings, like **Tools** beside a comic: the order, folders and series, and the size of the covers in one, and folders, reading online, other devices and incognito in the other.
 
@@ -259,7 +259,7 @@ It works until you press **Stop sharing** or close its window, ends by itself wh
 
 ### Reading online (Aidoku sources)
 
-**Online...** in the **More** menu of the library finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
+**Online...** in the **More** menu of the library finds comics on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 

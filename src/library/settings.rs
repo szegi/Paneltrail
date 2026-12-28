@@ -7,18 +7,35 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Order {
     Name,
+    /// From Z to A.
+    NameBack,
     Newest,
     LastRead,
 }
 
 impl Order {
-    pub(super) const ALL: [Self; 3] = [Self::Name, Self::Newest, Self::LastRead];
+    pub(super) const ALL: [Self; 4] = [Self::Name, Self::NameBack, Self::Newest, Self::LastRead];
 
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Name => "By name",
+            Self::Name => "By name A–Z",
+            Self::NameBack => "By name Z–A",
             Self::Newest => "Newest first",
             Self::LastRead => "Last read first",
+        }
+    }
+
+    pub(super) fn is_by_name(self) -> bool {
+        matches!(self, Self::Name | Self::NameBack)
+    }
+
+    /// How two names follow each other in an order by name.
+    pub(super) fn compare(self, a: &str, b: &str) -> std::cmp::Ordering {
+        let order = natord::compare_ignore_case(a, b);
+        if self == Self::NameBack {
+            order.reverse()
+        } else {
+            order
         }
     }
 }
