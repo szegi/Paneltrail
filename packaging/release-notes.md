@@ -7,6 +7,19 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.16.0
+- **Look** replaces the *View* menu: a sheet beside the page with a picture for every look, made from your own page. Rest the pointer on one and the page tries it, click to keep it. All six looks of the spoiler cover are there too.
+- **Strength on the picture**: drag across a picture to set how strong the effect is. A line on the page compares it without and with the effects while the sheet is open.
+- **My styles**: a whole set with one click, such as *Evening* or *Old issue*. Change one, save it as your own, and use it in one comic, in a series or everywhere.
+- **New looks**: warm light by itself, vivid colors, and black and white.
+- **Find** (`/`): write what you need in your own words, such as "too small" or "eyes hurt".
+- **Tools** replaces *More*, with a drawing of what each tool makes.
+- **Nothing lies over the page while you read**: the badges are gone. The number on **Look** says how many effects are on.
+- **`Enter`** goes to full screen and `Esc` leaves it.
+- **Right click**: `Shift` + right click always opens the menu of the page, also when a right click goes back one panel. Settings can choose another key, or none.
+- **Models** for translation show notes on their quality and speed.
+- **Fixed**: *Fit to width* works in the Scroll view too.
+
 ### New in 0.15.0
 - **Translation is one question**: *How to translate?* On this computer, free on the internet, or with your own key, with one button for all that has to be downloaded. The lists of readers and translators are under *Details*.
 - **Recently read** in the Open menu shows covers, names and pages. A comic can be taken off the list, and that can be undone.

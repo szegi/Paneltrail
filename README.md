@@ -59,6 +59,14 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![Turning three effects on with keys, and all of them off at once](docs/media/effects.gif)
 
+**How strong**: drag across a picture under **Look**, and drag the line on the page to compare it without and with the effects.
+
+![Dragging across pictures to set low saturation and night mode, then moving the line that compares the page without and with them](docs/media/look-strength.gif)
+
+**My styles**: a whole set with one click, for this comic, its series or everywhere.
+
+![Putting on the styles Evening and Old issue, and where a style is used](docs/media/styles.gif)
+
 **Go to a page**: click the page number in the toolbar, type another one and press Enter. `Alt + Left` goes back.
 
 ![Going to page 25 by typing its number, then back with Alt + Left](docs/media/go-to-page.gif)
