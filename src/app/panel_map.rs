@@ -229,7 +229,7 @@ impl CbzApp {
         );
         let cutting = self.pick.tool == super::tool::PickTool::Cut;
         let about = "Where several panels were taken for one, cut them apart by hand";
-        let cut = ui.selectable_label(cutting, tr("Cut panels..."));
+        let cut = ui.selectable_label(cutting, tr("Split panels..."));
         if cut.on_hover_text(tr(about)).clicked() {
             self.toggle_cutting(now);
         }

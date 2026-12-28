@@ -64,7 +64,6 @@ pub enum Item {
     SliderWheel,
     AutoHide,
     ThumbMenu,
-    Margin,
     Keys,
     Colors,
     Cleanup,
@@ -254,13 +253,6 @@ pub const ENTRIES: &[Entry] = &[
         "Toolbar and touch",
         "thumb finger hold long press menu tablet touch screen arc \
          kciuk palec przytrzymanie dotyk ekran półkoliste",
-    ),
-    entry(
-        Item::Margin,
-        Tab::Reading,
-        "Toolbar and touch",
-        "miniatures small pictures left beside page looks \
-         miniatury obrazki lewy obok strony wygląd",
     ),
     entry(
         Item::Bedtime,

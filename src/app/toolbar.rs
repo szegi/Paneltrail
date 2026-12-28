@@ -12,18 +12,6 @@ use egui::containers::menu::MenuButton;
 const GUIDED_FROM: f32 = 640.0;
 
 impl CbzApp {
-    /// Whether the toolbar is there all the time, with what is on lit up in it.
-    pub(super) fn toolbar_tells(&self, mode: super::badges::Mode, width: f32) -> bool {
-        use super::badges::Mode;
-        let there = self.chrome.hud && !self.settings.comfort.auto_hide && !self.has_tool_bar();
-        there
-            && match mode {
-                Mode::Guided => width >= GUIDED_FROM,
-                Mode::Translation => true,
-                _ => false,
-            }
-    }
-
     /// Whether the toolbar says which panel is read.
     pub(super) fn toolbar_counts(&self) -> bool {
         self.chrome.hud && !self.settings.comfort.auto_hide && !self.has_tool_bar()
@@ -195,11 +183,11 @@ impl CbzApp {
                 self.draw_open_menu(ui, &mut clicks);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let room = (width >= PIN_FROM, width >= GUIDED_FROM);
-                    self.draw_more_menu(ui, room.0, &mut clicks);
+                    self.draw_tools_menu(ui, room.0, &mut clicks);
                     if room.0 {
                         self.find_button(ui, &mut clicks);
                     }
-                    self.draw_look_menu(ui, &mut clicks);
+                    self.look_button(ui);
                     if room.0 {
                         let button = egui::Button::new(menu_name("Pin"))
                             .selected(self.pick.tool == PickTool::Pin);
@@ -264,7 +252,7 @@ impl CbzApp {
     }
 
     /// Does what a toolbar button asks for, once the toolbar is drawn.
-    fn click(&mut self, ctx: &egui::Context, click: Click) {
+    pub(super) fn click(&mut self, ctx: &egui::Context, click: Click) {
         match click {
             Click::Key(action) => self.do_action(ctx, action),
             Click::Library => {
@@ -380,7 +368,7 @@ impl CbzApp {
         }
     }
 
-    fn pin_entries(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+    pub(super) fn pin_entries(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         let comic = self.has_comic();
         if entry(ui, comic, false, "Pin what is on screen", Some(Action::Pin)).clicked() {
             clicks.push(Click::Key(Action::Pin));
@@ -406,16 +394,44 @@ impl CbzApp {
         }
     }
 
-    /// Every look of the page on one sheet, that stays open to try them.
-    fn draw_look_menu(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
-        let shown = lasting_menu(egui::Button::new(menu_name("Look")))
-            .ui(ui, |ui| self.draw_look_sheet(ui, clicks));
-        if shown.1.is_none() {
-            self.chrome.contents_placed = false;
+    /// Opens the sheet with every look of the page, and says how many are on.
+    fn look_button(&mut self, ui: &mut egui::Ui) {
+        let on = self.on_now();
+        let colors = crate::theme::of(ui.visuals());
+        let name = tr("Look");
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let text = ui.painter().layout_no_wrap(name.clone(), font, colors.text);
+        // There is room for the number all the time, so that the bar keeps still.
+        let room = 26.0;
+        let width = text.size().x + 2.0 * ui.spacing().button_padding.x + room;
+        let button = egui::Button::new(name)
+            .right_text("")
+            .min_size(egui::vec2(width, 0.0))
+            .selected(self.looks.open);
+        let about = "How the page looks: size, light, words, clean-up and effects";
+        let mut hint = tr(about);
+        if !on.is_empty() {
+            let names: Vec<String> = on.iter().map(|&on| self.name_of_on(on)).collect();
+            hint += &format!("\n{}: {}", tr("On now"), names.join(", "));
         }
-        shown.0.on_hover_text(tr(
-            "How the page looks: size, light, words, clean-up and effects",
-        ));
+        let button = ui
+            .add_enabled(self.book.pages > 0, button)
+            .on_disabled_hover_text(tr(NO_COMIC))
+            .on_hover_text(hint);
+        if !on.is_empty() && self.book.pages > 0 {
+            let place = button.rect;
+            let middle = egui::pos2(place.right() - 16.0, place.center().y);
+            let pill = egui::Rect::from_center_size(middle, egui::vec2(20.0, 18.0));
+            ui.painter().rect_filled(pill, 9.0, colors.accent);
+            let font = egui::FontId::new(12.0, crate::theme::semibold());
+            let align = egui::Align2::CENTER_CENTER;
+            let number = on.len().to_string();
+            ui.painter()
+                .text(middle, align, number, font, colors.on_accent);
+        }
+        if button.clicked() {
+            self.toggle_looks();
+        }
     }
 
     fn find_button(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
@@ -425,101 +441,6 @@ impl CbzApp {
         if ui.add(button).on_hover_text(tr(about)).clicked() {
             clicks.push(Click::Key(Action::Find));
         }
-    }
-
-    /// The tools that clicks on the page go to, and the windows of the program.
-    fn draw_more_menu(&self, ui: &mut egui::Ui, has_pin: bool, clicks: &mut Vec<Click>) {
-        let tools = [
-            (
-                PickTool::Extract,
-                "Cut out objects",
-                Action::ToggleExtract,
-                "Click objects to cut them out and collect them in the cut-outs window",
-            ),
-            (
-                PickTool::Card,
-                "Make a card",
-                Action::ToggleCard,
-                "Click a balloon or panel, or drag over an area, to make a 16:9, 1:1 or 9:16 picture for social media",
-            ),
-            (
-                PickTool::Clip,
-                "Collect panels",
-                Action::ToggleClip,
-                "Click panels on several pages and save them as pictures, a GIF or a video",
-            ),
-            (
-                PickTool::Xray,
-                "X-ray",
-                Action::ToggleXray,
-                "Click anything in the picture, or drag over an area, to learn what it is",
-            ),
-        ];
-        let comic = self.has_comic();
-        let used = self.pick.is_on() && !(has_pin && self.pick.tool == PickTool::Pin);
-        let button = egui::Button::new(menu_name("More")).selected(used);
-        let menu = MenuButton::from_button(button).ui(ui, |ui| {
-            if !has_pin {
-                let find = "Find anything the program can do";
-                if entry(ui, true, false, find, Some(Action::Find)).clicked() {
-                    clicks.push(Click::Key(Action::Find));
-                    ui.close();
-                }
-                self.pin_entries(ui, clicks);
-                ui.separator();
-            }
-            for (tool, name, action, about) in tools {
-                let on = self.pick.tool == tool;
-                if entry(ui, comic, on, name, Some(action))
-                    .on_hover_text(tr(about))
-                    .clicked()
-                {
-                    clicks.push(Click::Key(action));
-                }
-            }
-            let about = "A 15 to 60 second video from this page on, with the camera \
-                         going from panel to panel";
-            if entry(ui, comic, false, "Panel reel...", None)
-                .on_hover_text(tr(about))
-                .clicked()
-            {
-                clicks.push(Click::Reel);
-            }
-            let about = "Where several panels were taken for one, cut them apart by hand";
-            let cutting = self.pick.tool == PickTool::Cut;
-            if entry(ui, comic, cutting, "Cut panels...", None)
-                .on_hover_text(tr(about))
-                .clicked()
-            {
-                clicks.push(Click::CutPanels);
-            }
-            // The cut-outs can be looked at without a comic too.
-            let cutouts = &self.studios.cutouts;
-            if !cutouts.items.is_empty() {
-                let label = format!("Cut-outs ({})", cutouts.items.len());
-                if entry(ui, true, cutouts.open, &label, None)
-                    .on_hover_text(tr("Show the cut-outs window"))
-                    .clicked()
-                {
-                    clicks.push(Click::Cutouts);
-                }
-            }
-            ui.separator();
-            for (name, action) in [
-                ("Reading stats", Action::ToggleReading),
-                ("Settings", Action::ToggleSettings),
-                ("Shortcuts", Action::ToggleAbout),
-            ] {
-                if entry(ui, true, false, name, Some(action)).clicked() {
-                    clicks.push(Click::Key(action));
-                }
-            }
-            if entry(ui, true, false, "About Paneltrail", None).clicked() {
-                clicks.push(Click::About);
-            }
-        });
-        menu.0
-            .on_hover_text(tr("Picture tools, stats, settings and shortcuts"));
     }
 
     /// Zoom out, reset and zoom in.
@@ -595,7 +516,7 @@ pub(super) fn entry(
 }
 
 /// Why a button about the pages is off.
-const NO_COMIC: &str = "Open a comic first";
+pub(super) const NO_COMIC: &str = "Open a comic first";
 
 /// Comics in the menu of those read last. Those read earlier are found in the library.
 const MOST_LISTED: usize = 200;

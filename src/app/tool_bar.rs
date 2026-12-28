@@ -2,7 +2,6 @@
 //! page stays where it is: what the tool is, what to do, and the way out.
 
 use super::CbzApp;
-use super::badges::Mode;
 use super::tool::PickTool;
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
@@ -19,7 +18,7 @@ impl PickTool {
             Self::Extract => "Cut out objects",
             Self::Card => "Make a card",
             Self::Clip => "Collect panels",
-            Self::Cut => "Cut panels",
+            Self::Cut => "Split panels",
             Self::Pin => "Pin",
             Self::Xray | Self::None => "X-ray",
         }
@@ -165,7 +164,7 @@ impl CbzApp {
                 let finish = format!("Finish ({})", hotkeys::primary_label(Action::Escape));
                 let button = egui::Button::new(tr(finish)).stroke(ink);
                 if ui.add(button).clicked() {
-                    self.turn_off(Mode::Tool);
+                    self.put_tool_away();
                 }
                 ui.menu_button(tr("Help"), |ui| {
                     ui.visuals_mut().override_text_color = None;

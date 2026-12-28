@@ -191,16 +191,6 @@ impl AppSettings {
 }
 
 impl AppSettings {
-    /// Something changes how pages look or what a click on them does.
-    pub fn has_effects(&self) -> bool {
-        self.bubble_pop
-            || self.speech.on
-            || self.cover_unread
-            || self.depth_effect
-            || self.comfort.is_night()
-            || self.color_filter != crate::colorfilter::ColorFilter::Off
-    }
-
     /// Leaves just the page as it was drawn. How each effect is set up stays for the next time.
     pub fn turn_effects_off(&mut self) {
         self.bubble_pop = false;
@@ -210,6 +200,30 @@ impl AppSettings {
         self.comfort.set_night(false);
         self.color_filter = crate::colorfilter::ColorFilter::Off;
         self.cleanup.colorize = false;
+        self.cleanup.upscale = false;
+        self.set_clean_scan(false);
+        self.comfort.page_curl = false;
+    }
+
+    /// Whether any part of cleaning up poor scans is on.
+    pub fn is_clean_scan(&self) -> bool {
+        self.cleanup.crop || self.cleanup.straighten || self.cleanup.denoise
+    }
+
+    /// Turned on again, it has the parts it had before.
+    pub fn set_clean_scan(&mut self, on: bool) {
+        if on {
+            let [crop, straighten, denoise] = self.comfort.clean_parts;
+            self.cleanup.crop = crop;
+            self.cleanup.straighten = straighten;
+            self.cleanup.denoise = denoise;
+        } else if self.is_clean_scan() {
+            let cleanup = &mut self.cleanup;
+            self.comfort.clean_parts = [cleanup.crop, cleanup.straighten, cleanup.denoise];
+            cleanup.crop = false;
+            cleanup.straighten = false;
+            cleanup.denoise = false;
+        }
     }
 
     /// Puts all options back. What the reader gave the program, and what it has already told
@@ -842,5 +856,47 @@ mod reset_tests {
         assert_eq!(settings.library.folders, [PathBuf::from("Comics")]);
         assert!(settings.comfort.introduced);
         assert_eq!(settings.accordion, AppSettings::default().accordion);
+    }
+}
+
+#[cfg(test)]
+mod effect_tests {
+    use super::*;
+
+    #[test]
+    fn turning_effects_off_leaves_none_on() {
+        let mut settings = AppSettings {
+            bubble_pop: true,
+            cover_unread: true,
+            depth_effect: true,
+            color_filter: crate::colorfilter::ColorFilter::HighContrast,
+            ..Default::default()
+        };
+        settings.speech.on = true;
+        settings.comfort.set_night(true);
+        settings.comfort.page_curl = true;
+        settings.cleanup.colorize = true;
+        settings.cleanup.upscale = true;
+        settings.cleanup.straighten = true;
+        settings.turn_effects_off();
+        assert!(!settings.bubble_pop && !settings.cover_unread && !settings.depth_effect);
+        assert!(!settings.speech.on && !settings.comfort.is_night());
+        assert!(!settings.comfort.page_curl && !settings.is_clean_scan());
+        assert!(!settings.cleanup.colorize && !settings.cleanup.upscale);
+        assert_eq!(settings.color_filter, crate::colorfilter::ColorFilter::Off);
+    }
+
+    #[test]
+    fn a_clean_scan_comes_back_with_the_parts_it_had() {
+        let mut settings = AppSettings::default();
+        settings.set_clean_scan(false);
+        settings.set_clean_scan(true);
+        let parts = |s: &AppSettings| (s.cleanup.crop, s.cleanup.straighten, s.cleanup.denoise);
+        assert_eq!(parts(&settings), (true, true, true));
+        settings.cleanup.crop = false;
+        settings.set_clean_scan(false);
+        assert_eq!(parts(&settings), (false, false, false));
+        settings.set_clean_scan(true);
+        assert_eq!(parts(&settings), (false, true, true));
     }
 }

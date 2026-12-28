@@ -904,8 +904,8 @@ Change
 Zmień
 No more panels fit in. Click one again to take it out
 Więcej kadrów się nie zmieści. Kliknij któryś jeszcze raz, żeby go usunąć
-Cut panels
-Rozetnij kadry
+Split panels
+Podziel kadry
 Click an object to cut it out. Shift+click adds to it
 Kliknij obiekt, by go wyciąć. Shift+klik dodaje kolejny
 Click a balloon or a panel, or drag over an area
@@ -1046,8 +1046,8 @@ Click a panel to read it, or outside the panels for the whole page.
 Kliknij kadr, żeby go czytać, albo poza kadrami, żeby zobaczyć całą stronę.
 Where several panels were taken for one, cut them apart by hand
 Gdy kilka kadrów wzięto za jeden, rozetnij je ręcznie
-Cut panels...
-Rozetnij kadry...
+Split panels...
+Podziel kadry...
 Show the whole page
 Pokaż całą stronę
 Page {}: loading...
@@ -3249,3 +3249,75 @@ Wróć do strony, z której był skok
 
 Overlay a translation of every balloon
 Tłumaczenie na każdym dymku
+
+Layout
+Układ
+
+Weak red
+Słaba czerwień
+
+Weak green
+Słaba zieleń
+
+Weak blue
+Słaby niebieski
+
+Trying
+Próba
+
+Click to keep it
+Kliknij, żeby zostawić
+
+Nothing is on
+Nic nie jest włączone
+
+On now
+Włączone
+
+Turn all off
+Wyłącz wszystko
+
+Click a picture to turn it on. Rest on it to try it on the page.
+Kliknij obrazek, żeby włączyć. Zatrzymaj na nim wskaźnik, żeby wypróbować na stronie.
+
+Panel reel
+Rolka z kadrów
+
+One picture, ready to share
+Jeden obrazek, gotowy do wysłania
+
+Pictures, a GIF or a video from panels you choose
+Obrazki, GIF albo film z wybranych kadrów
+
+A video of 15 to 60 seconds, made by itself
+Film od 15 do 60 sekund, robi się sam
+
+A figure without its background
+Postać bez tła
+
+Says who or what you clicked
+Mówi, kto lub co to jest
+
+Two panels where the program saw one
+Dwa kadry tam, gdzie program widzi jeden
+
+The whole view goes on the pinboard
+Cały widok trafia na tablicę
+
+The panel you click goes on the pinboard
+Kliknięty kadr trafia na tablicę
+
+Back to a pinned picture with one click
+Powrót do przypiętego kadru jednym kliknięciem
+
+About
+O programie
+
+Full width
+Cała szerokość
+
+Warmth
+Ciepło
+
+Dimming
+Przyciemnienie

@@ -389,7 +389,6 @@ pub(super) struct ReadingAids {
     pub(super) tool_since: Option<(PickTool, f64)>,
     /// That model is being downloaded, to be used at once.
     pub(super) detector_coming: bool,
-    pub(super) badges: super::badges::Badges,
 }
 
 impl Default for ReadingAids {
@@ -404,7 +403,6 @@ impl Default for ReadingAids {
             offered_at: None,
             detector_coming: false,
             tool_since: None,
-            badges: Default::default(),
         }
     }
 }

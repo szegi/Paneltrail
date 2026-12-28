@@ -61,6 +61,10 @@ impl Look {
             Self::Strip => "Scroll",
             Self::Panels => "Panel by panel",
             Self::Night => "Night mode",
+            // In plain words; the medical ones are in what is said about it.
+            Self::Filter(ColorFilter::Protanopia) => "Weak red",
+            Self::Filter(ColorFilter::Deuteranopia) => "Weak green",
+            Self::Filter(ColorFilter::Tritanopia) => "Weak blue",
             Self::Filter(filter) => filter.label(),
             Self::CleanScan => "Clean scan",
             Self::Sharper => "Sharper",
@@ -93,6 +97,14 @@ impl Look {
             Self::Depth => "Characters shift against the background as you move the mouse",
             Self::PaperPages => "Pages curl over like paper",
         }
+    }
+
+    /// One of the ways to lay the pages out. One of them is always on.
+    pub fn is_layout(self) -> bool {
+        matches!(
+            self,
+            Self::WholePage | Self::Wide | Self::TwoPages | Self::Strip | Self::Panels
+        )
     }
 
     /// The key that does the same.
@@ -165,7 +177,6 @@ fn option_name(item: Item) -> &'static str {
         Item::SliderWheel => "The wheel over the page slider",
         Item::AutoHide => "Hiding the toolbar while reading",
         Item::ThumbMenu => "The menu under the thumb",
-        Item::Margin => "Miniatures beside the page",
         Item::Keys => "Shortcuts of your own",
         Item::Colors => "Color vision & contrast",
         Item::Cleanup => "Page cleanup",
@@ -389,11 +400,6 @@ const NEEDS: &[(&str, &[Target])] = &[
         &[Set(Item::Navigation)],
     ),
     (
-        "miniatures small pictures left margin beside the page \
-         miniatury małe obrazki lewy margines obok strony",
-        &[Set(Item::Margin)],
-    ),
-    (
         "disk space free up delete models \
          miejsce na dysku zwolnij usuń modele",
         &[Set(Item::Models)],
@@ -474,7 +480,12 @@ pub fn find(typed: &str) -> Vec<Target> {
     let both = |text: &str| format!("{text} {}", tr(text));
     for look in Look::ALL {
         // Its name says it best.
-        let name = score(&typed, &fold(&both(look.name())));
+        let mut name = both(look.name());
+        if let Look::Filter(filter) = look {
+            // The word that doctors use.
+            name += &format!(" {}", filter.label());
+        }
+        let name = score(&typed, &fold(&name));
         add(name + if name > 0 { 100 } else { 0 }, To(look));
         add(score(&typed, &fold(&both(look.about()))), To(look));
     }
@@ -525,6 +536,8 @@ mod tests {
             ("prawy klawisz", Set(Item::Navigation)),
             ("webtoon", To(L::Strip)),
             ("bokiem", Key(Action::TurnPage)),
+            ("protanopia", To(L::Filter(ColorFilter::Protanopia))),
+            ("tritanopia", To(L::Filter(ColorFilter::Tritanopia))),
         ] {
             let found = find(typed);
             assert!(
@@ -534,6 +547,7 @@ mod tests {
         }
         assert_eq!(first("panel by panel"), To(L::Panels));
         assert_eq!(first("night"), To(L::Night));
+        assert_eq!(first("tritanopia"), To(L::Filter(ColorFilter::Tritanopia)));
     }
 
     #[test]

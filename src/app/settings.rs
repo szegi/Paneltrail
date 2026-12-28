@@ -653,16 +653,6 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
             );
             note(ui, "Off, it goes back by one panel in the guided view.");
         }
-        Item::Margin => {
-            ui.checkbox(
-                &mut comfort.margin,
-                tr("Miniatures of the page in other looks beside it"),
-            );
-            note(
-                ui,
-                "In the empty room to the left of a whole page. A click changes the page.",
-            );
-        }
         Item::NextArrow => {
             ui.checkbox(
                 &mut comfort.next_arrow,

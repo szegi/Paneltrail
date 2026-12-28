@@ -50,6 +50,9 @@ impl CbzApp {
             take_escape(ctx);
             return;
         }
+        if ctx.input(|i| i.key_pressed(egui::Key::Enter)) && !self.enter_is_for_page(ctx) {
+            actions.retain(|action| *action != Action::ToggleFullscreen);
+        }
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
             self.keys_in_dialog(ctx, &actions);
@@ -134,14 +137,20 @@ impl CbzApp {
         }
     }
 
+    /// Whether nothing else waits for Enter: a button, a menu, a tool that picks panels, the
+    /// page marked in the bird's-eye view or the button of the start screen.
+    fn enter_is_for_page(&self, ctx: &egui::Context) -> bool {
+        self.book.pages > 0
+            && !self.overview.is_open()
+            && !self.pick.is_on()
+            && !self.settings_ui.open
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.memory(|m| m.focused().is_none())
+    }
+
     /// Nothing lies over the page or changes it, and a click turns it.
     pub(super) fn is_plain(&self) -> bool {
-        !self.settings.has_effects()
-            && !self.settings.cleanup.colorize
-            && !self.overlays.translation
-            && !self.overlays.panel_map
-            && !self.guide.on
-            && !self.pick.is_on()
+        self.on_now().is_empty() && !self.pick.is_on()
     }
 
     /// Turns everything off that changes the page or what a click on it does.
@@ -424,6 +433,8 @@ impl CbzApp {
     fn escape(&mut self, ctx: &egui::Context) {
         if self.slider.dragging {
             self.slider.scrub_cancelled = true;
+        } else if std::mem::take(&mut self.looks.open) {
+            // Only the sheet with the looks goes away.
         } else if self.close_idle_devices() {
             // Only that window goes away.
         } else if self.pins.close_popup() {

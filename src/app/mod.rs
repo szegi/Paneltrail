@@ -20,7 +20,6 @@ use std::path::PathBuf;
 
 mod arrival;
 mod background;
-mod badges;
 mod balloon_text;
 mod birds_eye;
 mod bubble_pop;
@@ -38,10 +37,12 @@ mod guided_view;
 mod input;
 mod locking;
 mod look;
+mod look_pictures;
 mod losing;
 mod messages;
 mod navigation;
 mod objects;
+mod on_now;
 mod page_curl;
 mod page_layout;
 mod page_menu;
@@ -66,6 +67,7 @@ mod studio;
 mod tool;
 mod tool_bar;
 mod toolbar;
+mod tools;
 mod translation;
 mod translation_ways;
 mod windows;
@@ -147,6 +149,7 @@ pub struct CbzApp {
     speech: read_aloud::ReadAloud,
     /// The field that finds everything the program can do.
     finder: find::Finder,
+    looks: look::Sheet,
     #[cfg(feature = "online")]
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
@@ -211,6 +214,7 @@ impl CbzApp {
             history: state.history,
             incognito: Incognito::default(),
             finder: Default::default(),
+            looks: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
@@ -343,7 +347,9 @@ impl eframe::App for CbzApp {
             }
         }
 
+        let viewport_rect = self.draw_look_sheet(ui, viewport_rect);
         self.make_room_for_settings(ui);
+        let tried = self.try_look(&ctx);
         // What is written on the start screen needs a dark ground.
         let reading = self.book.pages > 0 && !self.library.is_open();
         let around = if reading {
@@ -356,6 +362,7 @@ impl eframe::App for CbzApp {
             .show(ui, |ui| {
                 self.draw_canvas(ui);
             });
+        self.end_try(tried);
 
         if has_slider && !dock_slider {
             self.draw_floating_slider(&ctx, viewport_rect);

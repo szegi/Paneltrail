@@ -278,7 +278,7 @@ pub const KEYBINDS: &[Keybind] = &[
     },
     Keybind {
         action: Action::ToggleFullscreen,
-        keys: &[egui::Key::F, egui::Key::F11],
+        keys: &[egui::Key::Enter, egui::Key::F, egui::Key::F11],
         ctrl: false,
         description: "Full screen",
     },

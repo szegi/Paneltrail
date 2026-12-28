@@ -64,8 +64,8 @@ pub struct Comfort {
     pub menu_key: MenuKey,
     /// The colors of the menus before the night mode made them dark.
     pub theme_before_night: Option<Theme>,
-    /// Miniatures of the page in other looks lie in the empty room to the left of it.
-    pub margin: bool,
+    /// Which of cropping, straightening and removing noise were on before all were turned off.
+    pub clean_parts: [bool; 3],
     /// The number of the page is always in the corner.
     pub page_number: bool,
     /// How a comic is shown that was not read here before and does not say it itself.
@@ -206,7 +206,7 @@ impl Default for Comfort {
             right_click_back: false,
             menu_key: MenuKey::default(),
             theme_before_night: None,
-            margin: true,
+            clean_parts: [true; 3],
             page_number: false,
             usual_view: Default::default(),
         }

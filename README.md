@@ -32,9 +32,9 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Right-click a page to pin it or the panel under the pointer, make a card of that panel, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once; `Shift` + right click then still opens the menu. Settings (*Reading*) can take `Ctrl` or `Alt` instead of `Shift`, or no key at all, and then every right click opens the menu.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, **Look**, Find, Pin and **More** (the picture tools, stats and settings, each with its key). What is turned on lights up in the toolbar, or shows as a small badge over the page when the toolbar does not tell; click its × to turn it off.
-- **Look** is a sheet with a small picture of your page for every look: whole, as wide as the window, two pages, a strip, panel by panel, night mode, high contrast, the filters for color vision, clean-up of poor scans, translation, large balloons, the spoiler cover and more. A click turns it on, another one off, and the sheet stays open to try several. Below are the reading direction, the zoom, the color around the page, all pages and the panel map.
-- Four of these pictures (as wide as the window, panel by panel, night, translated) lie to the left of a whole page when there is room for them. They go away once the pointer rests. Settings (*Reading*) turns them off.
+- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, **Look**, Find, Pin and **Tools** (the picture tools, each with a drawing of what comes out of it, then stats, settings and shortcuts). The number on **Look** says how many effects are on. Nothing about them lies over the page.
+- **Look** opens a sheet beside the page with a picture for every look. The left half of a picture is a piece of your page as it is, the right half shows it with the look on: night mode, high contrast, the filters for color vision, clean-up of poor scans, translation and more. Rest the pointer on one and the page itself tries it (night mode, the color filters, the spoiler cover and a translation that is ready); a click keeps it. The top of the sheet lists what is on, each with a × to turn it off. Below are the reading direction, the zoom, the color around the page, the panel map and all pages. `Esc` closes the sheet.
+- `Enter` goes to full screen and `Esc` leaves it. If something is open over the page, such as a tool or a large balloon, `Esc` puts that away first.
 - **Find** (`/`) takes what you need in your own words, in English or Polish: "too small", "eyes hurt", "wrong way", "send to a friend". Enter does it at once, or opens the option in Settings.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
@@ -52,9 +52,9 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 ![The introduction for new readers, closed with a click before the first pages are turned](docs/media/first-steps.gif)
 
-**Badges**: what is on shows over the page. Click a × to turn one effect off, or *Turn all off* (`O`) for all of them.
+**What is on**: the number on **Look** counts it, and the top of its sheet lists it. Click a × to turn one effect off, or *Turn all off* (`O`) for all of them.
 
-![Turning three effects on with keys, each with its badge over the page, and all of them off at once](docs/media/effects.gif)
+![Turning three effects on with keys, and all of them off at once](docs/media/effects.gif)
 
 **Go to a page**: click the page number in the toolbar, type another one and press Enter. `Alt + Left` goes back.
 
@@ -135,7 +135,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 Press `P` to see the page with every detected panel outlined and numbered. Click a panel to jump to it, and switch detectors right there to compare them. There is a built-in detector that needs no download, and seven ML models that are downloaded on demand from Hugging Face and run with ONNX Runtime. Panels a model misses are filled in by the built-in detector. The guided view offers such a model once; nothing is downloaded unless you agree.
 
-**Cut panels by hand**: when panels that touch were taken for one, choose "Cut panels..." in the panel map, in the **More** menu, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
+**Split panels by hand**: when panels that touch were taken for one, choose **Split panels** in the panel map, in **Tools**, or beside the panel count of the guided view. Click where one panel ends and the next begins; a right click turns the line. **Undo** takes back the last cut, and **As found** forgets the cuts on the page. The cuts are kept in `config/paneltrail_cuts.json` and count everywhere: in the guided view, for cards, collected panels and the panel reel, and when you read on a phone.
 
 ![Cutting the panels of a page that were taken for one apart with clicks, then reading them in the guided view](docs/media/cut-panels.gif)
 
@@ -340,7 +340,7 @@ Cut-out objects can go on cards too. "Card" in the cut-outs window makes a card 
 
 ### Collected panels and clips
 
-Press `A` (or choose **Collect panels** in the **More** menu) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with **Next page** in the bar at the top, which stays there also when the toolbar is hidden, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
+Press `A` (or choose **Collect panels** in **Tools**) and click panels in their order, on as many pages as you like. A click on the page picks a panel now, so turn the page with **Next page** in the bar at the top, which stays there also when the toolbar is hidden, the keys or the mouse wheel. Click a panel again to take it out, or drag over an area that is not a panel.
 
 The panels stay collected when you open another comic or close Paneltrail (those of comics read incognito are forgotten when it closes), so you can put panels of several comics together. The window then lists the comics: untick one to leave its panels out, or click its name to use only that one. The citation names every comic whose panels are used. "Go to" beside a panel opens the page it is from. Panels moved or removed in the window are moved and removed on the pages too. **Clear** takes all of them out, and **Put back** returns them.
 
@@ -373,7 +373,7 @@ Clips have no sound and come in 9:16, 1:1 or 16:9. A video can zoom slowly or mo
 
 ![The panel reel window, whose preview shows the whole page first and then goes from panel to panel](docs/media/reel.gif)
 
-**Panel reel...** in the **More** menu films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
+**Panel reel** in **Tools** films the pages from the current one on the way the guided view reads them: the camera rests on a panel and slowly comes closer, glides on to the next one, and fades over to the next page, for 15 to 60 seconds, in 9:16 for Shorts, Reels and TikTok or in 16:9. It shows as many panels as fit, or ends with the one you choose: pick it from the list, or click "End here" while the preview is on it. With the depth effect, near things can sway against far ones. It is saved as an MP4 or WebM video without sound and never posted anywhere.
 
 ### Page cleanup and coloring
 
@@ -450,7 +450,7 @@ Under **Picture**, **Around the page**, choose the color beside the page: dark g
 
 ![Turning on the night mode and reading on](docs/media/night.gif)
 
-**Just the page** (`O`, or **Turn all off** beside the badges) turns all effects and tools off at once. How each one is set up stays for the next time.
+**Just the page** (`O`, or **Turn all off** at the top of **Look**) turns all effects and tools off at once. How each one is set up stays for the next time.
 
 **Shortcuts** (`F1`): all keys in one window, found by typing what they do. Click a key, or **Change** beside it, and press another one, alone or with `Ctrl`. An action that had it gets the old one, and the window says which. **Back to the usual shortcuts** undoes all changes.
 
@@ -525,7 +525,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Riffle through the Pages** | Hold `PageDown` / `PageUp`, `Shift + Right` / `Shift + Left`, or the mouse button on a side of the page |
 | **Back / Forth after a Jump** | `Alt + Left` / `Alt + Right`, or the side buttons of the mouse |
 | **Menu around the Thumb** | Hold a finger on the page |
-| **Toggle Fullscreen** | `F` or `F11` |
+| **Toggle Fullscreen** | `Enter`, `F` or `F11` (`Esc` leaves it) |
 | **Show / Hide the Toolbar** | `H` |
 | **All Shortcuts** | `F1` |
 | **Find Anything** the program can do | `/` |
@@ -601,7 +601,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
 - `src/appearance.rs` — The size of the interface (also with `Ctrl` and `+`, `-`, `0`) and the high-contrast theme.
 - `src/theme.rs` — The colors and sizes that all windows share, and the common parts of the windows where pictures are made.
-- `src/app/toolbar.rs`, `src/app/tool_bar.rs`, `src/app/badges.rs` — The toolbar in one row, the bar of a picture tool that takes its place, and the badges that show what is turned on.
+- `src/app/toolbar.rs`, `src/app/tool_bar.rs`, `src/app/tools.rs` — The toolbar in one row, the bar of a picture tool that takes its place, and the menu with the tools.
+- `src/app/look.rs`, `src/app/look_pictures.rs`, `src/app/on_now.rs` — The sheet with the looks of the page, their pictures, and the list of what is on.
 - `src/app/messages.rs` — The one message in the corner of the page, with its buttons.
 - `src/app/shortcuts.rs` — The window with all keys, where they are changed.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.

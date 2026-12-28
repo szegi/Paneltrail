@@ -135,7 +135,6 @@ impl CbzApp {
         self.draw_page_menu(&response, asked);
         self.dim(&painter, rect);
         self.draw_corner_number(&canvas);
-        self.draw_beside_page(ui, rect, &drawn.plain);
         if introducing {
             self.draw_introduction(ui, rect);
         }

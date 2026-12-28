@@ -68,7 +68,11 @@ impl CbzApp {
             }
         }
         match dialog {
-            Dialog::Settings => self.settings_ui.open = true,
+            Dialog::Settings => {
+                // It stands where the looks are.
+                self.looks.open = false;
+                self.settings_ui.open = true;
+            }
             Dialog::About => self.chrome.about = true,
             Dialog::Shortcuts => self.chrome.shortcuts.open = true,
             Dialog::Habits => {

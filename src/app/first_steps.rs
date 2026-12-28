@@ -115,7 +115,7 @@ impl CbzApp {
             "Right-click the page. {} lists all keys",
             key(Action::ToggleAbout)
         );
-        write(center.x, center.y, middle.span(), "More", &menu);
+        write(center.x, center.y, middle.span(), "Tools", &menu);
         write(
             center.x,
             rect.bottom() - 60.0,
