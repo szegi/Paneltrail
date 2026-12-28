@@ -37,7 +37,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - **Drag across a picture** in that sheet to set how strong its look is; the left edge turns it off. A picture that is on shows its strength as a bar and in percent, and the arrow keys change it by 5%.
 - **Before and after**: while something is on and the sheet is open, a line lies over the page, with the page as printed on its left. Drag it to compare. It goes away with the sheet. Cropping and straightening move the page itself, so the line does not show those.
 - **My styles**, on the same sheet, puts on a whole set with one click, such as *Evening* (night mode and warm light) or *Old issue*. Change it and save it as your own style. A look can be kept for this comic, for its series, or used everywhere. A style holds light, colors, clean-up of scans, the spoiler cover, depth, foil and paper pages, but not the layout, the translation or the voice.
-- `Enter` goes to full screen and `Esc` leaves it. If something is open over the page, such as a tool or a large balloon, `Esc` puts that away first.
+- `Enter` goes to full screen and `Esc` leaves it. If something is open over the page, such as a tool or a large balloon, `Esc` puts that away first. With nothing left to put away, `Esc` goes back to the library (**Settings → Reading** turns this off).
 - **Find** (`/`) takes what you need in your own words, in English or Polish: "too small", "eyes hurt", "wrong way", "send to a friend". Enter does it at once, or opens the option in Settings.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
@@ -195,7 +195,15 @@ Press `U`, then rest the pointer on a speech balloon: only the balloon comes for
 
 ![Scrolling through the covers of a library, filtering them, opening a series and going on with a begun comic](docs/media/library.gif)
 
-Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. **Add folder** after the last cover adds more, and **Settings → Library** also takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name, newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
+Press `L` and choose one or more folders: the covers of all comics in them, and in the folders inside them, appear on one sheet. **Add folder** after the last cover adds more, and **Settings → Library** also takes some out. A drive that is not connected does not hide the rest. Type to filter by name or folder, list only unread, started or finished comics, sort by name (A–Z or Z–A), newest or last read, and change the size of the covers. A line on a cover shows how far you read. A click opens the comic where you stopped. The row at the top has the comics you have begun, and the next issue of a series after one you finished.
+
+**View** and **More** in the bar of the library are made of drawings, like **Tools** beside a comic: covers or a list, the order, folders and series, and the size of the covers in one, and folders, reading online, other devices and incognito in the other.
+
+**List of files**: the covers become rows, sorted by size with a click on the heading, and the pointer rests on a file.
+
+![Changing from covers to a list of files, sorting it by size and by name, and looking at the large cover of a file](docs/media/library-list.gif)
+
+**View → List of files** shows rows instead of covers, as a file manager does: name, folder, how far you read, type, size and date, with a small cover at the front and a large one when the pointer rests on a row. A click on a heading sorts by it, another click turns the order around. A narrow window leaves out the columns that matter least. Every file has a row of its own, so series do not lie on stacks there.
 
 Right-click a cover (or hold a finger on it) for its menu. **Read from the first page** starts a begun comic again. **Mark as read** is for a comic you finished elsewhere: it gets a full progress line, but does not count in the reading stats. **Mark this and all before as read** does the same for the issues of a series up to this one, after a question. **Show in folder** opens the folder of the file, and **About this comic...** shows what the comic says about itself, with its pages, size and place on the disk. There you can also write your own title, number, publisher and year for the captions of cards, pins, clips and cut-outs; they are kept in `config/comic_details.json`, and the file stays as it is. **Mark as unread** forgets that you read a comic: it starts at its first page again and leaves the history and the row of begun comics. On a folder or a stack, both marks cover all comics in it, after one more click. An opened series names the issues that are missing between its first and last one. The reading stats keep what they counted.
 
@@ -223,13 +231,13 @@ A row at the top holds up to five comics you began and did not finish, with the 
 
 ![Opening a folder and a comic in the library](docs/media/folders.gif)
 
-"Folders" shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
+**View → Folder by folder** shows one folder at a time instead. `Backspace`, `Esc` or the path above the covers goes back up.
 
 **Series**: two stacks of comics are opened and closed again.
 
 ![Opening two stacks of comics in the library](docs/media/series.gif)
 
-Comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. The menu of a stack goes on with the issue after the last one you finished (**Continue**), and that issue is selected when the stack opens. A folder that holds nothing but one series shows its issues at once. A click opens the stack, `Esc` goes back. "Series" in the bar above turns stacks off. Typing into the filter looks through single comics.
+Comics whose names differ only from their number on, such as `BIONICLE_01` to `BIONICLE_24`, lie on one stack with the number of comics and how much of the series you read. The menu of a stack goes on with the issue after the last one you finished (**Continue**), and that issue is selected when the stack opens. A folder that holds nothing but one series shows its issues at once. A click opens the stack, `Esc` goes back. **View → Series on stacks** turns stacks off. Typing into the filter looks through single comics.
 
 Names written in different ways are joined by simple rules, at once and without any model: "Black Hood" and "Black Hood Comics", "Topix v2" and "Topix v4", "CGR" and "Career Girl Romances". **Settings → Library** turns this off.
 
@@ -257,7 +265,7 @@ It works until you press **Stop sharing** or close its window, ends by itself wh
 
 ### Reading online (Aidoku sources)
 
-**Online...** in the **More** menu of the library finds manga on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
+**Online...** in the **More** menu of the library finds comics on websites through [Aidoku](https://aidoku.app) sources. A source is a small WebAssembly program that knows one site. Paneltrail runs it in a sandbox on your computer, with no Java and no server.
 
 Paneltrail comes with no sources and no repositories. Under **Repositories**, add the address of an Aidoku source list you trust (its `index.min.json`, or the folder it is in). **Sources** then lists what it offers, to install, update or remove. Sources for adults stay hidden unless you ask for them. Many sources lead to sites that publish comics without the permission of those who made them, so choose with care.
 
@@ -306,7 +314,7 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 - **Offline, with no key**: a balloon detector plus PaddleOCR reads Polish, English and other Latin-script languages, Russian, Ukrainian, Korean, Chinese and Arabic (about 105 MB); an add-on reads Japanese (140 MB). The text is translated by OPUS-MT (110 MB per language pair), NLLB-200, M2M100, or a small LLM (EuroLLM 1.7B, Gemma 3 1B, Hy-MT2 1.8B, LFM2 350M/1.2B, SmolLM2 360M/1.7B, Phi-4-mini 3.8B).
 - **Online or on your own server**: Claude, Gemini, or any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, OpenRouter, OpenAI, Mistral, Groq, DeepSeek, xAI, Together) reads and translates; DeepL, Google Cloud Translation and LibreTranslate translate.
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
-- **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
+- **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the menu beside **Translate** changes the number; 0 turns it off). That menu has drawings for this page, the whole comic, reading aloud and the ways to translate, and the languages. Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
 
 **Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**, each with how good and how fast it is likely to be for the language you translate into. The offline ones that were tried are measured, the others are marked as estimates. The finders of panels are rated in the same way, for manga or for Western comics. See [Translation setup](#translation-setup).
 
@@ -395,7 +403,7 @@ These are off at first and are under **Settings → Picture**. The comic files a
 - **Cut off white borders** of scans. Page numbers and dark borders stay.
 - **Straighten crooked scans**, up to 3 degrees.
 - **Remove noise**: grain and JPEG compression, but not the lines.
-- **Enlarge pages with a low resolution** (shorter side below 1100 pixels) with Real-ESRGAN, a 2.4 MB download.
+- **Sharpen small pages** (shorter side below 1100 pixels) with Real-ESRGAN, a 2.4 MB download.
 - **Color black-and-white pages** with Manga Colorization v2, a 62 MB download. It guesses, so the same coat can be blue on one page and red on the next.
 
 The page is shown as it is first and replaced when it is ready. On Windows the models run on the graphics card: 0.5 to 2 seconds per page with an RTX 2070. Elsewhere they run on the processor, where coloring a page takes a few seconds and enlarging one about half a minute. Finished pages are kept in `config/retouched/`, at most 1 GB.
@@ -475,7 +483,7 @@ Under **Picture**, **Around the page**, choose the color beside the page: dark g
 
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
-Under **General**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
+Under **General**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High contrast** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
 With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to panel and `Enter` takes the marked one. In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
 
@@ -549,7 +557,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
 | **Menu of the Page** | Right click, or `Shift` + right click where a right click goes back |
 | **Just the Page** (all effects and tools off) | `O` |
-| **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
+| **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first, then resets the zoom, then goes back to the library)* |
 
 ## Download
 

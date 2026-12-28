@@ -76,6 +76,7 @@ mod streamed;
 mod styles;
 mod theme;
 mod thumbs;
+mod tiles;
 mod tilt;
 mod translate;
 mod trim;

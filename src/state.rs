@@ -83,6 +83,8 @@ pub struct AppSettings {
     /// Model file for `DetectorKind::CustomYolo`.
     pub custom_model: Option<PathBuf>,
     pub translation: TranslationSettings,
+    /// The last set-up of each way to translate, and the one put together by hand.
+    pub translation_ways: [Option<crate::translate::SetUp>; 4],
     /// How many pages after the current one are translated in advance.
     pub translate_ahead: usize,
     /// X-ray view: describe and look up what the reader clicks.
@@ -290,6 +292,7 @@ impl Default for AppSettings {
             keys: Vec::new(),
             lock: Default::default(),
             translation: TranslationSettings::default(),
+            translation_ways: Default::default(),
             translate_ahead: 10,
             track_reading: true,
             bedtime_on: false,

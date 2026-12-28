@@ -4,7 +4,8 @@
 use super::CbzApp;
 use super::dialogs::Dialog;
 use super::drawing::ACCENT;
-use super::settings_models::model_picker;
+use super::model_choice::{Line, choose, row, services};
+use super::settings_models::{key_row, model_picker};
 use super::tool::PickTool;
 use crate::analysis::PageIndex;
 use crate::hotkeys::CTRL;
@@ -226,103 +227,58 @@ impl CbzApp {
 
     pub(super) fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
         use crate::xray::Lookup;
+        let note = format!(
+            "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
+                 with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
+                 takes new users, so Google results come through Gemini's Google Search tool. The card \
+                 always has a link that opens the search in your browser. Keys are shared with Translation."
+        );
+        super::settings_notes::with_note(ui, &note, |ui| {
+            ui.label(tr("Tells what is in the picture"));
+        });
         let mut fetch = None;
         let lists = &self.downloads.lists.lists;
         let x = &mut self.settings.xray;
         let t = &mut self.settings.translation;
-        egui::Grid::new("xray_grid")
-            .num_columns(2)
-            .spacing([12.0, 8.0])
-            .show(ui, |ui| {
-                ui.label(tr("Describe with:"))
-                    .on_hover_text(tr("A vision model names and describes what you clicked."));
-                let before = x.describer;
-                egui::ComboBox::from_id_salt("xray_describer")
-                    .width(250.0)
-                    .truncate()
-                    .selected_text(tr(x.describer.label()))
-                    .show_ui(ui, |ui| {
-                        for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
-                            ui.selectable_value(&mut x.describer, reader, tr(reader.label()));
-                        }
-                    });
-                if before != x.describer {
-                    x.model = x.describer.default_model().into();
-                }
-                ui.end_row();
-
-                if let Some(source) = x.describer.model_source() {
-                    ui.label(tr("Model:"));
-                    if model_picker(
-                        ui,
-                        "xray_model",
-                        &mut x.model,
-                        x.describer.suggested_models(),
-                        lists.get(&source),
-                    ) {
-                        fetch = Some(source);
-                    }
-                    ui.end_row();
-                }
-
-                ui.label(tr("Look it up on:"));
-                egui::ComboBox::from_id_salt("xray_lookup")
-                    .selected_text(tr(x.lookup.label()))
-                    .show_ui(ui, |ui| {
-                        for lookup in Lookup::ALL {
-                            ui.selectable_value(&mut x.lookup, lookup, tr(lookup.label()));
-                        }
-                    });
-                ui.end_row();
-
-                if x.describer == Reader::OpenAiCompatible {
-                    ui.label(tr("Server URL:"));
-                    ui.add(egui::TextEdit::singleline(&mut t.openai_base_url).desired_width(260.0))
-                        .on_hover_text(tr("Shared with the translation settings."));
-                    ui.end_row();
-                }
-                let key_row = |ui: &mut egui::Ui, label: &str, key: &mut String, env: &str| {
-                    ui.label(tr(label));
-                    ui.add(
-                        egui::TextEdit::singleline(key)
-                            .password(true)
-                            .hint_text(tr(format!("or set {env}"))),
-                    );
-                    ui.end_row();
-                };
-                if x.describer == Reader::Claude || x.lookup == Lookup::ClaudeWebSearch {
-                    key_row(
-                        ui,
-                        "Anthropic API key:",
-                        &mut t.keys.claude,
-                        "ANTHROPIC_API_KEY",
-                    );
-                }
-                if x.describer == Reader::Gemini || x.lookup == Lookup::GoogleViaGemini {
-                    key_row(ui, "Gemini API key:", &mut t.keys.gemini, "GEMINI_API_KEY");
-                }
-                if x.lookup == Lookup::Brave {
-                    key_row(
-                        ui,
-                        "Brave Search key:",
-                        &mut x.brave_key,
-                        "BRAVE_SEARCH_API_KEY",
-                    );
-                }
+        if row(ui, "Describe with:", |ui| {
+            choose(ui, "xray_describer", &mut x.describer, services())
+        }) {
+            x.model = x.describer.default_model().into();
+        }
+        if let Some(source) = x.describer.model_source() {
+            let suggested = x.describer.suggested_models();
+            let list = lists.get(&source);
+            if row(ui, "Model:", |ui| {
+                model_picker(ui, "xray_model", &mut x.model, suggested, list)
+            }) {
+                fetch = Some(source);
+            }
+        }
+        let places = Lookup::ALL.map(|lookup| Line::new(lookup, lookup.label()));
+        row(ui, "Look it up on:", |ui| {
+            choose(ui, "xray_lookup", &mut x.lookup, places.into())
+        });
+        if x.describer == Reader::OpenAiCompatible {
+            let url = &mut t.openai_base_url;
+            row(ui, "Server URL:", |ui| {
+                ui.add(egui::TextEdit::singleline(url).desired_width(f32::INFINITY))
+                    .on_hover_text(tr("Shared with the translation settings."));
             });
+        }
+        if x.describer == Reader::Claude || x.lookup == Lookup::ClaudeWebSearch {
+            let key = &mut t.keys.claude;
+            key_row(ui, "Anthropic API key:", key, "ANTHROPIC_API_KEY");
+        }
+        if x.describer == Reader::Gemini || x.lookup == Lookup::GoogleViaGemini {
+            key_row(ui, "Gemini API key:", &mut t.keys.gemini, "GEMINI_API_KEY");
+        }
+        if x.lookup == Lookup::Brave {
+            let key = &mut x.brave_key;
+            key_row(ui, "Brave Search key:", key, "BRAVE_SEARCH_API_KEY");
+        }
         if let Some(source) = fetch {
             self.fetch_models(source, ui.ctx());
         }
-        ui.label(
-            egui::RichText::new(tr(format!(
-                "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
-                 with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
-                 takes new users, so Google results come through Gemini's Google Search tool. The card \
-                 always has a link that opens the search in your browser. Keys are shared with Translation.",
-            )))
-            .small()
-            .weak(),
-        );
     }
 }
 

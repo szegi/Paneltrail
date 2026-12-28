@@ -55,7 +55,12 @@ impl Library {
         place
     }
 
-    fn draw_cover_of(&mut self, painter: &egui::Painter, index: usize, place: Rect) -> Rect {
+    pub(super) fn draw_cover_of(
+        &mut self,
+        painter: &egui::Painter,
+        index: usize,
+        place: Rect,
+    ) -> Rect {
         let comic = &self.comics[index];
         let (id, path) = (comic.id.clone(), comic.path.clone());
         self.draw_cover(painter, &id, &path, place)
@@ -251,8 +256,6 @@ impl Library {
         let first = rows(viewport.top()) * sheet.columns;
         let last = ((rows(viewport.bottom()) + 1) * sheet.columns).min(items.len());
         let colors = theme::of(ui.visuals());
-        let mut go = None;
-        let mut spread = None;
         for (at, item) in items.iter().enumerate().take(last).skip(first) {
             let place = sheet.place(at).translate(origin);
             let (rect, progress, title, id) = match item {
@@ -315,48 +318,75 @@ impl Library {
                 painter.rect_stroke(rect, 0.0, stroke, StrokeKind::Outside);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
-            let clicked = response.clicked() && active && !self.menu_open;
-            self.offer_menu_of(&response, item, settings, active, outcome);
-            match item {
-                Item::Folder(folder) => {
-                    if clicked {
-                        go = Some(folder.path.clone());
-                    }
-                    response.on_hover_ui(|ui| describe_folder(ui, folder));
-                }
-                Item::Stack(stack) => {
-                    if clicked {
-                        spread = Some(stack.key.clone());
-                    }
-                    response.on_hover_ui(|ui| describe_stack(ui, stack));
-                }
-                Item::Comic { index, path, .. } => {
-                    if hovered {
-                        outcome.pointed = Some(path.clone());
-                    }
-                    if clicked {
-                        outcome.open = Some(path.clone());
-                    }
-                    let comic = &self.comics[*index];
-                    let failure = self.failed.get(&comic.id);
-                    // The description would lie over the pages.
-                    if !leafed {
-                        response.on_hover_ui(|ui| describe(ui, comic, progress, failure));
-                    }
-                }
-            }
+            self.answer(response, item, (settings, active, !leafed), outcome);
         }
         if invites && active {
             let place = sheet.place(items.len()).translate(origin);
             outcome.add_folders |= draw_invitation(ui, place) && !self.menu_open;
         }
         self.bring_selected_into_view(ui, sheet, origin);
+        self.follow(ui, items, outcome);
+    }
+
+    /// Does what the pointer asks for on an item, and tells about it where `tells` is set: the
+    /// words would lie over pages from inside a comic.
+    pub(super) fn answer(
+        &self,
+        response: egui::Response,
+        item: &Item,
+        (settings, active, tells): (&LibrarySettings, bool, bool),
+        outcome: &mut Outcome,
+    ) {
+        let clicked = response.clicked() && active && !self.menu_open;
+        self.offer_menu_of(&response, item, settings, active, outcome);
+        match item {
+            Item::Folder(folder) => {
+                if clicked {
+                    outcome.enter = (Some(folder.path.clone()), None);
+                }
+                response.on_hover_ui(|ui| describe_folder(ui, folder));
+            }
+            Item::Stack(stack) => {
+                if clicked {
+                    outcome.enter = (None, Some(stack.key.clone()));
+                }
+                response.on_hover_ui(|ui| describe_stack(ui, stack));
+            }
+            Item::Comic {
+                index,
+                path,
+                progress,
+            } => {
+                if response.hovered() && active {
+                    outcome.pointed = Some(path.clone());
+                }
+                if clicked {
+                    outcome.open = Some(path.clone());
+                }
+                let comic = &self.comics[*index];
+                let failure = self.failed.get(&comic.id);
+                if tells {
+                    // A row has only a very small one.
+                    let cover = self.textures.get(&comic.id).filter(|_| settings.list);
+                    response.on_hover_ui(|ui| {
+                        if let Some((cover, _)) = cover {
+                            ui.add(egui::Image::new(cover).max_height(260.0));
+                        }
+                        describe(ui, comic, *progress, failure);
+                    });
+                }
+            }
+        }
+    }
+
+    /// Goes into the folder or the stack that was asked for.
+    pub(super) fn follow(&mut self, ui: &egui::Ui, items: &[Item], outcome: &mut Outcome) {
         let (folder, stack) = std::mem::take(&mut outcome.enter);
-        if let Some(folder) = go.or(folder) {
+        if let Some(folder) = folder {
             self.go_to(folder);
             ui.ctx().request_repaint();
         }
-        if let Some(key) = spread.or(stack) {
+        if let Some(key) = stack {
             self.find_in_stack(&key, items);
             self.open_stack(key);
             ui.ctx().request_repaint();
@@ -376,7 +406,7 @@ impl Library {
     }
 
     /// How far a comic was read, or how many comics are together there.
-    fn state_of(&self, item: &Item) -> String {
+    pub(super) fn state_of(&self, item: &Item) -> String {
         let of_group = |finished: usize, all: usize| match (finished, all) {
             (0, 1) => "1 comic".to_owned(),
             (0, _) => format!("{all} comics"),
@@ -397,7 +427,7 @@ impl Library {
     }
 
     /// Scrolls to the selected item when asked, and lets go of covers that were not drawn.
-    fn bring_selected_into_view(&mut self, ui: &egui::Ui, sheet: &Sheet, origin: Vec2) {
+    pub(super) fn bring_selected_into_view(&mut self, ui: &egui::Ui, sheet: &Sheet, origin: Vec2) {
         if std::mem::take(&mut self.scroll_to_selected) {
             let place = sheet.place(self.selected).translate(origin);
             let place = place.with_max_y(place.top() + sheet.cell.y).expand(GAP);

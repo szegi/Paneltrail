@@ -29,15 +29,25 @@ impl CbzApp {
     /// The choice of colour filter, in Settings (with descriptions) and in the toolbar menu.
     pub(super) fn draw_color_filter_choice(&mut self, ui: &mut egui::Ui, describe: bool) {
         use crate::colorfilter::ColorFilter;
-        for filter in ColorFilter::ALL {
-            let choice =
-                ui.radio_value(&mut self.settings.color_filter, filter, tr(filter.label()));
-            if describe {
-                ui.indent(("color_filter", filter as u8), |ui| {
-                    ui.label(egui::RichText::new(tr(filter.description())).small().weak());
+        let filter = &mut self.settings.color_filter;
+        let mut pick = |ui: &mut egui::Ui, choice: ColorFilter| {
+            ui.radio_value(filter, choice, tr(choice.label()))
+                .on_hover_text(tr(choice.description()));
+        };
+        if describe {
+            egui::Grid::new("color_filters")
+                .num_columns(2)
+                .spacing([24.0, 4.0])
+                .show(ui, |ui| {
+                    for pair in ColorFilter::ALL.chunks(2) {
+                        pair.iter().for_each(|choice| pick(ui, *choice));
+                        ui.end_row();
+                    }
                 });
-            } else {
-                choice.on_hover_text(tr(filter.description()));
+            super::settings_notes::about_choice(ui, filter.description());
+        } else {
+            for choice in ColorFilter::ALL {
+                pick(ui, choice);
             }
         }
         let on = self.settings.color_filter != ColorFilter::Off;

@@ -1,5 +1,6 @@
 //! The options for how the interface itself looks.
 
+use super::settings_notes::{choice, switch, with_note};
 use crate::lang::tr;
 use crate::options::Item;
 use crate::state::AppSettings;
@@ -13,66 +14,51 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
             night_options(ui, comfort);
         }
         Item::Language => {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Language of the program:"));
-                for language in crate::lang::Language::ALL {
-                    ui.radio_value(&mut comfort.language, language, tr(language.label()));
-                }
-            });
+            let languages = crate::lang::Language::ALL.map(|l| (l, l.label()));
+            choice(ui, "Language", &mut comfort.language, languages);
         }
         Item::InterfaceSize => {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Interface size:"));
-                // The slider would run away from under the pointer if the interface grew while
-                // it is dragged.
-                let held = ui.scope_id().with("interface_size_held");
-                let waiting: Option<f32> = ui.data(|d| d.get_temp(held));
-                let mut size = waiting.unwrap_or(comfort.ui_scale);
-                let slider = ui.add(
-                    egui::Slider::new(&mut size, crate::appearance::SCALES)
-                        .step_by(0.05)
-                        .custom_formatter(|size, _| format!("{:.0}%", size * 100.0))
-                        .custom_parser(|text| {
-                            let number = text.trim().trim_end_matches('%').trim();
-                            Some(number.parse::<f64>().ok()? / 100.0)
-                        }),
-                );
-                if slider.is_pointer_button_down_on() || slider.dragged() {
-                    ui.data_mut(|d| d.insert_temp(held, size));
-                } else {
-                    ui.data_mut(|d| d.remove::<f32>(held));
-                    comfort.ui_scale = size;
-                }
-                if ui.button(tr("Reset")).clicked() {
-                    comfort.ui_scale = 1.0;
-                }
-            });
-            ui.indent("interface_size_note", |ui| {
-                ui.label(
-                    egui::RichText::new(tr(
-                        "Ctrl and + or -  change it too, Ctrl and 0 goes back.",
-                    ))
-                    .small()
-                    .weak(),
-                );
+            let note = "Ctrl and + or -  change it too, Ctrl and 0 goes back.";
+            with_note(ui, note, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("Interface size:"));
+                    // The slider would run away from under the pointer if the interface grew while
+                    // it is dragged.
+                    let held = ui.scope_id().with("interface_size_held");
+                    let waiting: Option<f32> = ui.data(|d| d.get_temp(held));
+                    let mut size = waiting.unwrap_or(comfort.ui_scale);
+                    let slider = ui.add(
+                        egui::Slider::new(&mut size, crate::appearance::SCALES)
+                            .step_by(0.05)
+                            .custom_formatter(|size, _| format!("{:.0}%", size * 100.0))
+                            .custom_parser(|text| {
+                                let number = text.trim().trim_end_matches('%').trim();
+                                Some(number.parse::<f64>().ok()? / 100.0)
+                            }),
+                    );
+                    if slider.is_pointer_button_down_on() || slider.dragged() {
+                        ui.data_mut(|d| d.insert_temp(held, size));
+                    } else {
+                        ui.data_mut(|d| d.remove::<f32>(held));
+                        comfort.ui_scale = size;
+                    }
+                    if ui.button(tr("Reset")).clicked() {
+                        comfort.ui_scale = 1.0;
+                    }
+                });
             });
         }
         Item::HighContrast => {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Menus and windows:"));
-                for theme in crate::comfort::Theme::ALL {
-                    if ui
-                        .radio_value(&mut comfort.theme, theme, tr(theme.label()))
-                        .changed()
-                    {
-                        // Chosen by hand: the end of the night does not change it.
-                        comfort.theme_before_night = None;
-                    }
-                }
-            });
-            ui.checkbox(
+            let themes = crate::comfort::Theme::ALL.map(|theme| (theme, theme.label()));
+            if choice(ui, "Menus and windows:", &mut comfort.theme, themes) {
+                // Chosen by hand: the end of the night does not change it.
+                comfort.theme_before_night = None;
+            }
+            switch(
+                ui,
                 &mut comfort.high_contrast_ui,
-                tr("High-contrast interface: white on black, thick outlines"),
+                "High contrast",
+                "White on black, with thick outlines",
             );
         }
         _ => {}

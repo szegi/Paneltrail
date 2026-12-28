@@ -80,6 +80,7 @@ impl CbzApp {
         let leaf = !self.covering();
         let row = self.settings.comfort.reading_row;
         self.library.over_comic = self.book.pages > 0;
+        self.library.incognito = self.incognito.on;
         let outcome = self.library.show(
             ui,
             &mut self.settings.library,

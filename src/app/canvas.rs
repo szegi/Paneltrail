@@ -280,7 +280,7 @@ impl CbzApp {
                 && ui
                     .button(tr("Online..."))
                     .on_hover_text(tr(
-                        "Find manga through Aidoku sources and save chapters to read",
+                        "Find comics through Aidoku sources and save chapters to read",
                     ))
                     .clicked()
             {
@@ -297,6 +297,10 @@ impl CbzApp {
                     size,
                     egui::Layout::top_down(egui::Align::Min),
                     |ui| {
+                        // It lies on the dark ground of the page in every theme.
+                        if !ui.visuals().dark_mode {
+                            *ui.visuals_mut() = crate::theme::visuals(&crate::theme::DARK);
+                        }
                         self.draw_history(ui, 8);
                         ui.min_rect().width()
                     },

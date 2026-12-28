@@ -10,7 +10,6 @@ use super::losing::Lost;
 use crate::analysis::Downloadable;
 use crate::guided;
 use crate::lang::tr;
-use crate::panels::DetectorKind;
 
 /// What a click on the panel map asks for.
 #[derive(Clone, Copy)]
@@ -198,19 +197,8 @@ impl CbzApp {
             });
         });
         let mut detector = self.settings.detector;
-        egui::ComboBox::from_id_salt("map_detector")
-            .selected_text(tr(detector.label()))
-            .width(ui.available_width())
-            .show_ui(ui, |ui| {
-                for kind in DetectorKind::ALL {
-                    let mut about = tr(kind.description());
-                    if let Some(rating) = crate::ratings::of_finder(kind, self.direction.rtl()) {
-                        about += &format!("\n{}: {}", tr("For this comic"), rating.text());
-                    }
-                    ui.selectable_value(&mut detector, kind, tr(kind.label()))
-                        .on_hover_text(about);
-                }
-            });
+        let lines = super::model_choice::finders(self.direction.rtl());
+        super::model_choice::choose(ui, "map_detector", &mut detector, lines);
         if detector != self.settings.detector {
             self.settings.detector = detector;
             self.guide.pending_stop = Some(StopTarget::First);

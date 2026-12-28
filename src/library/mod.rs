@@ -16,6 +16,7 @@ pub use scan::{shown_name, title_of};
 use settings::names_of;
 pub use settings::{LibrarySettings, Order};
 use shelf::printable;
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
@@ -28,7 +29,9 @@ mod keys;
 mod listing;
 mod menu;
 mod onwards;
+mod pictures;
 mod ready;
+mod rows;
 mod scan;
 mod settings;
 mod shelf;
@@ -113,6 +116,7 @@ struct Comic {
     folder: PathBuf,
     size: u64,
     added: Option<SystemTime>,
+    changed: Option<SystemTime>,
     /// An ordinary zip, rar or 7z file, which may hold anything.
     unsure: bool,
     /// Where else the same file is, also with the folder within the library.
@@ -216,6 +220,7 @@ struct Sheet {
     cover: Vec2,
     cell: Vec2,
     left: f32,
+    top: f32,
 }
 
 impl Sheet {
@@ -233,12 +238,25 @@ impl Sheet {
             cover,
             cell: cover + vec2(GAP, GAP + caption),
             left: SIDE,
+            top: GAP,
+        }
+    }
+
+    /// One row below the other instead of covers.
+    fn list(width: f32) -> Self {
+        let row = vec2((width - 2.0 * SIDE).max(1.0), rows::ROW);
+        Self {
+            columns: 1,
+            cover: row,
+            cell: row,
+            left: SIDE,
+            top: 4.0,
         }
     }
 
     fn place(&self, index: usize) -> Rect {
         let (row, column) = (index / self.columns, index % self.columns);
-        let corner = self.cell * vec2(column as f32, row as f32) + vec2(self.left, GAP);
+        let corner = self.cell * vec2(column as f32, row as f32) + vec2(self.left, self.top);
         Rect::from_min_size(corner.to_pos2(), self.cover)
     }
 
@@ -305,6 +323,8 @@ pub struct Library {
     open: bool,
     /// A comic is open below, to go back to.
     pub over_comic: bool,
+    /// What is read now is kept out of the history.
+    pub incognito: bool,
     /// The folders `comics` are from.
     folders: Vec<PathBuf>,
     comics: Vec<Comic>,
@@ -586,13 +606,20 @@ impl Library {
             .collect();
         match order {
             Order::Name => {}
+            Order::NameBack => listed.reverse(),
             Order::Newest => {
-                listed.sort_by_key(|(i, _)| std::cmp::Reverse(self.comics[*i].added));
+                listed.sort_by_key(|(i, _)| Reverse(self.comics[*i].added));
             }
             Order::LastRead => listed.sort_by_key(|(i, _)| {
                 let read = read.get(self.comics[*i].id.as_str());
                 read.map_or(usize::MAX, |r| r.0)
             }),
+            Order::Kind => listed.sort_by_cached_key(|(i, _)| self.comics[*i].kind()),
+            Order::KindBack => listed.sort_by_cached_key(|(i, _)| Reverse(self.comics[*i].kind())),
+            Order::Largest => listed.sort_by_key(|(i, _)| Reverse(self.comics[*i].size)),
+            Order::Smallest => listed.sort_by_key(|(i, _)| self.comics[*i].size),
+            Order::Changed => listed.sort_by_key(|(i, _)| Reverse(self.comics[*i].changed)),
+            Order::ChangedBack => listed.sort_by_key(|(i, _)| self.comics[*i].changed),
         }
         listed
     }
@@ -647,8 +674,18 @@ impl Library {
             }
         }
         // In the other orders the folder with the newest or last read comic already leads.
-        if settings.order == Order::Name {
-            folders.sort_by(|a, b| natord::compare_ignore_case(&a.name, &b.name));
+        match settings.order {
+            Order::Name | Order::NameBack => {
+                folders.sort_by(|a, b| settings.order.compare(&a.name, &b.name));
+            }
+            // They have no type.
+            Order::Kind | Order::KindBack => {
+                folders.sort_by(|a, b| Order::Name.compare(&a.name, &b.name));
+            }
+            Order::Largest => folders.sort_by_key(|f| Reverse(self.size_together(&f.comics))),
+            Order::Smallest => folders.sort_by_key(|f| self.size_together(&f.comics)),
+            Order::ChangedBack => folders.sort_by_key(|f| self.last_change(&f.comics)),
+            Order::Newest | Order::LastRead | Order::Changed => {}
         }
         // A folder with nothing but one series is that series already.
         let alone = folders.is_empty() && self.stack.is_none() && !self.at.as_os_str().is_empty();
@@ -754,6 +791,9 @@ mod tests {
         };
         let all = ["Red Skull 01", "Saga 2", "Saga 10", "Saga 10"];
         assert_eq!(titles(&library), all);
+        let mut back = library.listed(&History::default(), Order::NameBack);
+        back.reverse();
+        assert_eq!(back, library.listed(&History::default(), Order::Name));
         library.proven = library.comics.iter().map(|c| c.id.clone()).collect();
         assert_eq!(titles(&library)[0], "pack");
         library.filter = "SKULL red".into();

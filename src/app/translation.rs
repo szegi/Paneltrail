@@ -236,87 +236,10 @@ impl CbzApp {
         }
     }
 
-    fn draw_whole_comic_button(&mut self, ui: &mut egui::Ui) {
-        if self.settings.translation.engine.is_free_web() {
-            // These services block whoever sends them entire comics.
-            return;
-        }
-        if self.translated_count() >= self.book.pages {
-            self.comic.translate_whole = false;
-        } else if self.comic.translate_whole {
-            if ui
-                .button(tr("Stop"))
-                .on_hover_text(tr(
-                    "Stop translating the whole comic; finished pages are kept",
-                ))
-                .clicked()
-            {
-                self.comic.translate_whole = false;
-            }
-        } else if ui
-            .button(tr("Translate whole comic"))
-            .on_hover_text(tr(
-                "Works through every page in the background and keeps the result",
-            ))
-            .clicked()
-        {
-            self.comic.translate_whole = true;
-        }
-    }
-
     /// Whether the page has its translation, or an answer of why it has none, to get anew.
-    fn is_page_translated(&self, page: usize) -> bool {
+    pub(super) fn is_page_translated(&self, page: usize) -> bool {
         let key = (page, self.settings.translation.fingerprint());
         let analysis = &self.comic.analysis;
         analysis.translated.contains(&key) || analysis.translations.contains_key(&key)
-    }
-
-    /// Toolbar menu next to "Translate".
-    pub(super) fn draw_translation_menu(&mut self, ui: &mut egui::Ui) {
-        let total = self.book.pages;
-        if total == 0 {
-            ui.label(tr("Open a comic to translate it."));
-        } else {
-            ui.weak(tr(format!(
-                "{} of {total} pages translated to {}",
-                self.translated_count(),
-                self.settings.translation.target_language
-            )));
-            self.draw_whole_comic_button(ui);
-            ui.separator();
-            let again = self
-                .visible_pages()
-                .into_iter()
-                .any(|p| self.is_page_translated(p));
-            let name = if again {
-                "Translate this page again"
-            } else {
-                "Translate this page"
-            };
-            let button = super::toolbar::entry(ui, true, false, name, None);
-            if button
-                .on_hover_text(tr("All other pages keep their translation"))
-                .clicked()
-            {
-                self.overlays.translation = true;
-                for page in self.visible_pages() {
-                    if self.is_page_translated(page) {
-                        self.retry_translation(page);
-                    }
-                }
-                ui.close();
-            }
-        }
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.label(tr("Pages to translate ahead:"));
-            ui.add(
-                egui::DragValue::new(&mut self.settings.translate_ahead)
-                    .range(0..=crate::state::MOST_AHEAD),
-            );
-        });
-        if self.settings.translation.engine.is_free_web() {
-            ui.weak(tr("The free web translators work one page ahead at most."));
-        }
     }
 }

@@ -190,7 +190,7 @@ pub fn note_on_translator(engine: Engine, from: &str, to: &str) -> &'static str 
         }
         Engine::Phi4Mini => "The largest one, and the slowest without a fast processor.",
         Engine::GoogleWeb | Engine::MicrosoftWeb => {
-            "Good for nearly every language, and nothing to download."
+            "Good for nearly every language. The translator is not downloaded, only the small reader of balloons."
         }
         Engine::MyMemory => "Uneven: some lines were translated by people, others by a machine.",
         Engine::DeepL => "Known for natural European languages.",

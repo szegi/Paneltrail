@@ -15,6 +15,7 @@ use crate::lang::tr;
 use crate::pop;
 use crate::styles::Covering;
 use crate::theme;
+use crate::tiles::draw_frame;
 use egui::{Align, Color32, Layout, Rect, Vec2, vec2};
 
 const GAP: f32 = 8.0;
@@ -921,30 +922,6 @@ fn aside(ui: &mut egui::Ui, beside: f32, add: impl FnOnce(&mut egui::Ui)) {
             add(ui);
         });
     });
-}
-
-/// The frame of a picture to click, and a check mark in its corner when it is on.
-pub(super) fn draw_frame(
-    painter: &egui::Painter,
-    at: Rect,
-    colors: &theme::Palette,
-    on: bool,
-    pointed: bool,
-) {
-    let (width, color) = match (on, pointed) {
-        (true, _) => (3.0, colors.accent),
-        (false, true) => (2.0, colors.text),
-        _ => (1.0, colors.outline),
-    };
-    let edge = egui::Stroke::new(width, color);
-    painter.rect_stroke(at, 0.0, edge, egui::StrokeKind::Outside);
-    if on {
-        let middle = at.min + vec2(12.0, 12.0);
-        painter.circle_filled(middle, 9.0, colors.accent);
-        let check = [vec2(-4.0, 0.0), vec2(-1.0, 3.5), vec2(4.5, -3.5)];
-        let check = check.map(|by| middle + by).to_vec();
-        painter.line(check, egui::Stroke::new(2.0, colors.on_accent));
-    }
 }
 
 #[cfg(test)]

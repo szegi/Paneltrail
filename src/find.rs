@@ -175,7 +175,8 @@ impl Target {
 fn option_name(item: Item) -> &'static str {
     match item {
         Item::Resume => "When Paneltrail starts",
-        Item::Navigation => "Turning pages, and the right mouse button",
+        Item::Navigation => "How pages are turned",
+        Item::Mouse => "Esc and the right mouse button",
         Item::Pairs => "Which two pages lie side by side",
         Item::Fit => "The size a page opens in",
         Item::Zoom => "How fast the wheel zooms",
@@ -411,7 +412,7 @@ const NEEDS: &[(&str, &[Target])] = &[
     (
         "right click mouse button menu shift ctrl alt \
          prawy przycisk myszy prawy klawisz klik menu",
-        &[Set(Item::Navigation)],
+        &[Set(Item::Mouse)],
     ),
     (
         "disk space free up delete models \
@@ -548,7 +549,7 @@ mod tests {
             ("żółte strony", To(L::CleanScan)),
             ("spoiler", To(L::Covered)),
             ("hologram", To(L::Foil)),
-            ("prawy klawisz", Set(Item::Navigation)),
+            ("prawy klawisz", Set(Item::Mouse)),
             ("webtoon", To(L::Strip)),
             ("bokiem", Key(Action::TurnPage)),
             ("protanopia", To(L::Filter(ColorFilter::Protanopia))),

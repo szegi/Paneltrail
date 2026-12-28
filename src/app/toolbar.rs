@@ -299,7 +299,7 @@ impl CbzApp {
                 if !crate::lock::is_locked()
                     && entry(ui, true, false, "Online...", None)
                         .on_hover_text(tr(
-                            "Find manga through Aidoku sources and save chapters to read",
+                            "Find comics through Aidoku sources and save chapters to read",
                         ))
                         .clicked()
                 {

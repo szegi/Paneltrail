@@ -51,7 +51,7 @@ impl Library {
             shown: self.shown,
             order: settings.order,
             at: settings.by_folder.then(|| self.at.clone()),
-            stacks: settings.stacks,
+            stacks: settings.has_stacks(),
             stack: self.stack.clone(),
             names: [
                 settings.join_names,

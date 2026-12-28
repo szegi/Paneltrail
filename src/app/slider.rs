@@ -11,8 +11,13 @@ use crate::lang::tr;
 /// Height at the bottom of the window that the floating page slider reacts to and covers.
 pub(super) const SLIDER_OVERLAY_ZONE: f32 = 60.0;
 
+fn in_slider_zone(page_area: egui::Rect, pointer: egui::Pos2) -> bool {
+    page_area.x_range().contains(pointer.x) && pointer.y >= page_area.bottom() - SLIDER_OVERLAY_ZONE
+}
+
 impl CbzApp {
-    /// The slider that pops up while the pointer is near the bottom edge of the window.
+    /// The slider that pops up while the pointer is near the bottom edge of the page area. What
+    /// stands beside the page, such as the sheet of looks, keeps its own bottom edge.
     pub(super) fn draw_floating_slider(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
         let hover_bottom = !self.dialog_open()
             // It would cover the lower part of their window.
@@ -21,7 +26,7 @@ impl CbzApp {
             && ctx.input(|i| {
                 i.pointer
                     .hover_pos()
-                    .is_some_and(|pos| pos.y >= viewport_rect.bottom() - SLIDER_OVERLAY_ZONE)
+                    .is_some_and(|pos| in_slider_zone(viewport_rect, pos))
             });
 
         if hover_bottom
@@ -30,7 +35,8 @@ impl CbzApp {
         {
             egui::Area::new(egui::Id::unique("bottom_slider_overlay"))
                 .order(egui::Order::Foreground)
-                .anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -10.0))
+                .pivot(egui::Align2::CENTER_BOTTOM)
+                .fixed_pos(viewport_rect.center_bottom() - egui::vec2(0.0, 10.0))
                 .constrain(false)
                 .show(ctx, |ui| {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -406,7 +412,7 @@ fn stepped(page: usize, steps: isize, total: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::page_typed;
+    use super::{in_slider_zone, page_typed};
 
     #[test]
     fn a_typed_page_is_within_the_comic() {
@@ -415,5 +421,15 @@ mod tests {
         assert_eq!(page_typed("99", 20), Some(19));
         assert_eq!(page_typed("99999999999999999999999", 20), Some(19));
         assert_eq!(page_typed("", 20), None);
+    }
+
+    #[test]
+    fn the_slider_leaves_what_stands_beside_the_page_alone() {
+        let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 860.0));
+        let page_area = window.with_max_x(620.0);
+        assert!(in_slider_zone(window, egui::pos2(690.0, 838.0)));
+        assert!(in_slider_zone(page_area, egui::pos2(300.0, 838.0)));
+        assert!(!in_slider_zone(page_area, egui::pos2(690.0, 838.0)));
+        assert!(!in_slider_zone(page_area, egui::pos2(300.0, 400.0)));
     }
 }

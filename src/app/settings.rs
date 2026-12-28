@@ -8,10 +8,12 @@ use std::collections::HashMap;
 use super::CbzApp;
 use super::groups::StopTarget;
 use super::losing::Lost;
+use super::model_choice::{self, choose, row};
 use super::settings_models::{ModelList, model_picker};
+use super::settings_notes::{about_choice, choice, switch, with_note};
 use crate::analysis::Downloadable;
 use crate::guided;
-use crate::hotkeys::{self, Action, CTRL};
+use crate::hotkeys::{self, Action};
 use crate::library;
 use crate::options::{self, Item, Tab};
 use crate::panels::DetectorKind;
@@ -33,10 +35,11 @@ impl CbzApp {
         ui.label(tr("Pacing:"));
         let before = (self.settings.guided_pacing, self.settings.regroup_panels);
         for pacing in guided::Pacing::ALL {
-            ui.radio_value(&mut self.settings.guided_pacing, pacing, tr(pacing.label()));
-            ui.indent(("pacing", pacing as u8), |ui| {
-                ui.label(egui::RichText::new(tr(pacing.description())).small().weak());
-            });
+            ui.radio_value(&mut self.settings.guided_pacing, pacing, tr(pacing.label()))
+                .on_hover_text(tr(pacing.description()));
+            if self.settings.guided_pacing == pacing {
+                about_choice(ui, pacing.description());
+            }
         }
         ui.add_enabled(
             self.settings.guided_pacing.has_overview(),
@@ -53,59 +56,58 @@ impl CbzApp {
 
     fn draw_detector_settings(&mut self, ui: &mut egui::Ui) {
         let before = self.settings.detector;
-        for kind in DetectorKind::ALL {
-            ui.radio_value(&mut self.settings.detector, kind, tr(kind.label()));
-            ui.indent(("detector", kind as u8), |ui| {
-                ui.label(egui::RichText::new(tr(kind.description())).small().weak());
-                let manga = self.direction.rtl();
-                if let Some(rating) = crate::ratings::of_finder(kind, manga) {
-                    let about = if manga { "Manga" } else { "Western comics" };
-                    let text = format!("{}: {}", tr(about), rating.text());
-                    ui.label(egui::RichText::new(text).small());
-                }
-                if let Some(pack) = kind.pack() {
-                    if pack.is_installed() {
-                        ui.label(egui::RichText::new(tr("Downloaded")).small());
-                    } else {
-                        self.draw_download_button(ui, Downloadable::Detector(kind));
-                    }
-                }
-                if kind == DetectorKind::CustomYolo {
-                    ui.horizontal(|ui| {
-                        let label = self
-                            .settings
-                            .custom_model
-                            .as_ref()
-                            .map_or("No file chosen".to_string(), |p| p.display().to_string());
-                        ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
-                        if ui.button(tr("Choose...")).clicked()
-                            && let Some(path) = rfd::FileDialog::new()
-                                .add_filter("ONNX model", &["onnx", "ort"])
-                                .pick_file()
-                        {
-                            self.settings.custom_model = Some(path);
-                            self.comic
-                                .analysis
-                                .forget_detector(DetectorKind::CustomYolo);
-                        }
-                    });
-                }
-            });
+        let lines = model_choice::finders(self.direction.rtl());
+        let find = |line: &&model_choice::Line<_>| line.value == before;
+        let (facts, note) = lines
+            .iter()
+            .find(find)
+            .map(|line| (line.facts.clone(), line.note.clone()))
+            .unwrap_or_default();
+        let detector = &mut self.settings.detector;
+        row(ui, "Model:", |ui| choose(ui, "detector", detector, lines));
+        model_choice::facts_below(ui, &facts);
+        ui.label(egui::RichText::new(note).small().weak());
+        let kind = self.settings.detector;
+        if kind.pack().is_some_and(|pack| !pack.is_installed()) {
+            self.draw_download_button(ui, Downloadable::Detector(kind));
+        }
+        if kind == DetectorKind::CustomYolo {
+            self.draw_own_detector(ui);
         }
         if before != self.settings.detector {
             self.guide.pending_stop = Some(StopTarget::First);
         }
     }
 
+    /// The file of a model of the reader's own.
+    fn draw_own_detector(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            if ui.button(tr("Choose...")).clicked()
+                && let Some(path) = rfd::FileDialog::new()
+                    .add_filter("ONNX model", &["onnx", "ort"])
+                    .pick_file()
+            {
+                self.settings.custom_model = Some(path);
+                self.comic
+                    .analysis
+                    .forget_detector(DetectorKind::CustomYolo);
+            }
+            let file = self.settings.custom_model.as_ref();
+            let label = file.map_or("No file chosen".to_string(), |p| p.display().to_string());
+            ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
+        });
+    }
+
     fn draw_extraction_settings(&mut self, ui: &mut egui::Ui) {
-        ui.label(
-            egui::RichText::new(
-                tr(format!("Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect \
-                 in the cut-outs window, where you can arrange, export, copy or open them in your \
-                 image editor.", hotkeys::primary_label(Action::ToggleExtract))),
-            )
-            .small(),
+        let note = format!(
+            "Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect \
+             in the cut-outs window, where you can arrange, export, copy or open them in your \
+             image editor.",
+            hotkeys::primary_label(Action::ToggleExtract)
         );
+        with_note(ui, &note, |ui| {
+            ui.label(tr("Cuts objects out of the picture"));
+        });
         let item = Downloadable::Segmenter;
         if item.is_installed() {
             ui.label(egui::RichText::new(tr("MobileSAM downloaded.")).small());
@@ -124,45 +126,42 @@ impl CbzApp {
         let by_folder = &mut self.settings.library.by_folder;
         ui.radio_value(by_folder, false, tr("All comics at once"));
         ui.radio_value(by_folder, true, tr("Folder by folder"));
+        switch(
+            ui,
+            &mut self.settings.library.list,
+            "List of files instead of covers",
+            "Name, type, size and date in rows. A click on a heading sorts by it.",
+        );
     }
 
     fn draw_series_settings(&mut self, ui: &mut egui::Ui) {
-        let weak = |ui: &mut egui::Ui, text: &str| {
-            ui.label(egui::RichText::new(tr(text)).small().weak());
-        };
         let library = &mut self.settings.library;
-        ui.checkbox(
-            &mut library.stacks,
-            tr("Put the comics of a series on one stack"),
-        );
-        weak(
+        switch(
             ui,
+            &mut library.stacks,
+            "Put a series on one stack",
             "A series is what stands before the number in the file names, as in BIONICLE_01.",
         );
         if !library.stacks {
             return;
         }
-        ui.checkbox(
-            &mut library.join_names,
-            tr("Join series whose names are written differently"),
-        );
-        weak(
+        switch(
             ui,
+            &mut library.join_names,
+            "Join names written differently",
             "Black Hood and Black Hood Comics, Topix v2 and v4, CGR and Career Girl Romances. \
              Needs no model.",
         );
         let joins = library.join_names;
         ui.add_enabled_ui(joins, |ui| {
-            ui.checkbox(
+            switch(
+                ui,
                 &mut library.like_names,
-                tr("Also join names that a small model finds alike"),
+                "Join names a small model finds alike",
+                "Asteriks and Asterix, The Smurfs and Les Schtroumpfs. Only series with a single comic are \
+                 compared, on this computer, and each name once. It can be wrong now and then.",
             );
         });
-        weak(
-            ui,
-            "Asteriks and Asterix, The Smurfs and Les Schtroumpfs. Only series with a single comic are \
-             compared, on this computer, and each name once. It can be wrong now and then.",
-        );
         if joins && library.like_names {
             if Downloadable::SeriesNames.is_installed() {
                 self.library.draw_comparing(ui);
@@ -171,12 +170,10 @@ impl CbzApp {
             }
         }
         let library = &mut self.settings.library;
-        ui.checkbox(
-            &mut library.model_names,
-            tr("Use series names that a large language model found"),
-        );
-        weak(
+        switch(
             ui,
+            &mut library.model_names,
+            "Names found by a large language model",
             "For Ollama or an online service. The model gets only names from \
              the file names, and only when you press the button. One that runs on this computer, \
              as with Ollama, keeps them here. It can be wrong; \"Forget its names\" undoes it all.",
@@ -187,10 +184,7 @@ impl CbzApp {
         let mut fetch = None;
         let keys = &mut self.settings.translation;
         let lists = &self.downloads.lists.lists;
-        egui::Grid::new("series_grid")
-            .num_columns(2)
-            .spacing([12.0, 8.0])
-            .show(ui, |ui| namer_rows(ui, library, keys, lists, &mut fetch));
+        namer_rows(ui, library, keys, lists, &mut fetch);
         if let Some(source) = fetch {
             self.fetch_models(source, ui.ctx());
         }
@@ -202,17 +196,16 @@ impl CbzApp {
     fn draw_option(&mut self, ui: &mut egui::Ui, item: Item) {
         match item {
             Item::Keys => {
-                ui.label(
-                    egui::RichText::new(tr(format!(
-                        "{} turns a page that was scanned on its side. {}+Left goes back to the \
-                         page you jumped from.",
-                        hotkeys::primary_label(Action::TurnPage),
-                        hotkeys::ALT
-                    )))
-                    .small()
-                    .weak(),
+                let note = format!(
+                    "{} turns a page that was scanned on its side. {}+Left goes back to the \
+                     page you jumped from.",
+                    hotkeys::primary_label(Action::TurnPage),
+                    hotkeys::ALT
                 );
-                if ui.button(tr("See and change the shortcuts...")).clicked() {
+                let clicked = with_note(ui, &note, |ui| {
+                    ui.button(tr("See and change the shortcuts...")).clicked()
+                });
+                if clicked {
                     self.open_dialog(Dialog::Shortcuts);
                 }
             }
@@ -452,7 +445,7 @@ fn room_beside(area: egui::Rect, place: egui::Rect) -> Option<(bool, f32)> {
 /// The options that are a switch or two and a note, with nothing to download.
 fn plain_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
     match item {
-        Item::Resume | Item::Navigation | Item::Zoom | Item::Pan => {
+        Item::Resume | Item::Navigation | Item::Zoom | Item::Pan | Item::Mouse => {
             movement_option(ui, settings, item);
         }
         Item::Language
@@ -480,23 +473,17 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
             );
         }
         Item::Navigation => {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Turn pages with:"));
-                let mode = &mut settings.page_nav_mode;
-                ui.radio_value(mode, PageNavMode::ClickZones, tr("Click zones"));
-                ui.radio_value(mode, PageNavMode::ArrowButtons, tr("Arrow buttons"));
-            });
-            // With no key to tell them apart, every right click opens the menu.
-            let apart = settings.comfort.menu_key.name().is_some();
-            ui.add_enabled(
-                apart,
-                egui::Checkbox::new(
-                    &mut settings.comfort.right_click_back,
-                    tr("In the guided view and under the spoiler cover, a right click goes back"),
-                ),
+            choice(
+                ui,
+                "Turn pages with:",
+                &mut settings.page_nav_mode,
+                [
+                    (PageNavMode::ClickZones, "Click zones"),
+                    (PageNavMode::ArrowButtons, "Arrow buttons"),
+                ],
             );
-            menu_key_option(ui, &mut settings.comfort);
         }
+        Item::Mouse => mouse_option(ui, &mut settings.comfort),
         Item::Zoom => {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Zoom sensitivity:"));
@@ -508,25 +495,45 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
             });
         }
         Item::Pan => {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Move the page with:"));
-                let mode = &mut settings.pan_mode;
-                ui.radio_value(mode, PanMode::CtrlDrag, tr(format!("{CTRL} + mouse drag")));
-                ui.radio_value(mode, PanMode::Drag, tr("Mouse drag"));
-            });
+            choice(
+                ui,
+                "Move the page with:",
+                &mut settings.pan_mode,
+                [
+                    (PanMode::CtrlDrag, CTRL_DRAG),
+                    (PanMode::Drag, "Mouse drag"),
+                ],
+            );
         }
         _ => {}
     }
 }
 
-/// Which key opens the menu of the page together with a right click.
-fn menu_key_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+const CTRL_DRAG: &str = if cfg!(target_os = "macos") {
+    "Cmd + drag"
+} else {
+    "Ctrl + drag"
+};
+
+/// Where Esc and a right click lead.
+fn mouse_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
     use crate::comfort::MenuKey;
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr("Right click opens the menu of the page with:"));
-        for key in MenuKey::ALL {
-            ui.radio_value(&mut comfort.menu_key, key, tr(key.label()));
-        }
+    switch(
+        ui,
+        &mut comfort.escape_to_library,
+        "Esc goes back to the library",
+        "First it closes what is open over the page, leaves full screen and the guided \
+         view, and zooms back out",
+    );
+    // With no key to tell them apart, every right click opens the menu.
+    let apart = comfort.menu_key.name().is_some();
+    ui.add_enabled_ui(apart, |ui| {
+        switch(
+            ui,
+            &mut comfort.right_click_back,
+            "Right click goes back a panel",
+            "In the guided view and under the spoiler cover",
+        );
     });
     let note = match (comfort.menu_key, comfort.right_click_back) {
         (MenuKey::None, _) => "Every right click on the page opens its menu, and none goes back.",
@@ -536,82 +543,68 @@ fn menu_key_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
         }
         (_, false) => "A right click without the key opens it too, unless it goes back.",
     };
-    ui.indent("menu_key_note", |ui| {
-        ui.label(egui::RichText::new(tr(note)).small().weak());
+    with_note(ui, note, |ui| {
+        let keys = MenuKey::ALL.map(|key| (key, key.label()));
+        choice(ui, "Menu on right click with:", &mut comfort.menu_key, keys);
     });
 }
 
 /// The switches of the comfort settings, each with a short note.
 fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
     let comfort = &mut settings.comfort;
-    let note = |ui: &mut egui::Ui, text: &str| {
-        ui.indent(("option_note", item as u8), |ui| {
-            ui.label(egui::RichText::new(tr(text)).small().weak());
-        });
-    };
     match item {
         Item::Glide => {
-            ui.checkbox(
-                &mut comfort.smooth,
-                tr("Moving and zooming a page slows down softly"),
-            );
+            ui.checkbox(&mut comfort.smooth, tr("Smooth moving and zooming"));
         }
         Item::Pairs => {
-            ui.checkbox(
-                &mut comfort.cover_alone,
-                tr("With two pages side by side, the cover stands alone"),
+            let note = format!(
+                "Pages as wide as two always do. {} moves the pairs by one page.",
+                hotkeys::primary_label(Action::MovePairs)
             );
-            note(
+            switch(
                 ui,
-                &format!(
-                    "Pages as wide as two always do. {} moves the pairs by one page.",
-                    hotkeys::primary_label(Action::MovePairs)
-                ),
+                &mut comfort.cover_alone,
+                "The cover stands alone with two pages",
+                &note,
             );
         }
         Item::Fit => {
-            ui.checkbox(
-                &mut comfort.fit_width,
-                tr("Fit pages to the width of the window"),
-            );
-            ui.checkbox(
-                &mut comfort.keep_zoom,
-                tr("The next page is zoomed in as much as this one"),
-            );
+            ui.checkbox(&mut comfort.fit_width, tr("Fit to the window's width"));
+            ui.checkbox(&mut comfort.keep_zoom, tr("Keep the zoom on the next page"));
         }
         Item::EdgeStop => {
-            ui.checkbox(
-                &mut comfort.edge_stop,
-                tr("Scrolling stops at the edge of a zoomed-in page"),
-            );
-            note(
+            switch(
                 ui,
+                &mut comfort.edge_stop,
+                "Stop at the edge of a zoomed-in page",
                 "Rest the wheel for a moment, then scroll on to turn the page.",
             );
         }
         Item::Riffle => {
-            ui.checkbox(
-                &mut comfort.riffle,
-                tr("Hold PageDown, PageUp, Shift and an arrow, or the mouse button on a side of the page to riffle"),
-            );
-            note(
+            switch(
                 ui,
-                "Pages go by faster the longer it is held, and stop for a moment at chapters, \
-                 pins and spreads. A short press turns one page.",
+                &mut comfort.riffle,
+                "Hold to riffle through the pages",
+                "Hold PageDown, PageUp, Shift and an arrow, or the mouse button on a side of the \
+                 page. Pages go by faster the longer it is held, and stop for a moment at \
+                 chapters, pins and spreads. A short press turns one page.",
             );
         }
         Item::PageCurl => {
-            ui.checkbox(&mut comfort.page_curl, tr("Pages curl over like paper"));
-            note(
+            switch(
                 ui,
+                &mut comfort.page_curl,
+                "Pages curl over like paper",
                 "When one page is turned. You can also drag it over with the mouse. Jumps and riffling go straight to the page, and so do \
                  the guided view, the scroll view and pages under the spoiler cover.",
             );
         }
         Item::MiddleZoom => {
-            ui.checkbox(
+            switch(
+                ui,
                 &mut comfort.middle_zoom,
-                tr("The middle mouse button zooms in on a spot, and back out"),
+                "Middle button zooms in",
+                "The middle mouse button zooms in on a spot, and back out",
             );
         }
         Item::Slider => {
@@ -619,57 +612,53 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 &mut settings.always_show_slider,
                 tr("Always show the slider"),
             );
-            ui.checkbox(
+            switch(
+                ui,
                 &mut comfort.page_number,
-                tr("Show the page number in the corner, in full screen too"),
+                "Page number in the corner",
+                "Also in full screen, where the toolbar is hidden",
             );
-            ui.checkbox(
-                &mut settings.accordion,
-                tr("Fan the pages out like a deck of cards"),
-            );
+            ui.checkbox(&mut settings.accordion, tr("Fan the pages out like cards"));
         }
         Item::SliderWheel => {
-            ui.checkbox(
+            switch(
+                ui,
                 &mut comfort.slider_wheel,
-                tr("The wheel over the slider moves by single pages"),
+                "Pick a page with the wheel",
+                "The wheel over the slider moves by single pages. A click opens the page that \
+                 was picked.",
             );
-            note(ui, "A click opens the page that was picked with the wheel.");
         }
         Item::AutoHide => {
-            ui.checkbox(
-                &mut comfort.auto_hide,
-                tr("Hide the toolbar and the pointer after 2 seconds of rest"),
-            );
-            note(
+            switch(
                 ui,
-                "Once this window is closed. The toolbar slides in when the pointer nears the \
-                 upper edge.",
+                &mut comfort.auto_hide,
+                "Hide the toolbar while reading",
+                "After 2 seconds of rest, together with the pointer, once this window is closed. \
+                 It slides in when the pointer nears the upper edge.",
             );
         }
         Item::ThumbMenu => {
-            ui.checkbox(
+            switch(
+                ui,
                 &mut comfort.thumb_menu,
-                tr("Holding a finger on the page opens a menu around it"),
+                "Hold a finger to open the menu",
+                "Off, it goes back by one panel in the guided view.",
             );
-            note(ui, "Off, it goes back by one panel in the guided view.");
         }
         Item::NextArrow => {
-            ui.checkbox(
-                &mut comfort.next_arrow,
-                tr("Arrow to the next panel in unusual layouts"),
-            );
-            note(
+            switch(
                 ui,
+                &mut comfort.next_arrow,
+                "Arrow to the next panel",
                 "Where the next panel is not the one beside or the first below.",
             );
         }
         Item::ReadingRow => {
-            ui.checkbox(
-                &mut comfort.reading_row,
-                tr("Show them at the top of the library"),
-            );
-            note(
+            switch(
                 ui,
+                &mut comfort.reading_row,
+                "Show them at the top of the library",
                 "Up to five that were begun but not finished, or come next in their series.",
             );
         }
@@ -685,49 +674,43 @@ fn namer_rows(
     lists: &HashMap<ModelSource, ModelList>,
     fetch: &mut Option<ModelSource>,
 ) {
-    ui.label(tr("Ask:"));
-    let before = library.namer;
-    egui::ComboBox::from_id_salt("series_namer")
-        .width(250.0)
-        .truncate()
-        .selected_text(tr(library.namer.label()))
-        .show_ui(ui, |ui| {
-            for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
-                ui.selectable_value(&mut library.namer, reader, tr(reader.label()));
-            }
-        });
-    if before != library.namer {
+    let namer = &mut library.namer;
+    if row(ui, "Ask:", |ui| {
+        choose(ui, "series_namer", namer, model_choice::services())
+    }) {
         library.namer_model = library.namer.default_model().into();
     }
-    ui.end_row();
     if let Some(source) = library.namer.model_source() {
-        ui.label(tr("Model:"));
-        if model_picker(
-            ui,
-            "series_model",
-            &mut library.namer_model,
-            library.namer.suggested_models(),
-            lists.get(&source),
-        ) {
+        let suggested = library.namer.suggested_models();
+        let list = lists.get(&source);
+        if row(ui, "Model:", |ui| {
+            model_picker(
+                ui,
+                "series_model",
+                &mut library.namer_model,
+                suggested,
+                list,
+            )
+        }) {
             *fetch = Some(source);
         }
-        ui.end_row();
     }
     let (label, key) = match library.namer {
         Reader::Claude => ("Anthropic API key:", &mut keys.keys.claude),
         Reader::Gemini => ("Gemini API key:", &mut keys.keys.gemini),
         _ => {
-            ui.label(tr("Server URL:"));
             let url = &mut keys.openai_base_url;
-            ui.add(egui::TextEdit::singleline(url).desired_width(260.0));
-            ui.end_row();
+            row(ui, "Server URL:", |ui| {
+                ui.add(egui::TextEdit::singleline(url).desired_width(f32::INFINITY));
+            });
             ("Server API key:", &mut keys.keys.openai)
         }
     };
-    ui.label(tr(label));
-    ui.add(egui::TextEdit::singleline(key).password(true))
-        .on_hover_text(tr("Shared with the translation settings."));
-    ui.end_row();
+    row(ui, label, |ui| {
+        let field = egui::TextEdit::singleline(key).password(true);
+        ui.add(field.desired_width(f32::INFINITY))
+            .on_hover_text(tr("Shared with the translation settings."));
+    });
 }
 
 #[cfg(test)]
