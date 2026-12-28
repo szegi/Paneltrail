@@ -375,8 +375,10 @@ impl Manager {
                 for model in present {
                     let size = self.size_of(model);
                     ui.vertical(|ui| {
-                        // The column would become as narrow as the longest word.
-                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                        // Of one width: it would become as narrow as the longest word, and a long
+                        // purpose would make the window wider.
+                        ui.set_width(180.0);
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
                         ui.label(tr(&model.name));
                         ui.label(weak(model.purpose.to_owned()));
                     })
@@ -497,7 +499,7 @@ impl Manager {
             .iter()
             .any(|f| self.sizes.get(f.local_name) != Some(&f.bytes));
         if incomplete || !damaged.is_empty() {
-            ui.horizontal(|ui| {
+            ui.vertical(|ui| {
                 let text = if damaged.is_empty() {
                     "Incomplete"
                 } else {

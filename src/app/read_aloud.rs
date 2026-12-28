@@ -2,6 +2,7 @@
 //! from reading the page for the translation; a page not read yet is read first.
 
 use super::CbzApp;
+use super::settings_notes::{switch, with_note};
 use crate::lang::tr;
 use crate::speech::{self, Speaker, Text};
 use crate::translate;
@@ -130,33 +131,21 @@ impl CbzApp {
 
     pub(super) fn draw_read_aloud_settings(&mut self, ui: &mut egui::Ui) {
         let was_on = self.settings.speech.on;
-        ui.checkbox(
+        switch(
+            ui,
             &mut self.settings.speech.on,
-            tr(format!(
+            &format!(
                 "Ctrl+click a balloon to hear it ({})",
                 crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleReadAloud)
-            )),
+            ),
+            "The text comes from reading the page for the translation, so the reader chosen \
+             above has to work. Ctrl+click beside the balloons, or Esc, stops the voice.",
         );
         if was_on && !self.settings.speech.on {
             self.settings.speech.on = true;
             self.toggle_read_aloud();
         }
-        ui.label(
-            egui::RichText::new(tr(
-                "The text comes from reading the page for the translation, so the reader chosen \
-                 above has to work. Ctrl+click beside the balloons, or Esc, stops the voice.",
-            ))
-            .small()
-            .weak(),
-        );
         let settings = &mut self.settings.speech;
-        egui::ComboBox::from_label(tr("Voice"))
-            .selected_text(tr(settings.voice.label()))
-            .show_ui(ui, |ui| {
-                for voice in speech::Voice::ALL {
-                    ui.selectable_value(&mut settings.voice, voice, tr(voice.label()));
-                }
-            });
         let note = match settings.voice {
             speech::Voice::System => {
                 "The voices installed on this computer. On Windows a language without a voice \
@@ -175,7 +164,15 @@ impl CbzApp {
                  the languages you read. Its pace cannot be changed."
             }
         };
-        ui.label(egui::RichText::new(tr(note)).small());
+        with_note(ui, note, |ui| {
+            egui::ComboBox::from_label(tr("Voice"))
+                .selected_text(tr(settings.voice.label()))
+                .show_ui(ui, |ui| {
+                    for voice in speech::Voice::ALL {
+                        ui.selectable_value(&mut settings.voice, voice, tr(voice.label()));
+                    }
+                });
+        });
         if settings.voice == speech::Voice::Supertonic {
             egui::ComboBox::from_label(tr("Speaker"))
                 .selected_text(tr(settings.speaker.as_str()))

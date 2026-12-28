@@ -51,6 +51,8 @@ impl Tab {
 pub enum Item {
     Resume,
     Navigation,
+    /// Where Esc and a right click lead.
+    Mouse,
     Pairs,
     Fit,
     Zoom,
@@ -159,72 +161,79 @@ pub const ENTRIES: &[Entry] = &[
     entry(
         Item::Navigation,
         Tab::Reading,
-        "Pages",
-        "page navigation turn click zones arrow buttons next previous right click shift alt menu esc escape back library \
-         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia prawy klawisz klik powrót wróć biblioteka",
+        "Turning pages",
+        "page navigation turn click zones arrow buttons next previous \
+         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia",
     ),
     entry(
-        Item::Pairs,
+        Item::Riffle,
         Tab::Reading,
-        "Pages",
-        "two pages spread side by side cover alone pairs double \
-         dwie strony obok siebie rozkładówka okładka osobno pary",
+        "Turning pages",
+        "riffle flip thumb hold page down up fast quick chapters pins spreads brake \
+         kartkowanie kartkuj kciuk przytrzymanie szybkie rozdziały piny rozkładówki hamulec",
+    ),
+    entry(
+        Item::EdgeStop,
+        Tab::Reading,
+        "Turning pages",
+        "stop scroll scrolling wheel edge border barrier resistance pause accidental turn zoomed \
+         próg opór krawędź blokada pauza kółko rolka przewijanie przypadkowe",
+    ),
+    entry(
+        Item::PageCurl,
+        Tab::Reading,
+        "Turning pages",
+        "page curl paper turn drag pull animation physical book transition \
+         zawijanie kartki papier przewracanie przeciąganie animacja przejście",
     ),
     entry(
         Item::Fit,
         Tab::Reading,
-        "Pages",
+        "Size and movement",
         "fit width window whole page keep remember zoom \
          dopasuj dopasowanie szerokość okna cała strona zapamiętaj powiększenie",
     ),
     entry(
+        Item::Pairs,
+        Tab::Reading,
+        "Size and movement",
+        "two pages spread side by side cover alone pairs double \
+         dwie strony obok siebie rozkładówka okładka osobno pary",
+    ),
+    entry(
+        Item::Glide,
+        Tab::Reading,
+        "Size and movement",
+        "smooth soft slow down glide inertia spring animation moving zooming \
+         płynne miękkie wyhamowanie sprężyna ruch przesuwanie przybliżanie animacja",
+    ),
+    entry(
         Item::Zoom,
         Tab::Reading,
-        "Pages",
+        "Mouse and keys",
         "zoom sensitivity speed magnify \
          przybliżanie powiększenie czułość szybkość",
     ),
     entry(
         Item::Pan,
         Tab::Reading,
-        "Pages",
+        "Mouse and keys",
         "pan control mouse drag ctrl move \
          przesuwanie przeciąganie mysz",
     ),
     entry(
-        Item::Glide,
-        Tab::Reading,
-        "Pages",
-        "smooth soft slow down glide inertia spring animation moving zooming \
-         płynne miękkie wyhamowanie sprężyna ruch przesuwanie przybliżanie animacja",
-    ),
-    entry(
-        Item::EdgeStop,
-        Tab::Reading,
-        "Pages",
-        "stop scroll scrolling wheel edge border barrier resistance pause accidental turn zoomed \
-         próg opór krawędź blokada pauza kółko rolka przewijanie przypadkowe",
-    ),
-    entry(
-        Item::Riffle,
-        Tab::Reading,
-        "Pages",
-        "riffle flip thumb hold page down up fast quick chapters pins spreads brake \
-         kartkowanie kartkuj kciuk przytrzymanie szybkie rozdziały piny rozkładówki hamulec",
-    ),
-    entry(
-        Item::PageCurl,
-        Tab::Reading,
-        "Pages",
-        "page curl paper turn drag pull animation physical book transition \
-         zawijanie kartki papier przewracanie przeciąganie animacja przejście",
-    ),
-    entry(
         Item::MiddleZoom,
         Tab::Reading,
-        "Pages",
+        "Mouse and keys",
         "middle mouse button click wheel zoom in detail spot 2x \
          środkowy przycisk myszy kliknięcie kółkiem rolką zbliżenie powiększenie szczegół",
+    ),
+    entry(
+        Item::Mouse,
+        Tab::Reading,
+        "Mouse and keys",
+        "right click shift ctrl alt menu esc escape back library \
+         prawy klawisz przycisk klik menu powrót wróć cofa biblioteka",
     ),
     entry(
         Item::Slider,

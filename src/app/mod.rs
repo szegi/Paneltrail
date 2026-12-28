@@ -62,6 +62,7 @@ mod settings_effects;
 mod settings_interface;
 mod settings_keys;
 mod settings_models;
+mod settings_notes;
 mod shortcuts;
 mod slider;
 mod status;

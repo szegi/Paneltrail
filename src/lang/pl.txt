@@ -752,8 +752,6 @@ The child lock is on. It is opened in Settings, Picture tools.
 Blokada dla dzieci jest włączona. Otwiera się ją w Ustawieniach, w Narzędziach.
 The lock is on: no reading online, no X-ray and no downloads.
 Blokada jest włączona: bez czytania przez internet, bez rentgena i bez pobierania.
-Turns off reading online, X-ray and downloads until the code is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files. Reset Defaults does not open it, so remember the code.
-Wyłącza czytanie przez internet, rentgen i pobieranie, dopóki ktoś nie wpisze kodu. Chroni dziecko przed złym przyciskiem, a nie przed kimś, kto umie usunąć pliki programu. Przywrócenie ustawień jej nie otwiera, więc zapamiętaj kod.
 Code, at least 4 signs
 Kod, co najmniej 4 znaki
 Open the lock
@@ -1126,20 +1124,12 @@ All comics at once
 Wszystkie komiksy naraz
 Folder by folder
 Folder po folderze
-Put the comics of a series on one stack
-Komiksy jednej serii na jednym stosie
 A series is what stands before the number in the file names, as in BIONICLE_01.
 Seria to to, co w nazwie pliku stoi przed numerem, jak w BIONICLE_01.
-Join series whose names are written differently
-Łącz serie, których nazwy zapisano różnie
 Black Hood and Black Hood Comics, Topix v2 and v4, CGR and Career Girl Romances. Needs no model.
 Black Hood i Black Hood Comics, Topix v2 i v4, CGR i Career Girl Romances. Nie potrzeba modelu.
-Also join names that a small model finds alike
-Łącz też nazwy, które mały model uzna za podobne
 Asteriks and Asterix, The Smurfs and Les Schtroumpfs. Only series with a single comic are compared, on this computer, and each name once. It can be wrong now and then.
 Asteriks i Asterix, The Smurfs i Les Schtroumpfs. Porównywane są tylko serie z jednym komiksem, na tym komputerze, każda nazwa raz. Czasem może się pomylić.
-Use series names that a large language model found
-Użyj nazw serii znalezionych przez duży model językowy
 For Ollama or an online service. The model gets only names from the file names, and only when you press the button. One that runs on this computer, as with Ollama, keeps them here. It can be wrong; "Forget its names" undoes it all.
 Dla Ollamy lub usługi w internecie. Model dostaje tylko nazwy z nazw plików i tylko po naciśnięciu przycisku. Model na tym komputerze, jak w Ollamie, nigdzie ich nie wysyła. Może się pomylić; „Zapomnij jego nazwy” wszystko cofa.
 {} turns a page that was scanned on its side. {}+Left goes back to the page you jumped from.
@@ -1167,37 +1157,21 @@ Zacznij od pustego okna
 Start in full screen
 Zaczynaj na pełnym ekranie
 Turn pages with:
-Przewracanie stron:
+Jak:
 Click zones
-Kliknięcie z boku strony
+Kliknięcie z boku
 Arrow buttons
-Przyciski ze strzałkami
+Strzałki
 Zoom sensitivity:
 Czułość przybliżania:
 Move the page with:
 Przesuwanie strony:
-{} + mouse drag
-{} + przeciąganie
 Mouse drag
 Przeciąganie
-Moving and zooming a page slows down softly
-Przesuwanie i przybliżanie łagodnie zwalnia
-With two pages side by side, the cover stands alone
-Gdy widać dwie strony, okładka stoi sama
 Pages as wide as two always do. {} moves the pairs by one page.
 Strony szerokie jak dwie zawsze stoją same. {} przesuwa pary o jedną stronę.
-Fit pages to the width of the window
-Dopasuj strony do szerokości okna
-The next page is zoomed in as much as this one
-Następna strona jest przybliżona tak samo jak ta
-Scrolling stops at the edge of a zoomed-in page
-Przewijanie zatrzymuje się na krawędzi przybliżonej strony
 Rest the wheel for a moment, then scroll on to turn the page.
 Zatrzymaj kółko na chwilę, a potem kręć dalej, żeby przewrócić stronę.
-Hold PageDown, PageUp, Shift and an arrow, or the mouse button on a side of the page to riffle
-Przytrzymaj PageDown, PageUp, Shift ze strzałką albo przycisk myszy z boku strony, żeby kartkować
-Pages go by faster the longer it is held, and stop for a moment at chapters, pins and spreads. A short press turns one page.
-Im dłużej trzymasz, tym szybciej lecą strony; zatrzymują się na chwilę przy rozdziałach, pinezkach i rozkładówkach. Krótkie naciśnięcie przewraca jedną stronę.
 Pages curl over like paper
 Strony zawijają się jak papier
 When one page is turned. You can also drag it over with the mouse. Jumps and riffling go straight to the page, and so do the guided view, the scroll view and pages under the spoiler cover.
@@ -1206,24 +1180,8 @@ The middle mouse button zooms in on a spot, and back out
 Środkowy przycisk myszy przybliża miejsce i oddala
 Always show the slider
 Zawsze pokazuj suwak
-Show the page number in the corner, in full screen too
-Pokazuj numer strony w rogu, także na pełnym ekranie
-Fan the pages out like a deck of cards
-Rozkładaj strony jak talię kart
-The wheel over the slider moves by single pages
-Kółko nad suwakiem przechodzi po jednej stronie
-A click opens the page that was picked with the wheel.
-Kliknięcie otwiera stronę wybraną kółkiem.
-Hide the toolbar and the pointer after 2 seconds of rest
-Ukrywaj pasek narzędzi i wskaźnik po 2 sekundach bez ruchu
-Once this window is closed. The toolbar slides in when the pointer nears the upper edge.
-Po zamknięciu tego okna. Pasek wraca, gdy wskaźnik zbliży się do górnej krawędzi.
-Holding a finger on the page opens a menu around it
-Przytrzymanie palca na stronie otwiera wokół niego menu
 Off, it goes back by one panel in the guided view.
 Wyłączone: przytrzymanie cofa o jeden kadr w widoku kadr po kadrze.
-Arrow to the next panel in unusual layouts
-Strzałka do następnego kadru przy nietypowym układzie
 Where the next panel is not the one beside or the first below.
 Gdy następny kadr nie leży obok ani jako pierwszy poniżej.
 Show them at the top of the library
@@ -1244,8 +1202,6 @@ Shared with the translation settings.
 Wspólny z ustawieniami tłumaczenia.
 
 ## app/settings_effects.rs
-Hide panels until you step forward to them ({})
-Ukryj kadry, dopóki do nich nie dojdziesz ({})
 Off in the Scroll view: there you see nothing before you scroll to it.
 Nie działa w pasku stron: tam i tak nie widać tego, do czego nie przewiniesz.
 The whole page stays in view. Space, a click, the wheel or the arrow uncovers the next panel, and then turns the page. Everything after the panel you are on is covered when you switch this on. Pages you read stay clear, and so does the bird's-eye view.
@@ -1284,8 +1240,6 @@ Give the pictures depth ({})
 Nadaj obrazkom głębię ({})
 Characters shift a little against the background as you move the mouse, inside each panel. With the mouse in the middle or outside the window the page is untouched. Depth Anything V2 Small finds out what is near, on this computer.
 Postacie lekko przesuwają się względem tła, gdy ruszasz myszą, w każdym kadrze osobno. Gdy mysz jest na środku lub poza oknem, strona się nie zmienia. To, co jest blisko, rozpoznaje na tym komputerze Depth Anything V2 Small.
-Depth Anything V2 Small downloaded.
-Depth Anything V2 Small jest pobrany.
 Holographic foil
 Folia holograficzna
 A soft light follows the mouse and glints over the shapes in the panels with a rainbow sheen, like a foil variant cover.
@@ -1298,8 +1252,6 @@ The holographic foil does not work on this computer: {}
 Folia holograficzna nie działa na tym komputerze: {}
 The depth effect does not work on this computer: {}
 Efekt głębi nie działa na tym komputerze: {}
-Enlarge single speech balloons ({})
-Powiększaj pojedyncze dymki ({})
 The page stays as it is, only the balloon comes forward. On a touch screen a tap does it, and another tap puts it back. Tab and Shift+Tab go from balloon to balloon in reading order.
 Strona zostaje taka sama, tylko dymek wychodzi do przodu. Na ekranie dotykowym wystarczy stuknąć, a drugie stuknięcie go odkłada. Tab i Shift+Tab przechodzą między dymkami w kolejności czytania.
 Size
@@ -1324,8 +1276,6 @@ Remove noise
 Usuń szum
 Evens out grain and JPEG compression, but not across lines.
 Wygładza ziarno i ślady kompresji JPEG, ale nie linie.
-Enlarge pages with a low resolution
-Powiększ strony o małej rozdzielczości
 Pages less than 1100 pixels wide get sharper lines and lettering from a small model. The files stay as they are.
 Strony węższe niż 1100 pikseli dostają ostrzejsze linie i litery dzięki małemu modelowi. Pliki się nie zmieniają.
 Color black-and-white pages
@@ -1346,18 +1296,14 @@ Color filter
 Filtr kolorów
 
 ## app/settings_interface.rs
-Language of the program:
-Język programu:
 Interface size:
-Wielkość napisów i przycisków:
+Wielkość programu:
 Reset
 Przywróć
 Ctrl and + or -  change it too, Ctrl and 0 goes back.
 Zmieniają ją też Ctrl i + lub -, a Ctrl i 0 przywraca zwykłą.
 Menus and windows:
 Menu i okna:
-High-contrast interface: white on black, thick outlines
-Wysoki kontrast: białe na czarnym, grube obramowania
 Night mode
 Tryb nocny
 Darker and warmer pages, and dark menus
@@ -2783,8 +2729,6 @@ Back
 Wróć
 Back one panel
 Poprzedni kadr
-In the guided view and under the spoiler cover, a right click goes back
-Przy czytaniu kadr po kadrze i pod zasłoną prawy przycisk myszy cofa
 Pin a picture of a panel, to come back to it
 Przypnij obrazek kadru, żeby do niego wrócić
 Open a file...
@@ -2929,8 +2873,6 @@ Klucz działa
 No key
 Żadnym
 
-Right click opens the menu of the page with:
-Prawy przycisk otwiera menu strony razem z:
 
 Every right click on the page opens its menu, and none goes back.
 Każde kliknięcie prawym przyciskiem otwiera menu strony i żadne nie cofa.
@@ -3037,8 +2979,6 @@ Dla zabawy
 needs a model, once
 potrzebny jest model, pobierany raz
 
-Turning pages, and the right mouse button
-Przewracanie stron i prawy przycisk myszy
 
 Which two pages lie side by side
 Które dwie strony leżą obok siebie
@@ -3496,3 +3436,89 @@ Esc goes back to the library
 Esc wraca do biblioteki
 First it closes what is open over the page, leaves full screen and the guided view, and zooms back out
 Najpierw zamyka to, co otwarte nad stroną, wychodzi z pełnego ekranu i czytania kadr po kadrze oraz cofa powiększenie
+Cuts objects out of the picture
+Wycina obiekty z obrazka
+Put a series on one stack
+Serie na jednym stosie
+Join names written differently
+Łącz różnie zapisane nazwy
+Join names a small model finds alike
+Łącz nazwy podobne według małego modelu
+Names found by a large language model
+Nazwy znalezione przez duży model językowy
+Cmd + drag
+Cmd + przeciąganie
+Ctrl + drag
+Ctrl + przeciąganie
+Right click goes back a panel
+Prawy przycisk cofa o kadr
+In the guided view and under the spoiler cover
+Przy czytaniu kadr po kadrze i pod zasłoną
+Menu on right click with:
+Menu pod prawym przyciskiem z:
+Smooth moving and zooming
+Płynne przesuwanie i przybliżanie
+The cover stands alone with two pages
+Okładka osobno przy dwóch stronach
+Fit to the window's width
+Dopasuj do szerokości okna
+Keep the zoom on the next page
+Zachowaj przybliżenie na następnej stronie
+Stop at the edge of a zoomed-in page
+Zatrzymuj na krawędzi przybliżonej strony
+Hold to riffle through the pages
+Przytrzymaj, żeby kartkować
+Hold PageDown, PageUp, Shift and an arrow, or the mouse button on a side of the page. Pages go by faster the longer it is held, and stop for a moment at chapters, pins and spreads. A short press turns one page.
+Przytrzymaj PageDown, PageUp, Shift ze strzałką albo przycisk myszy z boku strony. Im dłużej trzymasz, tym szybciej lecą strony; zatrzymują się na chwilę przy rozdziałach, pinezkach i rozkładówkach. Krótkie naciśnięcie przewraca jedną stronę.
+Middle button zooms in
+Środkowy przycisk przybliża
+Page number in the corner
+Numer strony w rogu
+Also in full screen, where the toolbar is hidden
+Także na pełnym ekranie, gdzie paska narzędzi nie widać
+Fan the pages out like cards
+Rozkładaj strony jak karty
+Pick a page with the wheel
+Wybieraj stronę kółkiem
+The wheel over the slider moves by single pages. A click opens the page that was picked.
+Kółko nad suwakiem przechodzi po jednej stronie. Kliknięcie otwiera wybraną stronę.
+Hide the toolbar while reading
+Ukrywaj pasek podczas czytania
+After 2 seconds of rest, together with the pointer, once this window is closed. It slides in when the pointer nears the upper edge.
+Po 2 sekundach bez ruchu, razem ze wskaźnikiem, po zamknięciu tego okna. Pasek wraca, gdy wskaźnik zbliży się do górnej krawędzi.
+Hold a finger to open the menu
+Przytrzymanie palca otwiera menu
+Arrow to the next panel
+Strzałka do następnego kadru
+Language
+Język
+White on black, with thick outlines
+Białe na czarnym, z grubymi obramowaniami
+Hide the panels ahead ({})
+Zasłaniaj następne kadry ({})
+Enlarge single balloons ({})
+Powiększaj pojedyncze dymki ({})
+When
+Kiedy
+Show the next panel faintly
+Pokazuj blado następny kadr
+Sharpen small pages
+Wyostrzaj małe strony
+Tells what is in the picture
+Mówi, co jest na obrazku
+Tips for models and keys
+Wskazówki o modelach i kluczach
+It works until the code is typed again. It keeps a child from the wrong button, not somebody who can delete the program's files. Reset Defaults does not open it, so remember the code.
+Działa do ponownego wpisania kodu. Chroni dziecko przed złym przyciskiem, ale nie przed kimś, kto może usunąć pliki programu. Przywrócenie domyślnych jej nie otwiera, więc zapamiętaj kod.
+Turns off reading online, X-ray and downloads
+Wyłącza czytanie przez internet, Rentgen i pobieranie
+Turning pages
+Przewracanie stron
+Size and movement
+Wielkość i ruch
+Mouse and keys
+Mysz i klawisze
+How pages are turned
+Jak przewracać strony
+Esc and the right mouse button
+Esc i prawy przycisk myszy

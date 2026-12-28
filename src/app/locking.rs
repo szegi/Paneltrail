@@ -10,14 +10,19 @@ pub(super) const LOCKED: &str = "The child lock is on. It is opened in Settings,
 impl CbzApp {
     pub(super) fn draw_lock(&mut self, ui: &mut egui::Ui) {
         let on = self.settings.lock.is_on();
-        let about = if on {
-            "The lock is on: no reading online, no X-ray and no downloads."
+        if on {
+            ui.label(tr(
+                "The lock is on: no reading online, no X-ray and no downloads.",
+            ));
         } else {
-            "Turns off reading online, X-ray and downloads until the code is typed again. It keeps \
-             a child from the wrong button, not somebody who can delete the program's files. \
-             Reset Defaults does not open it, so remember the code."
-        };
-        ui.label(tr(about));
+            super::settings_notes::with_note(
+                ui,
+                "It works until the code is typed again. It keeps a child from the wrong button, \
+                 not somebody who can delete the program's files. Reset Defaults does not open \
+                 it, so remember the code.",
+                |ui| ui.label(tr("Turns off reading online, X-ray and downloads")),
+            );
+        }
         let typed = ui
             .horizontal(|ui| {
                 let field = egui::TextEdit::singleline(&mut self.settings_ui.code)

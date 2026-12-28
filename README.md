@@ -397,7 +397,7 @@ These are off at first and are under **Settings → Picture**. The comic files a
 - **Cut off white borders** of scans. Page numbers and dark borders stay.
 - **Straighten crooked scans**, up to 3 degrees.
 - **Remove noise**: grain and JPEG compression, but not the lines.
-- **Enlarge pages with a low resolution** (shorter side below 1100 pixels) with Real-ESRGAN, a 2.4 MB download.
+- **Sharpen small pages** (shorter side below 1100 pixels) with Real-ESRGAN, a 2.4 MB download.
 - **Color black-and-white pages** with Manga Colorization v2, a 62 MB download. It guesses, so the same coat can be blue on one page and red on the next.
 
 The page is shown as it is first and replaced when it is ready. On Windows the models run on the graphics card: 0.5 to 2 seconds per page with an RTX 2070. Elsewhere they run on the processor, where coloring a page takes a few seconds and enlarging one about half a minute. Finished pages are kept in `config/retouched/`, at most 1 GB.
@@ -477,7 +477,7 @@ Under **Picture**, **Around the page**, choose the color beside the page: dark g
 
 ![Making the interface larger and back, then turning on the high-contrast interface](docs/media/interface.gif)
 
-Under **General**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High-contrast interface** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
+Under **General**, **Interface**, the interface can be made 75% to 200% as large as usual, with the slider or with `Ctrl` and `+`, `-` and `0`, and the size is kept for the next start. **High contrast** turns it white on black with thick outlines, and yellow for what is under the pointer; every text in it reaches the 7:1 contrast that the Web Content Accessibility Guidelines call enhanced.
 
 With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to panel and `Enter` takes the marked one. In Settings, `Ctrl + PageDown` and `Ctrl + PageUp` go to the next and the previous tab, `Ctrl + F` goes to the search field, and `Tab` moves between the options. In the library the arrows, `PageUp`, `PageDown`, `Home` and `End` choose a cover and `Enter` opens it; `F5` looks for new comics. On the start screen `Enter` goes on with the last comic.
 

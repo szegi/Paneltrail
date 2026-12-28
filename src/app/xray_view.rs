@@ -226,6 +226,15 @@ impl CbzApp {
 
     pub(super) fn draw_xray_settings(&mut self, ui: &mut egui::Ui) {
         use crate::xray::Lookup;
+        let note = format!(
+            "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
+                 with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
+                 takes new users, so Google results come through Gemini's Google Search tool. The card \
+                 always has a link that opens the search in your browser. Keys are shared with Translation."
+        );
+        super::settings_notes::with_note(ui, &note, |ui| {
+            ui.label(tr("Tells what is in the picture"));
+        });
         let mut fetch = None;
         let lists = &self.downloads.lists.lists;
         let x = &mut self.settings.xray;
@@ -313,16 +322,6 @@ impl CbzApp {
         if let Some(source) = fetch {
             self.fetch_models(source, ui.ctx());
         }
-        ui.label(
-            egui::RichText::new(tr(format!(
-                "Press X (or the X-ray button), then click anything in the picture, or drag over an area to ask about everything in it ({CTRL}+drag pans). Free and local: Ollama \
-                 with a vision model (gemma3, qwen2.5vl) plus Wikipedia. Google's own search API no longer \
-                 takes new users, so Google results come through Gemini's Google Search tool. The card \
-                 always has a link that opens the search in your browser. Keys are shared with Translation.",
-            )))
-            .small()
-            .weak(),
-        );
     }
 }
 

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use super::CbzApp;
+use super::settings_notes::with_note;
 use super::translation_ways::{self, Way};
 use crate::analysis::Downloadable;
 use crate::translate::{self, Engine, Kind, ModelSource, Reader, TranslationSettings};
@@ -245,16 +246,16 @@ impl CbzApp {
             self.draw_offline_reader_downloads(ui);
         }
         self.draw_offline_translator_downloads(ui);
-        ui.label(
-            egui::RichText::new(
-                tr("Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline \
+        with_note(
+            ui,
+            "Free and local: Ollama with gemma3 or qwen2.5vl as the reader (or the offline \
                  reader) and any of the offline translators, which handle \
                  many languages. The Refresh \
                  button lists the models your key or server offers. Translations are cached per comic, \
-                 so each page is only sent once. Keys are kept in your own user folder, not beside the program."),
-            )
-            .small()
-            .weak(),
+                 so each page is only sent once. Keys are kept in your own user folder, not beside the program.",
+            |ui| {
+                ui.label(egui::RichText::new(tr("Tips for models and keys")).weak());
+            },
         );
     }
 
@@ -274,11 +275,11 @@ impl CbzApp {
             ),
         ] {
             let installed = item.is_installed();
-            let mut about = tr(format!("{name}: {note}"));
+            let mut about = tr(name);
             if installed {
                 about += &format!(" ({})", tr("downloaded"));
             }
-            ui.label(egui::RichText::new(about).small());
+            with_note(ui, note, |ui| ui.label(about));
             if !installed {
                 self.draw_download_button(ui, item);
             }
@@ -559,7 +560,7 @@ pub(super) fn model_picker(
     let mut fetch = false;
     ui.vertical(|ui| {
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(model).desired_width(220.0));
+            ui.add(egui::TextEdit::singleline(model).desired_width(180.0));
             ui.menu_button(tr("..."), |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt(id)

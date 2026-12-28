@@ -3,6 +3,7 @@
 
 use super::CbzApp;
 use super::drawing::percent_slider;
+use super::settings_notes::{choice, switch};
 use crate::analysis::Downloadable;
 use crate::fog;
 use crate::hotkeys::{self, Action, CTRL};
@@ -11,38 +12,37 @@ use crate::pop;
 
 impl CbzApp {
     pub(super) fn draw_cover_settings(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(
+        switch(
+            ui,
             &mut self.settings.cover_unread,
-            tr(format!(
-                "Hide panels until you step forward to them ({})",
+            &format!(
+                "Hide the panels ahead ({})",
                 hotkeys::primary_label(Action::ToggleCover)
-            )),
+            ),
+            "The whole page stays in view. Space, a click, the wheel or the arrow uncovers the \
+             next panel, and then turns the page. Everything after the panel you are on is \
+             covered when you switch this on. Pages you read stay clear, and so does the \
+             bird's-eye view.",
         );
         if self.in_strip() {
             ui.label(tr(
                 "Off in the Scroll view: there you see nothing before you scroll to it.",
             ));
         }
-        ui.label(
-            egui::RichText::new(tr(
-                "The whole page stays in view. Space, a click, the wheel or the arrow uncovers the \
-                 next panel, and then turns the page. Everything after the panel you are on is \
-                 covered when you switch this on. Pages you read stay clear, and so does the \
-                 bird's-eye view.",
-            ))
-            .small()
-            .weak(),
-        );
         for cover in fog::Cover::ALL {
             ui.radio_value(&mut self.settings.cover, cover, tr(cover.label()))
                 .on_hover_text(tr(cover.description()));
         }
         ui.add(percent_slider(&mut self.settings.cover_strength));
-        ui.checkbox(&mut self.settings.cover_scratch, tr("Scratch to reveal"))
-            .on_hover_text(tr(format!(
+        switch(
+            ui,
+            &mut self.settings.cover_scratch,
+            "Scratch to reveal",
+            &format!(
                 "Wipe the cover off with a pen, a finger or the mouse. A click still uncovers the \
                  next panel. {CTRL} + drag moves the page. Not in the guided view."
-            )));
+            ),
+        );
         ui.horizontal(|ui| {
             ui.label(tr("Look"));
             egui::ComboBox::from_id_salt("cover_style")
@@ -60,29 +60,26 @@ impl CbzApp {
         })
         .response
         .on_hover_text(tr(self.settings.cover_style.description()));
-        ui.checkbox(
+        switch(
+            ui,
             &mut self.settings.cover_dissolve,
-            tr("Dissolve when uncovered"),
-        )
-        .on_hover_text(tr(
+            "Dissolve when uncovered",
             "A panel clears up grain by grain in under a fifth of a second.",
-        ));
-        ui.checkbox(
+        );
+        switch(
+            ui,
             &mut self.settings.cover_pulse,
-            tr("Glow around the next panel"),
-        )
-        .on_hover_text(tr(
+            "Glow around the next panel",
             "The edge of the panel that comes next pulses softly, so that the reading order \
                  is clear on unusual pages.",
-        ));
-        ui.checkbox(
+        );
+        switch(
+            ui,
             &mut self.settings.cover_fit_shape,
-            tr("Fit the cover to the panels' shape"),
-        )
-        .on_hover_text(tr(
+            "Fit the cover to the panels' shape",
             "Slanted and round panels are covered as they are drawn, and the paper between \
                  them stays clear. Only on pages with gutters of plain paper.",
-        ));
+        );
         ui.indent("bleed_guard", |ui| {
             ui.add_enabled(
                 self.settings.cover_fit_shape,
@@ -97,14 +94,13 @@ impl CbzApp {
                  settings, borderless balloons beside a panel are too.",
             ));
         });
-        ui.checkbox(
+        switch(
+            ui,
             &mut self.settings.cover_flashlight,
-            tr("Flashlight under the pointer"),
-        )
-        .on_hover_text(tr(
+            "Flashlight under the pointer",
             "The cover lifts in a soft circle around the pointer, to look around large pages. \
                  A click on a covered panel opens all of it. Not in the guided view.",
-        ));
+        );
         let passed = self.comic.progress.reached();
         if self.book.pages > 0
             && ui
@@ -131,26 +127,19 @@ impl CbzApp {
     }
 
     pub(super) fn draw_depth_settings(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(
+        switch(
+            ui,
             &mut self.settings.depth_effect,
-            tr(format!(
+            &format!(
                 "Give the pictures depth ({})",
                 hotkeys::primary_label(Action::ToggleDepth)
-            )),
-        );
-        ui.label(
-            egui::RichText::new(
-                tr("Characters shift a little against the background as you move the mouse, inside each \
-                 panel. With the mouse in the middle or outside the window the page is untouched. \
-                 Depth Anything V2 Small finds out what is near, on this computer."),
-            )
-            .small()
-            .weak(),
+            ),
+            "Characters shift a little against the background as you move the mouse, inside each \
+             panel. With the mouse in the middle or outside the window the page is untouched. \
+             Depth Anything V2 Small finds out what is near, on this computer.",
         );
         let item = Downloadable::DepthModel;
-        if item.is_installed() {
-            ui.label(egui::RichText::new(tr("Depth Anything V2 Small downloaded.")).small());
-        } else {
+        if !item.is_installed() {
             self.draw_download_button(ui, item);
         }
         ui.checkbox(&mut self.settings.depth_shift, tr("Move the layers"));
@@ -158,14 +147,12 @@ impl CbzApp {
             self.settings.depth_shift,
             percent_slider(&mut self.settings.depth_strength),
         );
-        ui.checkbox(&mut self.settings.depth_foil, tr("Holographic foil"));
-        ui.label(
-            egui::RichText::new(tr(
-                "A soft light follows the mouse and glints over the shapes in the panels with a \
-                 rainbow sheen, like a foil variant cover.",
-            ))
-            .small()
-            .weak(),
+        switch(
+            ui,
+            &mut self.settings.depth_foil,
+            "Holographic foil",
+            "A soft light follows the mouse and glints over the shapes in the panels with a \
+             rainbow sheen, like a foil variant cover.",
         );
         ui.add_enabled(
             self.settings.depth_foil,
@@ -194,26 +181,20 @@ impl CbzApp {
 
     pub(super) fn draw_pop_settings(&mut self, ui: &mut egui::Ui) {
         let settings = &mut self.settings;
-        ui.checkbox(
+        switch(
+            ui,
             &mut settings.bubble_pop,
-            tr(format!(
-                "Enlarge single speech balloons ({})",
+            &format!(
+                "Enlarge single balloons ({})",
                 hotkeys::primary_label(Action::ToggleBubblePop)
-            )),
-        );
-        ui.label(
-            egui::RichText::new(tr(
-                "The page stays as it is, only the balloon comes forward. On a touch screen a tap \
-                 does it, and another tap puts it back. Tab and Shift+Tab go from balloon to \
-                 balloon in reading order.",
-            ))
-            .small()
-            .weak(),
+            ),
+            "The page stays as it is, only the balloon comes forward. On a touch screen a tap \
+             does it, and another tap puts it back. Tab and Shift+Tab go from balloon to \
+             balloon in reading order.",
         );
         ui.add_enabled_ui(settings.bubble_pop, |ui| {
-            for trigger in pop::Trigger::ALL {
-                ui.radio_value(&mut settings.pop_trigger, trigger, tr(trigger.label()));
-            }
+            let triggers = pop::Trigger::ALL.map(|trigger| (trigger, trigger.label()));
+            choice(ui, "When", &mut settings.pop_trigger, triggers);
             ui.add(
                 egui::Slider::new(&mut settings.pop_zoom, pop::ZOOM)
                     .fixed_decimals(1)
@@ -228,17 +209,18 @@ impl CbzApp {
     }
 
     pub(super) fn draw_ghost_settings(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(
+        let note = if self.covering() {
+            "Off while the spoiler cover is on."
+        } else {
+            "Grey, in the empty space beside panels that are narrower than the window."
+        };
+        switch(
+            ui,
             &mut self.settings.ghost_panel,
-            tr("Show the next panel faintly beside the current one"),
+            "Show the next panel faintly",
+            note,
         );
         ui.indent("ghost", |ui| {
-            let note = if self.covering() {
-                "Off while the spoiler cover is on."
-            } else {
-                "Grey, in the empty space beside panels that are narrower than the window."
-            };
-            ui.label(egui::RichText::new(tr(note)).small().weak());
             ui.add_enabled(
                 self.settings.ghost_panel,
                 percent_slider(&mut self.settings.ghost_strength),
@@ -247,33 +229,29 @@ impl CbzApp {
     }
 
     pub(super) fn draw_cleanup_settings(&mut self, ui: &mut egui::Ui) {
-        let note = |ui: &mut egui::Ui, text: &str| {
-            ui.indent(text, |ui| {
-                ui.label(egui::RichText::new(tr(text)).small().weak());
-            });
-        };
         let cleanup = &mut self.settings.cleanup;
-        ui.checkbox(&mut cleanup.crop, tr("Cut off white borders"));
-        note(
+        switch(
             ui,
+            &mut cleanup.crop,
+            "Cut off white borders",
             "Only empty paper goes. Page numbers and dark borders stay.",
         );
-        ui.checkbox(&mut cleanup.straighten, tr("Straighten crooked scans"));
-        note(
+        switch(
             ui,
+            &mut cleanup.straighten,
+            "Straighten crooked scans",
             "Up to 3 degrees, by the frames of the panels and the lines of text.",
         );
-        ui.checkbox(&mut cleanup.denoise, tr("Remove noise"));
-        note(
+        switch(
             ui,
+            &mut cleanup.denoise,
+            "Remove noise",
             "Evens out grain and JPEG compression, but not across lines.",
         );
-        ui.checkbox(
-            &mut cleanup.upscale,
-            tr("Enlarge pages with a low resolution"),
-        );
-        note(
+        switch(
             ui,
+            &mut cleanup.upscale,
+            "Sharpen small pages",
             "Pages less than 1100 pixels wide get sharper lines and lettering from a small model. \
              The files stay as they are.",
         );
@@ -284,17 +262,12 @@ impl CbzApp {
     }
 
     pub(super) fn draw_colorize_settings(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(
+        switch(
+            ui,
             &mut self.settings.cleanup.colorize,
-            tr("Color black-and-white pages"),
-        );
-        ui.label(
-            egui::RichText::new(tr(
-                "A model on this computer guesses the colors, so the same coat can be blue on \
-                 one page and red on the next. Pages with colors stay as they are.",
-            ))
-            .small()
-            .weak(),
+            "Color black-and-white pages",
+            "A model on this computer guesses the colors, so the same coat can be blue on \
+             one page and red on the next. Pages with colors stay as they are.",
         );
         if self.settings.cleanup.colorize && !Downloadable::Colorizer.is_installed() {
             self.draw_download_button(ui, Downloadable::Colorizer);
