@@ -4,8 +4,8 @@ use super::covers::Covers;
 use super::keys;
 use super::shelf::{comics_in, printable};
 use super::{
-    BEGUN_HEIGHTS, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library, LibrarySettings, Order,
-    Outcome, SHAPE, SIDE, Sheet, Shown, names_of, shown_name,
+    BEGUN_HEIGHTS, BEGUN_WIDTHS, Comic, GAP, HEIGHTS, Item, Library, LibrarySettings, Outcome,
+    SHAPE, SIDE, Sheet, Shown, names_of, shown_name,
 };
 use crate::app::menu_name;
 use crate::history::History;
@@ -326,7 +326,7 @@ impl Library {
         ui.spacing_mut().item_spacing.x = 4.0;
         crate::theme::make_bar(ui);
         lasting_menu(&menu_name("More"))
-            .ui(ui, |ui| draw_rest(ui, settings, outcome))
+            .ui(ui, |ui| self.draw_rest(ui, settings, outcome))
             .0
             .on_hover_text(tr("Folders, other devices, stats and settings"));
         if !settings.folders.is_empty() {
@@ -345,7 +345,7 @@ impl Library {
         #[cfg(feature = "online")]
         if crate::online::follow::new_chapters() > 0
             && !crate::lock::is_locked()
-            && ui.button(tr(online_label())).clicked()
+            && ui.button(tr(super::pictures::online_label())).clicked()
         {
             outcome.online = true;
         }
@@ -354,54 +354,6 @@ impl Library {
             if back.on_hover_text(tr("Esc")).clicked() {
                 outcome.close = true;
             }
-        }
-    }
-
-    /// The order, the size of the covers, and whether folders and series lie together.
-    fn draw_view_menu(&mut self, ui: &mut egui::Ui, settings: &mut LibrarySettings) {
-        let mut changed = false;
-        ui.weak(tr("Order"));
-        for order in Order::ALL {
-            changed |= crate::theme::outlined(ui, |ui| {
-                ui.radio_value(&mut settings.order, order, tr(order.label()))
-            })
-            .changed();
-        }
-        ui.separator();
-        ui.weak(tr("Size of the covers"));
-        let size = egui::Slider::new(&mut settings.height, HEIGHTS).show_value(false);
-        ui.add(size)
-            .on_hover_text(tr(format!("{} + Scroll", hotkeys::CTRL)));
-        ui.separator();
-        for (by_folder, label, about) in [
-            (
-                false,
-                "All comics at once",
-                "All comics at once, whatever folder they are in",
-            ),
-            (
-                true,
-                "Folder by folder",
-                "Folder by folder; Esc or Backspace goes one up",
-            ),
-        ] {
-            let picked = crate::theme::outlined(ui, |ui| {
-                ui.radio_value(&mut settings.by_folder, by_folder, tr(label))
-            })
-            .on_hover_text(tr(about));
-            if picked.changed() {
-                self.go_to(PathBuf::new());
-            }
-        }
-        let stacks = crate::theme::menu_check(ui, &mut settings.stacks, "Series on stacks", None)
-            .on_hover_text(tr("The comics of a series lie on one stack"));
-        if stacks.changed() {
-            self.stack = None;
-            changed = true;
-        }
-        if changed {
-            self.selected = 0;
-            self.scroll_to_selected = true;
         }
     }
 
@@ -691,96 +643,10 @@ impl Library {
     }
 }
 
-/// The folders, reading elsewhere, and the windows of the program.
-fn draw_rest(ui: &mut egui::Ui, settings: &LibrarySettings, outcome: &mut Outcome) {
-    let entry = |ui: &mut egui::Ui, name: &str, action: Option<Action>| {
-        let mut button = egui::Button::selectable(false, tr(name));
-        if let Some(action) = action {
-            button = button.shortcut_text(hotkeys::primary_label(action));
-        }
-        let button = ui.add(button);
-        if button.clicked() {
-            ui.close();
-        }
-        button
-    };
-    ui.weak(tr("Comics folders"));
-    if entry(ui, "Add folders...", None).clicked() {
-        outcome.add_folders = true;
-    }
-    if !settings.folders.is_empty() {
-        let refresh = egui::Button::selectable(false, tr("Look for new comics"));
-        if ui.add(refresh.shortcut_text("F5")).clicked() {
-            outcome.refresh = true;
-            ui.close();
-        }
-    }
-    // Last, and by a name that nobody takes for deleting comics.
-    let gone = |ui: &mut egui::Ui, folder: &PathBuf, name: String, outcome: &mut Outcome| {
-        let whole = printable(ui.ctx(), &folder.display().to_string());
-        let hint = format!("{whole}\n{}", tr("Only from the library. The files stay"));
-        let button = ui.add(egui::Button::selectable(false, name));
-        if button.on_hover_text(hint).clicked() {
-            outcome.remove_folder = Some(folder.clone());
-            ui.close();
-        }
-    };
-    match &settings.folders[..] {
-        [] => {}
-        [only] => gone(ui, only, tr("Stop showing this folder"), outcome),
-        folders => {
-            ui.menu_button(tr("Stop showing a folder"), |ui| {
-                for (folder, name) in folders.iter().zip(names_of(folders)) {
-                    gone(ui, folder, printable(ui.ctx(), &name), outcome);
-                }
-            });
-        }
-    }
-    ui.separator();
-    #[cfg(feature = "online")]
-    if !crate::lock::is_locked()
-        && entry(ui, &online_label(), None)
-            .on_hover_text(tr(
-                "Find manga through Aidoku sources from repositories you add, \
-                     and save chapters here to read",
-            ))
-            .clicked()
-    {
-        outcome.online = true;
-    }
-    let actions = [
-        ("Other devices...", Action::ToggleDevices),
-        ("Reading stats", Action::ToggleReading),
-        ("Incognito", Action::Incognito),
-        ("Full screen", Action::ToggleFullscreen),
-        ("Settings", Action::ToggleSettings),
-        ("Shortcuts", Action::ToggleAbout),
-    ];
-    for (name, action) in actions {
-        if action == Action::ToggleDevices && settings.folders.is_empty() {
-            continue;
-        }
-        if entry(ui, name, Some(action)).clicked() {
-            outcome.key = Some(action);
-        }
-    }
-    if entry(ui, "About Paneltrail", None).clicked() {
-        outcome.about = true;
-    }
-}
-
 /// A menu that stays open while its fields are used.
 fn lasting_menu(name: &str) -> egui::containers::menu::MenuButton<'_> {
     egui::containers::menu::MenuButton::new(name).config(
         egui::containers::menu::MenuConfig::new()
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
     )
-}
-
-#[cfg(feature = "online")]
-fn online_label() -> String {
-    match crate::online::follow::new_chapters() {
-        0 => "Online...".to_owned(),
-        new => format!("Online... ({new} new)"),
-    }
 }

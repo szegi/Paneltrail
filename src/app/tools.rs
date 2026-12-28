@@ -7,9 +7,9 @@ use super::toolbar::{Click, NO_COMIC, entry, menu_name};
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
 use crate::theme;
-use crate::tiles::{Pen, Window, draw_frame, draw_sign};
+use crate::tiles::{Pen, Tile, tile, tile_menu, window_buttons};
 use egui::containers::menu::MenuButton;
-use egui::{Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
+use egui::{Shape, Stroke, StrokeKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
@@ -35,10 +35,6 @@ const TOOLS: [Tool; 6] = [
 
 /// In a narrow window, where they have no button of their own.
 const PINS: [Tool; 3] = [Tool::PinView, Tool::PinPanel, Tool::Pinboard];
-
-const TILE: Vec2 = vec2(176.0, 146.0);
-const PLATE: f32 = 80.0;
-const GAP: f32 = 8.0;
 
 impl Tool {
     fn name(self) -> &'static str {
@@ -250,16 +246,9 @@ impl CbzApp {
         let used = self.pick.is_on() && !(has_pin && self.pick.tool == PickTool::Pin);
         let button = egui::Button::new(menu_name("Tools")).selected(used);
         let menu = MenuButton::from_button(button).ui(ui, |ui| {
-            let window = ui.ctx().content_rect();
-            let columns = ((window.width() - 60.0 + GAP) / (TILE.x + GAP)).floor();
-            let columns = columns.clamp(1.0, 3.0) as usize;
-            let width = columns as f32 * (TILE.x + GAP) - GAP;
-            ui.set_width(width);
-            let height = (window.bottom() - ui.cursor().top() - 24.0).max(160.0);
-            egui::ScrollArea::vertical()
-                .max_height(height)
-                .min_scrolled_height(height)
-                .show(ui, |ui| self.draw_tools(ui, has_pin, columns, clicks));
+            tile_menu(ui, |ui, columns| {
+                self.draw_tools(ui, has_pin, columns, clicks);
+            });
         });
         menu.0
             .on_hover_text(tr("Picture tools, stats, settings and shortcuts"));
@@ -272,7 +261,6 @@ impl CbzApp {
         columns: usize,
         clicks: &mut Vec<Click>,
     ) {
-        ui.spacing_mut().item_spacing = Vec2::splat(GAP);
         if !has_pin {
             let find = "Find anything the program can do";
             if entry(ui, true, false, find, Some(Action::Find)).clicked() {
@@ -306,103 +294,28 @@ impl CbzApp {
             }
         }
         ui.separator();
-        self.draw_program_windows(ui, clicks);
+        if let Some(window) = window_buttons(ui, false) {
+            clicks.push(window.action().map_or(Click::About, Click::Key));
+            ui.close();
+        }
     }
 
     /// Says whether it was clicked.
     fn tool_tile(&self, ui: &mut egui::Ui, tool: Tool) -> bool {
-        let colors = theme::of(ui.visuals());
         // The pinboard is for all comics.
         let enabled = self.has_comic() || tool == Tool::Pinboard;
-        let sense = if enabled {
-            egui::Sense::click()
-        } else {
-            egui::Sense::hover()
-        };
-        let (place, response) = ui.allocate_exact_size(TILE, sense);
-        let on = tool.pick().is_some_and(|pick| pick == self.pick.tool);
-        let pointed = enabled && (response.hovered() || response.has_focus());
         let name = match self.pins.len() {
             count if tool == Tool::Pinboard && count > 0 => format!("Pinboard ({count})"),
             _ => tool.name().to_owned(),
         };
-        let name = tr(name);
-        if ui.is_rect_visible(place) {
-            let painter = ui.painter();
-            let plate = Rect::from_min_size(place.min, vec2(TILE.x, PLATE)).shrink(2.0);
-            let ground = match (on, pointed) {
-                (true, _) => colors.chosen,
-                (false, true) => colors.hovered,
-                _ => colors.button,
-            };
-            painter.rect_filled(plate, 0.0, ground);
-            let mut drawing = painter.clone();
-            let mut words = painter.clone();
-            if !enabled {
-                drawing.multiply_opacity(0.4);
-                words.multiply_opacity(0.6);
-            }
-            let pen = Pen {
-                painter: &drawing,
-                corner: plate.center() - vec2(80.0, 36.0),
-                colors,
-            };
-            pen.draw(tool);
-            draw_frame(painter, plate, colors, on, pointed);
-            let key = tool.action().map(hotkeys::primary_label);
-            let mut width = TILE.x - 4.0;
-            let top = plate.bottom() + 7.0;
-            if let Some(key) = key.filter(|key| !key.is_empty()) {
-                let at = pos2(plate.right(), top + 1.0);
-                let font = egui::FontId::proportional(12.0);
-                let align = egui::Align2::RIGHT_TOP;
-                width -= words.text(at, align, key, font, colors.quiet).width() + 6.0;
-            }
-            let font = egui::FontId::new(14.0, theme::semibold());
-            let mut job = egui::text::LayoutJob::simple_singleline(name.clone(), font, colors.text);
-            job.wrap = egui::text::TextWrapping::truncate_at_width(width);
-            let title = words.layout_job(job);
-            let below = top + title.size().y + 2.0;
-            words.galley(pos2(plate.left(), top), title, colors.text);
-            let gives = if enabled { tool.gives() } else { NO_COMIC };
-            let font = egui::FontId::proportional(12.0);
-            let mut job =
-                egui::text::LayoutJob::simple(tr(gives), font, colors.quiet, TILE.x - 4.0);
-            job.wrap.max_rows = 2;
-            let gives = words.layout_job(job);
-            words.galley(pos2(plate.left(), below), gives, colors.quiet);
-        }
-        response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::Role::Button, enabled, on, name.clone())
-        });
+        let look = Tile {
+            name: tr(name),
+            gives: tr(if enabled { tool.gives() } else { NO_COMIC }),
+            key: tool.action().map(hotkeys::primary_label),
+            enabled,
+            on: tool.pick().is_some_and(|pick| pick == self.pick.tool),
+        };
+        let response = tile(ui, look, |pen| pen.draw(tool));
         response.on_hover_text(tr(tool.how())).clicked() && enabled
-    }
-
-    fn draw_program_windows(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
-        let windows = [
-            ("Reading stats", Window::Stats, Some(Action::ToggleReading)),
-            ("Settings", Window::Settings, Some(Action::ToggleSettings)),
-            ("Shortcuts", Window::Shortcuts, Some(Action::ToggleAbout)),
-            ("About", Window::About, None),
-        ];
-        ui.spacing_mut().item_spacing = Vec2::splat(4.0);
-        ui.horizontal_wrapped(|ui| {
-            for (name, window, action) in windows {
-                // The sign lies in the room before the name.
-                let button = egui::Button::new(format!("       {}", tr(name)));
-                let button = ui.add(button.min_size(vec2(0.0, 36.0)));
-                let color = ui.style().interact(&button).text_color();
-                let sign = pos2(button.rect.left() + 17.0, button.rect.center().y);
-                draw_sign(ui.painter(), sign, window, color);
-                let button = match action {
-                    Some(action) => button.on_hover_text(hotkeys::primary_label(action)),
-                    None => button.on_hover_text(tr("About Paneltrail")),
-                };
-                if button.clicked() {
-                    clicks.push(action.map_or(Click::About, Click::Key));
-                    ui.close();
-                }
-            }
-        });
     }
 }

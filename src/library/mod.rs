@@ -28,6 +28,7 @@ mod keys;
 mod listing;
 mod menu;
 mod onwards;
+mod pictures;
 mod ready;
 mod scan;
 mod settings;
@@ -305,6 +306,8 @@ pub struct Library {
     open: bool,
     /// A comic is open below, to go back to.
     pub over_comic: bool,
+    /// What is read now is kept out of the history.
+    pub incognito: bool,
     /// The folders `comics` are from.
     folders: Vec<PathBuf>,
     comics: Vec<Comic>,

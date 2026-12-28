@@ -2875,8 +2875,6 @@ Choose folders...
 Wybierz foldery...
 Open one file...
 Otwórz jeden plik...
-Look for new comics
-Poszukaj nowych komiksów
 Ends with
 Kończy się na
 File
@@ -2899,10 +2897,6 @@ Color filter: none
 Filtr kolorów: brak
 Stop showing
 Przestań pokazywać
-Stop showing this folder
-Przestań pokazywać ten folder
-Stop showing a folder
-Przestań pokazywać folder
 Strip: color of the page, bars: number of panels
 Pasek: kolor strony, słupki: liczba kadrów
 Press {} while reading to pin what is on screen, or Shift+{} to pin the panel under the pointer.
@@ -3438,3 +3432,30 @@ Po lewej bez efektów, po prawej z efektami
 
 On now
 Włączone
+
+From A to Z, issues by their number
+Od A do Z, zeszyty według numerów
+The files that came last are at the top
+Na górze pliki, które przybyły ostatnio
+What you read last is at the top
+Na górze to, co czytasz ostatnio
+One sheet with every cover
+Jeden arkusz ze wszystkimi okładkami
+As they lie on the disk
+Tak, jak leżą na dysku
+One cover for a whole series
+Jedna okładka dla całej serii
+Folders and series
+Foldery i serie
+Their comics, and those in the folders inside
+Ich komiksy i te z folderów w środku
+Look for new
+Poszukaj nowych
+Comics that came to your folders since
+Komiksy, które doszły do Twoich folderów
+Read on a phone, tablet or TV at home
+Czytaj w domu na telefonie, tablecie lub telewizorze
+Stays out of the history and the stats
+Nie trafia do historii ani do statystyk
+Takes a folder off the list, the files stay
+Zdejmuje folder z listy, pliki zostają
