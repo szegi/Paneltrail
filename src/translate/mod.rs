@@ -344,6 +344,33 @@ pub struct TranslationSettings {
     pub keys: ApiKeys,
 }
 
+/// Who reads and who translates, to come back to after another way was tried.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetUp {
+    reader: Reader,
+    reader_model: String,
+    engine: Engine,
+    engine_model: String,
+}
+
+impl SetUp {
+    pub fn of(t: &TranslationSettings) -> Self {
+        Self {
+            reader: t.reader,
+            reader_model: t.reader_model.clone(),
+            engine: t.engine,
+            engine_model: t.engine_model.clone(),
+        }
+    }
+
+    pub fn put(self, t: &mut TranslationSettings) {
+        t.reader = self.reader;
+        t.reader_model = self.reader_model;
+        t.engine = self.engine;
+        t.engine_model = self.engine_model;
+    }
+}
+
 /// The language of the system, if comics can be translated into it.
 fn usual_target() -> String {
     let code = crate::lang::of_system();

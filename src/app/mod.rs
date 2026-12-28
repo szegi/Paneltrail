@@ -71,6 +71,7 @@ mod tool;
 mod tool_bar;
 mod toolbar;
 mod tools;
+mod translate_menu;
 mod translation;
 mod translation_ways;
 mod windows;

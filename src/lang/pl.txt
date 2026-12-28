@@ -1576,10 +1576,6 @@ What you read stays out of the history, the library's row of begun comics and th
 Nic z tego, co czytasz, nie trafia do historii, rzędu zaczętych komiksów ani statystyk. Ostatnia strona i tak jest zapamiętana.
 
 ## app/translation.rs
-Stop translating the whole comic; finished pages are kept
-Przestań tłumaczyć cały komiks; gotowe strony zostają
-Translate whole comic
-Przetłumacz cały komiks
 Works through every page in the background and keeps the result
 Tłumaczy w tle stronę po stronie i zapamiętuje wynik
 Open a comic to translate it.
@@ -2885,10 +2881,6 @@ Camera
 Kamera
 Translate this page or the whole comic
 Przetłumacz tę stronę albo cały komiks
-Translate this page
-Przetłumacz tę stronę
-Translate this page again
-Przetłumacz tę stronę ponownie
 Enlarges the speech balloon you point at or tap
 Powiększa dymek, który wskażesz lub dotkniesz
 Ctrl+click a balloon to hear its text
@@ -3226,8 +3218,8 @@ Uczył się głównie angielskiego, więc inne języki wychodzą mu słabo.
 The largest one, and the slowest without a fast processor.
 Największy, a bez szybkiego procesora także najwolniejszy.
 
-Good for nearly every language, and nothing to download.
-Dobry w prawie każdym języku i nic nie trzeba pobierać.
+Good for nearly every language. The translator is not downloaded, only the small reader of balloons.
+Dobry w prawie każdym języku. Pobiera się tylko mały czytnik dymków, bez tłumacza.
 
 Uneven: some lines were translated by people, others by a machine.
 Nierówny: część zdań przetłumaczyli ludzie, a część maszyna.
@@ -3459,3 +3451,40 @@ Stays out of the history and the stats
 Nie trafia do historii ani do statystyk
 Takes a folder off the list, the files stay
 Zdejmuje folder z listy, pliki zostają
+
+Languages and pages
+Języki i strony
+All settings of translation
+Wszystkie ustawienia tłumaczenia
+Every reader, translator and model, keys and voices
+Wszystkie czytniki, tłumacze i modele, klucze i głosy
+This page
+Ta strona
+This page again
+Ta strona od nowa
+Its balloons in your language
+Jej dymki w Twoim języku
+A new translation of what is on screen
+Nowe tłumaczenie tego, co na ekranie
+Whole comic
+Cały komiks
+Not with the free ones, they block whole comics
+Nie z darmowymi, bo blokują całe komiksy
+Every page is translated
+Każda strona jest przetłumaczona
+Click to stop, finished pages are kept
+Kliknij, żeby przerwać, gotowe strony zostaną
+Every page in the background, to read later
+Każda strona w tle, do czytania później
+Ctrl+click a balloon to hear it
+Ctrl+klik w dymek czyta go na głos
+Private, works without internet
+Prywatnie, działa bez internetu
+Google, one page at a time
+Google, po jednej stronie
+Claude, Gemini or your own server, may cost money
+Claude, Gemini lub własny serwer, bywa płatne
+The reader and translator you put together
+Wybrany przez Ciebie czytnik i tłumacz
+The key is missing. It goes into the settings of translation.
+Brakuje klucza. Wpisz go w ustawieniach tłumaczenia.

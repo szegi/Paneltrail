@@ -4,7 +4,7 @@
 use super::settings_models::{ModelList, model_picker, server_rows};
 use crate::analysis::Downloadable;
 use crate::lang::tr;
-use crate::translate::{Engine, ModelSource, Reader, TranslationSettings};
+use crate::translate::{Engine, ModelSource, Reader, SetUp, TranslationSettings};
 use std::collections::HashMap;
 
 /// An answer to "How to translate?".
@@ -79,6 +79,22 @@ impl Way {
             }
         }
         t.engine_model.clear();
+    }
+}
+
+/// Goes over to another way, `None` being the set-up put together by hand. Models that were
+/// chosen for a way are there again when one comes back to it.
+pub(super) fn choose(way: Option<Way>, t: &mut TranslationSettings, kept: &mut [Option<SetUp>; 4]) {
+    let place = |way: Option<Way>| way.map_or(Way::ALL.len(), |way| way as usize);
+    let now = Way::of(t);
+    if now == way {
+        return;
+    }
+    kept[place(now)] = Some(SetUp::of(t));
+    match (kept[place(way)].clone(), way) {
+        (Some(before), _) => before.put(t),
+        (None, Some(way)) => way.set(t),
+        (None, None) => {}
     }
 }
 
@@ -185,6 +201,25 @@ mod tests {
             };
             assert_eq!(Way::of(&settings), None, "{reader:?} {engine:?}");
         }
+    }
+
+    #[test]
+    fn chosen_models_come_back_with_their_way() {
+        let mut kept = Default::default();
+        let mut settings = TranslationSettings {
+            engine: Engine::DeepL,
+            ..TranslationSettings::default()
+        };
+        let by_hand = settings.clone();
+        choose(Some(Way::Here), &mut settings, &mut kept);
+        assert_eq!(settings.engine, Engine::Nllb);
+        settings.engine = Engine::Lfm2;
+        choose(Some(Way::FreeWeb), &mut settings, &mut kept);
+        assert_eq!(settings.engine, Engine::GoogleWeb);
+        choose(Some(Way::Here), &mut settings, &mut kept);
+        assert_eq!(settings.engine, Engine::Lfm2);
+        choose(None, &mut settings, &mut kept);
+        assert_eq!(settings, by_hand);
     }
 
     #[test]

@@ -132,6 +132,38 @@ impl Pen<'_> {
         self.fill(self.area(x + 4.0, y + 12.0, 48.0, 26.0), color);
     }
 
+    /// A globe of 28 points around its middle.
+    pub(crate) fn globe(&self, x: f32, y: f32) {
+        let ink = self.ink();
+        let middle = self.at(x, y);
+        self.painter.circle(middle, 28.0, self.colors.surface, ink);
+        self.painter
+            .add(Shape::ellipse_stroke(middle, vec2(12.0, 28.0), ink));
+        for (down, half) in [(-12.0, 25.0), (0.0, 28.0), (12.0, 25.0)] {
+            self.line(&[(x - half, y + down), (x + half, y + down)], ink);
+        }
+    }
+
+    /// A speech balloon with lines of text; its tail hangs 8 points below it.
+    pub(crate) fn balloon(&self, x: f32, y: f32, w: f32, h: f32, fill: Color32, text: Color32) {
+        let tail = [
+            (x + w * 0.25, y + h - 2.0),
+            (x + w * 0.5, y + h - 2.0),
+            (x + w * 0.2, y + h + 8.0),
+        ];
+        self.shape(&tail, fill);
+        self.painter
+            .rect_filled(self.area(x, y, w, h), h * 0.35, fill);
+        let lines = ((h - 6.0) / 6.0).floor().max(1.0);
+        let first = y + (h - (lines - 1.0) * 6.0) / 2.0;
+        for i in 0..lines as usize {
+            let short = if i % 2 == 1 { 0.3 } else { 0.2 };
+            let down = first + 6.0 * i as f32;
+            let ends = [(x + w * short, down), (x + w * (1.0 - short), down)];
+            self.line(&ends, Stroke::new(2.0, text));
+        }
+    }
+
     pub(crate) fn plus(&self, x: f32, y: f32, color: Color32) {
         let stroke = Stroke::new(3.0, color);
         self.line(&[(x - 6.0, y), (x + 6.0, y)], stroke);
@@ -162,7 +194,7 @@ pub(crate) enum WindowSign {
     About,
 }
 
-pub(crate) fn draw_sign(painter: &Painter, middle: Pos2, window: WindowSign, color: Color32) {
+fn draw_sign(painter: &Painter, middle: Pos2, window: WindowSign, color: Color32) {
     let ink = Stroke::new(1.5, color);
     let at = |x: f32, y: f32| middle + vec2(x, y);
     match window {
@@ -215,6 +247,16 @@ impl WindowSign {
     }
 }
 
+pub(crate) fn signed_button(ui: &mut egui::Ui, name: &str, sign: WindowSign) -> egui::Response {
+    // The sign lies in the room before the name.
+    let button = egui::Button::new(format!("       {}", tr(name)));
+    let button = ui.add(button.min_size(vec2(0.0, 36.0)));
+    let color = ui.style().interact(&button).text_color();
+    let middle = pos2(button.rect.left() + 17.0, button.rect.center().y);
+    draw_sign(ui.painter(), middle, sign, color);
+    button
+}
+
 /// The row with the windows of the program. Gives the one that was clicked.
 pub(crate) fn window_buttons(ui: &mut egui::Ui, full_screen: bool) -> Option<WindowSign> {
     let windows = [
@@ -231,12 +273,7 @@ pub(crate) fn window_buttons(ui: &mut egui::Ui, full_screen: bool) -> Option<Win
             if window == WindowSign::FullScreen && !full_screen {
                 continue;
             }
-            // The sign lies in the room before the name.
-            let button = egui::Button::new(format!("       {}", tr(name)));
-            let button = ui.add(button.min_size(vec2(0.0, 36.0)));
-            let color = ui.style().interact(&button).text_color();
-            let sign = pos2(button.rect.left() + 17.0, button.rect.center().y);
-            draw_sign(ui.painter(), sign, window, color);
+            let button = signed_button(ui, name, window);
             let button = match window.action() {
                 Some(action) => button.on_hover_text(hotkeys::primary_label(action)),
                 None => button.on_hover_text(tr("About Paneltrail")),

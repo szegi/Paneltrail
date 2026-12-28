@@ -139,15 +139,7 @@ impl Rest {
             }
             #[cfg(feature = "online")]
             Self::Online => {
-                let middle = pen.at(48.0, 36.0);
-                let ink = pen.ink();
-                pen.painter
-                    .circle(middle, 28.0, pen.colors.surface, pen.ink());
-                pen.painter
-                    .add(egui::Shape::ellipse_stroke(middle, vec2(12.0, 28.0), ink));
-                for (y, half) in [(24.0, 25.0), (36.0, 28.0), (48.0, 25.0)] {
-                    pen.line(&[(48.0 - half, y), (48.0 + half, y)], ink);
-                }
+                pen.globe(48.0, 36.0);
                 pen.arrow(84.0, 100.0, 36.0);
                 pen.cover(108.0, 10.0, accent);
             }

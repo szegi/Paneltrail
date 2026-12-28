@@ -169,8 +169,8 @@ impl CbzApp {
         let way = Way::of(&self.settings.translation);
         for choice in Way::ALL {
             let radio = ui.radio(way == Some(choice), tr(choice.label()));
-            if radio.clicked() && way != Some(choice) {
-                choice.set(&mut self.settings.translation);
+            if radio.clicked() {
+                self.choose_way(Some(choice));
             }
             ui.indent(("way", choice as u8), |ui| {
                 ui.label(egui::RichText::new(tr(choice.about())).small().weak());
@@ -335,7 +335,7 @@ fn rated(ui: &mut egui::Ui, on: bool, name: String, rating: String) -> egui::Res
 }
 
 /// What to expect of the chosen translator in the chosen language.
-fn translator_rating(ui: &mut egui::Ui, t: &TranslationSettings) {
+pub(super) fn translator_rating(ui: &mut egui::Ui, t: &TranslationSettings) {
     let rating = ratings::of_translator(t.engine, &t.source_language, &t.target_language);
     let text = format!("{}: {}", tr(t.target_language.as_str()), rating.text());
     let text = egui::RichText::new(text).family(crate::theme::semibold());
