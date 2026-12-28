@@ -4,6 +4,7 @@
 use super::CbzApp;
 use super::canvas::{Canvas, Drawn, draw_loading};
 use super::drawing::{SPREAD_GAP, fit_size};
+use super::strip;
 use crate::comfort;
 
 impl CbzApp {
@@ -12,6 +13,9 @@ impl CbzApp {
         let Canvas { painter, rect, .. } = *canvas;
         self.scroll.view_height = rect.height();
         let width = self.scroll_width(rect);
+        // Zoomed, fitted or in a window of another size, the strip stays at the same picture.
+        let before = self.scroll.width.replace(width);
+        self.scroll.offset = strip::offset_at_width(self.scroll.offset, before, width);
         // A drag moves the strip up and down; it stays in the middle sideways.
         if self.camera.pan.y != 0.0 {
             let by = -self.camera.pan.y;

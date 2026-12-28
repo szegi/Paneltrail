@@ -467,6 +467,8 @@ pub(super) struct ScrollView {
     /// In the scroll view: how far below the top of the current page the window starts, in
     /// points as drawn.
     pub(super) offset: f32,
+    /// How wide the strip was drawn last, which `offset` goes with.
+    pub(super) width: Option<f32>,
     /// How far down the page to go, from 0 to 1, once its height is known.
     pub(super) part: Option<f32>,
     /// Where the strip was when another layout was chosen, and the page shown then: back in the
@@ -498,6 +500,7 @@ impl Default for ScrollView {
     fn default() -> Self {
         Self {
             offset: Default::default(),
+            width: Default::default(),
             part: Default::default(),
             left: Default::default(),
             shown: Default::default(),

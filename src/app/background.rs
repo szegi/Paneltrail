@@ -5,8 +5,8 @@ use super::CbzApp;
 use super::balloon_text::BlankBalloon;
 use super::drawing::{SPREAD_GAP, fit_size};
 use super::groups::{SpreadMode, StopTarget};
-use super::navigation::SCROLL_WIDTH;
 use super::settings_models::{DownloadState, ModelList};
+use super::strip;
 use super::tool::PickTool;
 use crate::analysis::{AnalysisEvent, Downloadable, Generation, PageIndex};
 use crate::cards;
@@ -476,7 +476,7 @@ impl CbzApp {
         if self.in_strip() {
             // Slices of a long strip are seldom large, and are shown at the strip's width
             // whatever their height.
-            let width = self.page_area.x.min(SCROLL_WIDTH);
+            let width = strip::width(self.page_area.x, self.settings.comfort.fit_width);
             let area = egui::vec2(width, f32::MAX.sqrt());
             return scale::room(area, zoom, pixels_per_point).in_full();
         }
