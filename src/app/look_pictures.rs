@@ -2,7 +2,9 @@
 //! look on the right. What is not a matter of color gets a drawing of its own.
 
 use super::CbzApp;
+use super::look::Tile;
 use crate::colorfilter::ColorFilter;
+use crate::comfort;
 use crate::find::Look;
 use crate::fog;
 use crate::geometry::NormRect;
@@ -113,7 +115,7 @@ fn draw_balloon(painter: &Painter, balloon: Rect, text: Option<String>) {
 }
 
 /// Slanted bands of all colors, as light on foil.
-fn draw_sheen(painter: &Painter, place: Rect) {
+fn draw_sheen(painter: &Painter, place: Rect, strength: f32) {
     const BANDS: u32 = 14;
     let slant = place.height() * 0.6;
     let mut mesh = Mesh::default();
@@ -122,7 +124,12 @@ fn draw_sheen(painter: &Painter, place: Rect) {
         let x = place.left() + along * (place.width() + slant);
         // Brightest in the middle, where the light is.
         let light = (std::f32::consts::PI * along).sin();
-        let color = egui::ecolor::Hsva::new(along * 1.4 % 1.0, 0.75, 1.0, 0.25 + 0.35 * light);
+        let color = egui::ecolor::Hsva::new(
+            along * 1.4 % 1.0,
+            0.75,
+            1.0,
+            (0.25 + 0.35 * light) * strength,
+        );
         mesh.colored_vertex(pos2(x, place.top()), color.into());
         mesh.colored_vertex(pos2(x - slant, place.bottom()), color.into());
         if i > 0 {
@@ -180,24 +187,43 @@ impl CbzApp {
             self.main_spot(&stops)
         };
         let part = piece(place, size, spot);
-        let (before, after) = place.split_left_right_at_fraction(0.5);
+        // Once it is on, all of the picture shows how strong it is.
+        let whole = self.share_of(Tile::Look(look)).is_some() && self.is_look_on(look);
+        let (before, after) = place.split_left_right_at_fraction(if whole { 0.0 } else { 0.5 });
         let right = &painter.with_clip_rect(after.intersect(painter.clip_rect()));
         let filter = |painter: &Painter, area, filter, strength, warmth| {
             let filters = &self.effects.color_filters;
             filters.apply(painter, area, filter, strength, warmth);
         };
-        let mut split = true;
+        let mut split = !whole;
         match look {
             Look::Night => {
                 draw_small(painter, texture, place, part);
-                filter(right, after, ColorFilter::Off, 0.0, 0.6);
-                right.rect_filled(after, 0.0, Color32::from_black_alpha(100));
+                if !whole {
+                    filter(right, after, ColorFilter::Off, 0.0, 0.6);
+                }
+                let dim = if whole {
+                    self.settings.comfort.dim
+                } else {
+                    comfort::NIGHT_DIM
+                };
+                let dark = Color32::from_black_alpha((dim * 255.0) as u8);
+                right.rect_filled(after, 0.0, dark);
                 draw_moon(
                     right,
                     after.right_top() + vec2(-14.0, 15.0),
                     9.0,
                     theme::GLOW,
                 );
+            }
+            Look::Warm => {
+                draw_small(painter, texture, place, part);
+                let warmth = if whole {
+                    self.settings.comfort.warmth
+                } else {
+                    comfort::NIGHT_WARMTH
+                };
+                filter(right, after, ColorFilter::Off, 0.0, warmth);
             }
             Look::Filter(kind) => {
                 draw_small(painter, texture, place, part);
@@ -208,7 +234,9 @@ impl CbzApp {
                     ColorFilter::Tritanopia => Some([0x0032_64C8, 0x0028_966E]),
                     _ => None,
                 };
-                for (half, side) in [before, after].into_iter().enumerate() {
+                let halves = [before, after].map(|side| (side.width() > 0.0).then_some(side));
+                for (half, side) in halves.into_iter().enumerate() {
+                    let Some(side) = side else { continue };
                     for (i, color) in dots.into_iter().flatten().enumerate() {
                         let [_, r, g, b] = u32::to_be_bytes(color);
                         let x = side.center().x + (i as f32 - 0.5) * 18.0;
@@ -218,7 +246,10 @@ impl CbzApp {
                         painter.circle_filled(at, 7.0, Color32::from_rgb(r, g, b));
                     }
                 }
-                let strength = self.settings.color_filter_strength.max(0.5);
+                let mut strength = self.settings.color_filter_strength;
+                if !whole {
+                    strength = strength.max(0.5);
+                }
                 filter(right, after, kind, strength, 0.0);
             }
             Look::Translated => {
@@ -293,7 +324,12 @@ impl CbzApp {
             }
             Look::Depth => {
                 split = false;
-                let step = part.width() * 0.05;
+                let strength = if whole {
+                    self.settings.depth_strength
+                } else {
+                    0.5
+                };
+                let step = part.width() * 0.1 * strength;
                 draw_small(painter, texture, place, part.translate(vec2(step, 0.0)));
                 let radius = vec2(place.width() * 0.2, place.height() * 0.44);
                 let middle = place.center();
@@ -328,7 +364,12 @@ impl CbzApp {
             }
             Look::Foil => {
                 draw_small(painter, texture, place, part);
-                draw_sheen(right, after);
+                let strength = if whole {
+                    self.settings.foil_strength
+                } else {
+                    0.6
+                };
+                draw_sheen(right, after, strength / 0.6);
             }
             Look::PaperPages => {
                 split = false;
@@ -360,17 +401,57 @@ impl CbzApp {
         let stops: Vec<Rect> = stops.iter().map(to_part).collect();
         let part = piece(place, texture.size_vec2(), self.main_spot(&stops));
         draw_small(painter, texture, place, part);
-        let after = place.split_left_right_at_fraction(0.5).1;
+        let whole = self.is_tile_on(match (style, cover) {
+            (fog::Style::Plain, fog::Cover::Blur) => Tile::Blur,
+            (fog::Style::Plain, _) => Tile::Dark,
+            _ => Tile::Print(style),
+        });
+        let middle = if whole { 0.0 } else { 0.5 };
+        let after = place.split_left_right_at_fraction(middle).1;
         let right = &painter.with_clip_rect(after.intersect(painter.clip_rect()));
         let look = fog::Look {
             style,
             ..fog::Look::new(cover, self.settings.cover_strength)
         };
-        let whole = [(NormRect::FULL, 1.0)];
+        let panels = [(NormRect::FULL, 1.0)];
         let around = page_around(place, part);
-        self.effects.fog.apply(right, around, &whole, look);
-        let line = Stroke::new(2.0, Color32::WHITE);
-        painter.vline(place.center().x, place.y_range(), line);
+        self.effects.fog.apply(right, around, &panels, look);
+        if !whole {
+            let line = Stroke::new(2.0, Color32::WHITE);
+            painter.vline(place.center().x, place.y_range(), line);
+        }
+    }
+
+    /// A piece of the page in a style. What has to be worked out first is only in its name.
+    pub(super) fn draw_style(&self, painter: &Painter, place: Rect, style: usize) {
+        let painter = &painter.with_clip_rect(place.intersect(painter.clip_rect()));
+        painter.rect_filled(place, 0.0, self.settings.comfort.background());
+        let page = self.book.page;
+        let (Some(texture), Some(parts)) = (self.comic.textures.get(&page), self.parts_of(style))
+        else {
+            return;
+        };
+        let stops = self.stops_for(page).unwrap_or_default();
+        let stops: Vec<Rect> = stops.iter().map(to_part).collect();
+        let part = piece(place, texture.size_vec2(), self.main_spot(&stops));
+        draw_small(painter, texture, place, part);
+        if let Some(strength) = parts.foil {
+            draw_sheen(painter, place, strength / 0.6);
+        }
+        if let Some(covering) = parts.covering {
+            let look = fog::Look {
+                style: covering.style,
+                ..fog::Look::new(covering.cover, covering.strength)
+            };
+            let around = page_around(place, part);
+            let panels = [(NormRect::FULL, 1.0)];
+            self.effects.fog.apply(painter, around, &panels, look);
+        }
+        let (filter, strength) = parts.filter.unwrap_or((ColorFilter::Off, 0.0));
+        let filters = &self.effects.color_filters;
+        filters.apply(painter, place, filter, strength, parts.warmth);
+        let dark = Color32::from_black_alpha((parts.dim * 255.0) as u8);
+        painter.rect_filled(place, 0.0, dark);
     }
 
     /// Here it matters where the pages lie and not what is on them.

@@ -138,8 +138,8 @@ impl MenuKey {
 }
 
 /// What the night mode sets.
-const NIGHT_DIM: f32 = 0.35;
-const NIGHT_WARMTH: f32 = 0.6;
+pub const NIGHT_DIM: f32 = 0.35;
+pub const NIGHT_WARMTH: f32 = 0.6;
 
 impl Comfort {
     /// The page is darker or warmer than it was drawn.
@@ -150,13 +150,27 @@ impl Comfort {
     /// Darker and warmer pages with dark menus, or all of it back.
     pub fn set_night(&mut self, on: bool) {
         if on {
-            self.dim = NIGHT_DIM;
+            self.set_dim(NIGHT_DIM);
             self.warmth = NIGHT_WARMTH;
             self.theme_before_night.get_or_insert(self.theme);
             self.theme = Theme::Dark;
         } else {
-            self.dim = 0.0;
+            self.set_dim(0.0);
             self.warmth = 0.0;
+        }
+    }
+
+    /// Darker pages, and dark menus with them.
+    pub fn set_dim(&mut self, dim: f32) {
+        let was_dark = self.dim > 0.0;
+        self.dim = dim;
+        if dim > 0.0 {
+            // A theme that is chosen during the night stays.
+            if !was_dark {
+                self.theme_before_night.get_or_insert(self.theme);
+                self.theme = Theme::Dark;
+            }
+        } else {
             // One that was chosen during the night stays.
             if let Some(before) = self.theme_before_night.take()
                 && self.theme == Theme::Dark

@@ -145,6 +145,8 @@ pub struct AppSettings {
     /// Views with a window of their own.
     pub windows: crate::side::Places,
     pub comfort: crate::comfort::Comfort,
+    /// Whole looks, and which comics have one of their own.
+    pub wardrobe: crate::styles::Wardrobe,
     /// Reading balloons aloud.
     pub speech: crate::speech::SpeechSettings,
 }
@@ -262,6 +264,7 @@ impl AppSettings {
         self.track_reading = old.track_reading;
         self.window.size = old.window.size;
         self.window.maximized = old.window.maximized;
+        self.wardrobe.own = old.wardrobe.own;
         self.comfort.introduced = old.comfort.introduced;
         self.comfort.detector_offered = old.comfort.detector_offered;
     }
@@ -319,6 +322,7 @@ impl Default for AppSettings {
             library: crate::library::LibrarySettings::default(),
             windows: crate::side::Places::default(),
             comfort: crate::comfort::Comfort::default(),
+            wardrobe: Default::default(),
             speech: crate::speech::SpeechSettings::default(),
         }
     }

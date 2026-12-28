@@ -154,6 +154,7 @@ impl CbzApp {
             let view = self.view_now();
             self.history.set_view(file, view);
         }
+        self.settings.keep_worn();
         self.book.saved_place = (self.book.page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {
             (None, 0)

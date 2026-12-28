@@ -21,8 +21,9 @@ impl CbzApp {
         if self.take_own_key(ctx) {
             return;
         }
-        if self.pins.typing() || self.slider.typed.is_some() {
-            // Keys are letters of a note, or a page to go to.
+        let naming = self.looks.open && !self.dialog_open() && ctx.text_edit_focused();
+        if self.pins.typing() || self.slider.typed.is_some() || naming {
+            // Keys are letters of a note or of a style's name, or a page to go to.
             return;
         }
         // A key does what it is for as well.

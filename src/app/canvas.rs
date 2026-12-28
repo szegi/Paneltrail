@@ -106,7 +106,8 @@ impl CbzApp {
         self.frame_pin(&painter, &drawn.plain, rect, now);
         self.draw_bubble_pop(ui, &painter, &response, &drawn.plain, now);
         self.read_aloud(ui.ctx(), &response, &drawn.plain, read_clicked);
-        if let Some(area) = self.draw_curl(&canvas, &drawn) {
+        let curled = self.draw_curl(&canvas, &drawn);
+        if let Some(area) = curled {
             self.filter_colors(&painter, area);
         } else {
             for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
@@ -134,6 +135,9 @@ impl CbzApp {
         }
         self.draw_page_menu(&response, asked);
         self.dim(&painter, rect);
+        if curled.is_none() {
+            self.draw_comparison(ui, &canvas, &drawn);
+        }
         self.draw_corner_number(&canvas);
         if introducing {
             self.draw_introduction(ui, rect);

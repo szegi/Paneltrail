@@ -33,7 +33,10 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
 - The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, **Look**, Find, Pin and **Tools** (the picture tools, each with a drawing of what comes out of it, then stats, settings and shortcuts). The number on **Look** says how many effects are on. Nothing about them lies over the page.
-- **Look** opens a sheet beside the page with a picture for every look. The left half of a picture is a piece of your page as it is, the right half shows it with the look on: night mode, high contrast, the filters for color vision, clean-up of poor scans, translation and more. Rest the pointer on one and the page itself tries it (night mode, the color filters, the spoiler cover in each of its six looks and a translation that is ready); a click keeps it. What belongs to a look, such as its strength, scratching the cover off or the size of a balloon, appears under its row while it is on. The top of the sheet lists what is on, each with a × to turn it off. Below are the reading direction, the zoom, the color around the page, the panel map and all pages. `Esc` closes the sheet.
+- **Look** opens a sheet beside the page with a picture for every look. The left half of a picture is a piece of your page as it is, the right half shows it with the look on: night mode, warm light, high contrast, low saturation, vivid colors, black and white, the filters for color vision, clean-up of poor scans, translation and more. Rest the pointer on one and the page itself tries it (night mode, the color filters, the spoiler cover in each of its six looks and a translation that is ready); a click keeps it. What belongs to a look, such as scratching the cover off or the size of a balloon, appears under its row while it is on. The top of the sheet lists what is on, each with a × to turn it off. Below are the reading direction, the zoom, the color around the page, the panel map and all pages. `Esc` closes the sheet.
+- **Drag across a picture** in that sheet to set how strong its look is; the left edge turns it off. A picture that is on shows its strength as a bar and in percent, and the arrow keys change it by 5%.
+- **Before and after**: while something is on and the sheet is open, a line lies over the page, with the page as printed on its left. Drag it to compare. It goes away with the sheet. Cropping and straightening move the page itself, so the line does not show those.
+- **My styles**, on the same sheet, puts on a whole set with one click, such as *Evening* (night mode and warm light) or *Old issue*. Change it and save it as your own style. A look can be kept for this comic, for its series, or used everywhere. A style holds light, colors, clean-up of scans, the spoiler cover, depth, foil and paper pages, but not the layout, the translation or the voice.
 - `Enter` goes to full screen and `Esc` leaves it. If something is open over the page, such as a tool or a large balloon, `Esc` puts that away first.
 - **Find** (`/`) takes what you need in your own words, in English or Polish: "too small", "eyes hurt", "wrong way", "send to a friend". Enter does it at once, or opens the option in Settings.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
@@ -393,7 +396,7 @@ The page is shown as it is first and replaced when it is ready. On Windows the m
 
 ![Going through the color filters](docs/media/filters.gif)
 
-Press `C` to go through them: daltonization for protanopia, deuteranopia and tritanopia, which moves colors apart that a color-blind reader would confuse, plus high contrast and low saturation. They run on the graphics card, and Settings has the strength.
+Press `C` to go through them: daltonization for protanopia, deuteranopia and tritanopia, which moves colors apart that a color-blind reader would confuse, plus high contrast, low saturation, vivid colors, and black and white. They run on the graphics card. Drag across a filter's picture under **Look** to set its strength; Settings has it too.
 
 ### Depth effect
 
@@ -603,6 +606,8 @@ cargo run --release -- /path/to/comic.cbz
 - `src/theme.rs` — The colors and sizes that all windows share, and the common parts of the windows where pictures are made.
 - `src/app/toolbar.rs`, `src/app/tool_bar.rs`, `src/app/tools.rs` — The toolbar in one row, the bar of a picture tool that takes its place, and the menu with the tools.
 - `src/app/look.rs`, `src/app/look_pictures.rs`, `src/app/on_now.rs` — The sheet with the looks of the page, their pictures, and the list of what is on.
+- `src/app/look_strength.rs`, `src/app/compare.rs` — Strengths dragged on the pictures, and the line between the page without and with effects.
+- `src/styles.rs`, `src/app/look_styles.rs` — Styles: what is in one, which comic or series wears which, and their part of the sheet.
 - `src/app/messages.rs` — The one message in the corner of the page, with its buttons.
 - `src/app/shortcuts.rs` — The window with all keys, where they are changed.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.

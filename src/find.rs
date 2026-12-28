@@ -17,6 +17,7 @@ pub enum Look {
     Strip,
     Panels,
     Night,
+    Warm,
     Filter(ColorFilter),
     CleanScan,
     Sharper,
@@ -31,15 +32,18 @@ pub enum Look {
 }
 
 impl Look {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 24] = [
         Self::WholePage,
         Self::Wide,
         Self::TwoPages,
         Self::Strip,
         Self::Panels,
         Self::Night,
+        Self::Warm,
         Self::Filter(ColorFilter::HighContrast),
         Self::Filter(ColorFilter::LowSaturation),
+        Self::Filter(ColorFilter::Vivid),
+        Self::Filter(ColorFilter::BlackAndWhite),
         Self::Filter(ColorFilter::Protanopia),
         Self::Filter(ColorFilter::Deuteranopia),
         Self::Filter(ColorFilter::Tritanopia),
@@ -63,6 +67,7 @@ impl Look {
             Self::Strip => "Scroll",
             Self::Panels => "Panel by panel",
             Self::Night => "Night mode",
+            Self::Warm => "Warm light",
             // In plain words; the medical ones are in what is said about it.
             Self::Filter(ColorFilter::Protanopia) => "Weak red",
             Self::Filter(ColorFilter::Deuteranopia) => "Weak green",
@@ -89,6 +94,7 @@ impl Look {
             Self::Strip => "All pages in one strip to scroll, for webtoons",
             Self::Panels => "One panel after another fills the window",
             Self::Night => "Darker and warmer pages, and dark menus",
+            Self::Warm => "Less blue, as from a lamp in the evening",
             Self::Filter(filter) => filter.description(),
             Self::CleanScan => "Cuts off white borders, straightens the page and removes noise",
             Self::Sharper => "Enlarges pages with a low resolution, with sharper lines",
@@ -237,6 +243,7 @@ const NEEDS: &[(&str, &[Target])] = &[
          ciemno noc wieczór łóżko bolą oczy zmęczone razi za jasno oślepia",
         &[
             To(L::Night),
+            To(L::Warm),
             To(L::Filter(ColorFilter::LowSaturation)),
             Set(Item::HighContrast),
         ],
@@ -303,6 +310,7 @@ const NEEDS: &[(&str, &[Target])] = &[
          blade wyblakłe słaby kontrast sprane",
         &[
             To(L::Filter(ColorFilter::HighContrast)),
+            To(L::Filter(ColorFilter::Vivid)),
             Set(Item::HighContrast),
         ],
     ),

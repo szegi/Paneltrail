@@ -381,6 +381,7 @@ impl CbzApp {
         self.retouch.error = None;
         self.comic.retouched.clear();
         self.comic.improved.clear();
+        self.comic.unimproved.clear();
         if let Some(retoucher) = &self.retouch.worker {
             retoucher.want(job, Vec::new());
         }
@@ -426,7 +427,9 @@ impl CbzApp {
                 Ok(Some(image)) => {
                     self.comic.improved.insert(id.page);
                     let texture = shelf::upload(ctx, &id, image);
-                    self.comic.textures.insert(id.page, texture);
+                    if let Some(before) = self.comic.textures.insert(id.page, texture) {
+                        self.comic.unimproved.insert(id.page, before);
+                    }
                 }
                 Ok(None) => {}
                 Err(message) => self.retouch.error = Some(message),
@@ -438,6 +441,11 @@ impl CbzApp {
         self.comic
             .improved
             .retain(|page| self.comic.retouched.contains(page));
+        // Only near the page being read: they are large.
+        let near = self.book.page.saturating_sub(2)..self.book.page + 6;
+        self.comic
+            .unimproved
+            .retain(|page, _| near.contains(page) && self.comic.improved.contains(page));
         if self.retouch.job.is_empty() {
             return;
         }

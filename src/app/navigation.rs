@@ -638,6 +638,8 @@ impl CbzApp {
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
         let long_strip = comic.info.as_ref().is_some_and(|info| info.long_strip);
         self.recall_view(&path, right_to_left, long_strip);
+        let places = Self::places_of(&path);
+        self.settings.dress_for(&places);
         self.comic.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.comic
             .bookmarks

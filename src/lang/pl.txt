@@ -3268,17 +3268,8 @@ Próba
 Click to keep it
 Kliknij, żeby zostawić
 
-Nothing is on
-Nic nie jest włączone
-
-On now
-Włączone
-
 Turn all off
 Wyłącz wszystko
-
-Click a picture to turn it on. Rest on it to try it on the page.
-Kliknij obrazek, żeby włączyć. Zatrzymaj na nim wskaźnik, żeby wypróbować na stronie.
 
 Panel reel
 Rolka z kadrów
@@ -3336,3 +3327,114 @@ Zasłona podnosi się w miękkim kole wokół wskaźnika
 
 The edge of the panel that comes next pulses softly
 Brzeg następnego kadru delikatnie pulsuje
+
+Warm light
+Ciepłe światło
+
+Less blue, as from a lamp in the evening
+Mniej niebieskiego, jak przy lampie wieczorem
+
+Vivid colors
+Żywe kolory
+
+Stronger colors, for faded prints.
+Mocniejsze kolory, do wyblakłych wydruków.
+
+Black and white
+Czarno-białe
+
+Without colors, as in a newspaper.
+Bez kolorów, jak w gazecie.
+
+Light and color
+Światło i kolor
+
+My styles
+Moje style
+
+Every effect with a picture, to turn on one by one
+Każdy efekt z obrazkiem, do włączania po kolei
+
+Whole looks to put on with one click, and those you keep
+Całe zestawy na jedno kliknięcie, także Twoje własne
+
+Click a style to put it on. Rest on it to try it on the page.
+Kliknij styl, żeby go włączyć. Zatrzymaj na nim wskaźnik, żeby wypróbować.
+
+Click a picture to turn it on. Drag across it to set how strong it is.
+Kliknij obrazek, żeby włączyć. Przeciągnij po nim, żeby ustawić siłę.
+
+Original
+Oryginał
+
+Evening
+Wieczór
+
+Old issue
+Stary zeszyt
+
+Crisp
+Wyraźnie
+
+No spoilers
+Bez spoilerów
+
+No effects
+Bez efektów
+
+My style
+Mój styl
+
+Name
+Nazwa
+
+Delete the style
+Usuń styl
+
+{} was deleted.
+Usunięto: {}.
+
+Save as my style
+Zapisz jako mój styl
+
+Change "{}" to this
+Zmień „{}” na ten wygląd
+
+Back to "{}"
+Wróć do „{}”
+
+Where to use this look
+Gdzie używać tego wyglądu
+
+This series
+Ta seria
+
+Everywhere
+Wszędzie
+
+Only this comic looks so. All others stay as they are
+Tylko ten komiks tak wygląda. Reszta zostaje, jak była
+
+All comics of this series in the folder look so
+Tak wyglądają wszystkie komiksy tej serii w folderze
+
+All comics look so, apart from those with a look of their own
+Tak wyglądają wszystkie komiksy oprócz tych, które mają własny wygląd
+
+What it is made of
+Z czego się składa
+
+Choose effects
+Wybierz efekty
+
+Without effects
+Bez efektów
+
+With effects
+Z efektami
+
+Without effects on the left, with them on the right
+Po lewej bez efektów, po prawej z efektami
+
+On now
+Włączone
