@@ -4,6 +4,7 @@
 use super::CbzApp;
 use crate::colorfilter::ColorFilter;
 use crate::find::Look;
+use crate::fog;
 use crate::geometry::NormRect;
 use crate::theme;
 use egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, TextureHandle, Vec2, pos2, vec2};
@@ -109,6 +110,28 @@ fn draw_balloon(painter: &Painter, balloon: Rect, text: Option<String>) {
         let line = middle.x - half * balloon.width()..=middle.x + half * balloon.width();
         painter.hline(line, at, Stroke::new(2.0, Color32::BLACK));
     }
+}
+
+/// Slanted bands of all colors, as light on foil.
+fn draw_sheen(painter: &Painter, place: Rect) {
+    const BANDS: u32 = 14;
+    let slant = place.height() * 0.6;
+    let mut mesh = Mesh::default();
+    for i in 0..=BANDS {
+        let along = i as f32 / BANDS as f32;
+        let x = place.left() + along * (place.width() + slant);
+        // Brightest in the middle, where the light is.
+        let light = (std::f32::consts::PI * along).sin();
+        let color = egui::ecolor::Hsva::new(along * 1.4 % 1.0, 0.75, 1.0, 0.25 + 0.35 * light);
+        mesh.colored_vertex(pos2(x, place.top()), color.into());
+        mesh.colored_vertex(pos2(x - slant, place.bottom()), color.into());
+        if i > 0 {
+            let at = 2 * i;
+            mesh.add_triangle(at - 2, at - 1, at);
+            mesh.add_triangle(at - 1, at, at + 1);
+        }
+    }
+    painter.add(Shape::mesh(mesh));
 }
 
 impl CbzApp {
@@ -268,23 +291,6 @@ impl CbzApp {
                     painter.circle_filled(at, 7.0, color);
                 }
             }
-            Look::Covered => {
-                split = false;
-                let wide = wide_in(place, size);
-                draw_small(painter, texture, wide, WHOLE);
-                let grey = Color32::from_gray(96);
-                for panel in stops.iter().skip(1) {
-                    let at = Rect::from_min_max(
-                        wide.lerp_inside(panel.min.to_vec2()),
-                        wide.lerp_inside(panel.max.to_vec2()),
-                    );
-                    let edge = Stroke::new(1.0, Color32::from_gray(190));
-                    painter.rect(at, 0.0, grey, edge, egui::StrokeKind::Inside);
-                }
-                if stops.len() < 2 {
-                    painter.rect_filled(after, 0.0, grey);
-                }
-            }
             Look::Depth => {
                 split = false;
                 let step = part.width() * 0.05;
@@ -320,6 +326,10 @@ impl CbzApp {
                 let edge = Stroke::new(1.5, Color32::WHITE);
                 painter.add(Shape::ellipse_stroke(middle, radius, edge));
             }
+            Look::Foil => {
+                draw_small(painter, texture, place, part);
+                draw_sheen(right, after);
+            }
             Look::PaperPages => {
                 split = false;
                 self.draw_paper(painter, place, texture);
@@ -330,6 +340,37 @@ impl CbzApp {
             let line = Stroke::new(2.0, Color32::WHITE);
             painter.vline(place.center().x, place.y_range(), line);
         }
+    }
+
+    /// A piece of the page, and beside it the same under this very cover.
+    pub(super) fn draw_cover_look(
+        &self,
+        painter: &Painter,
+        place: Rect,
+        cover: fog::Cover,
+        style: fog::Style,
+    ) {
+        let painter = &painter.with_clip_rect(place.intersect(painter.clip_rect()));
+        painter.rect_filled(place, 0.0, self.settings.comfort.background());
+        let page = self.book.page;
+        let Some(texture) = self.comic.textures.get(&page) else {
+            return;
+        };
+        let stops = self.stops_for(page).unwrap_or_default();
+        let stops: Vec<Rect> = stops.iter().map(to_part).collect();
+        let part = piece(place, texture.size_vec2(), self.main_spot(&stops));
+        draw_small(painter, texture, place, part);
+        let after = place.split_left_right_at_fraction(0.5).1;
+        let right = &painter.with_clip_rect(after.intersect(painter.clip_rect()));
+        let look = fog::Look {
+            style,
+            ..fog::Look::new(cover, self.settings.cover_strength)
+        };
+        let whole = [(NormRect::FULL, 1.0)];
+        let around = page_around(place, part);
+        self.effects.fog.apply(right, around, &whole, look);
+        let line = Stroke::new(2.0, Color32::WHITE);
+        painter.vline(place.center().x, place.y_range(), line);
     }
 
     /// Here it matters where the pages lie and not what is on them.

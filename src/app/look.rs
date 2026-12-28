@@ -9,13 +9,34 @@ use super::toolbar::Click;
 use crate::colorfilter::ColorFilter;
 use crate::comfort::Comfort;
 use crate::find::Look;
+use crate::fog;
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
+use crate::pop;
 use crate::theme;
 use egui::{Align, Color32, Layout, Rect, Vec2, vec2};
 
 const GAP: f32 = 8.0;
 const MARGIN: f32 = 12.0;
+
+/// A picture on the sheet. The spoiler cover has one for every way it can look.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tile {
+    Look(Look),
+    Blur,
+    Dark,
+    Print(fog::Style),
+}
+
+/// The ways the spoiler cover can look.
+const COVERS: [Tile; 6] = [
+    Tile::Blur,
+    Tile::Dark,
+    Tile::Print(fog::Style::Frosted),
+    Tile::Print(fog::Style::Halftone),
+    Tile::Print(fog::Style::Screentone),
+    Tile::Print(fog::Style::Ink),
+];
 
 /// Which looks are alternatives to each other, or help with the same thing.
 const GROUPS: [(&str, &[Look]); 6] = [
@@ -53,7 +74,7 @@ const GROUPS: [(&str, &[Look]); 6] = [
         "Poor scans",
         &[Look::CleanScan, Look::Sharper, Look::Colored],
     ),
-    ("For fun", &[Look::Covered, Look::Depth, Look::PaperPages]),
+    ("For fun", &[Look::Depth, Look::Foil, Look::PaperPages]),
 ];
 
 /// How large everything on the sheet is.
@@ -100,14 +121,14 @@ pub(super) struct Sheet {
     pub(super) open: bool,
     /// The picture under the pointer or with the focus, and since when. After a click that is
     /// never, so that what was just turned off is not tried at once.
-    over: Option<(Look, f64)>,
+    over: Option<(Tile, f64)>,
 }
 
 /// What a look that is being tried has changed for the page alone.
 pub(super) struct Tried {
     comfort: Comfort,
     filter: ColorFilter,
-    cover: bool,
+    cover: (bool, fog::Cover, fog::Style),
     translation: bool,
 }
 
@@ -133,7 +154,8 @@ impl CbzApp {
             Look::BigBalloons => settings.bubble_pop,
             Look::ReadAloud => settings.speech.on,
             Look::Covered => settings.cover_unread,
-            Look::Depth => settings.depth_effect,
+            Look::Depth => settings.is_shifted(),
+            Look::Foil => settings.is_foiled(),
             Look::PaperPages => settings.comfort.page_curl,
         }
     }
@@ -168,6 +190,14 @@ impl CbzApp {
             Look::Sharper => self.settings.cleanup.upscale = on,
             Look::Colored => self.settings.cleanup.colorize = on,
             Look::PaperPages => self.settings.comfort.page_curl = on,
+            Look::Depth => {
+                let foil = self.settings.is_foiled();
+                self.settings.set_depth(on, foil);
+            }
+            Look::Foil => {
+                let shift = self.settings.is_shifted();
+                self.settings.set_depth(shift, on);
+            }
             _ => {
                 if let Some(action) = look.action() {
                     self.do_action(ctx, action);
@@ -196,39 +226,42 @@ impl CbzApp {
     }
 
     /// The look that the page tries now: one that is there at once and moves nothing.
-    fn look_to_try(&self, now: f64) -> Option<Look> {
-        let (look, since) = self.looks.over?;
+    fn tile_to_try(&self, now: f64) -> Option<Tile> {
+        let (tile, since) = self.looks.over?;
         let page = self.book.page;
-        let at_once = match look {
-            Look::Night | Look::Filter(_) => true,
-            Look::Covered => !self.in_strip(),
-            Look::Translated => {
+        let at_once = match tile {
+            Tile::Look(Look::Night | Look::Filter(_)) => true,
+            Tile::Blur | Tile::Dark | Tile::Print(_) => !self.in_strip(),
+            Tile::Look(Look::Translated) => {
                 let key = (page, self.settings.translation.fingerprint());
                 let translations = &self.comic.analysis.translations;
                 translations.get(&key).is_some_and(Result::is_ok)
             }
-            _ => false,
+            Tile::Look(_) => false,
         };
-        (at_once && now - since >= REST && !self.is_look_on(look)).then_some(look)
+        (at_once && now - since >= REST && !self.is_tile_on(tile)).then_some(tile)
     }
 
     /// Turns on what is tried, until `end_try`: only the page is drawn between the two, so that
     /// nothing else learns of it and nothing of it is saved.
     pub(super) fn try_look(&mut self, ctx: &egui::Context) -> Option<Tried> {
-        let look = self.look_to_try(Self::now(ctx))?;
+        let tile = self.tile_to_try(Self::now(ctx))?;
         let settings = &mut self.settings;
         let before = Tried {
             comfort: settings.comfort.clone(),
             filter: settings.color_filter,
-            cover: settings.cover_unread,
+            cover: (settings.cover_unread, settings.cover, settings.cover_style),
             translation: self.overlays.translation,
         };
-        match look {
-            Look::Night => settings.comfort.set_night(true),
-            Look::Filter(filter) => settings.color_filter = filter,
-            Look::Covered => settings.cover_unread = true,
-            Look::Translated => self.overlays.translation = true,
-            _ => {}
+        match tile {
+            Tile::Look(Look::Night) => settings.comfort.set_night(true),
+            Tile::Look(Look::Filter(filter)) => settings.color_filter = filter,
+            Tile::Look(Look::Translated) => self.overlays.translation = true,
+            Tile::Look(_) => {}
+            Tile::Blur | Tile::Dark | Tile::Print(_) => {
+                settings.cover_unread = true;
+                tile.set_cover(settings);
+            }
         }
         Some(before)
     }
@@ -237,7 +270,8 @@ impl CbzApp {
         let Some(before) = tried else { return };
         self.settings.comfort = before.comfort;
         self.settings.color_filter = before.filter;
-        self.settings.cover_unread = before.cover;
+        let settings = &mut self.settings;
+        (settings.cover_unread, settings.cover, settings.cover_style) = before.cover;
         self.overlays.translation = before.translation;
     }
 
@@ -289,13 +323,13 @@ impl CbzApp {
         /// Always as high, so that no picture moves away from under the pointer.
         const HEIGHT: f32 = 68.0;
         let on = self.on_now();
-        let trying = self.look_to_try(Self::now(ui.ctx()));
+        let trying = self.tile_to_try(Self::now(ui.ctx()));
         let width = ui.available_width();
         ui.set_min_size(vec2(width, HEIGHT));
         ui.horizontal(|ui| {
             let text = match trying {
-                Some(look) => {
-                    let name = self.name_of(look);
+                Some(tile) => {
+                    let name = self.name_of_tile(tile);
                     format!("{}: {name}. {}", tr("Trying"), tr("Click to keep it"))
                 }
                 None if on.is_empty() => tr("Nothing is on"),
@@ -366,6 +400,9 @@ impl CbzApp {
         let before = self.looks.over.take();
         ui.spacing_mut().item_spacing = Vec2::splat(GAP);
         for (name, looks) in GROUPS {
+            if name == "For fun" {
+                self.draw_cover_group(ui, sizes, before);
+            }
             let picture = if looks.len() > 3 {
                 sizes.layout
             } else {
@@ -383,7 +420,7 @@ impl CbzApp {
                     });
                 }
                 for look in looks {
-                    self.look_tile(ui, *look, picture, sizes.name, before);
+                    self.look_tile(ui, Tile::Look(*look), picture, sizes.name, before);
                 }
             });
             if looks.iter().any(|look| self.has_details(ui, *look)) {
@@ -392,12 +429,75 @@ impl CbzApp {
         }
     }
 
+    /// The spoiler cover, in every way it can look.
+    fn draw_cover_group(&mut self, ui: &mut egui::Ui, sizes: Sizes, before: Option<(Tile, f64)>) {
+        if sizes.beside == 0.0 {
+            theme::strong(ui, tr("Spoiler cover"));
+        }
+        for (i, row) in COVERS.chunks(3).enumerate() {
+            ui.horizontal_top(|ui| {
+                if sizes.beside > 0.0 {
+                    let place = vec2(sizes.beside - GAP, sizes.picture.y);
+                    ui.allocate_ui_with_layout(place, Layout::top_down(Align::Min), |ui| {
+                        ui.set_min_size(place);
+                        if i == 0 {
+                            let name = theme::section_name(tr("Spoiler cover"));
+                            ui.add(egui::Label::new(name).wrap());
+                        }
+                    });
+                }
+                for tile in row {
+                    self.look_tile(ui, *tile, sizes.picture, sizes.name, before);
+                }
+            });
+        }
+        if !self.settings.cover_unread {
+            return;
+        }
+        let settings = &mut self.settings;
+        aside(ui, sizes.beside, |ui| {
+            let slider = percent_slider(&mut settings.cover_strength);
+            ui.add(slider.text(tr("Strength")));
+            ui.horizontal_wrapped(|ui| {
+                for (on, name, about) in [
+                    (
+                        &mut settings.cover_scratch,
+                        "Scratch to reveal",
+                        "Wipe the cover off with a pen, a finger or the mouse",
+                    ),
+                    (
+                        &mut settings.cover_flashlight,
+                        "Flashlight under the pointer",
+                        "The cover lifts in a soft circle around the pointer",
+                    ),
+                    (
+                        &mut settings.cover_dissolve,
+                        "Dissolve when uncovered",
+                        "A panel clears up grain by grain in under a fifth of a second.",
+                    ),
+                    (
+                        &mut settings.cover_pulse,
+                        "Glow around the next panel",
+                        "The edge of the panel that comes next pulses softly",
+                    ),
+                ] {
+                    ui.checkbox(on, tr(name)).on_hover_text(tr(about));
+                }
+            });
+        });
+    }
+
     fn has_details(&self, ui: &egui::Ui, look: Look) -> bool {
         match look {
             Look::Night => {
                 self.is_look_on(look) || ui.data(|d| d.get_temp(night_held())).unwrap_or(false)
             }
-            Look::Filter(_) => self.is_look_on(look),
+            Look::Filter(_)
+            | Look::Panels
+            | Look::CleanScan
+            | Look::BigBalloons
+            | Look::Depth
+            | Look::Foil => self.is_look_on(look),
             Look::Sharper | Look::Colored => {
                 self.is_look_on(look) && look.model().is_some_and(|model| !model.is_installed())
             }
@@ -441,6 +541,54 @@ impl CbzApp {
                 ui.add(egui::Label::new(text).wrap());
             }
         }
+        if looks.contains(&Look::Panels) && self.guide.on {
+            let settings = &mut self.settings;
+            aside(ui, beside, |ui| {
+                let ghost = tr("Show the next panel faintly beside the current one");
+                ui.checkbox(&mut settings.ghost_panel, ghost);
+            });
+        }
+        if looks.contains(&Look::BigBalloons) && self.settings.bubble_pop {
+            let settings = &mut self.settings;
+            aside(ui, beside, |ui| {
+                let size = egui::Slider::new(&mut settings.pop_zoom, pop::ZOOM)
+                    .fixed_decimals(1)
+                    .suffix("x");
+                ui.add(size.text(tr("Bubble pop")));
+                ui.horizontal_wrapped(|ui| {
+                    for trigger in pop::Trigger::ALL {
+                        let name = tr(trigger.label());
+                        ui.radio_value(&mut settings.pop_trigger, trigger, name);
+                    }
+                });
+            });
+        }
+        if looks.contains(&Look::CleanScan) && self.settings.is_clean_scan() {
+            let cleanup = &mut self.settings.cleanup;
+            aside(ui, beside, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.checkbox(&mut cleanup.crop, tr("Cut off white borders"));
+                    ui.checkbox(&mut cleanup.straighten, tr("Straighten crooked scans"));
+                    ui.checkbox(&mut cleanup.denoise, tr("Remove noise"));
+                });
+            });
+        }
+        if looks.contains(&Look::Depth) {
+            let (shift, foil) = (self.settings.is_shifted(), self.settings.is_foiled());
+            let settings = &mut self.settings;
+            aside(ui, beside, |ui| {
+                if shift {
+                    // At nothing it would be off, and the slider gone from under the pointer.
+                    let slider = egui::Slider::new(&mut settings.depth_strength, 0.05..=1.0)
+                        .custom_formatter(|n, _| format!("{:.0}%", n * 100.0));
+                    ui.add(slider.text(tr("Depth effect")));
+                }
+                if foil {
+                    let slider = percent_slider(&mut settings.foil_strength);
+                    ui.add(slider.text(tr("Holographic foil")));
+                }
+            });
+        }
         // For the others a message over the page asks.
         for look in [Look::Sharper, Look::Colored] {
             if looks.contains(&look)
@@ -471,6 +619,62 @@ impl CbzApp {
         }
     }
 
+    fn is_tile_on(&self, tile: Tile) -> bool {
+        let settings = &self.settings;
+        let plain = settings.cover_style == fog::Style::Plain;
+        let kind = match tile {
+            Tile::Look(look) => return self.is_look_on(look),
+            Tile::Blur => plain && settings.cover == fog::Cover::Blur,
+            Tile::Dark => plain && settings.cover == fog::Cover::Dark,
+            Tile::Print(style) => settings.cover_style == style,
+        };
+        settings.cover_unread && kind
+    }
+
+    /// Turns on what a picture shows, or off if it is on.
+    fn choose_tile(&mut self, ctx: &egui::Context, tile: Tile) {
+        if let Tile::Look(look) = tile {
+            self.choose_look(ctx, look);
+            return;
+        }
+        let on = self.is_tile_on(tile);
+        if on || !self.settings.cover_unread {
+            self.do_action(ctx, Action::ToggleCover);
+        }
+        if !on {
+            tile.set_cover(&mut self.settings);
+        }
+        ctx.request_repaint();
+    }
+
+    /// Also where it does not stand under the name of its group.
+    fn name_of_tile(&self, tile: Tile) -> String {
+        match tile {
+            Tile::Look(look) => self.name_of(look),
+            _ => format!("{}: {}", tr("Spoiler cover"), self.label_of(tile)),
+        }
+    }
+
+    fn label_of(&self, tile: Tile) -> String {
+        match tile {
+            Tile::Look(look) => self.name_of(look),
+            Tile::Blur => tr(fog::Cover::Blur.label()),
+            Tile::Dark => tr(fog::Cover::Dark.label()),
+            Tile::Print(style) => tr(style.label()),
+        }
+    }
+
+    fn tile_hint(tile: Tile) -> String {
+        let about = match tile {
+            Tile::Look(look) => return Self::look_hint(look),
+            Tile::Blur => fog::Cover::Blur.description(),
+            Tile::Dark => fog::Cover::Dark.description(),
+            Tile::Print(style) => style.description(),
+        };
+        let cover = Self::look_hint(Look::Covered);
+        format!("{}\n{cover}", tr(about))
+    }
+
     fn look_hint(look: Look) -> String {
         let about = match look {
             // Doctors and other programs call it so.
@@ -489,22 +693,37 @@ impl CbzApp {
     fn look_tile(
         &mut self,
         ui: &mut egui::Ui,
-        look: Look,
+        tile: Tile,
         picture: Vec2,
         name: f32,
-        before: Option<(Look, f64)>,
+        before: Option<(Tile, f64)>,
     ) {
         let size = picture + vec2(0.0, name + 2.0);
         let (place, response) = ui.allocate_exact_size(size, egui::Sense::click());
-        let (on, label) = (self.is_look_on(look), self.name_of(look));
+        let (on, label) = (self.is_tile_on(tile), self.label_of(tile));
         let pointed = response.hovered() || response.has_focus();
         if ui.is_rect_visible(place) {
             let painter = ui.painter();
             let colors = theme::of(ui.visuals());
             let at = Rect::from_min_size(place.min, picture).shrink(2.0);
-            self.draw_look(painter, at, look);
+            match tile {
+                Tile::Look(look) => self.draw_look(painter, at, look),
+                Tile::Blur => {
+                    self.draw_cover_look(painter, at, fog::Cover::Blur, fog::Style::Plain);
+                }
+                Tile::Dark => {
+                    self.draw_cover_look(painter, at, fog::Cover::Dark, fog::Style::Plain);
+                }
+                Tile::Print(style) => {
+                    self.draw_cover_look(painter, at, fog::Cover::Blur, style);
+                }
+            }
             draw_frame(painter, at, colors, on, pointed);
-            let missing = look.model().filter(|model| !model.is_installed());
+            let model = match tile {
+                Tile::Look(look) => look.model(),
+                _ => None,
+            };
+            let missing = model.filter(|model| !model.is_installed());
             if let Some(model) = missing {
                 let font = egui::FontId::proportional(11.0);
                 let text = format!("{} MB", model.megabytes());
@@ -531,9 +750,9 @@ impl CbzApp {
         }
         if pointed {
             let now = Self::now(ui.ctx());
-            let since = before.filter(|(there, _)| *there == look);
+            let since = before.filter(|(there, _)| *there == tile);
             let since = since.map_or(now, |(_, since)| since);
-            self.looks.over = Some((look, since));
+            self.looks.over = Some((tile, since));
             if since.is_finite() && now - since < REST {
                 let left = std::time::Duration::from_secs_f64(REST - (now - since));
                 ui.ctx().request_repaint_after(left);
@@ -542,9 +761,9 @@ impl CbzApp {
         response.widget_info(|| {
             egui::WidgetInfo::selected(egui::Role::Button, true, on, label.clone())
         });
-        if response.on_hover_text(Self::look_hint(look)).clicked() {
-            self.choose_look(ui.ctx(), look);
-            self.looks.over = Some((look, f64::INFINITY));
+        if response.on_hover_text(Self::tile_hint(tile)).clicked() {
+            self.choose_tile(ui.ctx(), tile);
+            self.looks.over = Some((tile, f64::INFINITY));
         }
     }
 
@@ -616,6 +835,35 @@ impl CbzApp {
     }
 }
 
+impl Tile {
+    fn set_cover(self, settings: &mut crate::state::AppSettings) {
+        settings.cover_style = match self {
+            Self::Look(_) => return,
+            Self::Blur | Self::Dark => fog::Style::Plain,
+            Self::Print(style) => style,
+        };
+        match self {
+            Self::Dark => settings.cover = fog::Cover::Dark,
+            // Over the shadow the prints are hard to tell apart.
+            _ => settings.cover = fog::Cover::Blur,
+        }
+    }
+}
+
+/// Lays out what belongs to a row under its pictures.
+fn aside(ui: &mut egui::Ui, beside: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let width = ui.available_width() - beside;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(beside);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.x = GAP;
+            ui.set_max_width(width);
+            add(ui);
+        });
+    });
+}
+
 /// Whether a slider of the night mode is dragged: both may be at nothing for a moment then.
 fn night_held() -> egui::Id {
     egui::Id::unique("night_slider_held")
@@ -653,9 +901,28 @@ mod tests {
     fn every_look_is_on_the_sheet_once() {
         let on_sheet = GROUPS.iter().flat_map(|(_, looks)| *looks).copied();
         let on_sheet: Vec<Look> = on_sheet.collect();
-        assert_eq!(on_sheet.len(), Look::ALL.len());
-        for look in Look::ALL {
+        // The spoiler cover is there in all its ways instead.
+        assert_eq!(on_sheet.len() + 1, Look::ALL.len());
+        for look in Look::ALL.into_iter().filter(|look| *look != Look::Covered) {
             assert!(on_sheet.contains(&look), "{look:?}");
+        }
+    }
+
+    #[test]
+    fn every_look_of_the_cover_is_on_the_sheet() {
+        for cover in fog::Cover::ALL {
+            for style in fog::Style::ALL {
+                let mut settings = crate::state::AppSettings {
+                    cover,
+                    ..Default::default()
+                };
+                let there = COVERS.into_iter().any(|tile| {
+                    tile.set_cover(&mut settings);
+                    settings.cover_style == style
+                        && (style != fog::Style::Plain || settings.cover == cover)
+                });
+                assert!(there, "{cover:?} {style:?}");
+            }
         }
     }
 

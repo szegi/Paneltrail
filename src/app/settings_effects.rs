@@ -153,13 +153,16 @@ impl CbzApp {
         } else {
             self.draw_download_button(ui, item);
         }
-        ui.add(percent_slider(&mut self.settings.depth_strength));
+        ui.checkbox(&mut self.settings.depth_shift, tr("Move the layers"));
+        ui.add_enabled(
+            self.settings.depth_shift,
+            percent_slider(&mut self.settings.depth_strength),
+        );
         ui.checkbox(&mut self.settings.depth_foil, tr("Holographic foil"));
         ui.label(
             egui::RichText::new(tr(
                 "A soft light follows the mouse and glints over the shapes in the panels with a \
-                 rainbow sheen, like a foil variant cover. Set the depth strength to 0% for the \
-                 foil alone.",
+                 rainbow sheen, like a foil variant cover.",
             ))
             .small()
             .weak(),

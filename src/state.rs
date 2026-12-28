@@ -125,6 +125,8 @@ pub struct AppSettings {
     /// Shift near things in the pictures against far ones with the pointer.
     pub depth_effect: bool,
     pub depth_strength: f32,
+    /// Off for the foil alone.
+    pub depth_shift: bool,
     /// A soft light that follows the pointer glints over the shapes, like a foil cover.
     pub depth_foil: bool,
     pub foil_strength: f32,
@@ -203,6 +205,27 @@ impl AppSettings {
         self.cleanup.upscale = false;
         self.set_clean_scan(false);
         self.comfort.page_curl = false;
+    }
+
+    pub fn is_shifted(&self) -> bool {
+        self.depth_effect && self.depth_shift && self.depth_strength > 0.0
+    }
+
+    pub fn is_foiled(&self) -> bool {
+        self.depth_effect && self.depth_foil
+    }
+
+    /// Both need to know what is near, and are off together. Which of them were on stays.
+    pub fn set_depth(&mut self, shift: bool, foil: bool) {
+        self.depth_effect = shift || foil;
+        if !self.depth_effect {
+            return;
+        }
+        self.depth_shift = shift;
+        self.depth_foil = foil;
+        if shift && self.depth_strength <= 0.0 {
+            self.depth_strength = Self::default().depth_strength;
+        }
     }
 
     /// Whether any part of cleaning up poor scans is on.
@@ -284,6 +307,7 @@ impl Default for AppSettings {
             cover_flashlight: false,
             depth_effect: false,
             depth_strength: 0.5,
+            depth_shift: true,
             depth_foil: false,
             foil_strength: 0.6,
             bubble_pop: false,
@@ -884,6 +908,21 @@ mod effect_tests {
         assert!(!settings.comfort.page_curl && !settings.is_clean_scan());
         assert!(!settings.cleanup.colorize && !settings.cleanup.upscale);
         assert_eq!(settings.color_filter, crate::colorfilter::ColorFilter::Off);
+    }
+
+    #[test]
+    fn depth_and_foil_go_on_and_off_by_themselves() {
+        let mut settings = AppSettings::default();
+        settings.depth_strength = 0.0;
+        settings.set_depth(false, true);
+        assert!(settings.is_foiled() && !settings.is_shifted());
+        settings.set_depth(true, true);
+        assert!(settings.is_foiled() && settings.is_shifted());
+        settings.set_depth(false, false);
+        assert!(!settings.is_foiled() && !settings.is_shifted());
+        // The key brings back what there was.
+        settings.depth_effect = true;
+        assert!(settings.is_foiled() && settings.is_shifted());
     }
 
     #[test]

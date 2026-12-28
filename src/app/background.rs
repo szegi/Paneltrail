@@ -35,6 +35,8 @@ impl CbzApp {
             || self.page_menu.spot.is_some()
             || self.covering()
             || self.settings.depth_effect
+            // Its pictures show the panels, and it tries the cover on the page.
+            || self.looks.open
             || matches!(
                 self.pick.tool,
                 PickTool::Card | PickTool::Clip | PickTool::Cut | PickTool::Pin

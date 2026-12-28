@@ -1288,8 +1288,8 @@ Depth Anything V2 Small downloaded.
 Depth Anything V2 Small jest pobrany.
 Holographic foil
 Folia holograficzna
-A soft light follows the mouse and glints over the shapes in the panels with a rainbow sheen, like a foil variant cover. Set the depth strength to 0% for the foil alone.
-Miękkie światło podąża za myszą i mieni się tęczowo na kształtach w kadrach, jak na okładce z folią. Ustaw siłę głębi na 0%, żeby została sama folia.
+A soft light follows the mouse and glints over the shapes in the panels with a rainbow sheen, like a foil variant cover.
+Miękkie światło podąża za myszą i mieni się tęczowo na kształtach w kadrach, jak na okładce z folią.
 Foil strength
 Siła folii
 Also follows how you tilt this device.
@@ -3321,3 +3321,18 @@ Ciepło
 
 Dimming
 Przyciemnienie
+
+Move the layers
+Przesuwaj warstwy
+
+A light follows the mouse and glints over the shapes with a rainbow sheen
+Światło podąża za myszą i błyszczy tęczowo na kształtach
+
+Wipe the cover off with a pen, a finger or the mouse
+Zetrzyj zasłonę rysikiem, palcem albo myszą
+
+The cover lifts in a soft circle around the pointer
+Zasłona podnosi się w miękkim kole wokół wskaźnika
+
+The edge of the panel that comes next pulses softly
+Brzeg następnego kadru delikatnie pulsuje

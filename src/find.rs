@@ -26,11 +26,12 @@ pub enum Look {
     ReadAloud,
     Covered,
     Depth,
+    Foil,
     PaperPages,
 }
 
 impl Look {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::WholePage,
         Self::Wide,
         Self::TwoPages,
@@ -50,6 +51,7 @@ impl Look {
         Self::ReadAloud,
         Self::Covered,
         Self::Depth,
+        Self::Foil,
         Self::PaperPages,
     ];
 
@@ -74,6 +76,7 @@ impl Look {
             Self::ReadAloud => "Read aloud",
             Self::Covered => "Spoiler cover",
             Self::Depth => "Depth effect",
+            Self::Foil => "Holographic foil",
             Self::PaperPages => "Paper pages",
         }
     }
@@ -95,6 +98,9 @@ impl Look {
             Self::ReadAloud => "Ctrl+click a balloon to hear its text",
             Self::Covered => "Keeps the page whole, but hides panels until you get to them",
             Self::Depth => "Characters shift against the background as you move the mouse",
+            Self::Foil => {
+                "A light follows the mouse and glints over the shapes with a rainbow sheen"
+            }
             Self::PaperPages => "Pages curl over like paper",
         }
     }
@@ -128,7 +134,7 @@ impl Look {
             Self::Sharper => Downloadable::Upscaler,
             Self::Colored => Downloadable::Colorizer,
             Self::BigBalloons => Downloadable::BalloonFinder,
-            Self::Depth => Downloadable::DepthModel,
+            Self::Depth | Self::Foil => Downloadable::DepthModel,
             _ => return None,
         })
     }
@@ -318,7 +324,7 @@ const NEEDS: &[(&str, &[Target])] = &[
     (
         "3d fun move alive holographic \
          zabawa ruszaj żywe głębia holograficzne",
-        &[To(L::Depth), To(L::PaperPages)],
+        &[To(L::Depth), To(L::Foil), To(L::PaperPages)],
     ),
     (
         "save remember keep bookmark favourite favorite come back note \
@@ -533,6 +539,7 @@ mod tests {
             ("krzywe", To(L::CleanScan)),
             ("żółte strony", To(L::CleanScan)),
             ("spoiler", To(L::Covered)),
+            ("hologram", To(L::Foil)),
             ("prawy klawisz", Set(Item::Navigation)),
             ("webtoon", To(L::Strip)),
             ("bokiem", Key(Action::TurnPage)),
