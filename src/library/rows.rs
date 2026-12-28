@@ -55,7 +55,7 @@ impl Column {
 }
 
 /// The columns that fit, from left to right, each with where it begins and ends.
-fn columns(width: f32, by_folder: bool) -> Vec<(Column, f32, f32)> {
+fn columns(width: f32, folders: bool) -> Vec<(Column, f32, f32)> {
     /// The name gets no less than this for another column.
     const LEAST_NAME: f32 = 240.0;
     let room = (width - 2.0 * SIDE).max(1.0);
@@ -69,8 +69,7 @@ fn columns(width: f32, by_folder: bool) -> Vec<(Column, f32, f32)> {
         (Column::Kind, 52.0),
         (Column::Folder, 200.0),
     ] {
-        // Going folder by folder, all of them are in the same one.
-        if by_folder && column == Column::Folder {
+        if !folders && column == Column::Folder {
             continue;
         }
         if left_over < wide + SPACE {
@@ -117,7 +116,7 @@ impl Library {
         let (strip, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let colors = theme::of(ui.visuals());
         let painter = ui.painter_at(strip);
-        for (column, left, right) in columns(strip.width(), settings.by_folder) {
+        for (column, left, right) in columns(strip.width(), self.names_folders(settings)) {
             let place =
                 Rect::from_x_y_ranges(strip.left() + left..=strip.left() + right, strip.y_range());
             let orders = column.orders();
@@ -181,6 +180,12 @@ impl Library {
         painter.hline(strip.x_range(), strip.bottom() - 0.5, line);
     }
 
+    /// Going folder by folder all files are in the same one, and there may be no others.
+    fn names_folders(&self, settings: &LibrarySettings) -> bool {
+        let inside = |comic: &Comic| !comic.folder.as_os_str().is_empty();
+        !settings.by_folder && self.comics.iter().any(inside)
+    }
+
     pub(super) fn draw_rows(
         &mut self,
         ui: &mut egui::Ui,
@@ -194,7 +199,7 @@ impl Library {
         let origin = ui.max_rect().min.to_vec2();
         let painter = ui.painter().clone();
         let colors = theme::of(ui.visuals());
-        let columns = columns(ui.max_rect().width(), settings.by_folder);
+        let columns = columns(ui.max_rect().width(), self.names_folders(settings));
         let row = |y: f32| (y / ROW).max(0.0) as usize;
         let last = (row(viewport.bottom()) + 1).min(items.len());
         for (at, item) in items
@@ -346,16 +351,16 @@ mod tests {
     #[test]
     fn columns_fill_the_width_and_leave_when_there_is_no_room() {
         for width in [200.0, 480.0, 640.0, 820.0, 1280.0, 2560.0] {
-            let placed = columns(width, false);
+            let placed = columns(width, true);
             assert_eq!(placed[0].0, Column::Name);
             assert!((placed.last().unwrap().2 - (width - SIDE)).abs() < 0.01);
             for pair in placed.windows(2) {
                 assert!((pair[1].1 - pair[0].2 - SPACE).abs() < 0.01, "{width}");
             }
         }
-        assert_eq!(columns(300.0, false).len(), 1);
-        assert_eq!(columns(1280.0, false).len(), 6);
-        assert_eq!(columns(1280.0, true).len(), 5);
+        assert_eq!(columns(300.0, true).len(), 1);
+        assert_eq!(columns(1280.0, true).len(), 6);
+        assert_eq!(columns(1280.0, false).len(), 5);
     }
 
     #[test]
