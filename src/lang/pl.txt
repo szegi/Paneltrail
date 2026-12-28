@@ -2937,3 +2937,315 @@ Check the key
 Sprawdź klucz
 The key works
 Klucz działa
+
+No key
+Żadnym
+
+Right click opens the menu of the page with:
+Prawy przycisk otwiera menu strony razem z:
+
+Every right click on the page opens its menu, and none goes back.
+Każde kliknięcie prawym przyciskiem otwiera menu strony i żadne nie cofa.
+
+With the key it opens everywhere. Without it, a right click goes back where it can and opens the menu elsewhere.
+Z klawiszem menu otwiera się wszędzie. Bez niego prawy przycisk cofa tam, gdzie może, a gdzie indziej otwiera menu.
+
+A right click without the key opens it too, unless it goes back.
+Prawy przycisk bez klawisza też je otwiera, chyba że cofa.
+
+Menu for the page, also where a right click goes back
+Menu strony, także tam, gdzie prawy przycisk cofa
+
+{} + Right-click
+{} + prawy przycisk
+
+Miniatures of the page in other looks beside it
+Miniatury strony w innym wyglądzie obok niej
+
+In the empty room to the left of a whole page. A click changes the page.
+W pustym miejscu po lewej od całej strony. Kliknięcie zmienia stronę.
+
+Find
+Szukaj
+
+Find anything the program can do
+Znajdź wszystko, co program potrafi
+
+Say what you need, and it is done or shown ({})
+Napisz, czego potrzebujesz, a program to zrobi albo pokaże ({})
+
+What do you need? For example: too small, dark, translate
+Czego potrzebujesz? Na przykład: za małe, ciemno, przetłumacz
+
+Nothing fits. Try another word.
+Nic nie pasuje. Spróbuj innego słowa.
+
+Often needed
+Często potrzebne
+
+How the page looks: size, light, words, clean-up and effects
+Jak wygląda strona: rozmiar, światło, słowa, naprawa skanu i efekty
+
+Whole page
+Cała strona
+
+Clean scan
+Czysty skan
+
+Sharper
+Ostrzej
+
+Colored
+Pokolorowane
+
+Paper pages
+Papierowe kartki
+
+In Polish
+Po polsku
+
+Into: {}
+Na język: {}
+
+One page, all of it in the window
+Jedna strona, cała w oknie
+
+Pages as wide as the window, with larger letters
+Strony szerokie jak okno, z większymi literami
+
+Two pages side by side, as in a paper comic
+Dwie strony obok siebie, jak w papierowym komiksie
+
+All pages in one strip to scroll, for webtoons
+Wszystkie strony w jednym pasku do przewijania, dobre dla webtoonów
+
+One panel after another fills the window
+Kadr za kadrem na całe okno
+
+Cuts off white borders, straightens the page and removes noise
+Obcina białe marginesy, prostuje stronę i usuwa szum
+
+Enlarges pages with a low resolution, with sharper lines
+Powiększa strony o małej rozdzielczości i wyostrza kreski
+
+A model on this computer guesses colors for black-and-white pages
+Model na tym komputerze zgaduje kolory czarno-białych stron
+
+Keeps the page whole, but hides panels until you get to them
+Strona zostaje cała, ale kadry są zasłonięte, dopóki do nich nie dojdziesz
+
+Color vision
+Widzenie kolorów
+
+Words
+Słowa
+
+Poor scans
+Słabe skany
+
+For fun
+Dla zabawy
+
+needs a model, once
+potrzebny jest model, pobierany raz
+
+Turning pages, and the right mouse button
+Przewracanie stron i prawy przycisk myszy
+
+Which two pages lie side by side
+Które dwie strony leżą obok siebie
+
+The size a page opens in
+W jakim rozmiarze otwiera się strona
+
+How fast the wheel zooms
+Jak szybko przybliża kółko
+
+How a page is moved with the mouse
+Jak przesuwa się stronę myszą
+
+Soft moving and zooming
+Miękkie przesuwanie i przybliżanie
+
+A stop at the edge of the page
+Zatrzymanie na krawędzi strony
+
+Zoom with the middle mouse button
+Przybliżenie środkowym przyciskiem myszy
+
+Riffling with a held key
+Kartkowanie przytrzymanym klawiszem
+
+Page slider and page number
+Suwak stron i numer strony
+
+The wheel over the page slider
+Kółko myszy nad suwakiem stron
+
+Hiding the toolbar while reading
+Ukrywanie paska podczas czytania
+
+The menu under the thumb
+Menu pod kciukiem
+
+Miniatures beside the page
+Miniatury obok strony
+
+Shortcuts of your own
+Własne skróty klawiszowe
+
+How the spoiler cover looks and works
+Jak wygląda i działa zasłona na spoilery
+
+How strong the depth is
+Jak silna jest głębia
+
+How balloons are enlarged
+Jak powiększają się dymki
+
+The color around the page
+Kolor wokół strony
+
+How dark and warm the night mode is
+Jak ciemny i ciepły jest tryb nocny
+
+The language of the program
+Język programu
+
+Larger buttons and letters of the program
+Większe przyciski i litery programu
+
+Light, dark or high-contrast menus
+Jasne, ciemne albo kontrastowe menu
+
+How the guided view goes through a page
+Jak kadry po kolei prowadzą przez stronę
+
+The next panel, faintly beside this one
+Następny kadr, blado obok tego
+
+An arrow to the next panel
+Strzałka do następnego kadru
+
+Which model finds the panels
+Który model znajduje kadry
+
+Which reader and translator are used
+Który czytnik i tłumacz są używane
+
+The voice that reads aloud
+Głos, który czyta
+
+Folders of the library
+Foldery biblioteki
+
+Stacks of series in the library
+Stosy serii w bibliotece
+
+The row of comics being read
+Rząd czytanych komiksów
+
+The model that cuts out objects
+Model, który wycina obiekty
+
+What X-ray looks things up with
+Czym rentgen sprawdza, co jest na obrazku
+
+Bedtime
+Pora snu
+
+Weekly goal
+Cel tygodnia
+
+On
+Włączone
+
+good
+dobra jakość
+
+fair
+średnia jakość
+
+weak
+słaba jakość
+
+depends on the model
+zależy od modelu
+
+not for these languages
+nie dla tych języków
+
+as fast as your internet
+tak szybko jak internet
+
+under 1 s a page
+poniżej 1 s na stronę
+
+about {} s a page
+około {} s na stronę
+
+estimate
+szacunek
+
+Manga
+Manga
+
+Western comics
+Komiks zachodni
+
+For this comic
+Dla tego komiksu
+
+Tried on five balloons of an American comic from 1952, on a desktop computer with 16 threads. Reading the page takes about 2 seconds more. An estimate was not tried.
+Sprawdzone na pięciu dymkach amerykańskiego komiksu z 1952 roku, na komputerze z 16 wątkami. Odczytanie strony trwa około 2 sekund dłużej. Szacunek oznacza, że tego nie sprawdzono.
+
+It has no model for these two languages. EuroLLM, Hy-MT2 and NLLB-200 can do it.
+Nie ma modelu dla tych dwóch języków. Potrafią to EuroLLM, Hy-MT2 i NLLB-200.
+
+The fastest here, and very literal: idioms come out word for word.
+Najszybszy z tych tutaj i bardzo dosłowny: idiomy tłumaczy słowo w słowo.
+
+Dependable in any language. It trips over shouts and slang, and guesses who speaks.
+Solidny w każdym języku. Myli się przy okrzykach i slangu i zgaduje, kto mówi.
+
+It takes much word for word. Good enough to follow the story.
+Wiele tłumaczy słowo w słowo. Wystarcza, żeby śledzić fabułę.
+
+Natural sentences in European languages, a little faster than Hy-MT2.
+Naturalne zdania w językach europejskich, trochę szybszy niż Hy-MT2.
+
+The most natural of the offline ones that were tried, also with slang.
+Najbardziej naturalny ze sprawdzonych tłumaczy działających bez internetu, także przy slangu.
+
+It sometimes invents words. Better into English than out of it.
+Czasem wymyśla słowa. Lepiej tłumaczy na angielski niż z angielskiego.
+
+For very weak computers. Into Polish it rambles.
+Dla bardzo słabych komputerów. Po polsku plecie bez sensu.
+
+Polish and Czech are not among the languages it learnt.
+Polskiego i czeskiego nie ma wśród języków, których się uczył.
+
+It learnt mostly English, so other languages come out poorly.
+Uczył się głównie angielskiego, więc inne języki wychodzą mu słabo.
+
+The largest one, and the slowest without a fast processor.
+Największy, a bez szybkiego procesora także najwolniejszy.
+
+Good for nearly every language, and nothing to download.
+Dobry w prawie każdym języku i nic nie trzeba pobierać.
+
+Uneven: some lines were translated by people, others by a machine.
+Nierówny: część zdań przetłumaczyli ludzie, a część maszyna.
+
+Known for natural European languages.
+Znany z naturalnych tłumaczeń na języki europejskie.
+
+It sees the whole page at once, so jokes and who speaks come out best.
+Widzi całą stronę naraz, więc najlepiej oddaje żarty i to, kto mówi.
+
+Back to the page you jumped from
+Wróć do strony, z której był skok
+
+Overlay a translation of every balloon
+Tłumaczenie na każdym dymku

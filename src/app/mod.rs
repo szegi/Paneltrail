@@ -30,12 +30,14 @@ mod cutting;
 mod devices;
 mod dialogs;
 mod drawing;
+mod find;
 mod first_steps;
 mod going_on;
 mod groups;
 mod guided_view;
 mod input;
 mod locking;
+mod look;
 mod losing;
 mod messages;
 mod navigation;
@@ -143,6 +145,8 @@ pub struct CbzApp {
     studios: Studios,
     /// Ctrl+click on a balloon reads it aloud.
     speech: read_aloud::ReadAloud,
+    /// The field that finds everything the program can do.
+    finder: find::Finder,
     #[cfg(feature = "online")]
     online: crate::online::Online,
     /// Whether the spoiler cover was on in the last frame.
@@ -206,6 +210,7 @@ impl CbzApp {
             riffle: crate::riffle::Riffle::default(),
             history: state.history,
             incognito: Incognito::default(),
+            finder: Default::default(),
             #[cfg(feature = "online")]
             online: Default::default(),
             cover_on,
@@ -362,6 +367,7 @@ impl eframe::App for CbzApp {
         self.draw_settings_window(&ctx, viewport_rect);
         self.draw_about_window(&ctx);
         self.draw_shortcuts_window(&ctx);
+        self.draw_find_window(&ctx);
         let name = self.book.path.as_ref().and_then(|p| p.file_name());
         let name = name.map(|name| {
             crate::library::shown_name(&crate::library::title_of(&name.to_string_lossy()))

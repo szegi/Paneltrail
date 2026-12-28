@@ -64,6 +64,7 @@ pub enum Item {
     SliderWheel,
     AutoHide,
     ThumbMenu,
+    Margin,
     Keys,
     Colors,
     Cleanup,
@@ -160,8 +161,8 @@ pub const ENTRIES: &[Entry] = &[
         Item::Navigation,
         Tab::Reading,
         "Pages",
-        "page navigation turn click zones arrow buttons next previous \
-         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia",
+        "page navigation turn click zones arrow buttons next previous right click shift alt menu \
+         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia prawy klawisz klik",
     ),
     entry(
         Item::Pairs,
@@ -253,6 +254,13 @@ pub const ENTRIES: &[Entry] = &[
         "Toolbar and touch",
         "thumb finger hold long press menu tablet touch screen arc \
          kciuk palec przytrzymanie dotyk ekran półkoliste",
+    ),
+    entry(
+        Item::Margin,
+        Tab::Reading,
+        "Toolbar and touch",
+        "miniatures small pictures left beside page looks \
+         miniatury obrazki lewy obok strony wygląd",
     ),
     entry(
         Item::Bedtime,
@@ -415,7 +423,7 @@ pub const ENTRIES: &[Entry] = &[
 ];
 
 /// All words an option is found by, also those of its heading as it is on screen.
-fn text_of(entry: &Entry) -> String {
+pub fn text_of(entry: &Entry) -> String {
     let (heading, tab) = (entry.heading, entry.tab.label());
     let words = entry.words;
     fold(&format!(
@@ -450,7 +458,7 @@ pub fn search(typed: &str) -> Vec<&'static Entry> {
 
 /// Whether a word was meant that begins like `typed`, with a letter or two wrong, missing,
 /// too many or changed around, or with another ending.
-fn is_near(typed: &str, word: &str) -> bool {
+pub fn is_near(typed: &str, word: &str) -> bool {
     let typed: Vec<char> = typed.chars().collect();
     let word: Vec<char> = word.chars().collect();
     let slips = match typed.len() {

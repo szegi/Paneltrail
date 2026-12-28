@@ -20,6 +20,7 @@ mod depth;
 mod downloads;
 mod dragout;
 mod extract;
+mod find;
 mod fog;
 mod foil;
 mod fonts;
@@ -55,6 +56,7 @@ mod parallax;
 mod patient;
 mod pins;
 mod pop;
+mod ratings;
 mod reading;
 #[cfg(test)]
 mod reading_speed;

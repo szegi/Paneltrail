@@ -60,6 +60,12 @@ pub struct Comfort {
     /// Right-clicking goes back a panel in the guided view and under the cover, instead of
     /// opening the menu.
     pub right_click_back: bool,
+    /// Right-clicking with this key held opens the menu of the page wherever the reader is.
+    pub menu_key: MenuKey,
+    /// The colors of the menus before the night mode made them dark.
+    pub theme_before_night: Option<Theme>,
+    /// Miniatures of the page in other looks lie in the empty room to the left of it.
+    pub margin: bool,
     /// The number of the page is always in the corner.
     pub page_number: bool,
     /// How a comic is shown that was not read here before and does not say it itself.
@@ -93,6 +99,44 @@ impl Theme {
     }
 }
 
+/// The key that goes with a right click on the page to open its menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MenuKey {
+    #[default]
+    Shift,
+    Ctrl,
+    Alt,
+    /// A right click always opens the menu.
+    None,
+}
+
+impl MenuKey {
+    pub const ALL: [Self; 4] = [Self::Shift, Self::Ctrl, Self::Alt, Self::None];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Shift => "Shift",
+            Self::Ctrl => crate::hotkeys::CTRL,
+            Self::Alt => crate::hotkeys::ALT,
+            Self::None => "No key",
+        }
+    }
+
+    /// `None` where a right click is enough.
+    pub fn name(self) -> Option<&'static str> {
+        (self != Self::None).then(|| self.label())
+    }
+
+    fn is_held(self, held: egui::Modifiers) -> bool {
+        match self {
+            Self::Shift => held.shift,
+            Self::Ctrl => held.command,
+            Self::Alt => held.alt,
+            Self::None => true,
+        }
+    }
+}
+
 /// What the night mode sets.
 const NIGHT_DIM: f32 = 0.35;
 const NIGHT_WARMTH: f32 = 0.6;
@@ -108,12 +152,23 @@ impl Comfort {
         if on {
             self.dim = NIGHT_DIM;
             self.warmth = NIGHT_WARMTH;
+            self.theme_before_night.get_or_insert(self.theme);
             self.theme = Theme::Dark;
         } else {
             self.dim = 0.0;
             self.warmth = 0.0;
-            self.theme = Theme::System;
+            // One that was chosen during the night stays.
+            if let Some(before) = self.theme_before_night.take()
+                && self.theme == Theme::Dark
+            {
+                self.theme = before;
+            }
         }
+    }
+
+    /// Whether a right click goes back instead of opening the menu of the page, where it can.
+    pub fn right_click_goes_back(&self, held: egui::Modifiers) -> bool {
+        self.right_click_back && !self.menu_key.is_held(held)
     }
 
     /// The color around the page being read.
@@ -149,6 +204,9 @@ impl Default for Comfort {
             language: Default::default(),
             theme: Theme::System,
             right_click_back: false,
+            menu_key: MenuKey::default(),
+            theme_before_night: None,
+            margin: true,
             page_number: false,
             usual_view: Default::default(),
         }
@@ -650,6 +708,46 @@ fn corner_of_picture(i: usize, quarters: u8) -> Pos2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_theme_chosen_before_the_night_comes_back() {
+        for before in Theme::ALL {
+            let mut comfort = Comfort {
+                theme: before,
+                ..Comfort::default()
+            };
+            comfort.set_night(true);
+            comfort.set_night(true);
+            assert_eq!(comfort.theme, Theme::Dark);
+            comfort.set_night(false);
+            assert_eq!(comfort.theme, before);
+        }
+        let mut comfort = Comfort::default();
+        comfort.set_night(true);
+        comfort.theme = Theme::Light;
+        comfort.set_night(false);
+        assert_eq!(comfort.theme, Theme::Light);
+    }
+
+    #[test]
+    fn the_menu_of_the_page_opens_with_its_key_where_a_right_click_goes_back() {
+        use egui::Modifiers;
+        let back = |menu_key, held| {
+            let comfort = Comfort {
+                right_click_back: true,
+                menu_key,
+                ..Comfort::default()
+            };
+            comfort.right_click_goes_back(held)
+        };
+        assert!(back(MenuKey::Shift, Modifiers::NONE));
+        assert!(!back(MenuKey::Shift, Modifiers::SHIFT));
+        assert!(back(MenuKey::Alt, Modifiers::SHIFT));
+        assert!(!back(MenuKey::Alt, Modifiers::ALT));
+        assert!(!back(MenuKey::None, Modifiers::NONE));
+        // Without going back it is the menu in any case, as it has always been.
+        assert!(!Comfort::default().right_click_goes_back(Modifiers::NONE));
+    }
 
     #[test]
     fn the_page_comes_to_rest_without_swinging_past() {

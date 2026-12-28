@@ -106,10 +106,7 @@ impl CbzApp {
             Mode::BubblePop => self.settings.bubble_pop = false,
             Mode::ReadAloud => self.toggle_read_aloud(),
             Mode::Coloring => self.settings.cleanup.colorize = false,
-            Mode::Night => {
-                self.settings.comfort.dim = 0.0;
-                self.settings.comfort.warmth = 0.0;
-            }
+            Mode::Night => self.settings.comfort.set_night(false),
             Mode::Filter => self.settings.color_filter = ColorFilter::Off,
             Mode::PanelMap => self.overlays.panel_map = false,
             Mode::WholeComic { .. } => self.comic.translate_whole = false,

@@ -70,6 +70,7 @@ impl CbzApp {
         let rows = hotkeys::rows(
             self.settings.pan_mode == PanMode::CtrlDrag,
             self.settings.page_nav_mode == PageNavMode::ClickZones,
+            self.settings.comfort.menu_key.name(),
         );
         let window = egui::Window::new(tr("Shortcuts"))
             .open(&mut open)
@@ -250,7 +251,7 @@ mod tests {
 
     #[test]
     fn a_shortcut_is_found_by_its_name_or_key() {
-        let rows = hotkeys::rows(true, true);
+        let rows = hotkeys::rows(true, true, Some("Shift"));
         let found = |typed: &str| -> Vec<Option<Action>> {
             let rows = rows.iter().filter(|row| fits(row, typed));
             rows.map(|row| row.action).collect()
@@ -268,7 +269,7 @@ mod tests {
 
     #[test]
     fn descriptions_are_short() {
-        for row in hotkeys::rows(true, true) {
+        for row in hotkeys::rows(true, true, Some("Shift")) {
             assert!(row.about.chars().count() <= 60, "{}", row.about);
         }
     }

@@ -28,11 +28,14 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 - One page or a two-page spread (`D`), left to right or right to left for manga (`M`). In a spread the cover stands alone, and so does a page that is a spread by itself. `Y` moves the pairs by one page if the wrong pages meet; Settings can put the cover beside page 2.
 - Click the left or right side of the window to turn the page. Settings can show arrow buttons at the edges instead.
-- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Fit to width** in the **View** menu) fits pages to the width of the window, in the **Scroll** view too. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
-- Right-click a page to pin it or the panel under the pointer, make a card of that panel, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once.
+- Zoom with `Ctrl + Mouse Wheel`, or `+` and `-`; `0` goes back. Drag a page that is larger than the window to move it; `Ctrl` + drag moves any page, and `Up` and `Down` scroll. `Space` goes down a page that is higher than the window before it turns it. The next page is zoomed in as much as this one, unless you turn that off in Settings. `Q` (or **Fit to width** under **Look**) fits pages to the width of the window, in the **Scroll** view too. The wheel turns pages; a zoomed-in page scrolls to its edge first. Moving and zooming slow down softly instead of stopping dead.
+- Right-click a page to pin it or the panel under the pointer, make a card of that panel, copy the panel or the page or save the page as a picture, rotate it by 90°, switch to full screen, hide the toolbar, go to another page or comic, show the file in its folder or read about the comic. The pages in the bird's-eye view have a menu too. In the guided view the menu can also go back one panel; Settings can make a right click do that at once; `Shift` + right click then still opens the menu. Settings (*Reading*) can take `Ctrl` or `Alt` instead of `Shift`, or no key at all, and then every right click opens the menu.
 - Click the page counter by the slider, or press `Ctrl + G`, and type the number of a page.
 - The first comic you open shows a short introduction: where to click, and which keys matter most. Any click or key closes it for good.
-- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, Pin, **View** (pages, direction, size, effects) and **More** (the picture tools, stats and settings, each with its key). What is turned on lights up in the toolbar, or shows as a small badge over the page when the toolbar does not tell; click its × to turn it off.
+- The toolbar is one row that stays the same: Library, Open, Panel by panel, Translate, **Look**, Find, Pin and **More** (the picture tools, stats and settings, each with its key). What is turned on lights up in the toolbar, or shows as a small badge over the page when the toolbar does not tell; click its × to turn it off.
+- **Look** is a sheet with a small picture of your page for every look: whole, as wide as the window, two pages, a strip, panel by panel, night mode, high contrast, the filters for color vision, clean-up of poor scans, translation, large balloons, the spoiler cover and more. A click turns it on, another one off, and the sheet stays open to try several. Below are the reading direction, the zoom, the color around the page, all pages and the panel map.
+- Four of these pictures (as wide as the window, panel by panel, night, translated) lie to the left of a whole page when there is room for them. They go away once the pointer rests. Settings (*Reading*) turns them off.
+- **Find** (`/`) takes what you need in your own words, in English or Polish: "too small", "eyes hurt", "wrong way", "send to a friend". Enter does it at once, or opens the option in Settings.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
 - `R` turns a page that was scanned on its side by 90°. The file stays as it is, and Paneltrail remembers the turn until you close it. A page copied or saved as a picture comes out the way you turned it. Translation and the tools for pictures need the page unturned, and the guided view shows a turned page whole.
@@ -99,7 +102,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 
 **Comic EPUB**: chapters picked from the Contents menu.
 
-![Opening chapters of a comic EPUB from Contents in the View menu](docs/media/epub.gif)
+![Opening chapters of a comic EPUB from its Contents menu](docs/media/epub.gif)
 
 **More room for the page**: the toolbar slides away at rest and comes back when the pointer nears the top edge.
 
@@ -263,7 +266,7 @@ Builds without the `online` feature, such as the one for the Microsoft Store (`c
 
 ![Switching from one page to two and to Scroll, then scrolling over a page boundary](docs/media/scroll.gif)
 
-Webtoons come as many slices of one long strip. `D` (or the top of the **View** menu) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and only for that series. Paneltrail remembers the place inside a long page too, not only its number.
+Webtoons come as many slices of one long strip. `D` (or **Look**) switches between one page, two pages side by side, and **Scroll**, where the pages are joined into one strip, at most 800 points wide (zoom to change it). The wheel and dragging scroll smoothly through the whole chapter, and the keys for the next and previous page move by most of a window. Scroll turns on by itself for a comic whose pages are tall slices of different heights, or that is marked `<Format>Webtoon</Format>` in its ComicInfo.xml, as chapters saved from webtoon sources are, and only for that series. Paneltrail remembers the place inside a long page too, not only its number.
 
 ### Bird's-eye view
 
@@ -294,13 +297,13 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
 - **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the "..." menu changes the number; 0 turns it off). Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
 
-**Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**. See [Translation setup](#translation-setup).
+**Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**, each with how good and how fast it is likely to be for the language you translate into. The offline ones that were tried are measured, the others are marked as estimates. The finders of panels are rated in the same way, for manga or for Western comics. See [Translation setup](#translation-setup).
 
 ![Choosing between translating on this computer, free on the internet and with an own key, then opening the details](docs/media/translate-setup.gif)
 
 ### Reading aloud
 
-Press `W` (or tick **Read aloud** under **View**, **Effects**), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; **Settings → Translation and voice** can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
+Press `W` (or click **Read aloud** under **Look**), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; **Settings → Translation and voice** can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
 
 - **Voice of the system**: nothing to download. SAPI on Windows (a missing language can be added in Windows Settings → Time & language → Speech), `say` on a Mac, Speech Dispatcher (`spd-say`) on Linux.
 - **Supertonic 3** (400 MB): natural voices in 31 languages, Polish among them, ten speakers, about a second for a balloon on a usual processor.
@@ -443,7 +446,7 @@ Under **Picture**, **Around the page**, choose the color beside the page: dark g
 
 ![Typing into the search of the settings, then switching the program from English to Polish](docs/media/language.gif)
 
-**Night mode**, under **Picture** and in **View**, **Effects**, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too.
+**Night mode**, under **Picture** and in **Look**, makes the page darker and warmer and the menus dark. How dark (up to 80%) and how warm can be set one by one. The bird's-eye view is dimmed too. Turned off, it gives the menus back the theme you had chosen.
 
 ![Turning on the night mode and reading on](docs/media/night.gif)
 
@@ -525,6 +528,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Toggle Fullscreen** | `F` or `F11` |
 | **Show / Hide the Toolbar** | `H` |
 | **All Shortcuts** | `F1` |
+| **Find Anything** the program can do | `/` |
 | **Close Paneltrail** | `Ctrl + Q` |
 | **Next / Previous Page** | Click the right / left side of the window (swapped in RTL) |
 | **Next / Previous Page or Panel** | `Mouse Wheel` (a zoomed-in page scrolls to its edge first) |
@@ -532,7 +536,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Usual Size of the Page** | `0` |
 | **Scroll a Large Page or the Strip** | `Up` / `Down` |
 | **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
-| **Menu of the Page** | Right click |
+| **Menu of the Page** | Right click, or `Shift` + right click where a right click goes back |
 | **Just the Page** (all effects and tools off) | `O` |
 | **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
 

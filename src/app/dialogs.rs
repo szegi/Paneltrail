@@ -1,5 +1,5 @@
 //! The windows over the pages, of which one is open at a time: Settings, About, the
-//! shortcuts, the reading stats, the pinboard and reading online. Opening one closes the others here, and nowhere else.
+//! shortcuts, the reading stats, the pinboard, the search and reading online. Opening one closes the others here, and nowhere else.
 
 use super::CbzApp;
 
@@ -13,6 +13,8 @@ pub(super) enum Dialog {
     Habits,
     /// The pinboard inside the main window; one in a window of its own stays open beside them.
     Pinboard,
+    /// The field that finds everything.
+    Find,
     #[cfg(feature = "online")]
     Online,
 }
@@ -24,6 +26,7 @@ impl Dialog {
         Dialog::Shortcuts,
         Dialog::Habits,
         Dialog::Pinboard,
+        Dialog::Find,
         #[cfg(feature = "online")]
         Dialog::Online,
     ];
@@ -37,6 +40,7 @@ impl CbzApp {
             Dialog::Shortcuts => self.chrome.shortcuts.open,
             Dialog::Habits => self.habits.open,
             Dialog::Pinboard => self.pins.is_open(),
+            Dialog::Find => self.finder.open,
             #[cfg(feature = "online")]
             Dialog::Online => self.online.open,
         }
@@ -75,6 +79,7 @@ impl CbzApp {
                 self.habits.open = true;
             }
             Dialog::Pinboard => self.pins.open(),
+            Dialog::Find => self.finder.open = true,
             #[cfg(feature = "online")]
             Dialog::Online => self.online.open = true,
         }
@@ -87,6 +92,7 @@ impl CbzApp {
             Dialog::Shortcuts => self.chrome.shortcuts.open = false,
             Dialog::Habits => self.habits.open = false,
             Dialog::Pinboard => self.pins.close(),
+            Dialog::Find => self.finder.open = false,
             #[cfg(feature = "online")]
             Dialog::Online => self.online.open = false,
         }

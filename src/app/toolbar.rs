@@ -2,7 +2,6 @@
 //! The toolbar, at the top or floating, and hiding it while reading.
 
 use super::CbzApp;
-use super::groups::SpreadMode;
 use super::tool::PickTool;
 use crate::comfort;
 use crate::hotkeys::{self, Action, CTRL};
@@ -168,10 +167,10 @@ impl CbzApp {
     /// One row that never wraps: every button keeps its place whatever is on. What does not fit
     /// in a narrow window is in the last menu.
     pub(super) fn draw_toolbar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        /// Below this width there is no room for the name of the comic, for pinning, and for the
-        /// guided view.
-        const NAME_FROM: f32 = 1000.0;
-        const PIN_FROM: f32 = 800.0;
+        /// Below this width there is no room for the name of the comic, for pinning and
+        /// finding, and for the guided view.
+        const NAME_FROM: f32 = 1060.0;
+        const PIN_FROM: f32 = 860.0;
         let mut clicks = Vec::new();
         let width = ui.available_width();
         self.slider.in_bar = self.book.pages > 0;
@@ -197,7 +196,10 @@ impl CbzApp {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let room = (width >= PIN_FROM, width >= GUIDED_FROM);
                     self.draw_more_menu(ui, room.0, &mut clicks);
-                    self.draw_view_menu(ui, room.1, &mut clicks);
+                    if room.0 {
+                        self.find_button(ui, &mut clicks);
+                    }
+                    self.draw_look_menu(ui, &mut clicks);
                     if room.0 {
                         let button = egui::Button::new(menu_name("Pin"))
                             .selected(self.pick.tool == PickTool::Pin);
@@ -270,16 +272,6 @@ impl CbzApp {
                     self.library.close();
                 } else {
                     self.open_library(ctx);
-                }
-            }
-            Click::Layout(layout) => {
-                if self.guide.on {
-                    // Says what the guided view does with pages.
-                    self.do_action(ctx, Action::ToggleSpread);
-                    return;
-                }
-                while self.spread_mode != layout {
-                    self.toggle_spread_mode();
                 }
             }
             Click::Overview => {
@@ -414,86 +406,25 @@ impl CbzApp {
         }
     }
 
-    /// How pages lie side by side, their direction and size, and what is shown around them.
-    fn draw_view_menu(&mut self, ui: &mut egui::Ui, has_guided: bool, clicks: &mut Vec<Click>) {
-        let comic = self.has_comic();
-        let shown = lasting_menu(egui::Button::new(menu_name("View"))).ui(ui, |ui| {
-            if !self.comic.bookmarks.is_empty() {
-                let contents = ui.menu_button(tr("Contents"), |ui| self.draw_contents(ui));
-                contents
-                    .response
-                    .on_hover_text(tr("Chapters marked in this comic"));
-                ui.separator();
-            }
-            if !has_guided {
-                self.guided_button(ui, clicks);
-            }
-            ui.horizontal(|ui| {
-                for (layout, name) in [
-                    (SpreadMode::Single, "1 page"),
-                    (SpreadMode::Double, "2 pages"),
-                    (SpreadMode::Scroll, "Scroll"),
-                ] {
-                    let here = self.spread_mode == layout;
-                    if ui.selectable_label(here, tr(name)).clicked() && !here {
-                        clicks.push(Click::Layout(layout));
-                    }
-                }
-                ui.weak(hotkeys::primary_label(Action::ToggleSpread));
-            });
-            ui.horizontal(|ui| {
-                for (rtl, name) in [(false, "From the left"), (true, "From the right")] {
-                    let here = self.direction.rtl() == rtl;
-                    let button = ui.selectable_label(here, tr(name));
-                    let about = "Which way the pages and panels go. Manga is read from the right";
-                    if button.on_hover_text(tr(about)).clicked() && !here {
-                        clicks.push(Click::Key(Action::ToggleRtl));
-                    }
-                }
-                ui.weak(hotkeys::primary_label(Action::ToggleRtl));
-            });
-            ui.separator();
-            self.draw_zoom_buttons(ui, clicks);
-            ui.separator();
-            let all = self.overview.is_open() || self.windows.overview.is_open();
-            if entry(ui, comic, all, "All pages", Some(Action::ToggleOverview)).clicked()
-                && self.book.pages > 0
-            {
-                clicks.push(Click::Overview);
-                ui.close();
-            }
-            let map = self.overlays.panel_map;
-            if entry(ui, comic, map, "Panel map", Some(Action::TogglePanelMap))
-                .on_hover_text(tr("See the panels and click one to jump to it"))
-                .clicked()
-            {
-                clicks.push(Click::Key(Action::TogglePanelMap));
-            }
-            let effects = egui::Button::selectable(self.settings.has_effects(), tr("Effects"))
-                .right_text(egui::containers::menu::SubMenuButton::arrow_atom(None));
-            egui::containers::menu::SubMenuButton::from_button(effects)
-                .config(
-                    egui::containers::menu::MenuConfig::new()
-                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-                )
-                .ui(ui, |ui| self.draw_effects_menu(ui));
-            ui.separator();
-            for (name, action) in [
-                ("Full screen", Action::ToggleFullscreen),
-                ("Hide the toolbar", Action::ToggleHud),
-            ] {
-                if entry(ui, true, false, name, Some(action)).clicked() {
-                    clicks.push(Click::Key(action));
-                    ui.close();
-                }
-            }
-        });
+    /// Every look of the page on one sheet, that stays open to try them.
+    fn draw_look_menu(&mut self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+        let shown = lasting_menu(egui::Button::new(menu_name("Look")))
+            .ui(ui, |ui| self.draw_look_sheet(ui, clicks));
         if shown.1.is_none() {
             self.chrome.contents_placed = false;
         }
-        shown
-            .0
-            .on_hover_text(tr("Pages side by side, direction, size and effects"));
+        shown.0.on_hover_text(tr(
+            "How the page looks: size, light, words, clean-up and effects",
+        ));
+    }
+
+    fn find_button(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+        let button = egui::Button::new(tr("Find")).selected(self.finder.open);
+        let key = hotkeys::primary_label(Action::Find);
+        let about = format!("Say what you need, and it is done or shown ({key})");
+        if ui.add(button).on_hover_text(tr(about)).clicked() {
+            clicks.push(Click::Key(Action::Find));
+        }
     }
 
     /// The tools that clicks on the page go to, and the windows of the program.
@@ -529,6 +460,11 @@ impl CbzApp {
         let button = egui::Button::new(menu_name("More")).selected(used);
         let menu = MenuButton::from_button(button).ui(ui, |ui| {
             if !has_pin {
+                let find = "Find anything the program can do";
+                if entry(ui, true, false, find, Some(Action::Find)).clicked() {
+                    clicks.push(Click::Key(Action::Find));
+                    ui.close();
+                }
                 self.pin_entries(ui, clicks);
                 ui.separator();
             }
@@ -586,8 +522,8 @@ impl CbzApp {
             .on_hover_text(tr("Picture tools, stats, settings and shortcuts"));
     }
 
-    /// Zoom out, reset, zoom in, and pages as wide as the window.
-    fn draw_zoom_buttons(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
+    /// Zoom out, reset and zoom in.
+    pub(super) fn draw_zoom_buttons(&self, ui: &mut egui::Ui, clicks: &mut Vec<Click>) {
         ui.horizontal(|ui| {
             let out = ui.button(tr("-")).on_hover_text(tr(format!(
                 "Zoom out ({}, or {CTRL} + Scroll)",
@@ -615,18 +551,13 @@ impl CbzApp {
                 clicks.push(Click::Zoom(1.25));
             }
         });
-        let wide = self.settings.comfort.fit_width;
-        if entry(ui, true, wide, "Fit to width", Some(Action::ToggleFit)).clicked() {
-            clicks.push(Click::Key(Action::ToggleFit));
-        }
     }
 }
 
 /// What a toolbar button asks for. Most do what their key does; the others are here.
-enum Click {
+pub(super) enum Click {
     Key(Action),
     Library,
-    Layout(SpreadMode),
     Overview,
     PinTool,
     Reel,

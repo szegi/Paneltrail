@@ -57,6 +57,12 @@ impl CbzApp {
             ui.radio_value(&mut self.settings.detector, kind, tr(kind.label()));
             ui.indent(("detector", kind as u8), |ui| {
                 ui.label(egui::RichText::new(tr(kind.description())).small().weak());
+                let manga = self.direction.rtl();
+                if let Some(rating) = crate::ratings::of_finder(kind, manga) {
+                    let about = if manga { "Manga" } else { "Western comics" };
+                    let text = format!("{}: {}", tr(about), rating.text());
+                    ui.label(egui::RichText::new(text).small());
+                }
                 if let Some(pack) = kind.pack() {
                     if pack.is_installed() {
                         ui.label(egui::RichText::new(tr("Downloaded")).small());
@@ -480,10 +486,16 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 ui.radio_value(mode, PageNavMode::ClickZones, tr("Click zones"));
                 ui.radio_value(mode, PageNavMode::ArrowButtons, tr("Arrow buttons"));
             });
-            ui.checkbox(
-                &mut settings.comfort.right_click_back,
-                tr("In the guided view and under the spoiler cover, a right click goes back"),
+            // With no key to tell them apart, every right click opens the menu.
+            let apart = settings.comfort.menu_key.name().is_some();
+            ui.add_enabled(
+                apart,
+                egui::Checkbox::new(
+                    &mut settings.comfort.right_click_back,
+                    tr("In the guided view and under the spoiler cover, a right click goes back"),
+                ),
             );
+            menu_key_option(ui, &mut settings.comfort);
         }
         Item::Zoom => {
             ui.horizontal_wrapped(|ui| {
@@ -505,6 +517,28 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
         }
         _ => {}
     }
+}
+
+/// Which key opens the menu of the page together with a right click.
+fn menu_key_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+    use crate::comfort::MenuKey;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr("Right click opens the menu of the page with:"));
+        for key in MenuKey::ALL {
+            ui.radio_value(&mut comfort.menu_key, key, tr(key.label()));
+        }
+    });
+    let note = match (comfort.menu_key, comfort.right_click_back) {
+        (MenuKey::None, _) => "Every right click on the page opens its menu, and none goes back.",
+        (_, true) => {
+            "With the key it opens everywhere. Without it, a right click goes back where \
+                      it can and opens the menu elsewhere."
+        }
+        (_, false) => "A right click without the key opens it too, unless it goes back.",
+    };
+    ui.indent("menu_key_note", |ui| {
+        ui.label(egui::RichText::new(tr(note)).small().weak());
+    });
 }
 
 /// The switches of the comfort settings, each with a short note.
@@ -618,6 +652,16 @@ fn comfort_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 tr("Holding a finger on the page opens a menu around it"),
             );
             note(ui, "Off, it goes back by one panel in the guided view.");
+        }
+        Item::Margin => {
+            ui.checkbox(
+                &mut comfort.margin,
+                tr("Miniatures of the page in other looks beside it"),
+            );
+            note(
+                ui,
+                "In the empty room to the left of a whole page. A click changes the page.",
+            );
         }
         Item::NextArrow => {
             ui.checkbox(

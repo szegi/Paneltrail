@@ -207,8 +207,7 @@ impl AppSettings {
         self.speech.on = false;
         self.cover_unread = false;
         self.depth_effect = false;
-        self.comfort.dim = 0.0;
-        self.comfort.warmth = 0.0;
+        self.comfort.set_night(false);
         self.color_filter = crate::colorfilter::ColorFilter::Off;
         self.cleanup.colorize = false;
     }
