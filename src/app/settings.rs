@@ -486,6 +486,14 @@ fn movement_option(ui: &mut egui::Ui, settings: &mut AppSettings, item: Item) {
                 ui.radio_value(mode, PageNavMode::ClickZones, tr("Click zones"));
                 ui.radio_value(mode, PageNavMode::ArrowButtons, tr("Arrow buttons"));
             });
+            ui.checkbox(
+                &mut settings.comfort.escape_to_library,
+                tr("Esc goes back to the library"),
+            )
+            .on_hover_text(tr(
+                "First it closes what is open over the page, leaves full screen and the guided \
+                 view, and zooms back out",
+            ));
             // With no key to tell them apart, every right click opens the menu.
             let apart = settings.comfort.menu_key.name().is_some();
             ui.add_enabled(

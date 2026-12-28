@@ -160,8 +160,8 @@ pub const ENTRIES: &[Entry] = &[
         Item::Navigation,
         Tab::Reading,
         "Pages",
-        "page navigation turn click zones arrow buttons next previous right click shift alt menu \
-         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia prawy klawisz klik",
+        "page navigation turn click zones arrow buttons next previous right click shift alt menu esc escape back library \
+         strony nawigacja przewracanie kliknięcie strefy strzałki przyciski następna poprzednia prawy klawisz klik powrót wróć biblioteka",
     ),
     entry(
         Item::Pairs,

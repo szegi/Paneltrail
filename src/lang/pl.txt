@@ -3492,3 +3492,7 @@ The reader and translator you put together
 Wybrany przez Ciebie czytnik i tłumacz
 The key is missing. It goes into the settings of translation.
 Brakuje klucza. Wpisz go w ustawieniach tłumaczenia.
+Esc goes back to the library
+Esc wraca do biblioteki
+First it closes what is open over the page, leaves full screen and the guided view, and zooms back out
+Najpierw zamyka to, co otwarte nad stroną, wychodzi z pełnego ekranu i czytania kadr po kadrze oraz cofa powiększenie

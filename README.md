@@ -37,7 +37,7 @@ Reading comes first: the toolbar hides with `H`, every tool has a one-letter sho
 - **Drag across a picture** in that sheet to set how strong its look is; the left edge turns it off. A picture that is on shows its strength as a bar and in percent, and the arrow keys change it by 5%.
 - **Before and after**: while something is on and the sheet is open, a line lies over the page, with the page as printed on its left. Drag it to compare. It goes away with the sheet. Cropping and straightening move the page itself, so the line does not show those.
 - **My styles**, on the same sheet, puts on a whole set with one click, such as *Evening* (night mode and warm light) or *Old issue*. Change it and save it as your own style. A look can be kept for this comic, for its series, or used everywhere. A style holds light, colors, clean-up of scans, the spoiler cover, depth, foil and paper pages, but not the layout, the translation or the voice.
-- `Enter` goes to full screen and `Esc` leaves it. If something is open over the page, such as a tool or a large balloon, `Esc` puts that away first.
+- `Enter` goes to full screen and `Esc` leaves it. If something is open over the page, such as a tool or a large balloon, `Esc` puts that away first. With nothing left to put away, `Esc` goes back to the library (**Settings → Reading** turns this off).
 - **Find** (`/`) takes what you need in your own words, in English or Polish: "too small", "eyes hurt", "wrong way", "send to a friend". Enter does it at once, or opens the option in Settings.
 - A middle click zooms in on that spot (200%), another one goes back to the whole page.
 - Scrolling stops at the edge of a zoomed-in page, however fast you scroll. Rest the wheel for a moment and scroll on to turn the page. Settings turns this off.
@@ -551,7 +551,7 @@ With a picture tool on, such as cards, clips or pins, `Tab` goes from panel to p
 | **Pan** | Drag a page larger than the window, or `Ctrl` + drag |
 | **Menu of the Page** | Right click, or `Shift` + right click where a right click goes back |
 | **Just the Page** (all effects and tools off) | `O` |
-| **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first; otherwise resets zoom & pan)* |
+| **Exit Fullscreen / Reset View** | `Esc` *(exits fullscreen first, then resets the zoom, then goes back to the library)* |
 
 ## Download
 

@@ -458,6 +458,13 @@ impl CbzApp {
             ctx.memory_mut(|m| m.surrender_focus(id));
         } else if self.guide.on {
             self.exit_guided();
+        } else if self.settings.comfort.escape_to_library
+            && self.book.pages > 0
+            && self.camera.zoom == 1.0
+        {
+            // The library would take the same key for the way back.
+            take_escape(ctx);
+            self.open_library(ctx);
         } else if self.covering() && self.camera.zoom == 1.0 {
             self.settings.cover_unread = false;
             self.say_switched(ctx, "Spoiler cover", false);

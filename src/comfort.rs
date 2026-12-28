@@ -60,6 +60,8 @@ pub struct Comfort {
     /// Right-clicking goes back a panel in the guided view and under the cover, instead of
     /// opening the menu.
     pub right_click_back: bool,
+    /// Esc goes from the comic to the library, once there is nothing left to put away.
+    pub escape_to_library: bool,
     /// Right-clicking with this key held opens the menu of the page wherever the reader is.
     pub menu_key: MenuKey,
     /// The colors of the menus before the night mode made them dark.
@@ -218,6 +220,7 @@ impl Default for Comfort {
             language: Default::default(),
             theme: Theme::System,
             right_click_back: false,
+            escape_to_library: true,
             menu_key: MenuKey::default(),
             theme_before_night: None,
             clean_parts: [true; 3],
