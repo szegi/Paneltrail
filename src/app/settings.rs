@@ -126,6 +126,12 @@ impl CbzApp {
         let by_folder = &mut self.settings.library.by_folder;
         ui.radio_value(by_folder, false, tr("All comics at once"));
         ui.radio_value(by_folder, true, tr("Folder by folder"));
+        switch(
+            ui,
+            &mut self.settings.library.list,
+            "List of files instead of covers",
+            "Name, type, size and date in rows. A click on a heading sorts by it.",
+        );
     }
 
     fn draw_series_settings(&mut self, ui: &mut egui::Ui) {

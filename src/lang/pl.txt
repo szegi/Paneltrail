@@ -2799,8 +2799,6 @@ Canvas
 Płótno
 Folders, other devices, stats and settings
 Foldery, inne urządzenia, statystyki i ustawienia
-Order, size of the covers, folders and series
-Kolejność, wielkość okładek, foldery i serie
 Back to the comic
 Wróć do komiksu
 Order
@@ -3524,3 +3522,39 @@ About this model
 O tym modelu
 Languages:
 Języki:
+Type
+Typ
+By type A–Z
+Według typu A–Z
+By type Z–A
+Według typu Z–A
+Largest first
+Największe najpierw
+Smallest first
+Najmniejsze najpierw
+Changed last first
+Ostatnio zmienione najpierw
+Changed longest ago first
+Najdawniej zmienione najpierw
+Covers or a list, order, folders and series
+Okładki lub lista, kolejność, foldery i serie
+Covers
+Okładki
+Every comic with its first page
+Każdy komiks z pierwszą stroną
+List of files
+Lista plików
+Name, type, size and date in rows
+Nazwa, typ, wielkość i data w wierszach
+Every file in a row of its own. A click on a heading sorts by it
+Każdy plik w osobnym wierszu. Kliknięcie nagłówka sortuje według niego
+By the ending of the file name
+Według końcówki nazwy pliku
+By how large the files are
+Według wielkości plików
+By the date of the files
+Według daty plików
+List of files instead of covers
+Lista plików zamiast okładek
+Name, type, size and date in rows. A click on a heading sorts by it.
+Nazwa, typ, wielkość i data w wierszach. Kliknięcie nagłówka sortuje według niego.

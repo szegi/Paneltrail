@@ -168,7 +168,7 @@ impl Library {
             }
             return items;
         }
-        if !settings.stacks || searching {
+        if !settings.has_stacks() || searching {
             return items;
         }
         let mut stacks: HashMap<&str, Stack> = HashMap::new();
@@ -263,7 +263,7 @@ impl Library {
             }
             None => true,
         };
-        if !settings.stacks || !there || !found {
+        if !settings.has_stacks() || !there || !found {
             self.stack = None;
         }
     }

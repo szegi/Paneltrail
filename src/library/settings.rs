@@ -11,9 +11,18 @@ pub enum Order {
     NameBack,
     Newest,
     LastRead,
+    /// By the ending of the file name.
+    Kind,
+    KindBack,
+    Largest,
+    Smallest,
+    /// By when the file was changed, the latest first.
+    Changed,
+    ChangedBack,
 }
 
 impl Order {
+    /// Those offered with the covers; a list has headings for the others.
     pub(super) const ALL: [Self; 4] = [Self::Name, Self::NameBack, Self::Newest, Self::LastRead];
 
     pub(super) fn label(self) -> &'static str {
@@ -22,6 +31,12 @@ impl Order {
             Self::NameBack => "By name Z–A",
             Self::Newest => "Newest first",
             Self::LastRead => "Last read first",
+            Self::Kind => "By type A–Z",
+            Self::KindBack => "By type Z–A",
+            Self::Largest => "Largest first",
+            Self::Smallest => "Smallest first",
+            Self::Changed => "Changed last first",
+            Self::ChangedBack => "Changed longest ago first",
         }
     }
 
@@ -49,6 +64,8 @@ pub struct LibrarySettings {
     /// Those of them that other devices do not get to see.
     pub private: Vec<PathBuf>,
     pub order: Order,
+    /// A list of files instead of the covers.
+    pub list: bool,
     /// Height of the covers on screen.
     pub height: f32,
     /// Shows one folder at a time instead of all comics at once.
@@ -72,6 +89,7 @@ impl Default for LibrarySettings {
             folders: Vec::new(),
             private: Vec::new(),
             order: Order::Name,
+            list: false,
             height: 220.0,
             by_folder: false,
             stacks: true,
@@ -102,7 +120,13 @@ impl LibrarySettings {
     pub fn shared(&self) -> Self {
         let mut shared = self.clone();
         shared.folders.retain(|f| !self.private.contains(f));
+        shared.list = false;
         shared
+    }
+
+    /// Whether series lie on stacks. A list has every file in a row of its own.
+    pub(super) fn has_stacks(&self) -> bool {
+        self.stacks && !self.list
     }
 
     /// Adds a folder. One inside another is not kept, because it is looked through anyway;

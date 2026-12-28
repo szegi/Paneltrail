@@ -376,7 +376,7 @@ pub const ENTRIES: &[Entry] = &[
         Item::LibraryFolder,
         Tab::Library,
         "Comics folders",
-        "library folder folders several add remove covers flat choose directory \
+        "library folder folders several add remove covers list files explorer flat choose directory \
          biblioteka kolekcja półka katalog katalogi foldery kilka dodaj usuń okładki wybierz komiksy płaski",
     ),
     entry(

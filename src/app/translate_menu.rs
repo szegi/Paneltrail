@@ -87,7 +87,7 @@ fn draw_way_picture(way: Option<Way>, pen: &Pen<'_>) {
 
 impl CbzApp {
     pub(super) fn draw_translation_menu(&mut self, ui: &mut egui::Ui) {
-        tile_menu(ui, |ui, columns| {
+        tile_menu(ui, 3, |ui, columns| {
             self.draw_translated(ui);
             let job = rows_of_tiles(ui, columns, &Job::ALL, |ui, job| self.job_tile(ui, job));
             match job {

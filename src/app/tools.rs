@@ -246,7 +246,7 @@ impl CbzApp {
         let used = self.pick.is_on() && !(has_pin && self.pick.tool == PickTool::Pin);
         let button = egui::Button::new(menu_name("Tools")).selected(used);
         let menu = MenuButton::from_button(button).ui(ui, |ui| {
-            tile_menu(ui, |ui, columns| {
+            tile_menu(ui, 3, |ui, columns| {
                 self.draw_tools(ui, has_pin, columns, clicks);
             });
         });

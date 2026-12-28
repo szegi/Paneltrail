@@ -286,11 +286,11 @@ pub(crate) fn window_buttons(ui: &mut egui::Ui, full_screen: bool) -> Option<Win
     clicked
 }
 
-/// A menu made of tiles, up to three beside each other. It scrolls where the window is low.
-pub(crate) fn tile_menu(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui, usize)) {
+/// A menu made of tiles, up to `most` beside each other. It scrolls where the window is low.
+pub(crate) fn tile_menu(ui: &mut egui::Ui, most: usize, draw: impl FnOnce(&mut egui::Ui, usize)) {
     let window = ui.ctx().content_rect();
     let columns = ((window.width() - 60.0 + GAP) / (TILE.x + GAP)).floor();
-    let columns = columns.clamp(1.0, 3.0) as usize;
+    let columns = columns.clamp(1.0, most as f32) as usize;
     let width = columns as f32 * (TILE.x + GAP) - GAP;
     ui.set_width(width);
     let height = (window.bottom() - ui.cursor().top() - 24.0).max(160.0);

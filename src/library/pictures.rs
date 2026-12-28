@@ -12,6 +12,8 @@ use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum View {
+    Covers,
+    List,
     Order(Order),
     AllAtOnce,
     ByFolder,
@@ -28,9 +30,18 @@ impl View {
                     Order::NameBack => "From Z to A, stacks keep issue 1 on top",
                     Order::Newest => "The files that came last are at the top",
                     Order::LastRead => "What you read last is at the top",
+                    Order::Kind | Order::KindBack => "By the ending of the file name",
+                    Order::Largest | Order::Smallest => "By how large the files are",
+                    Order::Changed | Order::ChangedBack => "By the date of the files",
                 };
                 (order.label(), gives, "")
             }
+            Self::Covers => ("Covers", "Every comic with its first page", ""),
+            Self::List => (
+                "List of files",
+                "Name, type, size and date in rows",
+                "Every file in a row of its own. A click on a heading sorts by it",
+            ),
             Self::AllAtOnce => (
                 "All comics at once",
                 "One sheet with every cover",
@@ -68,13 +79,39 @@ impl View {
                     pen.painter.text(middle, align, letter, font, color);
                 }
             }
+            Self::Covers => {
+                for (x, color) in [(20.0, accent), (62.0, pen.soft()), (104.0, pen.soft())] {
+                    pen.cover(x, 10.0, color);
+                }
+            }
+            Self::List => {
+                pen.sheet(pen.area(16.0, 6.0, 128.0, 60.0));
+                for i in 0..4 {
+                    let y = 12.0 + 13.0 * i as f32;
+                    let color = if i == 0 { accent } else { pen.soft() };
+                    pen.fill(pen.area(22.0, y, 7.0, 9.0), color);
+                    let long = [58.0, 46.0, 64.0, 52.0][i];
+                    pen.fill(pen.area(34.0, y + 2.5, long, 4.0), pen.colors.text);
+                    pen.fill(pen.area(106.0, y + 2.5, 12.0, 4.0), pen.soft());
+                    pen.fill(pen.area(123.0, y + 2.5, 15.0, 4.0), pen.soft());
+                }
+            }
+            // The headings of a list give these.
+            Self::Order(order) if !Order::ALL.contains(&order) => {
+                let up = matches!(order, Order::Kind | Order::Smallest | Order::ChangedBack);
+                for i in 0..4 {
+                    let long = 24.0 + 22.0 * if up { i } else { 3 - i } as f32;
+                    let color = if i == 0 { accent } else { pen.soft() };
+                    pen.fill(pen.area(35.0, 8.0 + 15.0 * i as f32, long, 10.0), color);
+                }
+            }
             Self::Order(Order::Newest) => {
                 pen.cover(20.0, 10.0, accent);
                 pen.cover(62.0, 10.0, pen.soft());
                 pen.cover(104.0, 10.0, pen.soft());
                 pen.badge(56.0, 14.0, true);
             }
-            Self::Order(Order::LastRead) => {
+            Self::Order(_) => {
                 for (x, color) in [(20.0, accent), (62.0, pen.soft()), (104.0, pen.soft())] {
                     pen.cover(x, 10.0, color);
                 }
@@ -181,11 +218,27 @@ impl Rest {
 impl Library {
     /// The order, whether folders and series lie together, and the size of the covers.
     pub(super) fn draw_view_menu(&mut self, ui: &mut egui::Ui, settings: &mut LibrarySettings) {
-        tile_menu(ui, |ui, columns| {
+        tile_menu(ui, 4, |ui, columns| {
+            let kinds = [View::Covers, View::List];
+            let picked = rows_of_tiles(ui, columns, &kinds, |ui, view| {
+                view_tile(ui, view, settings.list == (view == View::List), true)
+            });
+            if let Some(view) = picked
+                && settings.list != (view == View::List)
+            {
+                settings.list = !settings.list;
+                // The chosen comic stays in view.
+                self.find = self.picked.take();
+                self.scroll_to_selected = true;
+            }
+            ui.add_space(4.0);
             theme::strong(ui, tr("Order"));
-            let orders = Order::ALL.map(View::Order);
+            let mut orders = Order::ALL.map(View::Order).to_vec();
+            if !Order::ALL.contains(&settings.order) {
+                orders.push(View::Order(settings.order));
+            }
             let picked = rows_of_tiles(ui, columns, &orders, |ui, view| {
-                view_tile(ui, view, view == View::Order(settings.order))
+                view_tile(ui, view, view == View::Order(settings.order), true)
             });
             if let Some(View::Order(order)) = picked
                 && settings.order != order
@@ -201,7 +254,8 @@ impl Library {
                     View::Stacks => settings.stacks,
                     _ => settings.by_folder == (view == View::ByFolder),
                 };
-                view_tile(ui, view, on)
+                // Every file has its own row in a list.
+                view_tile(ui, view, on, view != View::Stacks || !settings.list)
             });
             match picked {
                 Some(View::Stacks) => {
@@ -215,9 +269,11 @@ impl Library {
                 }
                 _ => {}
             }
-            ui.add_space(4.0);
-            theme::strong(ui, tr("Size of the covers"));
-            draw_size(ui, settings);
+            if !settings.list {
+                ui.add_space(4.0);
+                theme::strong(ui, tr("Size of the covers"));
+                draw_size(ui, settings);
+            }
         });
     }
 
@@ -250,7 +306,7 @@ impl Library {
         if has_folders {
             offers.push(Rest::StopShowing);
         }
-        tile_menu(ui, |ui, columns| {
+        tile_menu(ui, 3, |ui, columns| {
             let picked = rows_of_tiles(ui, columns, &offers, |ui, rest| {
                 self.rest_tile(ui, rest, settings, outcome)
             });
@@ -357,14 +413,14 @@ impl Library {
     }
 }
 
-fn view_tile(ui: &mut egui::Ui, view: View, on: bool) -> egui::Response {
+fn view_tile(ui: &mut egui::Ui, view: View, on: bool, enabled: bool) -> egui::Response {
     let (name, gives, how) = view.words();
     let look = Tile {
         name: tr(name),
         gives: tr(gives),
         key: None,
-        enabled: true,
-        on,
+        enabled,
+        on: on && enabled,
     };
     let response = tile(ui, look, |pen| view.draw(pen));
     if how.is_empty() {

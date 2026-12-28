@@ -130,6 +130,7 @@ pub(super) fn scan(roots: &[PathBuf]) -> Result<Found, String> {
                 title,
                 folder: within.clone(),
                 size: data.len(),
+                changed: data.modified().ok(),
                 added: data.created().or_else(|_| data.modified()).ok(),
                 copies: Vec::new(),
             });

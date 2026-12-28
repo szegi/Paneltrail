@@ -82,6 +82,9 @@ impl Library {
             self.scroll_to_selected = true;
         }
 
+        if settings.list && !items.is_empty() {
+            self.draw_headings(ui, settings);
+        }
         let window = ui.available_rect_before_wrap();
         outcome.sheet = Some(window);
         if items.is_empty() {
@@ -96,12 +99,23 @@ impl Library {
         }
 
         let pinch = ui.input(|i| i.zoom_delta());
-        let before = Sheet::new(window.width(), settings.height);
-        if active && pinch != 1.0 && ui.rect_contains_pointer(window) {
+        let sheet_for = |settings: &LibrarySettings| match settings.list {
+            true => Sheet::list(window.width()),
+            false => Sheet::new(window.width(), settings.height),
+        };
+        let before = sheet_for(settings);
+        if active && !settings.list && pinch != 1.0 && ui.rect_contains_pointer(window) {
             settings.height = (settings.height * pinch).clamp(*HEIGHTS.start(), *HEIGHTS.end());
         }
-        let sheet = Sheet::new(window.width(), settings.height);
+        let sheet = sheet_for(settings);
+        let page = (window.height() / sheet.cell.y) as isize - 1;
         for step in steps {
+            let step = match step {
+                keys::Move::Rows(rows) if settings.list && rows.abs() > 1 => {
+                    keys::Move::Rows(rows.signum() * page.max(1))
+                }
+                step => step,
+            };
             self.selected = keys::moved(self.selected, step, sheet.columns, items.len());
             self.scroll_to_selected = true;
         }
@@ -227,8 +241,12 @@ impl Library {
         outcome: &mut Outcome,
     ) {
         // Every folder keeps its own place.
-        let scroll_id =
-            egui::Id::unique("library_sheet").with((settings.by_folder, &self.at, &self.stack));
+        let scroll_id = egui::Id::unique("library_sheet").with((
+            settings.by_folder,
+            settings.list,
+            &self.at,
+            &self.stack,
+        ));
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(scroll_id)
             .auto_shrink(false)
@@ -244,7 +262,12 @@ impl Library {
             scroll = scroll.vertical_scroll_offset(offset);
         }
         let output = scroll.show_viewport(ui, |ui, viewport| {
-            self.draw_covers(ui, settings, (viewport, sheet), items, active, outcome);
+            let place = (viewport, sheet);
+            if settings.list {
+                self.draw_rows(ui, settings, place, items, active, outcome);
+            } else {
+                self.draw_covers(ui, settings, place, items, active, outcome);
+            }
         });
         let offset = output.state.clamped_offset().y;
         ui.data_mut(|d| d.insert_temp(scroll_id.with("offset"), offset));
@@ -333,7 +356,7 @@ impl Library {
             lasting_menu(&menu_name("View"))
                 .ui(ui, |ui| self.draw_view_menu(ui, settings))
                 .0
-                .on_hover_text(tr("Order, size of the covers, folders and series"));
+                .on_hover_text(tr("Covers or a list, order, folders and series"));
             let open = ui.button(tr("Open a file..."));
             if open
                 .on_hover_text(hotkeys::primary_label(Action::Open))
