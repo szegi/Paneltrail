@@ -2,14 +2,14 @@
 //! below them the windows of the program itself.
 
 use super::CbzApp;
-use super::look::draw_frame;
 use super::tool::PickTool;
 use super::toolbar::{Click, NO_COMIC, entry, menu_name};
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
-use crate::theme::{self, Palette};
+use crate::theme;
+use crate::tiles::{Pen, Window, draw_frame, draw_sign};
 use egui::containers::menu::MenuButton;
-use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
+use egui::{Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
@@ -126,91 +126,7 @@ impl Tool {
     }
 }
 
-/// Draws on a canvas of 160 by 72 points. The accent is for what the tool makes, all else has
-/// the colors of text.
-struct Pen<'a> {
-    painter: &'a Painter,
-    corner: Pos2,
-    colors: &'a Palette,
-}
-
 impl Pen<'_> {
-    fn at(&self, x: f32, y: f32) -> Pos2 {
-        self.corner + vec2(x, y)
-    }
-
-    fn area(&self, x: f32, y: f32, w: f32, h: f32) -> Rect {
-        Rect::from_min_size(self.at(x, y), vec2(w, h))
-    }
-
-    fn ink(&self) -> Stroke {
-        Stroke::new(2.0, self.colors.text)
-    }
-
-    fn soft(&self) -> Color32 {
-        self.colors.quiet.gamma_multiply(0.55)
-    }
-
-    /// A panel or window with an outline.
-    fn sheet(&self, place: Rect) {
-        let fill = self.colors.surface;
-        self.painter
-            .rect(place, 1.0, fill, self.ink(), StrokeKind::Inside);
-    }
-
-    fn fill(&self, place: Rect, color: Color32) {
-        self.painter.rect_filled(place, 1.0, color);
-    }
-
-    fn line(&self, points: &[(f32, f32)], stroke: Stroke) {
-        let points = points.iter().map(|(x, y)| self.at(*x, *y)).collect();
-        self.painter.line(points, stroke);
-    }
-
-    fn shape(&self, points: &[(f32, f32)], color: Color32) {
-        let points = points.iter().map(|(x, y)| self.at(*x, *y)).collect();
-        self.painter
-            .add(Shape::convex_polygon(points, color, Stroke::NONE));
-    }
-
-    fn arrow(&self, from: f32, to: f32, y: f32) {
-        self.line(&[(from, y), (to, y)], self.ink());
-        self.line(
-            &[(to - 5.0, y - 5.0), (to, y), (to - 5.0, y + 5.0)],
-            self.ink(),
-        );
-    }
-
-    /// A page of six panels.
-    fn page(&self, x: f32, y: f32) {
-        self.sheet(self.area(x, y, 44.0, 60.0));
-        for (px, py, w, h) in [
-            (4.0, 4.0, 36.0, 24.0),
-            (4.0, 31.0, 17.0, 25.0),
-            (23.0, 31.0, 17.0, 25.0),
-        ] {
-            self.fill(self.area(x + px, y + py, w, h), self.soft());
-        }
-    }
-
-    /// Head and body, around x.
-    fn figure(&self, x: f32, color: Color32) {
-        self.painter.circle_filled(self.at(x, 25.0), 9.0, color);
-        let body = [
-            (x - 7.0, 36.0),
-            (x + 7.0, 36.0),
-            (x + 14.0, 60.0),
-            (x - 14.0, 60.0),
-        ];
-        self.shape(&body, color);
-    }
-
-    fn pin(&self, x: f32, y: f32) {
-        let accent = self.colors.accent;
-        self.line(&[(x, y), (x, y + 20.0)], Stroke::new(2.5, accent));
-        self.painter.circle_filled(self.at(x, y), 8.0, accent);
-    }
-
     fn draw(&self, tool: Tool) {
         let accent = self.colors.accent;
         let made = Stroke::new(2.5, accent);
@@ -320,46 +236,6 @@ impl Pen<'_> {
                     self.painter.circle_filled(at, 4.0, accent);
                 }
             }
-        }
-    }
-}
-
-/// The windows of the program, with a small sign of each.
-#[derive(Clone, Copy)]
-enum Window {
-    Stats,
-    Settings,
-    Shortcuts,
-    About,
-}
-
-fn draw_sign(painter: &Painter, middle: Pos2, window: Window, color: Color32) {
-    let ink = Stroke::new(1.5, color);
-    let at = |x: f32, y: f32| middle + vec2(x, y);
-    match window {
-        Window::Stats => {
-            for (x, height) in [(-5.0, 6.0), (0.0, 13.0), (5.0, 9.0)] {
-                let bar = Rect::from_min_max(at(x - 1.5, 6.0 - height), at(x + 1.5, 6.0));
-                painter.rect_filled(bar, 0.0, color);
-            }
-            painter.line_segment([at(-8.0, 7.0), at(8.0, 7.0)], ink);
-        }
-        Window::Settings => {
-            for (y, x) in [(-5.0, -3.0), (0.0, 4.0), (5.0, -1.0)] {
-                painter.line_segment([at(-8.0, y), at(8.0, y)], ink);
-                painter.circle_filled(at(x, y), 2.8, color);
-            }
-        }
-        Window::Shortcuts => {
-            let key = Rect::from_center_size(middle, vec2(16.0, 13.0));
-            painter.rect_stroke(key, 3.0, ink, StrokeKind::Inside);
-            painter.line_segment([at(-3.5, 2.5), at(3.5, 2.5)], ink);
-            painter.circle_filled(at(0.0, -2.0), 1.3, color);
-        }
-        Window::About => {
-            painter.circle_stroke(middle, 7.5, ink);
-            painter.circle_filled(at(0.0, -3.5), 1.3, color);
-            painter.line_segment([at(0.0, -0.8), at(0.0, 4.2)], ink);
         }
     }
 }
