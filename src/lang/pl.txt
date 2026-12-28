@@ -1084,8 +1084,6 @@ Pace
 Tempo
 Try the voice
 Wypróbuj głos
-Languages (delete them in Settings > Advanced):
-Języki (usuniesz je w Ustawienia > Zaawansowane):
 Reading the text of the page...
 Czytam tekst ze strony...
 Preparing the voice...
@@ -3522,3 +3520,7 @@ How pages are turned
 Jak przewracać strony
 Esc and the right mouse button
 Esc i prawy przycisk myszy
+About this model
+O tym modelu
+Languages:
+Języki:

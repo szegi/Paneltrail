@@ -136,9 +136,11 @@ pub(super) fn draw_own_key(
     let list = lists.get(&source);
     if t.reader == Reader::OpenAiCompatible {
         // Every server has models of its own.
-        ui.label(tr("Model:"));
         let suggested = t.reader.suggested_models();
-        if model_picker(ui, "own_model", &mut t.reader_model, suggested, list) {
+        let model = &mut t.reader_model;
+        if super::model_choice::row(ui, "Model:", |ui| {
+            model_picker(ui, "own_model", model, suggested, list)
+        }) {
             *fetch = Some(source);
         }
         return;

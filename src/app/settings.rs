@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use super::CbzApp;
 use super::groups::StopTarget;
 use super::losing::Lost;
+use super::model_choice::{self, choose, row};
 use super::settings_models::{ModelList, model_picker};
 use super::settings_notes::{about_choice, choice, switch, with_note};
 use crate::analysis::Downloadable;
@@ -55,52 +56,46 @@ impl CbzApp {
 
     fn draw_detector_settings(&mut self, ui: &mut egui::Ui) {
         let before = self.settings.detector;
-        for kind in DetectorKind::ALL {
-            with_note(ui, kind.description(), |ui| {
-                ui.radio_value(&mut self.settings.detector, kind, tr(kind.label()))
-            });
-            ui.indent(("detector", kind as u8), |ui| {
-                let manga = self.direction.rtl();
-                let mut about = Vec::new();
-                if let Some(rating) = crate::ratings::of_finder(kind, manga) {
-                    let comics = if manga { "Manga" } else { "Western comics" };
-                    about.push(format!("{}: {}", tr(comics), rating.text()));
-                }
-                let missing = kind.pack().is_some_and(|pack| !pack.is_installed());
-                if kind.pack().is_some() && !missing {
-                    about.push(tr("Downloaded"));
-                }
-                if !about.is_empty() {
-                    ui.label(egui::RichText::new(about.join("  ·  ")).small().weak());
-                }
-                if missing {
-                    self.draw_download_button(ui, Downloadable::Detector(kind));
-                }
-                if kind == DetectorKind::CustomYolo {
-                    ui.horizontal(|ui| {
-                        let label = self
-                            .settings
-                            .custom_model
-                            .as_ref()
-                            .map_or("No file chosen".to_string(), |p| p.display().to_string());
-                        ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
-                        if ui.button(tr("Choose...")).clicked()
-                            && let Some(path) = rfd::FileDialog::new()
-                                .add_filter("ONNX model", &["onnx", "ort"])
-                                .pick_file()
-                        {
-                            self.settings.custom_model = Some(path);
-                            self.comic
-                                .analysis
-                                .forget_detector(DetectorKind::CustomYolo);
-                        }
-                    });
-                }
-            });
+        let lines = model_choice::finders(self.direction.rtl());
+        let find = |line: &&model_choice::Line<_>| line.value == before;
+        let (facts, note) = lines
+            .iter()
+            .find(find)
+            .map(|line| (line.facts.clone(), line.note.clone()))
+            .unwrap_or_default();
+        let detector = &mut self.settings.detector;
+        row(ui, "Model:", |ui| choose(ui, "detector", detector, lines));
+        model_choice::facts_below(ui, &facts);
+        ui.label(egui::RichText::new(note).small().weak());
+        let kind = self.settings.detector;
+        if kind.pack().is_some_and(|pack| !pack.is_installed()) {
+            self.draw_download_button(ui, Downloadable::Detector(kind));
+        }
+        if kind == DetectorKind::CustomYolo {
+            self.draw_own_detector(ui);
         }
         if before != self.settings.detector {
             self.guide.pending_stop = Some(StopTarget::First);
         }
+    }
+
+    /// The file of a model of the reader's own.
+    fn draw_own_detector(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            if ui.button(tr("Choose...")).clicked()
+                && let Some(path) = rfd::FileDialog::new()
+                    .add_filter("ONNX model", &["onnx", "ort"])
+                    .pick_file()
+            {
+                self.settings.custom_model = Some(path);
+                self.comic
+                    .analysis
+                    .forget_detector(DetectorKind::CustomYolo);
+            }
+            let file = self.settings.custom_model.as_ref();
+            let label = file.map_or("No file chosen".to_string(), |p| p.display().to_string());
+            ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
+        });
     }
 
     fn draw_extraction_settings(&mut self, ui: &mut egui::Ui) {
@@ -183,10 +178,7 @@ impl CbzApp {
         let mut fetch = None;
         let keys = &mut self.settings.translation;
         let lists = &self.downloads.lists.lists;
-        egui::Grid::new("series_grid")
-            .num_columns(2)
-            .spacing([12.0, 8.0])
-            .show(ui, |ui| namer_rows(ui, library, keys, lists, &mut fetch));
+        namer_rows(ui, library, keys, lists, &mut fetch);
         if let Some(source) = fetch {
             self.fetch_models(source, ui.ctx());
         }
@@ -676,49 +668,43 @@ fn namer_rows(
     lists: &HashMap<ModelSource, ModelList>,
     fetch: &mut Option<ModelSource>,
 ) {
-    ui.label(tr("Ask:"));
-    let before = library.namer;
-    egui::ComboBox::from_id_salt("series_namer")
-        .width(250.0)
-        .truncate()
-        .selected_text(tr(library.namer.label()))
-        .show_ui(ui, |ui| {
-            for reader in Reader::ALL.into_iter().filter(|r| r.has_model()) {
-                ui.selectable_value(&mut library.namer, reader, tr(reader.label()));
-            }
-        });
-    if before != library.namer {
+    let namer = &mut library.namer;
+    if row(ui, "Ask:", |ui| {
+        choose(ui, "series_namer", namer, model_choice::services())
+    }) {
         library.namer_model = library.namer.default_model().into();
     }
-    ui.end_row();
     if let Some(source) = library.namer.model_source() {
-        ui.label(tr("Model:"));
-        if model_picker(
-            ui,
-            "series_model",
-            &mut library.namer_model,
-            library.namer.suggested_models(),
-            lists.get(&source),
-        ) {
+        let suggested = library.namer.suggested_models();
+        let list = lists.get(&source);
+        if row(ui, "Model:", |ui| {
+            model_picker(
+                ui,
+                "series_model",
+                &mut library.namer_model,
+                suggested,
+                list,
+            )
+        }) {
             *fetch = Some(source);
         }
-        ui.end_row();
     }
     let (label, key) = match library.namer {
         Reader::Claude => ("Anthropic API key:", &mut keys.keys.claude),
         Reader::Gemini => ("Gemini API key:", &mut keys.keys.gemini),
         _ => {
-            ui.label(tr("Server URL:"));
             let url = &mut keys.openai_base_url;
-            ui.add(egui::TextEdit::singleline(url).desired_width(260.0));
-            ui.end_row();
+            row(ui, "Server URL:", |ui| {
+                ui.add(egui::TextEdit::singleline(url).desired_width(f32::INFINITY));
+            });
             ("Server API key:", &mut keys.keys.openai)
         }
     };
-    ui.label(tr(label));
-    ui.add(egui::TextEdit::singleline(key).password(true))
-        .on_hover_text(tr("Shared with the translation settings."));
-    ui.end_row();
+    row(ui, label, |ui| {
+        let field = egui::TextEdit::singleline(key).password(true);
+        ui.add(field.desired_width(f32::INFINITY))
+            .on_hover_text(tr("Shared with the translation settings."));
+    });
 }
 
 #[cfg(test)]

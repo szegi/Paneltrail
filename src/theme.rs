@@ -221,6 +221,8 @@ pub fn set_sizes(style: &mut egui::Style) {
     spacing.interact_size = vec2(40.0, CONTROL);
     spacing.button_padding = vec2(8.0, 4.0);
     spacing.item_spacing = vec2(8.0, 8.0);
+    // A list that opens may be as high as it asks to be.
+    spacing.default_area_size.y = 900.0;
     spacing.icon_width = 16.0;
     spacing.icon_width_inner = 10.0;
     spacing.icon_spacing = 6.0;

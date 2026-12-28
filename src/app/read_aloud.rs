@@ -2,7 +2,9 @@
 //! from reading the page for the translation; a page not read yet is read first.
 
 use super::CbzApp;
+use super::model_choice::{Line, choose, row};
 use super::settings_notes::{switch, with_note};
+use crate::analysis::Downloadable;
 use crate::lang::tr;
 use crate::speech::{self, Speaker, Text};
 use crate::translate;
@@ -146,50 +148,27 @@ impl CbzApp {
             self.toggle_read_aloud();
         }
         let settings = &mut self.settings.speech;
-        let note = match settings.voice {
-            speech::Voice::System => {
-                "The voices installed on this computer. On Windows a language without a voice \
-                 can be added in Settings > Time & language > Speech."
+        let lines = speech::Voice::ALL.map(|voice| {
+            let line = Line::new(voice, voice.label()).note(about_voice(voice));
+            match voice.packs().as_slice() {
+                [pack] => line.is_here(Downloadable::Voice(*pack)),
+                _ => line,
             }
-            speech::Voice::Supertonic => {
-                "Supertonic 3 (Supertone, OpenRAIL-M licence): natural voices in 31 languages; \
-                 about a second for a balloon on a usual processor."
-            }
-            speech::Voice::Coqui => {
-                "Coqui VITS (BSD licence): one small model for each language; download the \
-                 languages you read. Quick on any processor."
-            }
-            speech::Voice::Mms => {
-                "MMS-TTS (Meta, non-commercial licence): one model for each language; download \
-                 the languages you read. Its pace cannot be changed."
-            }
-        };
-        with_note(ui, note, |ui| {
-            egui::ComboBox::from_label(tr("Voice"))
-                .selected_text(tr(settings.voice.label()))
-                .show_ui(ui, |ui| {
-                    for voice in speech::Voice::ALL {
-                        ui.selectable_value(&mut settings.voice, voice, tr(voice.label()));
-                    }
-                });
+        });
+        with_note(ui, about_voice(settings.voice), |ui| {
+            row(ui, "Voice", |ui| {
+                choose(ui, "voice", &mut settings.voice, lines.into())
+            });
         });
         if settings.voice == speech::Voice::Supertonic {
-            egui::ComboBox::from_label(tr("Speaker"))
-                .selected_text(tr(settings.speaker.as_str()))
-                .show_ui(ui, |ui| {
-                    for speaker in speech::SUPERTONIC_SPEAKERS {
-                        let name = if speaker.starts_with('F') {
-                            "woman"
-                        } else {
-                            "man"
-                        };
-                        ui.selectable_value(
-                            &mut settings.speaker,
-                            speaker.to_string(),
-                            tr(format!("{speaker} ({name})")),
-                        );
-                    }
-                });
+            let speakers = speech::SUPERTONIC_SPEAKERS.map(|speaker| {
+                let woman = speaker.starts_with('F');
+                let name = if woman { "woman" } else { "man" };
+                Line::new(speaker.to_string(), &format!("{speaker} ({name})"))
+            });
+            row(ui, "Speaker", |ui| {
+                choose(ui, "speaker", &mut settings.speaker, speakers.into())
+            });
         }
         if settings.voice != speech::Voice::Mms {
             ui.add(
@@ -235,41 +214,24 @@ impl CbzApp {
             [] => {}
             [pack] => {
                 if !pack.is_installed() {
-                    self.draw_download_button(ui, crate::analysis::Downloadable::Voice(*pack));
+                    self.draw_download_button(ui, Downloadable::Voice(*pack));
                 }
             }
             _ => {
-                let wanted = [
-                    translate::iso_code(&self.settings.translation.target_language),
-                    translate::iso_code(&self.settings.translation.source_language),
-                ];
-                ui.label(tr("Languages (delete them in Settings > Advanced):"));
-                egui::ScrollArea::vertical()
-                    .id_salt("voice_languages")
-                    .max_height(200.0)
-                    .show(ui, |ui| {
-                        egui::Grid::new("voice_languages_grid")
-                            .num_columns(2)
-                            .spacing([12.0, 4.0])
-                            .show(ui, |ui| {
-                                for pack in packs {
-                                    let name = speech::language_name(pack.language());
-                                    let text = egui::RichText::new(tr(name));
-                                    if wanted.contains(&Some(pack.language())) {
-                                        ui.label(text.family(crate::theme::semibold()));
-                                    } else {
-                                        ui.label(text);
-                                    }
-                                    if pack.is_installed() {
-                                        ui.weak(tr("downloaded"));
-                                    } else {
-                                        let item = crate::analysis::Downloadable::Voice(pack);
-                                        self.draw_download_button(ui, item);
-                                    }
-                                    ui.end_row();
-                                }
-                            });
-                    });
+                let t = &self.settings.translation;
+                let wanted: Vec<_> = [&t.target_language, &t.source_language]
+                    .into_iter()
+                    .filter_map(|language| voice.pack_for(translate::iso_code(language)?))
+                    .map(Downloadable::Voice)
+                    .collect();
+                let packs = packs
+                    .iter()
+                    .map(|pack| {
+                        let name = tr(speech::language_name(pack.language()));
+                        (name, Downloadable::Voice(*pack))
+                    })
+                    .collect();
+                self.draw_pack_choice(ui, "voice_languages", "Languages:", packs, &wanted);
             }
         }
     }
@@ -280,5 +242,27 @@ impl CbzApp {
         self.speech
             .speaker
             .say(ctx, text, language, &self.settings.speech);
+    }
+}
+
+/// What a voice is, its licence and what it needs.
+fn about_voice(voice: speech::Voice) -> &'static str {
+    match voice {
+        speech::Voice::System => {
+            "The voices installed on this computer. On Windows a language without a voice \
+         can be added in Settings > Time & language > Speech."
+        }
+        speech::Voice::Supertonic => {
+            "Supertonic 3 (Supertone, OpenRAIL-M licence): natural voices in 31 languages; \
+         about a second for a balloon on a usual processor."
+        }
+        speech::Voice::Coqui => {
+            "Coqui VITS (BSD licence): one small model for each language; download the \
+         languages you read. Quick on any processor."
+        }
+        speech::Voice::Mms => {
+            "MMS-TTS (Meta, non-commercial licence): one model for each language; download \
+         the languages you read. Its pace cannot be changed."
+        }
     }
 }

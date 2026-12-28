@@ -43,6 +43,7 @@ mod look_strength;
 mod look_styles;
 mod losing;
 mod messages;
+mod model_choice;
 mod navigation;
 mod objects;
 mod on_now;
