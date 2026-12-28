@@ -3,6 +3,23 @@
 
 use std::ops::Range;
 
+/// The widest the strip is drawn before zooming, unless it is fitted to the window.
+const WIDEST: f32 = 800.0;
+
+/// The width of the strip in a window with this much room, before zooming.
+pub(super) fn width(room: f32, fit_width: bool) -> f32 {
+    if fit_width { room } else { room.min(WIDEST) }
+}
+
+/// Where in the page the window starts after the strip was made wider or narrower: at the
+/// same picture. `before` is `None` when nothing has been drawn yet.
+pub(super) fn offset_at_width(offset: f32, before: Option<f32>, now: f32) -> f32 {
+    match before {
+        Some(before) if before > 0.0 => offset * now / before,
+        _ => offset,
+    }
+}
+
 /// Where the window starts: this far below the top of this page.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Place {
@@ -192,6 +209,21 @@ mod tests {
     #[test]
     fn a_comic_without_pages_does_not_loop() {
         assert_eq!(scroll(at(0, 0.0), 10.0, 0, VIEW, even).place, at(0, 0.0));
+    }
+
+    #[test]
+    fn fitting_to_the_width_fills_a_wide_window() {
+        assert_eq!(width(1900.0, false), WIDEST);
+        assert_eq!(width(1900.0, true), 1900.0);
+        assert_eq!(width(500.0, false), 500.0);
+        assert_eq!(width(500.0, true), 500.0);
+    }
+
+    #[test]
+    fn a_wider_strip_stays_at_the_same_picture() {
+        assert_eq!(offset_at_width(300.0, Some(800.0), 1600.0), 600.0);
+        assert_eq!(offset_at_width(600.0, Some(1600.0), 800.0), 300.0);
+        assert_eq!(offset_at_width(300.0, None, 1600.0), 300.0);
     }
 
     #[test]

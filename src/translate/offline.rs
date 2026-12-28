@@ -699,35 +699,40 @@ mod tests {
     #[test]
     #[ignore]
     fn offline_translators() {
-        let texts = vec![
-            "Nie wierzę! Ten park jest naprawdę ogromny!".to_string(),
-            "Szybko, zanim nas zobaczą.".to_string(),
-        ];
-        for engine in [
-            Engine::OpusMt,
-            Engine::Nllb,
-            Engine::M2m100,
-            Engine::EuroLlm,
-            Engine::Gemma3Local,
-            Engine::HyMt,
-            Engine::Lfm2Small,
-            Engine::Lfm2,
-            Engine::SmolLm2Small,
-            Engine::SmolLm2,
-            Engine::Phi4Mini,
-        ] {
-            for target in ["English", "German"] {
+        let texts = |lines: &[&str]| {
+            lines
+                .iter()
+                .map(|line| line.to_string())
+                .collect::<Vec<_>>()
+        };
+        let english = texts(&[
+            "They wanted another child so badly! And then one day... a baby! Abandoned here!",
+            "Erik, dear, what's the matter? You know we all love you!",
+            "That boy of yours stole my money! I saw him just now, sneaking out of my room!",
+            "Yah! You lemme alone!",
+            "Quick, before they see us.",
+        ]);
+        let polish = texts(&[
+            "Nie wierzę! Ten park jest naprawdę ogromny!",
+            "Szybko, zanim nas zobaczą.",
+        ]);
+        for engine in Engine::ALL.into_iter().filter(|e| e.is_offline()) {
+            for (texts, target) in [
+                (&english, "Polish"),
+                (&english, "German"),
+                (&polish, "English"),
+            ] {
                 let settings = TranslationSettings {
                     engine,
                     target_language: target.into(),
                     ..TranslationSettings::default()
                 };
+                // The first time counts loading the model too.
+                let _loaded = translate(&texts[..1], &settings, &Turn::default());
                 let started = std::time::Instant::now();
-                println!(
-                    "{engine:?} → {target}: {:?} in {:?}",
-                    translate(&texts, &settings, &Turn::default()),
-                    started.elapsed()
-                );
+                let translated = translate(texts, &settings, &Turn::default());
+                let took = started.elapsed();
+                println!("{engine:?} to {target}, {took:?}: {translated:#?}");
             }
         }
     }

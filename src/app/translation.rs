@@ -277,7 +277,7 @@ impl CbzApp {
         if total == 0 {
             ui.label(tr("Open a comic to translate it."));
         } else {
-            ui.label(tr(format!(
+            ui.weak(tr(format!(
                 "{} of {total} pages translated to {}",
                 self.translated_count(),
                 self.settings.translation.target_language

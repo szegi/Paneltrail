@@ -18,6 +18,8 @@ pub(super) enum Lost {
     Settings(Box<AppSettings>),
     /// Comics out of the history, and where in it they were.
     Comics(Vec<(usize, Entry)>),
+    /// A style of the reader's own, and where it was among them.
+    Style(usize, crate::styles::Own),
     /// The comic and page that were left for another comic.
     Place(PathBuf, usize),
 }
@@ -76,6 +78,10 @@ impl CbzApp {
             Lost::Comics(comics) => {
                 self.history.remember(comics);
                 self.library.look_for_begun(ctx, &self.history);
+            }
+            Lost::Style(place, style) => {
+                let own = &mut self.settings.wardrobe.own;
+                own.insert(place.min(own.len()), style);
             }
             Lost::Place(path, page) => self.approach(path, Start::Page(page), None),
         }

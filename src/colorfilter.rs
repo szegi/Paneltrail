@@ -17,6 +17,8 @@ pub enum ColorFilter {
     Tritanopia,
     HighContrast,
     LowSaturation,
+    Vivid,
+    BlackAndWhite,
 }
 
 type Matrix = [[f32; 3]; 3];
@@ -53,13 +55,15 @@ const LUMINANCE: [f32; 3] = [0.2126, 0.7152, 0.0722];
 const MOST_DESATURATION: f32 = 0.6;
 
 impl ColorFilter {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Off,
         Self::Protanopia,
         Self::Deuteranopia,
         Self::Tritanopia,
         Self::HighContrast,
         Self::LowSaturation,
+        Self::Vivid,
+        Self::BlackAndWhite,
     ];
 
     pub fn label(self) -> &'static str {
@@ -70,6 +74,8 @@ impl ColorFilter {
             Self::Tritanopia => "Tritanopia",
             Self::HighContrast => "High contrast",
             Self::LowSaturation => "Low saturation",
+            Self::Vivid => "Vivid colors",
+            Self::BlackAndWhite => "Black and white",
         }
     }
 
@@ -85,6 +91,8 @@ impl ColorFilter {
             Self::Tritanopia => "Blue-blind: blues and greens, yellows and pinks move apart.",
             Self::HighContrast => "Darker darks, lighter lights and stronger colors.",
             Self::LowSaturation => "Calmer colors, for eyes that tire of bright ones.",
+            Self::Vivid => "Stronger colors, for faded prints.",
+            Self::BlackAndWhite => "Without colors, as in a newspaper.",
         }
     }
 
@@ -97,8 +105,13 @@ impl ColorFilter {
     fn matrix(self, strength: f32) -> Matrix {
         let (seen, spread) = match self {
             Self::Off | Self::HighContrast => return IDENTITY,
-            Self::LowSaturation => {
-                let grey = MOST_DESATURATION * strength;
+            Self::LowSaturation | Self::Vivid | Self::BlackAndWhite => {
+                let grey = strength
+                    * match self {
+                        Self::Vivid => -MOST_DESATURATION,
+                        Self::BlackAndWhite => 1.0,
+                        _ => MOST_DESATURATION,
+                    };
                 return build(|row, column| {
                     (1.0 - grey) * IDENTITY[row][column] + grey * LUMINANCE[column]
                 });

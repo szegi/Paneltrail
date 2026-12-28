@@ -106,7 +106,8 @@ impl CbzApp {
         self.frame_pin(&painter, &drawn.plain, rect, now);
         self.draw_bubble_pop(ui, &painter, &response, &drawn.plain, now);
         self.read_aloud(ui.ctx(), &response, &drawn.plain, read_clicked);
-        if let Some(area) = self.draw_curl(&canvas, &drawn) {
+        let curled = self.draw_curl(&canvas, &drawn);
+        if let Some(area) = curled {
             self.filter_colors(&painter, area);
         } else {
             for (_, page_rect) in drawn.plain.iter().chain(&drawn.turned) {
@@ -122,8 +123,8 @@ impl CbzApp {
         let under = pages
             .clone()
             .find(|(_, place)| at.is_some_and(|at| place.contains(at)));
-        let asked = pointer.back_clicked
-            && !(self.settings.comfort.right_click_back && (self.guide.on || self.covering()))
+        let asked = pointer.right_clicked
+            && !(pointer.back_clicked && (self.guide.on || self.covering()))
             && !self.pick.is_on()
             && !self.dialog_open()
             && !introducing;
@@ -134,6 +135,9 @@ impl CbzApp {
         }
         self.draw_page_menu(&response, asked);
         self.dim(&painter, rect);
+        if curled.is_none() {
+            self.draw_comparison(ui, &canvas, &drawn);
+        }
         self.draw_corner_number(&canvas);
         if introducing {
             self.draw_introduction(ui, rect);
@@ -364,7 +368,7 @@ impl CbzApp {
         {
             self.aids.thumb_menu.open(at, Self::now(ui.ctx()));
         }
-        let back_clicked = if thumb {
+        let right_clicked = if thumb {
             response.clicked_by(egui::PointerButton::Secondary)
         } else {
             response.secondary_clicked()
@@ -415,9 +419,12 @@ impl CbzApp {
                 self.camera.bring_to_middle(at, rect);
             }
         }
+        let held = ui.input(|i| i.modifiers);
+        let goes_back = self.settings.comfort.right_click_goes_back(held);
         Pointer {
             ctrl_held,
-            back_clicked,
+            right_clicked,
+            back_clicked: right_clicked && goes_back,
             can_pan,
         }
     }
@@ -455,7 +462,7 @@ impl CbzApp {
                 // The flashlight opened the panel under it.
             } else if response.clicked() {
                 self.forward(now);
-            } else if pointer.back_clicked && self.settings.comfort.right_click_back {
+            } else if pointer.back_clicked {
                 self.backward(now);
             }
         }
@@ -618,6 +625,8 @@ pub(super) struct Canvas<'a> {
 /// What the pointer did on the page in this frame.
 pub(super) struct Pointer {
     ctrl_held: bool,
+    right_clicked: bool,
+    /// A right click that goes back in the guided view and under the cover.
     pub(super) back_clicked: bool,
     can_pan: bool,
 }

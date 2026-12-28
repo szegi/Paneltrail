@@ -125,6 +125,8 @@ pub struct AppSettings {
     /// Shift near things in the pictures against far ones with the pointer.
     pub depth_effect: bool,
     pub depth_strength: f32,
+    /// Off for the foil alone.
+    pub depth_shift: bool,
     /// A soft light that follows the pointer glints over the shapes, like a foil cover.
     pub depth_foil: bool,
     pub foil_strength: f32,
@@ -143,6 +145,8 @@ pub struct AppSettings {
     /// Views with a window of their own.
     pub windows: crate::side::Places,
     pub comfort: crate::comfort::Comfort,
+    /// Whole looks, and which comics have one of their own.
+    pub wardrobe: crate::styles::Wardrobe,
     /// Reading balloons aloud.
     pub speech: crate::speech::SpeechSettings,
 }
@@ -191,26 +195,60 @@ impl AppSettings {
 }
 
 impl AppSettings {
-    /// Something changes how pages look or what a click on them does.
-    pub fn has_effects(&self) -> bool {
-        self.bubble_pop
-            || self.speech.on
-            || self.cover_unread
-            || self.depth_effect
-            || self.comfort.is_night()
-            || self.color_filter != crate::colorfilter::ColorFilter::Off
-    }
-
     /// Leaves just the page as it was drawn. How each effect is set up stays for the next time.
     pub fn turn_effects_off(&mut self) {
         self.bubble_pop = false;
         self.speech.on = false;
         self.cover_unread = false;
         self.depth_effect = false;
-        self.comfort.dim = 0.0;
-        self.comfort.warmth = 0.0;
+        self.comfort.set_night(false);
         self.color_filter = crate::colorfilter::ColorFilter::Off;
         self.cleanup.colorize = false;
+        self.cleanup.upscale = false;
+        self.set_clean_scan(false);
+        self.comfort.page_curl = false;
+    }
+
+    pub fn is_shifted(&self) -> bool {
+        self.depth_effect && self.depth_shift && self.depth_strength > 0.0
+    }
+
+    pub fn is_foiled(&self) -> bool {
+        self.depth_effect && self.depth_foil
+    }
+
+    /// Both need to know what is near, and are off together. Which of them were on stays.
+    pub fn set_depth(&mut self, shift: bool, foil: bool) {
+        self.depth_effect = shift || foil;
+        if !self.depth_effect {
+            return;
+        }
+        self.depth_shift = shift;
+        self.depth_foil = foil;
+        if shift && self.depth_strength <= 0.0 {
+            self.depth_strength = Self::default().depth_strength;
+        }
+    }
+
+    /// Whether any part of cleaning up poor scans is on.
+    pub fn is_clean_scan(&self) -> bool {
+        self.cleanup.crop || self.cleanup.straighten || self.cleanup.denoise
+    }
+
+    /// Turned on again, it has the parts it had before.
+    pub fn set_clean_scan(&mut self, on: bool) {
+        if on {
+            let [crop, straighten, denoise] = self.comfort.clean_parts;
+            self.cleanup.crop = crop;
+            self.cleanup.straighten = straighten;
+            self.cleanup.denoise = denoise;
+        } else if self.is_clean_scan() {
+            let cleanup = &mut self.cleanup;
+            self.comfort.clean_parts = [cleanup.crop, cleanup.straighten, cleanup.denoise];
+            cleanup.crop = false;
+            cleanup.straighten = false;
+            cleanup.denoise = false;
+        }
     }
 
     /// Puts all options back. What the reader gave the program, and what it has already told
@@ -226,6 +264,7 @@ impl AppSettings {
         self.track_reading = old.track_reading;
         self.window.size = old.window.size;
         self.window.maximized = old.window.maximized;
+        self.wardrobe.own = old.wardrobe.own;
         self.comfort.introduced = old.comfort.introduced;
         self.comfort.detector_offered = old.comfort.detector_offered;
     }
@@ -271,6 +310,7 @@ impl Default for AppSettings {
             cover_flashlight: false,
             depth_effect: false,
             depth_strength: 0.5,
+            depth_shift: true,
             depth_foil: false,
             foil_strength: 0.6,
             bubble_pop: false,
@@ -282,6 +322,7 @@ impl Default for AppSettings {
             library: crate::library::LibrarySettings::default(),
             windows: crate::side::Places::default(),
             comfort: crate::comfort::Comfort::default(),
+            wardrobe: Default::default(),
             speech: crate::speech::SpeechSettings::default(),
         }
     }
@@ -843,5 +884,62 @@ mod reset_tests {
         assert_eq!(settings.library.folders, [PathBuf::from("Comics")]);
         assert!(settings.comfort.introduced);
         assert_eq!(settings.accordion, AppSettings::default().accordion);
+    }
+}
+
+#[cfg(test)]
+mod effect_tests {
+    use super::*;
+
+    #[test]
+    fn turning_effects_off_leaves_none_on() {
+        let mut settings = AppSettings {
+            bubble_pop: true,
+            cover_unread: true,
+            depth_effect: true,
+            color_filter: crate::colorfilter::ColorFilter::HighContrast,
+            ..Default::default()
+        };
+        settings.speech.on = true;
+        settings.comfort.set_night(true);
+        settings.comfort.page_curl = true;
+        settings.cleanup.colorize = true;
+        settings.cleanup.upscale = true;
+        settings.cleanup.straighten = true;
+        settings.turn_effects_off();
+        assert!(!settings.bubble_pop && !settings.cover_unread && !settings.depth_effect);
+        assert!(!settings.speech.on && !settings.comfort.is_night());
+        assert!(!settings.comfort.page_curl && !settings.is_clean_scan());
+        assert!(!settings.cleanup.colorize && !settings.cleanup.upscale);
+        assert_eq!(settings.color_filter, crate::colorfilter::ColorFilter::Off);
+    }
+
+    #[test]
+    fn depth_and_foil_go_on_and_off_by_themselves() {
+        let mut settings = AppSettings::default();
+        settings.depth_strength = 0.0;
+        settings.set_depth(false, true);
+        assert!(settings.is_foiled() && !settings.is_shifted());
+        settings.set_depth(true, true);
+        assert!(settings.is_foiled() && settings.is_shifted());
+        settings.set_depth(false, false);
+        assert!(!settings.is_foiled() && !settings.is_shifted());
+        // The key brings back what there was.
+        settings.depth_effect = true;
+        assert!(settings.is_foiled() && settings.is_shifted());
+    }
+
+    #[test]
+    fn a_clean_scan_comes_back_with_the_parts_it_had() {
+        let mut settings = AppSettings::default();
+        settings.set_clean_scan(false);
+        settings.set_clean_scan(true);
+        let parts = |s: &AppSettings| (s.cleanup.crop, s.cleanup.straighten, s.cleanup.denoise);
+        assert_eq!(parts(&settings), (true, true, true));
+        settings.cleanup.crop = false;
+        settings.set_clean_scan(false);
+        assert_eq!(parts(&settings), (false, false, false));
+        settings.set_clean_scan(true);
+        assert_eq!(parts(&settings), (false, true, true));
     }
 }

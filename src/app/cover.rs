@@ -502,9 +502,11 @@ impl CbzApp {
             painter.ctx().request_repaint();
         }
         let strength = self.settings.depth_strength * guided::ease(started);
-        self.effects
-            .parallax
-            .apply(painter, page_rect, depth, &self.effects.sway, strength);
+        if self.settings.is_shifted() {
+            self.effects
+                .parallax
+                .apply(painter, page_rect, depth, &self.effects.sway, strength);
+        }
         if self.settings.depth_foil {
             let strength = self.settings.foil_strength * guided::ease(started);
             self.effects

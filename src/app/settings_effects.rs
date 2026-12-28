@@ -153,13 +153,16 @@ impl CbzApp {
         } else {
             self.draw_download_button(ui, item);
         }
-        ui.add(percent_slider(&mut self.settings.depth_strength));
+        ui.checkbox(&mut self.settings.depth_shift, tr("Move the layers"));
+        ui.add_enabled(
+            self.settings.depth_shift,
+            percent_slider(&mut self.settings.depth_strength),
+        );
         ui.checkbox(&mut self.settings.depth_foil, tr("Holographic foil"));
         ui.label(
             egui::RichText::new(tr(
                 "A soft light follows the mouse and glints over the shapes in the panels with a \
-                 rainbow sheen, like a foil variant cover. Set the depth strength to 0% for the \
-                 foil alone.",
+                 rainbow sheen, like a foil variant cover.",
             ))
             .small()
             .weak(),
@@ -303,91 +306,5 @@ impl CbzApp {
         if let Some(message) = &self.retouch.error {
             ui.colored_label(ui.visuals().error_fg_color, tr(message));
         }
-    }
-
-    /// What is used while reading. How it is set up is in the settings.
-    pub(super) fn draw_effects_menu(&mut self, ui: &mut egui::Ui) {
-        use crate::theme::menu_check;
-        let key = |action| Some(hotkeys::primary_label(action));
-        let plain = super::toolbar::entry(
-            ui,
-            !self.is_plain(),
-            false,
-            "Just the page",
-            Some(Action::PlainReading),
-        );
-        if plain
-            .on_hover_text(tr(
-                "Turns all effects and tools off. How they are set up stays",
-            ))
-            .clicked()
-        {
-            self.read_plainly(ui.ctx());
-        }
-        ui.separator();
-        menu_check(
-            ui,
-            &mut self.settings.bubble_pop,
-            "Bubble pop",
-            key(Action::ToggleBubblePop),
-        )
-        .on_hover_text(tr("Enlarges the speech balloon you point at or tap"));
-        let was_on = self.settings.speech.on;
-        menu_check(
-            ui,
-            &mut self.settings.speech.on,
-            "Read aloud",
-            key(Action::ToggleReadAloud),
-        )
-        .on_hover_text(tr("Ctrl+click a balloon to hear its text"));
-        if was_on && !self.settings.speech.on {
-            self.settings.speech.on = true;
-            self.toggle_read_aloud();
-        }
-        menu_check(
-            ui,
-            &mut self.settings.cover_unread,
-            "Spoiler cover",
-            key(Action::ToggleCover),
-        )
-        .on_hover_text(tr(
-            "Keep the page whole, but hide panels until you step forward to them. \
-                 Off in the Scroll view.",
-        ));
-        menu_check(
-            ui,
-            &mut self.settings.depth_effect,
-            "Depth effect",
-            key(Action::ToggleDepth),
-        )
-        .on_hover_text(tr(
-            "Characters shift against the background as you move the mouse",
-        ));
-        if Downloadable::Colorizer.is_installed() {
-            menu_check(
-                ui,
-                &mut self.settings.cleanup.colorize,
-                "Color black-and-white pages",
-                None,
-            );
-        }
-        super::settings_interface::night_menu(ui, &mut self.settings.comfort);
-        ui.separator();
-        let filter = self.settings.color_filter;
-        let name = match filter {
-            crate::colorfilter::ColorFilter::Off => tr("Color filter: none"),
-            on => format!("{}: {}", tr("Color filter"), tr(on.label())),
-        };
-        let button = egui::Button::selectable(filter != crate::colorfilter::ColorFilter::Off, name)
-            .shortcut_text(hotkeys::primary_label(Action::NextColorFilter))
-            .right_text(egui::containers::menu::SubMenuButton::arrow_atom(None));
-        egui::containers::menu::SubMenuButton::from_button(button)
-            .config(
-                egui::containers::menu::MenuConfig::new()
-                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-            )
-            .ui(ui, |ui| {
-                crate::theme::outlined(ui, |ui| self.draw_color_filter_choice(ui, false));
-            });
     }
 }

@@ -4,7 +4,6 @@
 //! gone in a moment.
 
 use super::CbzApp;
-use super::badges::Mode;
 use super::dialogs::Dialog;
 use super::settings_models::DownloadState;
 use super::slider::SLIDER_OVERLAY_ZONE;
@@ -159,20 +158,14 @@ impl CbzApp {
         ctx.request_repaint();
     }
 
-    /// The message, and below it what is on. `page` is where the page or the library is.
+    /// The message, and below it the place in the comic. `page` is where the page or the library is.
     pub(super) fn draw_messages(&mut self, ctx: &egui::Context, page: egui::Rect) {
         let reading = self.is_reading();
         let message = self.message(ctx, reading);
         let message = self.once_it_takes_long(ctx, message);
-        let badges = if reading {
-            self.badges_to_show(ctx)
-        } else {
-            Vec::new()
-        };
-        let place = self
-            .place_in_comic()
-            .filter(|_| reading && !self.toolbar_counts());
-        if message.is_none() && badges.is_empty() && place.is_none() {
+        let place = (self.place_in_comic()).filter(|_| !self.toolbar_counts());
+        let status = reading && (place.is_some() || self.is_one_panel()) && Self::shows_place(ctx);
+        if message.is_none() && !status {
             return;
         }
         // The floating page slider pops up over the bottom of the window; stay clear of it so the
@@ -197,16 +190,16 @@ impl CbzApp {
                 .pivot(pivot)
         };
         let mut above = corner;
-        if !badges.is_empty() || place.is_some() {
-            let badges = area("reading_status", corner)
-                .interactable(!badges.is_empty())
+        if status {
+            let status = area("reading_status", corner)
+                .interactable(self.is_one_panel())
                 .show(ctx, |ui| {
                     ui.set_max_width((page.width() - 2.0 * MARGIN).clamp(160.0, 640.0));
-                    self.draw_badges(ui, &badges, place.as_deref());
+                    self.draw_place(ui, place.as_deref());
                 });
-            above.y = badges.response.rect.top() - 8.0;
+            above.y = status.response.rect.top() - 8.0;
         }
-        // Each at the edge by itself: the badges may be much wider.
+        // Each at the edge by itself: the place may be much wider.
         let asked = message.as_ref().and_then(|message| {
             area("reading_message", above)
                 .interactable(!message.brief)
@@ -545,7 +538,7 @@ impl CbzApp {
             (text, "Turn the page", Act::TurnPage)
         } else if self.pick.tool == PickTool::Clip && self.is_without_panels() {
             let text = "No separate panels were found on this page. Drag over the one you want.";
-            (text, "Cut panels...", Act::CutPanels)
+            (text, "Split panels...", Act::CutPanels)
         } else {
             return None;
         };
@@ -703,14 +696,6 @@ impl CbzApp {
             && self.quarters(self.book.page) == 0
             && self.pick.tool != PickTool::Cut
             && self.stops_for(self.book.page).is_some_and(|s| s.len() == 1)
-    }
-
-    /// The badge for translating all pages, with how far that is.
-    pub(super) fn whole_comic_mode(&self) -> Option<Mode> {
-        self.comic.translate_whole.then(|| Mode::WholeComic {
-            done: self.translated_count(),
-            of: self.book.pages,
-        })
     }
 }
 

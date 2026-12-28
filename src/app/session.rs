@@ -37,6 +37,8 @@ pub(super) struct ComicSession {
     pub(super) retouched: HashSet<usize>,
     /// Pages whose texture is the improved one.
     pub(super) improved: HashSet<usize>,
+    /// The same pages before that, to compare.
+    pub(super) unimproved: HashMap<usize, egui::TextureHandle>,
     /// Pages the bird's-eye view shows in full size.
     pub(super) sharp_pages: Vec<usize>,
     /// The next comic in the folder and the page to start at.

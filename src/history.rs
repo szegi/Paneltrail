@@ -319,13 +319,16 @@ impl History {
 
 /// Whether two comics lie in the same folder and are of the same series by their names.
 pub fn same_series(one: &Path, other: &Path) -> bool {
-    let series = |path: &Path| {
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let title = crate::library::title_of(&name);
-        let series = crate::series::names_of(&[title.as_str()]).pop().flatten();
-        series.map(|name| crate::series::key_of(&name))
-    };
-    one.parent() == other.parent() && series(one).is_some_and(|key| series(other) == Some(key))
+    one.parent() == other.parent()
+        && series_of(one).is_some_and(|key| series_of(other) == Some(key))
+}
+
+/// What the comics of one series in a folder have in common, by the name of one of them.
+pub fn series_of(path: &Path) -> Option<String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let title = crate::library::title_of(&name);
+    let series = crate::series::names_of(&[title.as_str()]).pop().flatten();
+    series.map(|name| crate::series::key_of(&name))
 }
 
 #[cfg(test)]

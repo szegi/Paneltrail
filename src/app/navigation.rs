@@ -20,9 +20,6 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-/// The widest the strip of the scroll view is drawn, before zooming.
-pub(super) const SCROLL_WIDTH: f32 = 800.0;
-
 pub(super) const MIN_ZOOM: f32 = 0.25;
 
 impl CbzApp {
@@ -508,8 +505,9 @@ impl CbzApp {
 
     /// Fits the pages to the width of the window, or whole into it.
     pub(super) fn toggle_fit(&mut self) {
-        self.settings.comfort.fit_width = !self.settings.comfort.fit_width;
+        // The place in a strip is told by its width, so it is noted before that changes.
         self.reset_view();
+        self.settings.comfort.fit_width = !self.settings.comfort.fit_width;
     }
 
     /// The height a page takes in the scroll view at this width. A page not loaded yet is
@@ -574,7 +572,7 @@ impl CbzApp {
 
     /// Width of the strip in the scroll view.
     pub(super) fn scroll_width(&self, area: egui::Rect) -> f32 {
-        area.width().min(SCROLL_WIDTH) * self.camera.zoom
+        strip::width(area.width(), self.settings.comfort.fit_width) * self.camera.zoom
     }
 
     pub(super) fn apply_zoom(&mut self, zoom_delta: f32) {
@@ -640,6 +638,8 @@ impl CbzApp {
         let right_to_left = comic.info.as_ref().is_some_and(|info| info.right_to_left);
         let long_strip = comic.info.as_ref().is_some_and(|info| info.long_strip);
         self.recall_view(&path, right_to_left, long_strip);
+        let places = Self::places_of(&path);
+        self.settings.dress_for(&places);
         self.comic.bookmarks = comic.info.map_or_else(Vec::new, |info| info.bookmarks);
         self.comic
             .bookmarks

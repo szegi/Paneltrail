@@ -203,8 +203,12 @@ impl CbzApp {
             .width(ui.available_width())
             .show_ui(ui, |ui| {
                 for kind in DetectorKind::ALL {
+                    let mut about = tr(kind.description());
+                    if let Some(rating) = crate::ratings::of_finder(kind, self.direction.rtl()) {
+                        about += &format!("\n{}: {}", tr("For this comic"), rating.text());
+                    }
                     ui.selectable_value(&mut detector, kind, tr(kind.label()))
-                        .on_hover_text(tr(kind.description()));
+                        .on_hover_text(about);
                 }
             });
         if detector != self.settings.detector {
@@ -225,7 +229,7 @@ impl CbzApp {
         );
         let cutting = self.pick.tool == super::tool::PickTool::Cut;
         let about = "Where several panels were taken for one, cut them apart by hand";
-        let cut = ui.selectable_label(cutting, tr("Cut panels..."));
+        let cut = ui.selectable_label(cutting, tr("Split panels..."));
         if cut.on_hover_text(tr(about)).clicked() {
             self.toggle_cutting(now);
         }

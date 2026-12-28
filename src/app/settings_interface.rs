@@ -61,7 +61,13 @@ pub(super) fn interface_option(ui: &mut egui::Ui, settings: &mut AppSettings, it
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Menus and windows:"));
                 for theme in crate::comfort::Theme::ALL {
-                    ui.radio_value(&mut comfort.theme, theme, tr(theme.label()));
+                    if ui
+                        .radio_value(&mut comfort.theme, theme, tr(theme.label()))
+                        .changed()
+                    {
+                        // Chosen by hand: the end of the night does not change it.
+                        comfort.theme_before_night = None;
+                    }
                 }
             });
             ui.checkbox(
@@ -87,24 +93,6 @@ pub(super) fn night_options(ui: &mut egui::Ui, comfort: &mut crate::comfort::Com
     );
 }
 
-/// The night mode in the menu: its sliders are there once it is on.
-pub(super) fn night_menu(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
-    let mut night = comfort.is_night();
-    let switch = crate::theme::menu_check(ui, &mut night, "Night mode", None);
-    let about = "Darker and warmer pages, and dark menus";
-    if switch.on_hover_text(tr(about)).changed() {
-        comfort.set_night(night);
-    }
-    // Both may be at nothing for a moment while one is dragged.
-    let held = ui.scope_id().with("night_slider_held");
-    if comfort.is_night() || ui.data(|d| d.get_temp(held)).unwrap_or(false) {
-        let warm = super::drawing::percent_slider(&mut comfort.warmth);
-        let warm = ui.add(warm.text(tr("Warm the page (less blue)"))).dragged();
-        let dim = ui.add(dim_slider(comfort)).dragged();
-        ui.data_mut(|d| d.insert_temp(held, warm || dim));
-    }
-}
-
 /// How much darker the pages are drawn.
 pub(super) fn dim_slider(comfort: &mut crate::comfort::Comfort) -> egui::Slider<'_> {
     egui::Slider::new(&mut comfort.dim, crate::comfort::DIM)
@@ -121,6 +109,33 @@ const BACKGROUNDS: [(&str, [u8; 3]); 5] = [
     ("Paper", [236, 226, 204]),
     ("White", [255; 3]),
 ];
+
+/// The same as small plates, for a row with little room.
+pub(super) fn background_swatches(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {
+    let colors = crate::theme::of(ui.visuals());
+    for (name, color) in BACKGROUNDS {
+        let size = egui::Vec2::splat(crate::theme::CONTROL);
+        let (place, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        let here = comfort.background == color;
+        let (width, edge) = if here {
+            (3.0, colors.accent)
+        } else {
+            (1.0, colors.outline)
+        };
+        let [red, green, blue] = color;
+        let circle = place.center();
+        ui.painter()
+            .circle_filled(circle, 10.0, egui::Color32::from_rgb(red, green, blue));
+        ui.painter()
+            .circle_stroke(circle, 11.0, egui::Stroke::new(width, edge));
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::RadioButton, true, here, tr(name))
+        });
+        if response.on_hover_text(tr(name)).clicked() {
+            comfort.background = color;
+        }
+    }
+}
 
 /// The color around the page: one of a few, or any other.
 fn background_option(ui: &mut egui::Ui, comfort: &mut crate::comfort::Comfort) {

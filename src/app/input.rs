@@ -21,8 +21,9 @@ impl CbzApp {
         if self.take_own_key(ctx) {
             return;
         }
-        if self.pins.typing() || self.slider.typed.is_some() {
-            // Keys are letters of a note, or a page to go to.
+        let naming = self.looks.open && !self.dialog_open() && ctx.text_edit_focused();
+        if self.pins.typing() || self.slider.typed.is_some() || naming {
+            // Keys are letters of a note or of a style's name, or a page to go to.
             return;
         }
         // A key does what it is for as well.
@@ -49,6 +50,9 @@ impl CbzApp {
         if actions.contains(&Action::Escape) && self.chrome.notice.take().is_some() {
             take_escape(ctx);
             return;
+        }
+        if ctx.input(|i| i.key_pressed(egui::Key::Enter)) && !self.enter_is_for_page(ctx) {
+            actions.retain(|action| *action != Action::ToggleFullscreen);
         }
         // If a dialog is open, let Esc close them and pause page hotkeys.
         if self.dialog_open() {
@@ -114,6 +118,7 @@ impl CbzApp {
                         | Action::ToggleFullscreen
                         | Action::ToggleSettings
                         | Action::ToggleAbout
+                        | Action::Find
                         | Action::ToggleReading
                         | Action::Incognito
                         | Action::TogglePinboard
@@ -133,14 +138,20 @@ impl CbzApp {
         }
     }
 
+    /// Whether nothing else waits for Enter: a button, a menu, a tool that picks panels, the
+    /// page marked in the bird's-eye view or the button of the start screen.
+    fn enter_is_for_page(&self, ctx: &egui::Context) -> bool {
+        self.book.pages > 0
+            && !self.overview.is_open()
+            && !self.pick.is_on()
+            && !self.settings_ui.open
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.memory(|m| m.focused().is_none())
+    }
+
     /// Nothing lies over the page or changes it, and a click turns it.
     pub(super) fn is_plain(&self) -> bool {
-        !self.settings.has_effects()
-            && !self.settings.cleanup.colorize
-            && !self.overlays.translation
-            && !self.overlays.panel_map
-            && !self.guide.on
-            && !self.pick.is_on()
+        self.on_now().is_empty() && !self.pick.is_on()
     }
 
     /// Turns everything off that changes the page or what a click on it does.
@@ -198,6 +209,9 @@ impl CbzApp {
         if actions.contains(&Action::Escape) {
             take_escape(ctx);
             self.close_dialogs();
+            return;
+        }
+        if self.finder.open {
             return;
         }
         if self.chrome.shortcuts.open && !actions.contains(&Action::ToggleAbout) {
@@ -259,8 +273,9 @@ impl CbzApp {
         self.book.pages > 0 || self.book.opening.is_some()
     }
 
-    pub(super) fn do_action(&mut self, ctx: &egui::Context, action: Action) {
-        let needs_comic = matches!(
+    /// Whether there is nothing for it to do before a comic is open.
+    pub(super) fn is_about_the_comic(action: Action) -> bool {
+        matches!(
             action,
             Action::ToggleGuided
                 | Action::TogglePanelMap
@@ -271,8 +286,11 @@ impl CbzApp {
                 | Action::ToggleClip
                 | Action::ToggleReadAloud
                 | Action::ToggleOverview
-        );
-        if needs_comic && !self.has_comic() {
+        )
+    }
+
+    pub(super) fn do_action(&mut self, ctx: &egui::Context, action: Action) {
+        if Self::is_about_the_comic(action) && !self.has_comic() {
             return;
         }
         match action {
@@ -348,6 +366,12 @@ impl CbzApp {
             Action::Incognito => self.toggle_incognito(ctx),
             Action::ToggleReading => self.toggle_dialog(Dialog::Habits),
             Action::PlainReading => self.read_plainly(ctx),
+            Action::Find => {
+                // The letter of the key is not what is looked for.
+                let is_text = |e: &egui::Event| matches!(e, egui::Event::Text(_));
+                ctx.input_mut(|i| i.events.retain(|e| !is_text(e)));
+                self.toggle_dialog(Dialog::Find);
+            }
             Action::ToggleOverview => self.toggle_overview(),
             Action::Pin if ctx.input(|i| i.modifiers.shift) => self.ask_for_pin_under(ctx),
             Action::Pin => self.ask_for_pin(),
@@ -410,6 +434,8 @@ impl CbzApp {
     fn escape(&mut self, ctx: &egui::Context) {
         if self.slider.dragging {
             self.slider.scrub_cancelled = true;
+        } else if std::mem::take(&mut self.looks.open) {
+            // Only the sheet with the looks goes away.
         } else if self.close_idle_devices() {
             // Only that window goes away.
         } else if self.pins.close_popup() {

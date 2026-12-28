@@ -389,7 +389,6 @@ pub(super) struct ReadingAids {
     pub(super) tool_since: Option<(PickTool, f64)>,
     /// That model is being downloaded, to be used at once.
     pub(super) detector_coming: bool,
-    pub(super) badges: super::badges::Badges,
 }
 
 impl Default for ReadingAids {
@@ -404,7 +403,6 @@ impl Default for ReadingAids {
             offered_at: None,
             detector_coming: false,
             tool_since: None,
-            badges: Default::default(),
         }
     }
 }
@@ -467,6 +465,8 @@ pub(super) struct ScrollView {
     /// In the scroll view: how far below the top of the current page the window starts, in
     /// points as drawn.
     pub(super) offset: f32,
+    /// How wide the strip was drawn last, which `offset` goes with.
+    pub(super) width: Option<f32>,
     /// How far down the page to go, from 0 to 1, once its height is known.
     pub(super) part: Option<f32>,
     /// Where the strip was when another layout was chosen, and the page shown then: back in the
@@ -498,6 +498,7 @@ impl Default for ScrollView {
     fn default() -> Self {
         Self {
             offset: Default::default(),
+            width: Default::default(),
             part: Default::default(),
             left: Default::default(),
             shown: Default::default(),

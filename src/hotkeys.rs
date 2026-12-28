@@ -36,6 +36,8 @@ pub enum Action {
     ToggleReading,
     /// All effects and tools off.
     PlainReading,
+    /// The field that finds everything the program can do.
+    Find,
     Incognito,
     ToggleOverview,
     Pin,
@@ -276,7 +278,7 @@ pub const KEYBINDS: &[Keybind] = &[
     },
     Keybind {
         action: Action::ToggleFullscreen,
-        keys: &[egui::Key::F, egui::Key::F11],
+        keys: &[egui::Key::Enter, egui::Key::F, egui::Key::F11],
         ctrl: false,
         description: "Full screen",
     },
@@ -303,6 +305,12 @@ pub const KEYBINDS: &[Keybind] = &[
         keys: &[egui::Key::Comma],
         ctrl: true,
         description: "Settings",
+    },
+    Keybind {
+        action: Action::Find,
+        keys: &[egui::Key::Slash],
+        ctrl: false,
+        description: "Find anything the program can do",
     },
     Keybind {
         action: Action::ToggleAbout,
@@ -576,6 +584,7 @@ impl Group {
             A::Pin | A::TogglePinboard => Self::Tools,
             A::Open | A::ToggleLibrary | A::NextComic | A::PreviousComic => Self::Library,
             A::Incognito | A::ToggleDevices | A::ToggleReading => Self::Library,
+            A::Find => Self::Windows,
             A::ToggleSettings | A::ToggleAbout | A::Quit | A::Escape => Self::Windows,
             _ => Self::View,
         }
@@ -592,7 +601,7 @@ pub struct Row {
 }
 
 /// All shortcuts, also those of the mouse.
-pub fn rows(ctrl_pan: bool, click_zones: bool) -> Vec<Row> {
+pub fn rows(ctrl_pan: bool, click_zones: bool, menu_key: Option<&str>) -> Vec<Row> {
     let fixed = |keys: &str, about, group| Row {
         keys: keys.to_owned(),
         about,
@@ -635,6 +644,10 @@ pub fn rows(ctrl_pan: bool, click_zones: bool) -> Vec<Row> {
     } else {
         "Mouse Drag".to_owned()
     };
+    if let Some(key) = menu_key {
+        let about = "Menu for the page, also where a right click goes back";
+        rows.push(fixed(&format!("{key} + Right-click"), about, Group::Tools));
+    }
     let zoom = format!("{CTRL} + Scroll");
     for (keys, about, group) in [
         (
@@ -685,6 +698,7 @@ fn format_key(key: egui::Key, ctrl: bool) -> String {
         egui::Key::Plus => "+",
         egui::Key::Equals => "=",
         egui::Key::Minus => "-",
+        egui::Key::Slash => "/",
         _ => key.name(),
     };
     if ctrl {

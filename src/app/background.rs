@@ -5,8 +5,8 @@ use super::CbzApp;
 use super::balloon_text::BlankBalloon;
 use super::drawing::{SPREAD_GAP, fit_size};
 use super::groups::{SpreadMode, StopTarget};
-use super::navigation::SCROLL_WIDTH;
 use super::settings_models::{DownloadState, ModelList};
+use super::strip;
 use super::tool::PickTool;
 use crate::analysis::{AnalysisEvent, Downloadable, Generation, PageIndex};
 use crate::cards;
@@ -35,6 +35,8 @@ impl CbzApp {
             || self.page_menu.spot.is_some()
             || self.covering()
             || self.settings.depth_effect
+            // Its pictures show the panels, and it tries the cover on the page.
+            || self.looks.open
             || matches!(
                 self.pick.tool,
                 PickTool::Card | PickTool::Clip | PickTool::Cut | PickTool::Pin
@@ -379,6 +381,7 @@ impl CbzApp {
         self.retouch.error = None;
         self.comic.retouched.clear();
         self.comic.improved.clear();
+        self.comic.unimproved.clear();
         if let Some(retoucher) = &self.retouch.worker {
             retoucher.want(job, Vec::new());
         }
@@ -424,7 +427,9 @@ impl CbzApp {
                 Ok(Some(image)) => {
                     self.comic.improved.insert(id.page);
                     let texture = shelf::upload(ctx, &id, image);
-                    self.comic.textures.insert(id.page, texture);
+                    if let Some(before) = self.comic.textures.insert(id.page, texture) {
+                        self.comic.unimproved.insert(id.page, before);
+                    }
                 }
                 Ok(None) => {}
                 Err(message) => self.retouch.error = Some(message),
@@ -436,6 +441,11 @@ impl CbzApp {
         self.comic
             .improved
             .retain(|page| self.comic.retouched.contains(page));
+        // Only near the page being read: they are large.
+        let near = self.book.page.saturating_sub(2)..self.book.page + 6;
+        self.comic
+            .unimproved
+            .retain(|page, _| near.contains(page) && self.comic.improved.contains(page));
         if self.retouch.job.is_empty() {
             return;
         }
@@ -476,7 +486,7 @@ impl CbzApp {
         if self.in_strip() {
             // Slices of a long strip are seldom large, and are shown at the strip's width
             // whatever their height.
-            let width = self.page_area.x.min(SCROLL_WIDTH);
+            let width = strip::width(self.page_area.x, self.settings.comfort.fit_width);
             let area = egui::vec2(width, f32::MAX.sqrt());
             return scale::room(area, zoom, pixels_per_point).in_full();
         }

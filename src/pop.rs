@@ -164,6 +164,11 @@ pub struct Pops {
 }
 
 impl Pops {
+    /// Whether a balloon is enlarged, or on its way.
+    pub fn is_out(&self) -> bool {
+        !self.moving.is_empty()
+    }
+
     /// The balloon whose place on the page is under `pos`, the smallest if there are several.
     fn at(&self, pos: Pos2) -> Option<Key> {
         self.targets

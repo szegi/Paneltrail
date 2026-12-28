@@ -2,6 +2,7 @@
 //! Settings for translation and the models it needs: downloads and lists of models.
 
 use crate::lang::tr;
+use crate::ratings;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -174,6 +175,9 @@ impl CbzApp {
             ui.indent(("way", choice as u8), |ui| {
                 ui.label(egui::RichText::new(tr(choice.about())).small().weak());
                 if way == Some(choice) {
+                    if choice != Way::OwnKey {
+                        translator_rating(ui, &self.settings.translation);
+                    }
                     self.draw_way(ui, choice, &mut fetch);
                 }
             });
@@ -312,6 +316,39 @@ fn wide_choice(ui: &mut egui::Ui, id: &str, label: &str, draw: impl FnOnce(&mut 
     }
 }
 
+/// A line of a list of models, with how good and fast it is below its name.
+fn rated(ui: &mut egui::Ui, on: bool, name: String, rating: String) -> egui::Response {
+    let colors = crate::theme::of(ui.visuals());
+    let (ink, quiet) = if on {
+        (colors.on_chosen, colors.on_chosen)
+    } else {
+        (colors.text, colors.quiet)
+    };
+    let mut text = egui::text::LayoutJob::default();
+    let mut add = |text_of: &str, size, color| {
+        let font = egui::FontId::proportional(size);
+        text.append(text_of, 0.0, egui::TextFormat::simple(font, color));
+    };
+    add(&name, 14.0, ink);
+    add(&format!("\n{rating}"), 12.0, quiet);
+    ui.add(egui::Button::selectable(on, text))
+}
+
+/// What to expect of the chosen translator in the chosen language.
+fn translator_rating(ui: &mut egui::Ui, t: &TranslationSettings) {
+    let rating = ratings::of_translator(t.engine, &t.source_language, &t.target_language);
+    let text = format!("{}: {}", tr(t.target_language.as_str()), rating.text());
+    let text = egui::RichText::new(text).family(crate::theme::semibold());
+    ui.label(text.size(12.0)).on_hover_text(tr(
+        "Tried on five balloons of an American comic from 1952, on a desktop computer with 16 \
+         threads. Reading the page takes about 2 seconds more. An estimate was not tried.",
+    ));
+    let note = ratings::note_on_translator(t.engine, &t.source_language, &t.target_language);
+    if !note.is_empty() {
+        ui.label(egui::RichText::new(tr(note)).small().weak());
+    }
+}
+
 /// The reader of balloons with its model.
 fn reader_rows(
     ui: &mut egui::Ui,
@@ -332,7 +369,11 @@ fn reader_rows(
                 crate::theme::strong(ui, tr(kind.label()));
             }
             for reader in of_kind {
-                ui.selectable_value(&mut t.reader, reader, tr(reader.label()));
+                let rating = ratings::of_reader(reader).text();
+                let on = t.reader == reader;
+                if rated(ui, on, tr(reader.label()), rating).clicked() {
+                    t.reader = reader;
+                }
             }
         }
     });
@@ -375,13 +416,18 @@ fn engine_rows(
             }
             crate::theme::strong(ui, tr(kind.label()));
             for engine in Engine::ALL.into_iter().filter(|e| e.kind() == kind) {
-                ui.selectable_value(&mut t.engine, engine, tr(engine.label()));
+                let rating = ratings::of_translator(engine, &t.source_language, &t.target_language);
+                let on = t.engine == engine;
+                if rated(ui, on, tr(engine.label()), rating.text()).clicked() {
+                    t.engine = engine;
+                }
             }
         }
     });
     if before != t.engine {
         t.engine_model = t.engine.default_model().into();
     }
+    translator_rating(ui, t);
 
     if t.needs_source_language() {
         ui.label(tr("Comic language:")).on_hover_text(tr(
