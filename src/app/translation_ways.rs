@@ -1,11 +1,9 @@
 //! The three usual ways to translate, one of which suits nearly everybody, in front of the long
 //! lists of readers and translators.
 
-use super::settings_models::{ModelList, model_picker, server_rows};
 use crate::analysis::Downloadable;
-use crate::lang::tr;
-use crate::translate::{Engine, ModelSource, Reader, SetUp, TranslationSettings};
-use std::collections::HashMap;
+use crate::translate::offline::OfflinePack;
+use crate::translate::{self, ApiKeys, Engine, Kind, Reader, SetUp, TranslationSettings};
 
 /// An answer to "How to translate?".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,13 +12,6 @@ pub(super) enum Way {
     FreeWeb,
     OwnKey,
 }
-
-/// The services that read and translate a page in one request.
-const SERVICES: [(Reader, &str); 3] = [
-    (Reader::Claude, "Claude"),
-    (Reader::Gemini, "Gemini"),
-    (Reader::OpenAiCompatible, "OpenAI or own server"),
-];
 
 impl Way {
     pub(super) const ALL: [Self; 3] = [Self::Here, Self::FreeWeb, Self::OwnKey];
@@ -33,11 +24,23 @@ impl Way {
         }
     }
 
-    pub(super) fn about(self) -> &'static str {
+    /// Where the pages and their text go, with the translator that is chosen if it is of this way.
+    pub(super) fn about(self, t: &TranslationSettings) -> &'static str {
         match self {
             Self::Here => "Nothing leaves the computer. The models are downloaded once.",
-            Self::FreeWeb => {
-                "The text of the balloons goes to Google, the pictures stay here. One page ahead at most."
+            Self::FreeWeb => match t.engine {
+                Engine::MicrosoftWeb => {
+                    "The text of the balloons goes to Microsoft, the pictures stay here. One page ahead at most."
+                }
+                Engine::MyMemory => {
+                    "The text of the balloons goes to MyMemory, the pictures stay here. One page ahead at most."
+                }
+                _ => {
+                    "The text of the balloons goes to Google, the pictures stay here. One page ahead at most."
+                }
+            },
+            Self::OwnKey if t.reader == Reader::LocalManga && t.engine.kind() == Kind::WithKey => {
+                "The text of the balloons goes to the service or server you chose, the pictures stay here. It may cost money."
             }
             Self::OwnKey => "The pages go to the service whose key you have. It may cost money.",
         }
@@ -45,12 +48,10 @@ impl Way {
 
     /// `None` is a set-up put together by hand.
     pub(super) fn of(t: &TranslationSettings) -> Option<Self> {
-        match (t.reader, t.engine) {
-            // OPUS-MT needs another model for each pair of languages, which the details list.
-            (Reader::LocalManga, engine) if engine.single_pack().is_some() => Some(Self::Here),
-            (Reader::LocalManga, Engine::GoogleWeb) => Some(Self::FreeWeb),
-            (Reader::LocalManga, _) => None,
-            (_, Engine::SameAsReader) => Some(Self::OwnKey),
+        match (t.reader, t.engine.kind()) {
+            (Reader::LocalManga, Kind::Offline) => Some(Self::Here),
+            (Reader::LocalManga, Kind::FreeWeb) => Some(Self::FreeWeb),
+            (Reader::LocalManga, Kind::WithKey) | (_, Kind::SameAsReader) => Some(Self::OwnKey),
             _ => None,
         }
     }
@@ -98,6 +99,26 @@ pub(super) fn choose(way: Option<Way>, t: &mut TranslationSettings, kept: &mut [
     }
 }
 
+/// Whether there is a set-up put together by hand, now or to go back to.
+pub(super) fn has_own(t: &TranslationSettings, kept: &[Option<SetUp>; 4]) -> bool {
+    let is_own = |set_up: &SetUp| {
+        let mut before = t.clone();
+        set_up.clone().put(&mut before);
+        Way::of(&before).is_none()
+    };
+    Way::of(t).is_none() || kept[Way::ALL.len()].as_ref().is_some_and(is_own)
+}
+
+/// Another translator, with the reader it works with.
+pub(super) fn set_translator(t: &mut TranslationSettings, (reader, engine): (Reader, Engine)) {
+    if t.reader != reader {
+        t.reader = reader;
+        t.reader_model = reader.default_model().into();
+    }
+    t.engine = engine;
+    t.engine_model = engine.default_model().into();
+}
+
 fn choose_service(t: &mut TranslationSettings, reader: Reader) {
     t.reader = reader;
     t.reader_model = reader.default_model().into();
@@ -114,56 +135,32 @@ pub(super) fn needed(t: &TranslationSettings) -> Vec<Downloadable> {
         }
     }
     needed.extend(t.engine.single_pack().map(Downloadable::Translator));
+    if t.engine == Engine::OpusMt {
+        needed.extend(opus_packs(t).into_iter().map(Downloadable::Translator));
+    }
     needed
 }
 
-/// The service, its key, and a button that tries it.
-pub(super) fn draw_own_key(
-    ui: &mut egui::Ui,
-    t: &mut TranslationSettings,
-    lists: &HashMap<ModelSource, ModelList>,
-    fetch: &mut Option<ModelSource>,
-) {
-    let mut reader = t.reader;
-    let choices = SERVICES.map(|(reader, name)| (reader, tr(name), String::new()));
-    if crate::theme::segments(ui, &mut reader, choices) {
-        choose_service(t, reader);
-    }
-    server_rows(ui, t);
-    let Some(source) = t.reader.model_source() else {
-        return;
+/// The language pairs of OPUS-MT that lead from the comic's language to the reader's. A comic
+/// whose language is not known is taken to be English, or Polish where English is wanted.
+pub(super) fn opus_packs(t: &TranslationSettings) -> Vec<OfflinePack> {
+    let to = translate::iso_code(&t.target_language).unwrap_or("en");
+    let usual = if to == "en" { "pl" } else { "en" };
+    let from = translate::iso_code(&t.source_language).unwrap_or(usual);
+    Engine::opus_route(from, to).unwrap_or_default()
+}
+
+/// Whether the service that is chosen wants a key and has none. A server of one's own may need
+/// none.
+pub(super) fn is_keyless(t: &TranslationSettings) -> bool {
+    let missing = |key: &str, env: &str| ApiKeys::resolve(key, env).is_empty();
+    let uses = |reader, engine| {
+        t.engine == engine || (t.engine == Engine::SameAsReader && t.reader == reader)
     };
-    let list = lists.get(&source);
-    if t.reader == Reader::OpenAiCompatible {
-        // Every server has models of its own.
-        let suggested = t.reader.suggested_models();
-        let model = &mut t.reader_model;
-        if super::model_choice::row(ui, "Model:", |ui| {
-            model_picker(ui, "own_model", model, suggested, list)
-        }) {
-            *fetch = Some(source);
-        }
-        return;
-    }
-    ui.horizontal_wrapped(|ui| {
-        let loading = matches!(list, Some(ModelList::Loading));
-        let check = ui.add_enabled(!loading, egui::Button::new(tr("Check the key")));
-        if check.clicked() {
-            *fetch = Some(source);
-        }
-        match list {
-            Some(ModelList::Loading) => {
-                ui.spinner();
-            }
-            Some(ModelList::Ready(_)) => {
-                ui.label(format!("✔ {}", tr("The key works")));
-            }
-            Some(ModelList::Failed(message)) => {
-                ui.colored_label(ui.visuals().error_fg_color, tr(message));
-            }
-            None => {}
-        }
-    });
+    uses(Reader::Claude, Engine::Claude) && missing(&t.keys.claude, "ANTHROPIC_API_KEY")
+        || uses(Reader::Gemini, Engine::Gemini) && missing(&t.keys.gemini, "GEMINI_API_KEY")
+        || t.engine == Engine::DeepL && missing(&t.keys.deepl, "DEEPL_API_KEY")
+        || t.engine == Engine::GoogleCloud && missing(&t.keys.google, "GOOGLE_TRANSLATE_API_KEY")
 }
 
 /// "NLLB-200" and "910 MB, 200 languages" of "NLLB-200 (910 MB, 200 languages)".
@@ -188,30 +185,57 @@ mod tests {
         assert_eq!(Way::of(&TranslationSettings::default()), Some(Way::Here));
     }
 
-    #[test]
-    fn a_set_up_by_hand_is_none_of_them() {
-        for (reader, engine) in [
-            (Reader::LocalManga, Engine::DeepL),
-            (Reader::LocalManga, Engine::OpusMt),
-            (Reader::LocalManga, Engine::MicrosoftWeb),
-            (Reader::Claude, Engine::DeepL),
-        ] {
-            let settings = TranslationSettings {
-                reader,
-                engine,
-                ..TranslationSettings::default()
-            };
-            assert_eq!(Way::of(&settings), None, "{reader:?} {engine:?}");
+    fn with(reader: Reader, engine: Engine) -> TranslationSettings {
+        TranslationSettings {
+            reader,
+            engine,
+            ..TranslationSettings::default()
         }
+    }
+
+    #[test]
+    fn every_translator_belongs_to_a_way() {
+        for (engine, way) in [
+            (Engine::OpusMt, Way::Here),
+            (Engine::Phi4Mini, Way::Here),
+            (Engine::MicrosoftWeb, Way::FreeWeb),
+            (Engine::DeepL, Way::OwnKey),
+            (Engine::Claude, Way::OwnKey),
+        ] {
+            assert_eq!(Way::of(&with(Reader::LocalManga, engine)), Some(way));
+        }
+    }
+
+    #[test]
+    fn a_service_that_reads_for_another_translator_is_a_set_up_by_hand() {
+        let kept = Default::default();
+        for engine in [Engine::DeepL, Engine::Nllb, Engine::GoogleWeb] {
+            let settings = with(Reader::Claude, engine);
+            assert_eq!(Way::of(&settings), None, "{engine:?}");
+            assert!(has_own(&settings, &kept));
+        }
+        // One that was kept as such by an earlier version is of a way now.
+        let mut kept: [Option<SetUp>; 4] = Default::default();
+        kept[3] = Some(SetUp::of(&with(Reader::LocalManga, Engine::DeepL)));
+        assert!(!has_own(&TranslationSettings::default(), &kept));
+        kept[3] = Some(SetUp::of(&with(Reader::Gemini, Engine::DeepL)));
+        assert!(has_own(&TranslationSettings::default(), &kept));
+    }
+
+    #[test]
+    fn opus_needs_the_pairs_on_its_way() {
+        let mut settings = with(Reader::LocalManga, Engine::OpusMt);
+        settings.source_language = "Polish".into();
+        settings.target_language = "German".into();
+        assert_eq!(needed(&settings).len(), 3);
+        settings.target_language = "English".into();
+        assert_eq!(needed(&settings).len(), 2);
     }
 
     #[test]
     fn chosen_models_come_back_with_their_way() {
         let mut kept = Default::default();
-        let mut settings = TranslationSettings {
-            engine: Engine::DeepL,
-            ..TranslationSettings::default()
-        };
+        let mut settings = with(Reader::Claude, Engine::DeepL);
         let by_hand = settings.clone();
         choose(Some(Way::Here), &mut settings, &mut kept);
         assert_eq!(settings.engine, Engine::Nllb);

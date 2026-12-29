@@ -16,7 +16,6 @@ use crate::guided;
 use crate::hotkeys::{self, Action};
 use crate::library;
 use crate::options::{self, Item, Tab};
-use crate::panels::DetectorKind;
 use crate::state::{AppSettings, PageNavMode, PanMode, ResumeMode};
 use crate::translate::{ModelSource, Reader};
 
@@ -51,68 +50,6 @@ impl CbzApp {
         if before != (self.settings.guided_pacing, self.settings.regroup_panels) {
             // The stops are different ones now.
             self.guide.pending_stop = Some(StopTarget::First);
-        }
-    }
-
-    fn draw_detector_settings(&mut self, ui: &mut egui::Ui) {
-        let before = self.settings.detector;
-        let lines = model_choice::finders(self.direction.rtl());
-        let find = |line: &&model_choice::Line<_>| line.value == before;
-        let (facts, note) = lines
-            .iter()
-            .find(find)
-            .map(|line| (line.facts.clone(), line.note.clone()))
-            .unwrap_or_default();
-        let detector = &mut self.settings.detector;
-        row(ui, "Model:", |ui| choose(ui, "detector", detector, lines));
-        model_choice::facts_below(ui, &facts);
-        ui.label(egui::RichText::new(note).small().weak());
-        let kind = self.settings.detector;
-        if kind.pack().is_some_and(|pack| !pack.is_installed()) {
-            self.draw_download_button(ui, Downloadable::Detector(kind));
-        }
-        if kind == DetectorKind::CustomYolo {
-            self.draw_own_detector(ui);
-        }
-        if before != self.settings.detector {
-            self.guide.pending_stop = Some(StopTarget::First);
-        }
-    }
-
-    /// The file of a model of the reader's own.
-    fn draw_own_detector(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if ui.button(tr("Choose...")).clicked()
-                && let Some(path) = rfd::FileDialog::new()
-                    .add_filter("ONNX model", &["onnx", "ort"])
-                    .pick_file()
-            {
-                self.settings.custom_model = Some(path);
-                self.comic
-                    .analysis
-                    .forget_detector(DetectorKind::CustomYolo);
-            }
-            let file = self.settings.custom_model.as_ref();
-            let label = file.map_or("No file chosen".to_string(), |p| p.display().to_string());
-            ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
-        });
-    }
-
-    fn draw_extraction_settings(&mut self, ui: &mut egui::Ui) {
-        let note = format!(
-            "Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect \
-             in the cut-outs window, where you can arrange, export, copy or open them in your \
-             image editor.",
-            hotkeys::primary_label(Action::ToggleExtract)
-        );
-        with_note(ui, &note, |ui| {
-            ui.label(tr("Cuts objects out of the picture"));
-        });
-        let item = Downloadable::Segmenter;
-        if item.is_installed() {
-            ui.label(egui::RichText::new(tr("MobileSAM downloaded.")).small());
-        } else {
-            self.draw_download_button(ui, item);
         }
     }
 
@@ -218,12 +155,14 @@ impl CbzApp {
             Item::Pacing => self.draw_pacing_settings(ui),
             Item::Ghost => self.draw_ghost_settings(ui),
             Item::Detector => self.draw_detector_settings(ui),
+            Item::Reader => self.draw_reader_settings(ui),
             Item::Translation => self.draw_translation_settings(ui),
             Item::ReadAloud => self.draw_read_aloud_settings(ui),
             Item::LibraryFolder => self.draw_library_folder_settings(ui),
             Item::Series => self.draw_series_settings(ui),
             Item::Extraction => self.draw_extraction_settings(ui),
             Item::Xray => self.draw_xray_settings(ui),
+            Item::ModelUse => self.draw_model_use(ui),
             Item::Models => self.draw_model_list(ui),
             Item::Lock => self.draw_lock(ui),
             Item::Bedtime => crate::habits::draw_bedtime(ui, &mut self.settings),
@@ -358,24 +297,31 @@ impl CbzApp {
             .desired_width(f32::INFINITY);
         ui.add(field);
         ui.add_space(6.0);
-        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
-            for tab in Tab::ALL {
-                let here = !searching && tab == self.settings_ui.tab;
-                let count = found.iter().filter(|e| e.tab == tab).count();
-                let label = if searching && count > 0 {
-                    format!("{} ({count})", tab.label())
-                } else {
-                    tab.label().to_owned()
-                };
-                let mut label = egui::RichText::new(tr(label));
-                if searching && count == 0 {
-                    label = label.weak();
+        // Closer together in a low window, for all of them to be in sight.
+        let button = ui.spacing().interact_size.y;
+        let room = ui.available_height() / Tab::ALL.len() as f32 - button;
+        let between = ui.spacing().item_spacing.y;
+        ui.spacing_mut().item_spacing.y = room.clamp(0.0, between);
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+                for tab in Tab::ALL {
+                    let here = !searching && tab == self.settings_ui.tab;
+                    let count = found.iter().filter(|e| e.tab == tab).count();
+                    let label = if searching && count > 0 {
+                        format!("{} ({count})", tab.label())
+                    } else {
+                        tab.label().to_owned()
+                    };
+                    let mut label = egui::RichText::new(tr(label));
+                    if searching && count == 0 {
+                        label = label.weak();
+                    }
+                    if ui.selectable_label(here, label).clicked() {
+                        self.settings_ui.tab = tab;
+                        self.settings_ui.search.clear();
+                    }
                 }
-                if ui.selectable_label(here, label).clicked() {
-                    self.settings_ui.tab = tab;
-                    self.settings_ui.search.clear();
-                }
-            }
+            });
         });
     }
 

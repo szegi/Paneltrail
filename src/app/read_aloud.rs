@@ -3,7 +3,7 @@
 
 use super::CbzApp;
 use super::model_choice::{Line, choose, row};
-use super::settings_notes::{switch, with_note};
+use super::settings_notes::{choice, switch, with_note};
 use crate::analysis::Downloadable;
 use crate::lang::tr;
 use crate::speech::{self, Speaker, Text};
@@ -140,8 +140,8 @@ impl CbzApp {
                 "Ctrl+click a balloon to hear it ({})",
                 crate::hotkeys::primary_label(crate::hotkeys::Action::ToggleReadAloud)
             ),
-            "The text comes from reading the page for the translation, so the reader chosen \
-             above has to work. Ctrl+click beside the balloons, or Esc, stops the voice.",
+            "The text comes from translating the page, so the reader of balloons and the \
+             translator have to work. Ctrl+click beside the balloons, or Esc, stops the voice.",
         );
         if was_on && !self.settings.speech.on {
             self.settings.speech.on = true;
@@ -160,7 +160,10 @@ impl CbzApp {
                 choose(ui, "voice", &mut settings.voice, lines.into())
             });
         });
-        if settings.voice == speech::Voice::Supertonic {
+        let voice = settings.voice;
+        self.draw_voice_downloads(ui, voice);
+        let settings = &mut self.settings.speech;
+        if voice == speech::Voice::Supertonic {
             let speakers = speech::SUPERTONIC_SPEAKERS.map(|speaker| {
                 let woman = speaker.starts_with('F');
                 let name = if woman { "woman" } else { "man" };
@@ -170,7 +173,7 @@ impl CbzApp {
                 choose(ui, "speaker", &mut settings.speaker, speakers.into())
             });
         }
-        if settings.voice != speech::Voice::Mms {
+        if voice != speech::Voice::Mms {
             ui.add(
                 egui::Slider::new(&mut settings.speed, 0.5..=2.0)
                     .fixed_decimals(2)
@@ -178,12 +181,8 @@ impl CbzApp {
                     .text(tr("Pace")),
             );
         }
-        ui.label(tr("What to read"));
-        for text in Text::ALL {
-            ui.radio_value(&mut settings.text, text, tr(text.label()));
-        }
-        let voice = settings.voice;
-        self.draw_voice_downloads(ui, voice);
+        let texts = Text::ALL.map(|text| (text, text.label()));
+        choice(ui, "What to read", &mut settings.text, texts);
         let target = translate::iso_code(&self.settings.translation.target_language);
         let installed = voice.packs().into_iter().filter(|p| p.is_installed());
         let language = match voice {
@@ -205,6 +204,7 @@ impl CbzApp {
         {
             self.say_aloud(ui.ctx(), sample, language);
         }
+        self.draw_read_by(ui);
     }
 
     /// Download buttons for the files of a voice: one, or one for each language.

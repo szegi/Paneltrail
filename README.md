@@ -316,20 +316,20 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 - **Free web translators**: Google Translate, Microsoft Translator and MyMemory need no key. The first two are unofficial endpoints that can stop working, so these translate only the page you read and the next one.
 - **Translating ahead**: the page you are on always goes first, then the next 10 in the background (the menu beside **Translate** changes the number; 0 turns it off). That menu has drawings for this page, the whole comic, reading aloud and the ways to translate, and the languages. Translations are kept in `config/translations/`. With an online service, pages translated ahead count towards your usage too.
 
-**Settings → Translation and voice** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. All readers and translators listed here are under **Details**, each with how good and how fast it is likely to be for the language you translate into. The offline ones that were tried are measured, the others are marked as estimates. The finders of panels are rated in the same way, for manga or for Western comics. See [Translation setup](#translation-setup).
+**Settings → Translation** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. Below the answer is a list of the translators that belong to it, each with how good and how fast it is likely to be for the language you translate into. The offline ones that were tried are measured, the others are marked as estimates. The finders of panels are rated in the same way, for manga or for Western comics. Who reads the text of the balloons is set under **Settings → Balloons**, since translation and reading aloud share it. **Settings → Models** shows which model does what, and leads to where each is chosen. See [Translation setup](#translation-setup).
 
-![Choosing between translating on this computer, free on the internet and with an own key, then opening the details](docs/media/translate-setup.gif)
+![The list of which model does what, then the translators on this computer, free on the internet and with an own key, and the tabs for balloons and voice](docs/media/translate-setup.gif)
 
 ### Reading aloud
 
-Press `W` (or click **Read aloud** under **Look**), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; **Settings → Translation and voice** can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
+Press `W` (or click **Read aloud** under **Look**), then Ctrl+click a balloon to hear it. It reads the translation while the translation is shown, and the original otherwise; **Settings → Voice** can fix either. The text comes from reading the page for the translation, so a page not read yet takes a moment first. Ctrl+click beside the balloons, or `Esc`, stops the voice.
 
 - **Voice of the system**: nothing to download. SAPI on Windows (a missing language can be added in Windows Settings → Time & language → Speech), `say` on a Mac, Speech Dispatcher (`spd-say`) on Linux.
 - **Supertonic 3** (400 MB): natural voices in 31 languages, Polish among them, ten speakers, about a second for a balloon on a usual processor.
 - **Coqui VITS** (71 MB per language): Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Hungarian, Latvian, Lithuanian, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish and Ukrainian.
 - **MMS-TTS** (115 MB per language): Arabic, Dutch, English, French, German, Hindi, Indonesian, Polish, Portuguese, Romanian, Russian, Spanish, Thai, Turkish, Ukrainian and Vietnamese.
 
-No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui and MMS, only the languages you pick), and deleted in **Settings → Advanced**.
+No voice comes with Paneltrail: each is downloaded when it is chosen (for Coqui and MMS, only the languages you pick), and deleted in **Settings → Models**.
 
 ### X-ray view
 
@@ -661,7 +661,7 @@ cargo run --release -- /path/to/comic.cbz
 
 ### Translation setup
 
-Open **Settings → Translation and voice** and choose how to translate. For another reader or engine than those, open **Details** there. Add the API key where one is needed (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
+Open **Settings → Translation** and choose how to translate. For another reader, open **Settings → Balloons**. Add the API key where one is needed (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
 
 Build without ONNX Runtime (heuristic detector only) with `cargo build --release --no-default-features`.
 
@@ -677,7 +677,7 @@ Paneltrail is licensed under the [Apache License 2.0](LICENSE) and comes without
 
 No model is part of this repository. Paneltrail downloads one from Hugging Face only when you ask for it, and the licence of its author applies to it. **Some do not allow commercial use, and for two the author states no licence.**
 
-Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. **Settings → Advanced** lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
+Every download is compared with a SHA-256 checksum that comes with Paneltrail, and a file that differs is thrown away. **Settings → Models** lists what is on your disk and how much room it takes, checks the files again, and deletes the models you do not use. Files in the folder that Paneltrail did not download are never deleted.
 
 | Model | Used for | Licence |
 |---|---|---|

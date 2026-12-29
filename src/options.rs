@@ -10,20 +10,26 @@ pub enum Tab {
     Reading,
     Look,
     Panels,
+    Balloons,
     Translation,
+    Voice,
+    Xray,
     Library,
-    Advanced,
+    Models,
 }
 
 impl Tab {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 10] = [
         Self::General,
         Self::Reading,
         Self::Look,
         Self::Panels,
+        Self::Balloons,
         Self::Translation,
+        Self::Voice,
+        Self::Xray,
         Self::Library,
-        Self::Advanced,
+        Self::Models,
     ];
 
     /// The tab `by` places further along, coming round at the ends.
@@ -39,9 +45,12 @@ impl Tab {
             Self::Reading => "Reading",
             Self::Look => "Picture",
             Self::Panels => "Panels",
-            Self::Translation => "Translation and voice",
+            Self::Balloons => "Balloons",
+            Self::Translation => "Translation",
+            Self::Voice => "Voice",
+            Self::Xray => "X-ray",
             Self::Library => "Library",
-            Self::Advanced => "Advanced",
+            Self::Models => "Models",
         }
     }
 }
@@ -82,6 +91,8 @@ pub enum Item {
     Ghost,
     NextArrow,
     Detector,
+    /// Who reads the text of the balloons.
+    Reader,
     Translation,
     ReadAloud,
     LibraryFolder,
@@ -89,6 +100,8 @@ pub enum Item {
     ReadingRow,
     Extraction,
     Xray,
+    /// Which model does what.
+    ModelUse,
     Models,
     Lock,
     Bedtime,
@@ -316,13 +329,6 @@ pub const ENTRIES: &[Entry] = &[
          głębia efekt paralaksa warstwy przechylanie folia holograficzna błysk połysk światło tęcza",
     ),
     entry(
-        Item::BubblePop,
-        Tab::Look,
-        "Bubble pop",
-        "enlarge speech balloon balloons bubbles size hover tap tab key keyboard \
-         dymek dymki dymków powiększ powiększenie wielkość",
-    ),
-    entry(
         Item::Background,
         Tab::Look,
         "Around the page",
@@ -335,6 +341,13 @@ pub const ENTRIES: &[Entry] = &[
         "Brightness",
         "dim darker night mode dark evening bed bright warm warmth blue light orange amber sleep \
          jasność jaśniej przyciemnij ciemniej noc nocny tryb wieczór ciepłe ciepło niebieskie światło sen",
+    ),
+    entry(
+        Item::Detector,
+        Tab::Panels,
+        "Finding panels",
+        "detector detection model yolo detr heuristic built-in custom onnx manga \
+         wykrywanie kadry kadrów model własny plik",
     ),
     entry(
         Item::Pacing,
@@ -358,19 +371,41 @@ pub const ENTRIES: &[Entry] = &[
          strzałka kierunek następny kadr układ kolumny",
     ),
     entry(
+        Item::Reader,
+        Tab::Balloons,
+        "Reading the text",
+        "read reader ocr balloons model paddleocr manga japanese comic language source api key \
+         server url offline ollama claude gemini openai \
+         czytanie odczyt rozpoznawanie tekst tekstu dymek dymki model język komiksu japoński klucz",
+    ),
+    entry(
+        Item::BubblePop,
+        Tab::Balloons,
+        "Bubble pop",
+        "enlarge speech balloon balloons bubbles size hover tap tab key keyboard \
+         dymek dymki dymków powiększ powiększenie wielkość",
+    ),
+    entry(
         Item::Translation,
         Tab::Translation,
         "Translation",
-        "translate language reader engine model balloons api key server url offline ollama claude \
-         gemini openai deepl google microsoft mymemory libretranslate japanese ocr \
-         tłumaczenie tłumaczenia tłumacz tłumaczyć przetłumacz translator język polski angielski dymki klucz serwer adres japoński",
+        "translate language engine model api key server url offline ollama claude \
+         gemini openai deepl google microsoft mymemory libretranslate \
+         tłumaczenie tłumaczenia tłumacz tłumaczyć przetłumacz translator język polski angielski klucz serwer adres",
     ),
     entry(
         Item::ReadAloud,
-        Tab::Translation,
+        Tab::Voice,
         "Reading aloud",
         "read aloud speech voice tts text to speech speak listen sound supertonic mms piper \
          czytaj na głos czytanie głos mowa lektor syntezator słuchaj dźwięk",
+    ),
+    entry(
+        Item::Xray,
+        Tab::Xray,
+        "X-ray view",
+        "xray describe look up identify wikipedia brave search vision model api key \
+         rentgen opisz rozpoznaj wyszukiwanie klucz",
     ),
     entry(
         Item::LibraryFolder,
@@ -394,29 +429,22 @@ pub const ENTRIES: &[Entry] = &[
          biblioteka rząd niedokończone zeszyty postęp sesje pasek czytane",
     ),
     entry(
-        Item::Detector,
-        Tab::Advanced,
-        "Finding panels",
-        "detector detection model yolo detr heuristic built-in custom onnx manga \
-         wykrywanie kadry kadrów model własny plik",
+        Item::ModelUse,
+        Tab::Models,
+        "Which model does what",
+        "models all overview choose used list ai \
+         modele wszystkie przegląd wybór wybierz używane lista",
     ),
     entry(
         Item::Extraction,
-        Tab::Advanced,
+        Tab::Models,
         "Object extraction",
         "extract cut out objects cutouts mobilesam \
          wycinanie wytnij obiekty postacie",
     ),
     entry(
-        Item::Xray,
-        Tab::Advanced,
-        "X-ray view",
-        "xray describe look up identify wikipedia brave search vision model api key \
-         rentgen opisz rozpoznaj wyszukiwanie klucz",
-    ),
-    entry(
         Item::Models,
-        Tab::Advanced,
+        Tab::Models,
         "Downloaded models",
         "download delete check sha-256 checksum size disk space files \
          pobrane modele usuń sprawdź suma miejsce dysk pliki",
@@ -511,7 +539,7 @@ mod tests {
     fn options_are_found_in_both_languages() {
         assert_eq!(found("cursor"), [Item::AutoHide]);
         assert_eq!(found("KURSOR"), [Item::AutoHide]);
-        assert_eq!(found("dymek"), [Item::BubblePop]);
+        assert_eq!(found("dymek"), [Item::Reader, Item::BubblePop]);
         assert_eq!(
             found("wheel"),
             [Item::EdgeStop, Item::MiddleZoom, Item::SliderWheel]
@@ -523,14 +551,17 @@ mod tests {
         assert_eq!(found("glebia"), [Item::Depth]);
         assert_eq!(found("głęb"), [Item::Depth]);
         assert_eq!(found("protan"), [Item::Colors]);
-        assert_eq!(found("api key"), [Item::Translation, Item::Xray]);
+        assert_eq!(
+            found("api key"),
+            [Item::Reader, Item::Translation, Item::Xray]
+        );
         assert!(found("no such option").is_empty());
     }
 
     #[test]
     fn a_slip_of_the_finger_finds_the_option_all_the_same() {
         assert_eq!(found("cursro"), [Item::AutoHide]);
-        assert_eq!(found("dymkek"), [Item::BubblePop]);
+        assert!(found("dymkek").contains(&Item::BubblePop));
         assert!(found("tlumacze").contains(&Item::Translation));
         assert!(found("tlumaczneie").contains(&Item::Translation));
         assert!(found("skrotow").contains(&Item::Keys));
@@ -559,10 +590,10 @@ mod tests {
     fn tabs_follow_each_other_and_come_round() {
         assert_eq!(Tab::Reading.step(1), Tab::Look);
         assert_eq!(Tab::Look.step(-1), Tab::Reading);
-        assert_eq!(Tab::Advanced.step(1), Tab::General);
-        assert_eq!(Tab::General.step(-1), Tab::Advanced);
+        assert_eq!(Tab::Models.step(1), Tab::General);
+        assert_eq!(Tab::General.step(-1), Tab::Models);
         assert_eq!(Tab::Panels.step(0), Tab::Panels);
-        assert_eq!(Tab::Reading.step(7), Tab::Reading);
+        assert_eq!(Tab::Reading.step(10), Tab::Reading);
     }
 
     #[test]

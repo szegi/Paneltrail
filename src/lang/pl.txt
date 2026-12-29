@@ -304,8 +304,8 @@ Nie wiadomo, w jakim języku jest komiks; wybierz język komiksu w Ustawieniach.
 {} na razie odmawia kolejnych zapytań. Poczekaj chwilę albo wybierz inne tłumaczenie w Ustawieniach.
 MyMemory's free allowance for today is used up. Go on tomorrow, or choose another engine in Settings.
 Darmowy limit MyMemory na dziś się skończył. Wróć jutro albo wybierz inne tłumaczenie w Ustawieniach.
-{} needs an API key (Settings > Translation and voice, or set {}). Without one, choose the offline reader under "Read balloons with" and a free translator.
-{} wymaga klucza API (Ustawienia > Tłumaczenie i głos albo zmienna {}). Bez klucza wybierz w „Dymki czyta” czytanie bez internetu i darmowe tłumaczenie.
+{} needs an API key (Settings > Translation, or set {}). Without one, choose another way to translate there.
+{} wymaga klucza API (Ustawienia > Tłumaczenie albo zmienna {}). Bez klucza wybierz tam inny sposób tłumaczenia.
 {}: request failed: {}
 {}: zapytanie się nie udało: {}
 {} · whole page
@@ -748,8 +748,8 @@ Read aloud is off
 Czytanie na głos jest wyłączone
 
 ## app/locking.rs
-The child lock is on. It is opened in Settings, Picture tools.
-Blokada dla dzieci jest włączona. Otwiera się ją w Ustawieniach, w Narzędziach.
+The child lock is on. It is opened in Settings, under General.
+Blokada dla dzieci jest włączona. Otwiera się ją w Ustawieniach, w zakładce Ogólne.
 The lock is on: no reading online, no X-ray and no downloads.
 Blokada jest włączona: bez czytania przez internet, bez rentgena i bez pobierania.
 Code, at least 4 signs
@@ -1066,8 +1066,8 @@ Ta strona jest jeszcze zasłonięta
 ## app/read_aloud.rs
 Ctrl+click a balloon to hear it ({})
 Ctrl+kliknięcie dymka czyta go na głos ({})
-The text comes from reading the page for the translation, so the reader chosen above has to work. Ctrl+click beside the balloons, or Esc, stops the voice.
-Tekst pochodzi z odczytania strony do tłumaczenia, więc musi działać wybrane wyżej czytanie dymków. Ctrl+kliknięcie obok dymków albo Esc ucisza głos.
+The text comes from translating the page, so the reader of balloons and the translator have to work. Ctrl+click beside the balloons, or Esc, stops the voice.
+Tekst pochodzi z tłumaczenia strony, więc muszą działać czytanie dymków i tłumacz. Ctrl+kliknięcie obok dymków albo Esc ucisza głos.
 Voice
 Głos
 The voices installed on this computer. On Windows a language without a voice can be added in Settings > Time & language > Speech.
@@ -1358,8 +1358,8 @@ Only needed for comics in Japanese (Manga OCR).
 Potrzebny tylko do komiksów po japońsku (Manga OCR).
 Translate into:
 Tłumacz na:
-Read balloons with:
-Dymki czyta:
+Read with:
+Czyta:
 Finds each balloon and transcribes its text.
 Znajduje każdy dymek i przepisuje jego tekst.
 Reader model:
@@ -2572,10 +2572,12 @@ The original text
 Oryginalny tekst
 The translation
 Tłumaczenie
-{} cannot speak {}; choose another voice in Settings > Translation and voice.
-{} nie mówi w tym języku: {}; wybierz inny głos w Ustawienia > Tłumaczenie i głos.
-{} is not downloaded yet; download it in Settings > Translation and voice.
-{} nie jest jeszcze pobrany; pobierz go w Ustawienia > Tłumaczenie i głos.
+{} cannot speak {}; choose another voice in Settings > Voice.
+{} nie mówi w tym języku: {}; wybierz inny głos w Ustawienia > Głos.
+{} is not downloaded yet; download it in Settings > Voice.
+{} nie jest jeszcze pobrany; pobierz go w Ustawienia > Głos.
+{} is not downloaded yet; download it in Settings > Translation.
+{} nie jest jeszcze pobrany; pobierz go w Ustawienia > Tłumaczenie.
 The voice of the system
 Głos z systemu
 Bulgarian
@@ -2694,8 +2696,8 @@ Arabic
 Arabski
 The offline reader only reads; choose a translation engine in Settings.
 Czytanie bez internetu tylko czyta; wybierz w Ustawieniach, co ma tłumaczyć.
-This looks like Japanese: download the Japanese add-on in Settings > Translation and voice, or choose the comic language there.
-To wygląda na japoński: pobierz dodatek do japońskiego w Ustawienia > Tłumaczenie i głos albo wybierz tam język komiksu.
+This looks like Japanese: download the Japanese add-on in Settings > Balloons, or choose the comic language there.
+To wygląda na japoński: pobierz dodatek do japońskiego w Ustawienia > Dymki albo wybierz tam język komiksu.
 
 ## translate/ocr.rs
 The offline reader is not downloaded yet ({} MB). Download it in Settings.
@@ -2707,10 +2709,10 @@ Do tego komiksu potrzebna jest arabska część czytania bez internetu ({} MB). 
 
 General
 Ogólne
-Translation and voice
-Tłumaczenie i głos
-Advanced
-Zaawansowane
+Balloons
+Dymki
+Models
+Modele
 Turn it off
 Wyłącz
 Turn all off ({})
@@ -2857,8 +2859,8 @@ The pages go to the service whose key you have. It may cost money.
 Strony trafiają do usługi, do której masz klucz. Może to kosztować.
 Own set-up
 Własne ustawienie
-Details
-Szczegóły
+Reading the text
+Czytanie tekstu
 OpenAI or own server
 OpenAI lub własny serwer
 Check the key
@@ -3420,8 +3422,8 @@ Ctrl+click a balloon to hear it
 Ctrl+klik w dymek czyta go na głos
 Private, works without internet
 Prywatnie, działa bez internetu
-Google, one page at a time
-Google, po jednej stronie
+Needs no key, one page at a time
+Bez klucza, po jednej stronie
 Claude, Gemini or your own server, may cost money
 Claude, Gemini lub własny serwer, bywa płatne
 The reader and translator you put together
@@ -3558,3 +3560,39 @@ List of files instead of covers
 Lista plików zamiast okładek
 Name, type, size and date in rows. A click on a heading sorts by it.
 Nazwa, typ, wielkość i data w wierszach. Kliknięcie nagłówka sortuje według niego.
+Used by translation and reading aloud.
+Używa tego tłumaczenie i czytanie na głos.
+The pages go to {}.
+Strony trafiają do: {}.
+This model also translates.
+Ten model także tłumaczy.
+Balloons read by:
+Dymki czyta:
+Reads and translates the page
+Czyta i tłumaczy stronę
+Translates the text only
+Tłumaczy sam tekst
+The text of the balloons goes to Microsoft, the pictures stay here. One page ahead at most.
+Tekst dymków trafia do Microsoftu, obrazy zostają tutaj. Najwyżej jedna strona naprzód.
+The text of the balloons goes to MyMemory, the pictures stay here. One page ahead at most.
+Tekst dymków trafia do MyMemory, obrazy zostają tutaj. Najwyżej jedna strona naprzód.
+The text of the balloons goes to the service or server you chose, the pictures stay here. It may cost money.
+Tekst dymków trafia do wybranej usługi lub serwera, obrazy zostają tutaj. Może to kosztować.
+Which model does what
+Który model co robi
+Reading balloons
+Czytanie dymków
+not downloaded
+nie pobrano
+Enlarging pages
+Powiększanie stron
+Names of series
+Nazwy serii
+As on the page
+Jak na stronie
+Every translator and model, and keys
+Wszystkie tłumaczenia i modele oraz klucze
+Which model reads the text of balloons
+Który model czyta tekst dymków
+Which translator is used
+Kto tłumaczy

@@ -3,13 +3,13 @@
 
 use super::CbzApp;
 use super::dialogs::Dialog;
-use super::settings_models::translator_rating;
+use super::settings_translation::translator_rating;
 use super::translation_ways::{self, Way};
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
 use crate::theme;
 use crate::tiles::{Pen, Tile, WindowSign, rows_of_tiles, signed_button, tile, tile_menu};
-use crate::translate::{self, Reader};
+use crate::translate::{self, Engine};
 use egui::containers::menu::SubMenuButton;
 use egui::{Stroke, StrokeKind, vec2};
 
@@ -108,7 +108,7 @@ impl CbzApp {
             ui.separator();
             let all = signed_button(ui, "All settings of translation", WindowSign::Settings);
             if all
-                .on_hover_text(tr("Every reader, translator and model, keys and voices"))
+                .on_hover_text(tr("Every translator and model, and keys"))
                 .clicked()
             {
                 self.settings_ui.tab = crate::options::Tab::Translation;
@@ -205,7 +205,8 @@ impl CbzApp {
     fn draw_ways(&mut self, ui: &mut egui::Ui, columns: usize) {
         let now = Way::of(&self.settings.translation);
         let mut ways: Vec<Option<Way>> = Way::ALL.map(Some).to_vec();
-        if now.is_none() || self.settings.translation_ways[Way::ALL.len()].is_some() {
+        let settings = &self.settings;
+        if translation_ways::has_own(&settings.translation, &settings.translation_ways) {
             ways.push(None);
         }
         let picked = rows_of_tiles(ui, columns, &ways, |ui, way| {
@@ -213,15 +214,15 @@ impl CbzApp {
                 Some(way) => {
                     let gives = match way {
                         Way::Here => "Private, works without internet",
-                        Way::FreeWeb => "Google, one page at a time",
+                        Way::FreeWeb => "Needs no key, one page at a time",
                         Way::OwnKey => "Claude, Gemini or your own server, may cost money",
                     };
-                    (way.label(), gives, way.about())
+                    (way.label(), gives, way.about(&settings.translation))
                 }
                 None => (
                     "Own set-up",
                     "The reader and translator you put together",
-                    "Every reader, translator and model, keys and voices",
+                    "Every translator and model, and keys",
                 ),
             };
             let look = Tile {
@@ -246,23 +247,26 @@ impl CbzApp {
             ));
         }
         if way == Some(Way::OwnKey) {
-            let keyless = match t.reader {
-                Reader::Claude => t.keys.claude.is_empty(),
-                Reader::Gemini => t.keys.gemini.is_empty(),
-                // A server of one's own may need none.
-                _ => false,
+            let (name, model) = if t.engine == Engine::SameAsReader {
+                (t.reader.label(), &t.reader_model)
+            } else {
+                (t.engine.label(), &t.engine_model)
             };
-            ui.weak(format!("{}: {}", tr(t.reader.label()), t.reader_model));
-            if keyless {
+            ui.weak(if model.is_empty() {
+                tr(name)
+            } else {
+                format!("{}: {model}", tr(name))
+            });
+            if translation_ways::is_keyless(t) {
                 let missing = tr("The key is missing. It goes into the settings of translation.");
                 ui.colored_label(ui.visuals().warn_fg_color, missing);
             }
-            return;
-        }
-        if way == Some(Way::Here) {
+        } else if way.is_some() {
             ui.weak(tr(t.engine.label()));
         }
-        translator_rating(ui, t);
+        if t.engine != Engine::SameAsReader {
+            translator_rating(ui, t);
+        }
         let mut needed = translation_ways::needed(t);
         needed.retain(|item| !item.is_installed());
         if !needed.is_empty() && !self.draw_needed(ui, &needed) {
