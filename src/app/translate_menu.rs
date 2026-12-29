@@ -3,7 +3,7 @@
 
 use super::CbzApp;
 use super::dialogs::Dialog;
-use super::settings_models::translator_rating;
+use super::settings_translation::translator_rating;
 use super::translation_ways::{self, Way};
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;

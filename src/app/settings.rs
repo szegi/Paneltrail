@@ -16,7 +16,6 @@ use crate::guided;
 use crate::hotkeys::{self, Action};
 use crate::library;
 use crate::options::{self, Item, Tab};
-use crate::panels::DetectorKind;
 use crate::state::{AppSettings, PageNavMode, PanMode, ResumeMode};
 use crate::translate::{ModelSource, Reader};
 
@@ -51,68 +50,6 @@ impl CbzApp {
         if before != (self.settings.guided_pacing, self.settings.regroup_panels) {
             // The stops are different ones now.
             self.guide.pending_stop = Some(StopTarget::First);
-        }
-    }
-
-    fn draw_detector_settings(&mut self, ui: &mut egui::Ui) {
-        let before = self.settings.detector;
-        let lines = model_choice::finders(self.direction.rtl());
-        let find = |line: &&model_choice::Line<_>| line.value == before;
-        let (facts, note) = lines
-            .iter()
-            .find(find)
-            .map(|line| (line.facts.clone(), line.note.clone()))
-            .unwrap_or_default();
-        let detector = &mut self.settings.detector;
-        row(ui, "Model:", |ui| choose(ui, "detector", detector, lines));
-        model_choice::facts_below(ui, &facts);
-        ui.label(egui::RichText::new(note).small().weak());
-        let kind = self.settings.detector;
-        if kind.pack().is_some_and(|pack| !pack.is_installed()) {
-            self.draw_download_button(ui, Downloadable::Detector(kind));
-        }
-        if kind == DetectorKind::CustomYolo {
-            self.draw_own_detector(ui);
-        }
-        if before != self.settings.detector {
-            self.guide.pending_stop = Some(StopTarget::First);
-        }
-    }
-
-    /// The file of a model of the reader's own.
-    fn draw_own_detector(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if ui.button(tr("Choose...")).clicked()
-                && let Some(path) = rfd::FileDialog::new()
-                    .add_filter("ONNX model", &["onnx", "ort"])
-                    .pick_file()
-            {
-                self.settings.custom_model = Some(path);
-                self.comic
-                    .analysis
-                    .forget_detector(DetectorKind::CustomYolo);
-            }
-            let file = self.settings.custom_model.as_ref();
-            let label = file.map_or("No file chosen".to_string(), |p| p.display().to_string());
-            ui.add(egui::Label::new(egui::RichText::new(tr(label)).small()).truncate());
-        });
-    }
-
-    fn draw_extraction_settings(&mut self, ui: &mut egui::Ui) {
-        let note = format!(
-            "Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect \
-             in the cut-outs window, where you can arrange, export, copy or open them in your \
-             image editor.",
-            hotkeys::primary_label(Action::ToggleExtract)
-        );
-        with_note(ui, &note, |ui| {
-            ui.label(tr("Cuts objects out of the picture"));
-        });
-        let item = Downloadable::Segmenter;
-        if item.is_installed() {
-            ui.label(egui::RichText::new(tr("MobileSAM downloaded.")).small());
-        } else {
-            self.draw_download_button(ui, item);
         }
     }
 

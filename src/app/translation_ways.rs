@@ -1,7 +1,8 @@
 //! The three usual ways to translate, one of which suits nearly everybody, in front of the long
 //! lists of readers and translators.
 
-use super::settings_models::{ModelList, model_picker, server_rows};
+use super::settings_models::{ModelList, model_picker};
+use super::settings_translation::server_rows;
 use crate::analysis::Downloadable;
 use crate::lang::tr;
 use crate::translate::{Engine, ModelSource, Reader, SetUp, TranslationSettings};
