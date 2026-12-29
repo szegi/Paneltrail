@@ -100,7 +100,7 @@ impl CbzApp {
         if cut {
             self.toggle_cutting(Self::now(ui.ctx()));
         } else if finder {
-            self.settings_ui.tab = Tab::Advanced;
+            self.settings_ui.tab = Tab::Panels;
             self.open_dialog(Dialog::Settings);
         }
     }

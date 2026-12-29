@@ -5,7 +5,7 @@ use crate::lang::tr;
 use crate::lock;
 
 /// Why something is off.
-pub(super) const LOCKED: &str = "The child lock is on. It is opened in Settings, Picture tools.";
+pub(super) const LOCKED: &str = "The child lock is on. It is opened in Settings, under General.";
 
 impl CbzApp {
     pub(super) fn draw_lock(&mut self, ui: &mut egui::Ui) {

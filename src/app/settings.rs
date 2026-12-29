@@ -155,12 +155,14 @@ impl CbzApp {
             Item::Pacing => self.draw_pacing_settings(ui),
             Item::Ghost => self.draw_ghost_settings(ui),
             Item::Detector => self.draw_detector_settings(ui),
+            Item::Reader => self.draw_reader_settings(ui),
             Item::Translation => self.draw_translation_settings(ui),
             Item::ReadAloud => self.draw_read_aloud_settings(ui),
             Item::LibraryFolder => self.draw_library_folder_settings(ui),
             Item::Series => self.draw_series_settings(ui),
             Item::Extraction => self.draw_extraction_settings(ui),
             Item::Xray => self.draw_xray_settings(ui),
+            Item::ModelUse => self.draw_model_use(ui),
             Item::Models => self.draw_model_list(ui),
             Item::Lock => self.draw_lock(ui),
             Item::Bedtime => crate::habits::draw_bedtime(ui, &mut self.settings),
@@ -295,24 +297,31 @@ impl CbzApp {
             .desired_width(f32::INFINITY);
         ui.add(field);
         ui.add_space(6.0);
-        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
-            for tab in Tab::ALL {
-                let here = !searching && tab == self.settings_ui.tab;
-                let count = found.iter().filter(|e| e.tab == tab).count();
-                let label = if searching && count > 0 {
-                    format!("{} ({count})", tab.label())
-                } else {
-                    tab.label().to_owned()
-                };
-                let mut label = egui::RichText::new(tr(label));
-                if searching && count == 0 {
-                    label = label.weak();
+        // Closer together in a low window, for all of them to be in sight.
+        let button = ui.spacing().interact_size.y;
+        let room = ui.available_height() / Tab::ALL.len() as f32 - button;
+        let between = ui.spacing().item_spacing.y;
+        ui.spacing_mut().item_spacing.y = room.clamp(0.0, between);
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+                for tab in Tab::ALL {
+                    let here = !searching && tab == self.settings_ui.tab;
+                    let count = found.iter().filter(|e| e.tab == tab).count();
+                    let label = if searching && count > 0 {
+                        format!("{} ({count})", tab.label())
+                    } else {
+                        tab.label().to_owned()
+                    };
+                    let mut label = egui::RichText::new(tr(label));
+                    if searching && count == 0 {
+                        label = label.weak();
+                    }
+                    if ui.selectable_label(here, label).clicked() {
+                        self.settings_ui.tab = tab;
+                        self.settings_ui.search.clear();
+                    }
                 }
-                if ui.selectable_label(here, label).clicked() {
-                    self.settings_ui.tab = tab;
-                    self.settings_ui.search.clear();
-                }
-            }
+            });
         });
     }
 

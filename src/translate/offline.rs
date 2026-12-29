@@ -357,7 +357,7 @@ pub fn translate(
 #[cfg_attr(not(any(feature = "onnx", feature = "llama")), allow(dead_code))]
 fn not_installed(pack: OfflinePack) -> String {
     format!(
-        "{} is not downloaded yet; download it in Settings > Translation and voice.",
+        "{} is not downloaded yet; download it in Settings > Translation.",
         pack.label()
     )
 }

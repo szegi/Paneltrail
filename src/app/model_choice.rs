@@ -13,6 +13,9 @@ use egui::Ui;
 /// How wide the names before the lists and fields are, for those to stand below each other.
 const NAMES: f32 = 112.0;
 
+/// With less room than this, the lists and fields go below their names.
+const NARROW: f32 = 250.0;
+
 /// Longer lists leave their notes to a tooltip.
 const FEW: usize = 5;
 
@@ -66,6 +69,10 @@ impl<T> Line<T> {
 
 /// A name, and what is set beside it.
 pub(super) fn row<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if ui.available_width() < NARROW {
+        ui.label(tr(name));
+        return ui.horizontal(add).inner;
+    }
     ui.horizontal(|ui| {
         let start = ui.cursor().left();
         ui.label(tr(name));

@@ -143,6 +143,16 @@ fn missing_for(error: &str, settings: &TranslationSettings) -> Vec<Downloadable>
     needed
 }
 
+/// Where what an error of the translation asks for is set.
+fn tab_for(error: &str) -> Tab {
+    let of_reading = ["offline reader is", "Japanese", "source language"];
+    if of_reading.iter().any(|words| error.contains(words)) {
+        Tab::Balloons
+    } else {
+        Tab::Translation
+    }
+}
+
 /// Whether a card at the left would lie over the panel that is read while there is more room at
 /// the right.
 fn goes_right(area: egui::Rect, panel: egui::Rect) -> bool {
@@ -436,7 +446,7 @@ impl CbzApp {
             // The fix is nearly always a setting: one click away.
             return Some(if text.contains("Settings") {
                 message
-                    .with_main("Open Settings", Act::OpenSettings(Tab::Translation))
+                    .with_main("Open Settings", Act::OpenSettings(tab_for(text)))
                     .with_plain("Try again", Act::TranslateAgain)
             } else {
                 message.with_main("Try again", Act::TranslateAgain)
@@ -522,7 +532,7 @@ impl CbzApp {
             let close = Act::Forget(text.clone());
             return Some(
                 Message::needs(&text, vec![Detector(kind)], close)
-                    .with_plain("Another finder...", Act::OpenSettings(Tab::Advanced)),
+                    .with_plain("Another finder...", Act::OpenSettings(Tab::Panels)),
             );
         }
         None

@@ -367,45 +367,48 @@ impl Manager {
         busy: bool,
         download: &mut Option<Downloadable>,
     ) {
-        egui::Grid::new("downloaded_models")
-            .num_columns(4)
-            .striped(true)
-            .spacing([14.0, 4.0])
-            .show(ui, |ui| {
-                for model in present {
-                    let size = self.size_of(model);
-                    ui.vertical(|ui| {
-                        // Of one width: it would become as narrow as the longest word, and a long
-                        // purpose would make the window wider.
-                        ui.set_width(180.0);
-                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                        ui.label(tr(&model.name));
-                        ui.label(weak(model.purpose.to_owned()));
-                    })
-                    .response
-                    .on_hover_ui(|ui| self.describe(ui, model));
-                    ui.label(tr(readable(size)));
-                    self.draw_state(ui, model, settings, busy, download);
-                    if self.asked == Some(Deletion::One(model.item)) {
-                        ui.horizontal(|ui| {
-                            // First, so that a double click on the button before deletes nothing.
-                            if ui.button(tr("Keep")).clicked() {
-                                self.asked = None;
-                            }
-                            if ui.button(tr("Delete")).clicked() {
-                                self.asked = None;
-                                self.delete(&model.files);
-                            }
+        for model in present {
+            ui.push_id(&model.name, |ui| {
+                let button = ui.spacing().interact_size.y;
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.horizontal(|ui| {
+                    ui.set_min_height(button);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.draw_delete(ui, model, busy);
+                        ui.label(weak(readable(self.size_of(model))));
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(tr(&model.name)).truncate())
+                                .on_hover_ui(|ui| self.describe(ui, model));
                         });
-                    } else if ui
-                        .add_enabled(!busy, egui::Button::new(tr("Delete...")).small())
-                        .clicked()
-                    {
-                        self.asked = Some(Deletion::One(model.item));
-                    }
-                    ui.end_row();
-                }
+                    });
+                });
+                // Close below the name.
+                ui.spacing_mut().interact_size.y = 16.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(weak(model.purpose.to_owned()));
+                    self.draw_state(ui, model, settings, busy, download);
+                });
             });
+            ui.separator();
+        }
+    }
+
+    fn draw_delete(&mut self, ui: &mut egui::Ui, model: &Model, busy: bool) {
+        if self.asked == Some(Deletion::One(model.item)) {
+            // At the right, so that a double click on the button before deletes nothing.
+            if ui.button(tr("Keep")).clicked() {
+                self.asked = None;
+            }
+            if ui.button(tr("Delete")).clicked() {
+                self.asked = None;
+                self.delete(&model.files);
+            }
+        } else if ui
+            .add_enabled(!busy, egui::Button::new(tr("Delete...")).small())
+            .clicked()
+        {
+            self.asked = Some(Deletion::One(model.item));
+        }
     }
 
     /// Checking the files against their checksums, or the button that starts it.
@@ -499,21 +502,19 @@ impl Manager {
             .iter()
             .any(|f| self.sizes.get(f.local_name) != Some(&f.bytes));
         if incomplete || !damaged.is_empty() {
-            ui.vertical(|ui| {
-                let text = if damaged.is_empty() {
-                    "Incomplete"
-                } else {
-                    "Damaged"
-                };
-                ui.colored_label(ui.visuals().error_fg_color, tr(text));
-                let button = egui::Button::new(tr("Download again")).small();
-                if ui.add_enabled(!busy, button).clicked() {
-                    self.delete(&damaged);
-                    if self.message.is_none() {
-                        *download = Some(model.item);
-                    }
+            let text = if damaged.is_empty() {
+                "Incomplete"
+            } else {
+                "Damaged"
+            };
+            ui.colored_label(ui.visuals().error_fg_color, tr(text));
+            let button = egui::Button::new(tr("Download again")).small();
+            if ui.add_enabled(!busy, button).clicked() {
+                self.delete(&damaged);
+                if self.message.is_none() {
+                    *download = Some(model.item);
                 }
-            });
+            }
             return;
         }
         let good = |f: &ModelPack| self.verdicts.get(f.local_name) == Some(&Verdict::Good);
@@ -524,7 +525,10 @@ impl Manager {
             (false, true) => "Checked, unused",
             (false, false) => "Unused",
         };
-        ui.label(egui::RichText::new(tr(state)).weak());
+        if !state.is_empty() {
+            ui.label(weak("·".to_owned()));
+            ui.label(weak(state.to_owned()));
+        }
     }
 
     fn describe(&self, ui: &mut egui::Ui, model: &Model) {

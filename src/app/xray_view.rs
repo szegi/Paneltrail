@@ -184,9 +184,7 @@ impl CbzApp {
             XrayChoice::Cancel => self.comic.picks.xray_popup = None,
             XrayChoice::Settings => {
                 self.open_dialog(Dialog::Settings);
-                self.settings_ui.tab = crate::options::Tab::Advanced;
-                // What stands above it there is about other tools.
-                self.settings_ui.search = "x-ray".into();
+                self.go_to_tab(crate::options::Tab::Xray);
             }
             XrayChoice::Switch => {
                 self.settings.windows.xray.own = !self.settings.windows.xray.own;

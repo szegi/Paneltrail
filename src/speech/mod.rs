@@ -142,9 +142,9 @@ impl Text {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::AsShown => "What is on the page (translation when it is shown)",
-            Self::Original => "The original text",
-            Self::Translation => "The translation",
+            Self::AsShown => "As on the page",
+            Self::Original => "Original",
+            Self::Translation => "Translation",
         }
     }
 }
@@ -403,7 +403,7 @@ impl Voices {
             Voice::System => None,
             _ => Some(voice.pack_for(language).ok_or_else(|| {
                 format!(
-                    "{} cannot speak {}; choose another voice in Settings > Translation and voice.",
+                    "{} cannot speak {}; choose another voice in Settings > Voice.",
                     short_name(voice),
                     language_name(language)
                 )
@@ -411,7 +411,7 @@ impl Voices {
         };
         if let Some(pack) = pack.filter(|p| !p.is_installed()) {
             return Err(format!(
-                "{} is not downloaded yet; download it in Settings > Translation and voice.",
+                "{} is not downloaded yet; download it in Settings > Voice.",
                 pack.label()
             ));
         }
