@@ -7,6 +7,13 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.18.0
+- **A tab for every feature with a model** in the settings: Panels, Balloons, Translation, Voice and X-ray, each with its model at the top. They replace *Translation and voice* and *Advanced*.
+- **Balloons** are set apart: who reads their text counts for translation and for reading aloud. Enlarging balloons is there too.
+- **Translation** asks one question, with one list of the translators that belong to the answer. Every reader and translator is still there.
+- **Models**: which model does what and what is still to be downloaded, with a click to where each is chosen. The list of downloaded models below is easier to read.
+- **Fixed**: the translate menu and the settings name the free service the text really goes to, not always Google.
+
 ### New in 0.17.0
 - **The library as a list of files**, under *View*: name, folder, how far you read, type, size and date. A click on a heading sorts by it, and the large cover shows when the pointer rests on a file.
 - **View, More and Translate** are menus with drawings, like *Tools*. The one beside *Translate* has the ways to translate, the languages and the downloads, so Settings are seldom needed.

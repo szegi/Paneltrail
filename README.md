@@ -318,7 +318,7 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 
 **Settings → Translation** asks one question, "How to translate?": on this computer, free on the internet, or with your own key. Below the answer is a list of the translators that belong to it, each with how good and how fast it is likely to be for the language you translate into. The offline ones that were tried are measured, the others are marked as estimates. The finders of panels are rated in the same way, for manga or for Western comics. Who reads the text of the balloons is set under **Settings → Balloons**, since translation and reading aloud share it. **Settings → Models** shows which model does what, and leads to where each is chosen. See [Translation setup](#translation-setup).
 
-![Choosing between translating on this computer, free on the internet and with an own key, then opening the details](docs/media/translate-setup.gif)
+![The list of which model does what, then the translators on this computer, free on the internet and with an own key, and the tabs for balloons and voice](docs/media/translate-setup.gif)
 
 ### Reading aloud
 
