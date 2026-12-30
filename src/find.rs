@@ -212,7 +212,6 @@ fn option_name(item: Item) -> &'static str {
         Item::LibraryFolder => "Folders of the library",
         Item::Series => "Stacks of series in the library",
         Item::ReadingRow => "The row of comics being read",
-        Item::Extraction => "The model that cuts out objects",
         Item::Xray => "What X-ray looks things up with",
         Item::ModelUse => "Which model does what",
         Item::Models => "Downloaded models",

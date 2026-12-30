@@ -327,8 +327,7 @@ impl Pinboard {
             .min_scrolled_height(most)
             .auto_shrink([false, true])
             .show(ui, |ui| {
-                // Leaves room for the scroll bar.
-                let room = (ui.available_width() - 14.0).max(0.0);
+                let room = ui.available_width();
                 if self.others.is_some() {
                     self.draw_search(ui);
                     if let Some(spot) = self.draw_others(ui, room, filter) {

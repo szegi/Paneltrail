@@ -106,7 +106,7 @@ impl Sizes {
         const PAGE: f32 = 360.0;
         if window >= 1180.0 {
             return Self {
-                sheet: 660.0,
+                sheet: 670.0,
                 beside: 84.0,
                 layout: vec2(102.0, 60.0),
                 picture: vec2(176.0, 74.0),
@@ -114,7 +114,7 @@ impl Sizes {
             };
         }
         let sheet = (window - PAGE).clamp(280.0, 424.0);
-        let inside = sheet - 2.0 * MARGIN - 4.0;
+        let inside = sheet - 2.0 * MARGIN - theme::SCROLL_STRIP;
         let wide = ((inside - 2.0 * GAP) / 3.0).floor();
         let small = ((inside - 4.0 * GAP) / 5.0).floor();
         Self {
@@ -961,7 +961,7 @@ mod tests {
     fn a_row_of_pictures_fits_and_leaves_room_for_the_page() {
         for window in [700.0, 820.0, 1000.0, 1180.0, 1280.0, 2500.0] {
             let sizes = Sizes::of(window);
-            let inside = sizes.sheet - 2.0 * MARGIN - sizes.beside;
+            let inside = sizes.sheet - 2.0 * MARGIN - theme::SCROLL_STRIP - sizes.beside;
             assert!(3.0 * sizes.picture.x + 2.0 * GAP <= inside, "{window}");
             assert!(5.0 * sizes.layout.x + 4.0 * GAP <= inside, "{window}");
             assert!(window - sizes.sheet >= 360.0, "{window}");

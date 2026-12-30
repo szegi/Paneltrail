@@ -138,24 +138,6 @@ impl CbzApp {
         });
     }
 
-    pub(super) fn draw_extraction_settings(&mut self, ui: &mut egui::Ui) {
-        let note = format!(
-            "Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect \
-             in the cut-outs window, where you can arrange, export, copy or open them in your \
-             image editor.",
-            hotkeys::primary_label(Action::ToggleExtract)
-        );
-        with_note(ui, &note, |ui| {
-            ui.label(tr("Cuts objects out of the picture"));
-        });
-        let item = Downloadable::Segmenter;
-        if item.is_installed() {
-            ui.label(egui::RichText::new(tr("MobileSAM downloaded.")).small());
-        } else {
-            self.draw_download_button(ui, item);
-        }
-    }
-
     pub(super) fn draw_model_list(&mut self, ui: &mut egui::Ui) {
         let running = |state: &DownloadState| matches!(state, DownloadState::Running { .. });
         let busy = self.downloads.states.values().any(running);
@@ -163,7 +145,8 @@ impl CbzApp {
             self.start_download(item);
         }
         let active: Vec<Downloadable> = self.downloads.states.keys().copied().collect();
-        for item in active {
+        // Shown in its own row above.
+        for item in active.into_iter().filter(|i| *i != Downloadable::Segmenter) {
             self.draw_download_button(ui, item);
         }
     }
@@ -203,23 +186,54 @@ impl CbzApp {
     pub(super) fn draw_model_use(&mut self, ui: &mut egui::Ui) {
         let mut asked = None;
         for (name, model, here, tab) in models_in_use(&self.settings) {
-            let model = if here {
-                model
-            } else {
-                format!("{model} ({})", tr("not downloaded"))
-            };
-            let button = egui::Button::new(tr(name))
-                .right_text(egui::RichText::new(format!("{model}  ›")).weak())
-                .truncate()
-                .min_size(egui::vec2(ui.available_width(), 32.0));
-            if ui.add(button).clicked() {
+            if use_row(ui, name, &used(&model, here, "›")).clicked() {
                 asked = Some(tab);
             }
         }
         if let Some(tab) = asked {
             self.go_to_tab(tab);
         }
+        self.draw_extraction_use(ui);
     }
+
+    /// Cutting out objects has one model and nothing to choose: its row gets the model itself.
+    fn draw_extraction_use(&mut self, ui: &mut egui::Ui) {
+        let item = Downloadable::Segmenter;
+        let here = item.is_installed();
+        let begun = self.downloads.states.contains_key(&item);
+        let offer = tr(format!("Download ({} MB)", item.megabytes()));
+        let model = used("MobileSAM", here, if here || begun { "" } else { &offer });
+        let note = format!(
+            "Press {} (or Extract) and click objects to cut them out with MobileSAM; they collect \
+             in the cut-outs window, where you can arrange, export, copy or open them in your \
+             image editor.",
+            hotkeys::primary_label(Action::ToggleExtract)
+        );
+        let row = use_row(ui, "Object extraction", &model).on_hover_text(tr(note));
+        if begun {
+            self.draw_download_button(ui, item);
+        } else if row.clicked() && !here {
+            self.start_download(item);
+        }
+    }
+}
+
+/// The name of a model, whether it is there, and what a click on its row does.
+fn used(model: &str, here: bool, click: &str) -> String {
+    let missing = if here {
+        String::new()
+    } else {
+        format!(" ({})", tr("not downloaded"))
+    };
+    format!("{model}{missing}  {click}").trim_end().to_owned()
+}
+
+fn use_row(ui: &mut egui::Ui, name: &str, model: &str) -> egui::Response {
+    let button = egui::Button::new(tr(name))
+        .right_text(egui::RichText::new(model).weak())
+        .truncate()
+        .min_size(egui::vec2(ui.available_width(), 32.0));
+    ui.add(button)
 }
 
 /// What a model is used for, its name, whether it is there, and the tab it is chosen on.

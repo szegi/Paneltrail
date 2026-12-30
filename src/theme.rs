@@ -18,6 +18,9 @@ pub const CONTROL: f32 = 28.0;
 /// The same in a window.
 pub const WINDOW_CONTROL: f32 = 32.0;
 
+/// What the bar of a scrolled list takes from its width.
+pub const SCROLL_STRIP: f32 = 14.0;
+
 /// Between the toolbar and a window below it.
 pub const WINDOW_GAP: f32 = 8.0;
 
@@ -228,6 +231,12 @@ pub fn set_sizes(style: &mut egui::Style) {
     spacing.icon_spacing = 6.0;
     spacing.window_margin = 16.into();
     spacing.menu_margin = 6.into();
+    // The bar has a strip of its own beside what it scrolls, and never lies on top of it.
+    let scroll = &mut spacing.scroll;
+    scroll.bar_width = 8.0;
+    scroll.floating_width = 4.0;
+    scroll.floating_allocated_width = SCROLL_STRIP;
+    scroll.dormant_handle_opacity = 0.3;
 }
 
 /// The one button of a window that does what it is for.

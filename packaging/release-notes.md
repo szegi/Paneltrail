@@ -7,6 +7,15 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.18.1
+- **The scrollbar has its own place** in the settings and in every other list. It no longer lies over the fields.
+- **Settings**: there is room above the search field.
+- **Models**: the model for object extraction stands in the same list as the others, under *Which model does what*, and is downloaded there.
+- **Fixed**: in dark mode the name of the window was hard to see right after the start on Windows, because the title bar stayed light.
+- **Fixed**: the text above the panels in the panel reel window was cut off, and *Take all* was out of sight.
+- **Fixed**: the last of the layout pictures under *Look* was cut off.
+- The README has a new order, with the download at the top and more behind a click. All its recordings are new, in dark mode and from this version.
+
 ### New in 0.18.0
 - **A tab for every feature with a model** in the settings: Panels, Balloons, Translation, Voice and X-ray, each with its model at the top. They replace *Translation and voice* and *Advanced*.
 - **Balloons** are set apart: who reads their text counts for translation and for reading aloud. Enlarging balloons is there too.

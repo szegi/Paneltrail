@@ -1116,8 +1116,6 @@ ONNX model
 Model ONNX
 Press E (or Extract) and click objects to cut them out with MobileSAM; they collect in the cut-outs window, where you can arrange, export, copy or open them in your image editor.
 Naciśnij E (lub Wytnij) i klikaj obiekty, żeby je wyciąć modelem MobileSAM. Zbierają się w oknie wycinków, gdzie możesz je układać, eksportować, kopiować lub otwierać w edytorze obrazków.
-MobileSAM downloaded.
-MobileSAM jest pobrany.
 All comics at once
 Wszystkie komiksy naraz
 Folder by folder
@@ -3071,9 +3069,6 @@ Stosy serii w bibliotece
 The row of comics being read
 Rząd czytanych komiksów
 
-The model that cuts out objects
-Model, który wycina obiekty
-
 What X-ray looks things up with
 Czym rentgen sprawdza, co jest na obrazku
 
@@ -3434,8 +3429,6 @@ Esc goes back to the library
 Esc wraca do biblioteki
 First it closes what is open over the page, leaves full screen and the guided view, and zooms back out
 Najpierw zamyka to, co otwarte nad stroną, wychodzi z pełnego ekranu i czytania kadr po kadrze oraz cofa powiększenie
-Cuts objects out of the picture
-Wycina obiekty z obrazka
 Put a series on one stack
 Serie na jednym stosie
 Join names written differently

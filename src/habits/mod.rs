@@ -121,7 +121,8 @@ impl Window {
             return false;
         }
         let screen = crate::theme::room(ctx);
-        let weeks = ((screen.width() - 70.0 - WEEKDAYS_WIDTH) / STEP) as usize;
+        let strip = crate::theme::SCROLL_STRIP;
+        let weeks = ((screen.width() - 70.0 - strip - WEEKDAYS_WIDTH) / STEP) as usize;
         let weeks = weeks.clamp(8, MOST_WEEKS);
         let width = WEEKDAYS_WIDTH + weeks as f32 * STEP;
         let mut open = true;
@@ -135,7 +136,7 @@ impl Window {
             .anchor(Align2::CENTER_TOP, Vec2::ZERO)
             .constrain_to(screen)
             .show(ctx, |ui| {
-                ui.set_width(width);
+                ui.set_width(width + strip);
                 let crossed = crate::theme::wide_cross(ui);
                 egui::ScrollArea::both()
                     .max_width((screen.width() - 40.0).max(200.0))

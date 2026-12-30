@@ -19,6 +19,8 @@ pub struct Appearance {
     /// `None` until the first theme is set.
     high_contrast: Option<bool>,
     theme: Option<crate::comfort::Theme>,
+    /// Whether the bar with the name of the window got its colors since the window shows.
+    title_bar: bool,
 }
 
 impl Default for Appearance {
@@ -27,6 +29,7 @@ impl Default for Appearance {
             scale: 1.0,
             high_contrast: None,
             theme: None,
+            title_bar: false,
         }
     }
 }
@@ -106,7 +109,29 @@ impl Appearance {
                 crate::comfort::Theme::Dark => egui::ThemePreference::Dark,
             });
         }
+        if cfg!(windows) && !self.title_bar {
+            self.title_bar = ctx.cumulative_frame_nr() >= SHOWN;
+            if self.title_bar {
+                color_title_bar(ctx);
+            } else {
+                ctx.request_repaint();
+            }
+        }
     }
+}
+
+/// The first frame in which the window shows.
+const SHOWN: u64 = 2;
+
+/// Tells Windows the theme once more. egui does so in the first frame, while the window is
+/// still hidden, and then only the letters of its name change: white ones on a white bar.
+fn color_title_bar(ctx: &egui::Context) {
+    let theme = match ctx.options(|options| options.theme_preference) {
+        egui::ThemePreference::System => egui::SystemTheme::SystemDefault,
+        egui::ThemePreference::Light => egui::SystemTheme::Light,
+        egui::ThemePreference::Dark => egui::SystemTheme::Dark,
+    };
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(theme));
 }
 
 /// With strong contrast, draws a bright outline around the field that is typed in. egui gives it
