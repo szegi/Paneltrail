@@ -98,7 +98,6 @@ pub enum Item {
     LibraryFolder,
     Series,
     ReadingRow,
-    Extraction,
     Xray,
     /// Which model does what.
     ModelUse,
@@ -432,15 +431,9 @@ pub const ENTRIES: &[Entry] = &[
         Item::ModelUse,
         Tab::Models,
         "Which model does what",
-        "models all overview choose used list ai \
-         modele wszystkie przegląd wybór wybierz używane lista",
-    ),
-    entry(
-        Item::Extraction,
-        Tab::Models,
-        "Object extraction",
-        "extract cut out objects cutouts mobilesam \
-         wycinanie wytnij obiekty postacie",
+        "models all overview choose used list ai object extraction extract cut out objects \
+         cutouts mobilesam \
+         modele wszystkie przegląd wybór wybierz używane lista wycinanie wytnij obiekty postacie",
     ),
     entry(
         Item::Models,

@@ -160,7 +160,6 @@ impl CbzApp {
             Item::ReadAloud => self.draw_read_aloud_settings(ui),
             Item::LibraryFolder => self.draw_library_folder_settings(ui),
             Item::Series => self.draw_series_settings(ui),
-            Item::Extraction => self.draw_extraction_settings(ui),
             Item::Xray => self.draw_xray_settings(ui),
             Item::ModelUse => self.draw_model_use(ui),
             Item::Models => self.draw_model_list(ui),
@@ -181,7 +180,9 @@ impl CbzApp {
         }
 
         self.settings_keys(ctx);
-        const SIZE: egui::Vec2 = egui::vec2(600.0, 580.0);
+        const SIZE: egui::Vec2 = egui::vec2(612.0, 580.0);
+        // Above the first line of both sides, so that they begin at one height.
+        const TOP: i8 = 10;
         let mut open = self.settings_ui.open;
         let mut close_clicked = false;
         let free = crate::theme::room(ctx);
@@ -231,9 +232,18 @@ impl CbzApp {
                 egui::Panel::left("settings_tabs")
                     .resizable(false)
                     .exact_size(156.0)
+                    .frame(
+                        egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin {
+                            left: 8,
+                            right: 8,
+                            top: TOP,
+                            bottom: 2,
+                        }),
+                    )
                     .show(ui, |ui| self.draw_settings_tabs(ui, searching, &found));
                 let frame = egui::Frame::NONE.inner_margin(egui::Margin {
                     left: 10,
+                    top: TOP,
                     ..Default::default()
                 });
                 egui::CentralPanel::default().frame(frame).show(ui, |ui| {

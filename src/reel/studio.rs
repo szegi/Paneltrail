@@ -333,7 +333,7 @@ impl Studio {
         };
         let left = self.thumbs.len() - self.skipped.len();
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(tr(format!("{left} of {} panels", self.thumbs.len())));
             ui.weak(tr(
                 "Click one to leave it out. The first ones that fit into the time are shown.",
