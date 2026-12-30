@@ -1,0 +1,66 @@
+# Project structure
+
+What each part of the source does. How to build Paneltrail is in the [README](../README.md#building-from-source).
+
+- `src/main.rs` — Application entry point, CLI argument handling, and `eframe` window configuration.
+- `src/app/` — UI state, `egui` rendering (canvas, spreads, toolbar, arrows at the edges), input handling, and VRAM texture caching.
+- `src/lettering.rs` — Finds speech balloons, paints over their lettering and fits translated text to their shape.
+- `src/gpu.rs` — Runs shaders over what is already on screen; the effects below and the color filters use it.
+- `src/fog/` — The spoiler cover: which panels were read, the blur over the others, and scratching it away.
+- `src/depth.rs` — Measures the depth of a page's panels with Depth Anything V2.
+- `src/parallax.rs` — Shifts near against far with the mouse.
+- `src/foil.rs` — Holographic foil: a light that follows the mouse over the relief of the depth map.
+- `src/tilt.rs` — Reads how a tablet is tilted.
+- `src/overview/` — The bird's-eye view: layout, camera and strip.
+- `src/side.rs` — Windows of their own for the bird's-eye view, the pinboard and the X-ray view.
+- `src/thumbs.rs` — Makes the small page pictures for it, the page slider and leafing through covers in the background.
+- `src/reading.rs` — Counts pages, finished comics and time per day, keeps the diary of sessions, and estimates the time left.
+- `src/rewards.rs` — Rank, weekly goal, milestones, completed runs and personal bests, worked out from the log.
+- `src/habits/` — The reading stats window: time left, bedtime, the calendar with its diary, and the hours of the day.
+- `src/history.rs` — Remembers the last page of every comic.
+- `src/online/` — Reading online: repositories and source packages (`repo.rs`), the sandbox that runs Aidoku sources (`source.rs`, `host/`), saving and streaming chapters (`fetch.rs`), the queue of downloads (`queue.rs`), the health check of a source (`health.rs`), filters (`filters.rs`), followed series (`follow.rs`), right-to-left text (`bidi.rs`), and the window (`mod.rs`).
+- `src/streamed.rs` — A comic whose pages are still arriving: the reader waits for a page and asks for it first.
+- `src/identity.rs` — Recognises comics whose files were moved, renamed or tagged, by their fingerprints.
+- `src/loader.rs` — Background threads that open archives and decode pages, the most wanted ones first.
+- `src/accordion.rs` — The page slider that fans the pages out: spring, card layout and perspective.
+- `src/comfort.rs` — Softly stopping pages, hiding the toolbar, the menu around the thumb, the way back after jumps, the arrow to the next panel, and turned pages.
+- `src/appearance.rs` — The size of the interface (also with `Ctrl` and `+`, `-`, `0`) and the high-contrast theme.
+- `src/theme.rs` — The colors and sizes that all windows share, and the common parts of the windows where pictures are made.
+- `src/app/toolbar.rs`, `src/app/tool_bar.rs`, `src/app/tools.rs` — The toolbar in one row, the bar of a picture tool that takes its place, and the menu with the tools.
+- `src/app/look.rs`, `src/app/look_pictures.rs`, `src/app/on_now.rs` — The sheet with the looks of the page, their pictures, and the list of what is on.
+- `src/app/look_strength.rs`, `src/app/compare.rs` — Strengths dragged on the pictures, and the line between the page without and with effects.
+- `src/styles.rs`, `src/app/look_styles.rs` — Styles: what is in one, which comic or series wears which, and their part of the sheet.
+- `src/app/messages.rs` — The one message in the corner of the page, with its buttons.
+- `src/app/shortcuts.rs` — The window with all keys, where they are changed.
+- `src/ghost.rs` — The faint next panel beside the current one in the guided view.
+- `src/scale.rs` — Scaling pages to the size they are drawn at.
+- `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
+- `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the toolbar and the Shortcuts window.
+- `src/archive/` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
+- `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
+- `src/analysis/` — Background worker for panel detection, translation and model downloads.
+- `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
+- `src/guided.rs` — Guided-view stops (from detected panels) and the pan/zoom maths.
+- `src/cuts.rs` — Panels cut apart by hand: where they are kept, and where a click cuts.
+- `src/lang.rs`, `src/lang/` — The language of the interface, and the list of Polish texts.
+- `src/leave.rs`, `src/lock.rs`, `src/own_details.rs`, `src/naming.rs` — Asking before unsaved work is closed, the child lock, the reader's own details of a comic, and names for saved files.
+- `src/geometry.rs` — Page-normalized rectangles and comic reading order.
+- `src/translate/` — Translation providers (Claude, Gemini, OpenAI-compatible, DeepL, Google, LibreTranslate), the offline reader (`ocr.rs` for PaddleOCR, `local.rs` for Japanese), the offline translators (`seq2seq.rs` for OPUS-MT, NLLB and M2M100, `llm.rs` for the GGUF models), the free web translators (`web.rs`), the order pages are translated in (`ahead.rs`) and the per-comic cache.
+- `src/colorfilter.rs` — The color filters: their color matrices and the OpenGL shader that applies them.
+- `src/extract.rs`, `src/cutouts/` — Object extraction with MobileSAM and the cut-outs window.
+- `src/dragout.rs` — Dragging a cut-out into another program as a PNG file (Windows).
+- `src/cards/` — Social-media cards: cropping, the blurred fill, the citation and the card window.
+- `src/clips/` — Collected panels: keeping them until the next start (`kept.rs`), the window, pictures (`pictures.rs`, `plan.rs`), pages with frames (`pages.rs`), and clips with their movement, transitions and writing GIF and MP4 files.
+- `src/trim.rs` — Cutting borders off and straightening scans, and converting places between the page in the file and on screen.
+- `src/retouch.rs` — Removing noise, enlarging and coloring pages in the background.
+- `src/library/` — Library: finding comics in the chosen folders, the filter, and making and drawing covers.
+- `src/series.rs` — Which series a comic belongs to, by its file name or as a language model sorted the names.
+- `src/likeness.rs` — Joining series whose names a small model finds alike.
+- `src/pins/` — Pinboard: storing pins and their pictures, the note window and the grid.
+- `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
+- `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
+- `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
+- `src/downloads.rs` — The list of downloaded models in Settings: sizes, checking and deleting.
+- `src/options.rs` — The tabs of the settings window, and how its options are found by typing.
+- `src/models.sha256` — The SHA-256 checksums of all models.
+- `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the program's folder.
