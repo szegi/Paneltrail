@@ -202,7 +202,10 @@ impl CbzApp {
                             .0
                             .on_hover_text(tr("Pin a picture of a panel, to come back to it"));
                     }
-                    self.draw_translate_button(ui, &mut clicks);
+                    // In a narrower window it is among the looks.
+                    if self.chrome.counter_fits {
+                        self.draw_translate_button(ui, &mut clicks);
+                    }
                     if room.1 {
                         self.guided_button(ui, &mut clicks);
                     }

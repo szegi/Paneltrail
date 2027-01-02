@@ -369,6 +369,7 @@ mod tests {
     }
 
     /// Names and signs that are the same in every language.
+    #[cfg(feature = "online")]
     const SAME: &[&str] = &[
         "Esc",
         "Incognito",
@@ -382,6 +383,7 @@ mod tests {
         "https://…/index.min.json",
     ];
 
+    #[cfg(feature = "online")]
     /// The texts written out in the calls of `tr`. Those put together from parts are not seen.
     fn written_out(code: &str) -> Vec<String> {
         let calls = code.match_indices("tr(").filter(|(at, _)| {
@@ -412,6 +414,8 @@ mod tests {
         calls.filter_map(text).collect()
     }
 
+    /// The texts of reading online are left out of the list with it, but not out of the code.
+    #[cfg(feature = "online")]
     #[test]
     fn every_text_of_the_program_is_in_the_list() {
         let mut folders = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
@@ -420,12 +424,11 @@ mod tests {
             for entry in std::fs::read_dir(folder).unwrap().flatten() {
                 let path = entry.path();
                 if path.is_dir() {
-                    // Its texts are in a list of their own, left out with it.
-                    if cfg!(feature = "online") || !path.ends_with("online") {
-                        folders.push(path);
-                    }
+                    folders.push(path);
                 } else if path.extension().is_some_and(|e| e == "rs") {
                     let code = std::fs::read_to_string(&path).unwrap();
+                    // Windows may have checked it out with its own line ends.
+                    let code = code.replace("\r\n", "\n");
                     let code = code.split("\n#[cfg(test)]\nmod tests").next().unwrap();
                     for text in written_out(code) {
                         seen += 1;
