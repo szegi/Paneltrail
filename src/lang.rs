@@ -346,6 +346,19 @@ mod tests {
     }
 
     #[test]
+    fn what_is_wrong_with_a_comic_is_told_in_polish() {
+        for text in [
+            crate::archive::EMPTY_FILE,
+            "No supported images found in this archive.",
+            "Failed to open PDF (encrypted PDFs are not supported): x",
+            "Failed to read PDF file: x",
+            "Less than a minute left",
+        ] {
+            assert!(translated(text).is_some(), "{text}");
+        }
+    }
+
+    #[test]
     fn the_list_is_whole() {
         let holes = |text: &str| {
             text.matches("{}").count()

@@ -17,6 +17,7 @@ struct Rig {
     app: CbzApp,
     ctx: egui::Context,
     frame: eframe::Frame,
+    size: egui::Vec2,
     started: Instant,
     folder: PathBuf,
 }
@@ -73,6 +74,7 @@ impl Rig {
             app,
             ctx,
             frame: eframe::Frame::_new_kittest(),
+            size: vec2(1280.0, 900.0),
             started: Instant::now(),
             folder,
         };
@@ -85,10 +87,7 @@ impl Rig {
 
     fn draw(&mut self, events: Vec<Event>) {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                pos2(0.0, 0.0),
-                vec2(1280.0, 900.0),
-            )),
+            screen_rect: Some(egui::Rect::from_min_size(pos2(0.0, 0.0), self.size)),
             time: Some(self.started.elapsed().as_secs_f64()),
             max_texture_side: Some(8192),
             focused: true,
@@ -282,4 +281,21 @@ fn esc_puts_the_panel_map_away_before_it_goes_to_the_library() {
     assert!(!rig.app.overlays.panel_map && !rig.app.library.is_open());
     rig.press(Key::Escape);
     assert!(rig.app.library.is_open());
+}
+
+#[test]
+fn a_page_can_be_typed_in_a_narrow_window_too() {
+    for width in [1280.0, 480.0] {
+        let mut rig = Rig::new(&format!("typed-page-{width}"));
+        rig.size.x = width;
+        rig.draw(Vec::new());
+        rig.app.ask_for_page();
+        rig.draw(Vec::new());
+        rig.draw(Vec::new());
+        assert!(rig.ctx.text_edit_focused(), "no field at {width}");
+        rig.press(Key::Escape);
+        assert!(rig.app.slider.typed.is_none());
+        rig.press(Key::ArrowRight);
+        assert_eq!(rig.app.book.page, 1);
+    }
 }
