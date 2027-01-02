@@ -54,6 +54,33 @@ impl Collection {
         self.0.extend(rest);
     }
 
+    /// Brings in what another window wrote since. `known` is what this window read or wrote last
+    /// in the file, and `theirs` is what the file holds now. May be more than [`MOST_PANELS`], as
+    /// no window loses what was collected in it.
+    pub(super) fn take_changes(&mut self, known: &Self, theirs: Self) {
+        let taken_out = |panel: &Picked| known.has(panel) && !theirs.has(panel);
+        self.0.retain(|panel| !taken_out(panel));
+        for mut panel in theirs.0 {
+            if known.has(&panel) || self.has(&panel) {
+                continue;
+            }
+            let same = self.0.iter().find(|ours| ours.comic.id == panel.comic.id);
+            if let Some(ours) = same {
+                panel.comic = ours.comic.clone();
+            }
+            self.0.push(panel);
+        }
+    }
+
+    /// Whether it holds this panel, wherever the file of its comic is.
+    fn has(&self, panel: &Picked) -> bool {
+        self.0.iter().any(|ours| {
+            ours.comic.id == panel.comic.id
+                && ours.page == panel.page
+                && ours.pick.is_same(&panel.pick)
+        })
+    }
+
     /// How many comics the panels are from.
     pub fn comics(&self) -> usize {
         let first = |(i, panel): &(usize, &Picked)| {

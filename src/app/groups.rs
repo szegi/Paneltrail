@@ -310,6 +310,8 @@ pub(super) struct Studios {
     pub(super) collected: crate::clips::Collection,
     /// What was written of them, and whether the open comic was incognito then.
     pub(super) kept: (crate::clips::Collection, bool),
+    /// The panels in the file, as this window read or wrote it last.
+    pub(super) written: crate::clips::Collection,
     /// What was collected before everything was cleared.
     pub(super) cleared: crate::clips::Collection,
     pub(super) clips: crate::clips::Studio,
