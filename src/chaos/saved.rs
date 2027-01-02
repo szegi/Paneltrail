@@ -195,7 +195,7 @@ fn use_state(state: AppState) {
         progress.opened(usize::MAX);
     }
     let _ = history.listed().count();
-    history.merge(state.history.clone());
+    history.merge(state.history.clone(), true);
     for path in &paths {
         history.set_reached(path, usize::MAX);
         history.visit(path, usize::MAX, 3, false);

@@ -14,6 +14,48 @@ pub const EXTENSION: &str = "cbstream";
 /// How long a page is waited for before the reader is told it did not come.
 const LONGEST_WAIT: Duration = Duration::from_secs(90);
 
+const AGAIN: &str = "Open the chapter again in Read online to go on.";
+
+/// Folders that pages are arriving in now.
+static FILLING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn filling() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    FILLING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Kept by whoever brings the pages of a folder. Once it is dropped, nobody waits for those
+/// that are missing.
+pub struct Filling(PathBuf);
+
+impl Filling {
+    pub fn start(folder: &Path) -> Self {
+        filling().push(folder.to_owned());
+        Self(folder.to_owned())
+    }
+}
+
+impl Drop for Filling {
+    fn drop(&mut self) {
+        let mut all = filling();
+        if let Some(at) = all.iter().position(|folder| *folder == self.0) {
+            all.swap_remove(at);
+        }
+    }
+}
+
+/// Whether a page is there, or is known not to come. If not, it is asked for.
+pub fn is_settled(folder: &Path, index: usize) -> bool {
+    let settled = page_path(folder, index).is_file()
+        || failed_path(folder, index).is_file()
+        || !filling().iter().any(|filled| filled == folder);
+    if !settled {
+        wish(folder, index);
+    }
+    settled
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Manifest {
@@ -92,6 +134,11 @@ pub fn page(folder: &Path, index: usize) -> Result<Vec<u8>, String> {
         if let Ok(why) = std::fs::read_to_string(failed_path(folder, index)) {
             return Err(format!("Page {} could not be fetched: {why}", index + 1));
         }
+        if !filling().iter().any(|filled| filled == folder) {
+            // The last one may have come just before.
+            return std::fs::read(page_path(folder, index))
+                .map_err(|_| format!("Page {} was not fetched. {AGAIN}", index + 1));
+        }
         if !asked {
             wish(folder, index);
             asked = true;
@@ -111,6 +158,11 @@ mod tests {
     fn a_page_is_waited_for_and_wished() {
         let folder = std::env::temp_dir().join(format!("pt-stream-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
+        // While nobody brings pages, a missing one is not waited for.
+        assert!(is_settled(&folder, 2));
+        assert!(page(&folder, 2).unwrap_err().contains("not fetched"));
+        let filling = Filling::start(&folder);
+        assert!(!is_settled(&folder, 2));
         let filler = {
             let folder = folder.clone();
             std::thread::spawn(move || {
@@ -127,6 +179,8 @@ mod tests {
         };
         assert_eq!(page(&folder, 2).unwrap(), b"picture");
         filler.join().unwrap();
+        assert!(is_settled(&folder, 2));
+        drop(filling);
         std::fs::write(failed_path(&folder, 0), "HTTP 404").unwrap();
         assert!(page(&folder, 0).unwrap_err().contains("HTTP 404"));
         let _ = std::fs::remove_dir_all(&folder);

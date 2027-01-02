@@ -82,7 +82,7 @@ pub fn look_at(comic: &Path, page: usize, image: &DynamicImage) -> Option<Trim> 
     if wanted == 0 {
         return None;
     }
-    let trim = Trim::find(image, wanted & 1 != 0, wanted & 2 != 0);
+    let trim = with_code(image, wanted);
     let mut known = known();
     // Not if something else is wanted in the meantime.
     if code() == wanted {
@@ -93,6 +93,16 @@ pub fn look_at(comic: &Path, page: usize, image: &DynamicImage) -> Option<Trim> 
         };
     }
     trim
+}
+
+/// How a page would be changed by one of the [`code`]s.
+pub fn with_code(image: &DynamicImage, code: u8) -> Option<Trim> {
+    Trim::find(image, code & 1 != 0, code & 2 != 0)
+}
+
+/// How a page of a comic was changed, if it was. `None` also before it was decoded.
+pub fn of(comic: &Path, page: usize) -> Option<Trim> {
+    known().get(&(comic.to_owned(), page)).copied()
 }
 
 /// A place on the page in the file, measured on the page as it is shown. The same if the page
@@ -181,7 +191,7 @@ impl Trim {
         around(x, y, rect.width() / w, rect.height() / h)
     }
 
-    fn in_file(&self, rect: NormRect) -> NormRect {
+    pub fn in_file(&self, rect: NormRect) -> NormRect {
         if rect == NormRect::FULL {
             return rect;
         }

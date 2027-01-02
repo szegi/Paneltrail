@@ -5,7 +5,9 @@ use super::source::{ImageRequest, Source};
 use super::types::{Chapter, Manga, PageContent, Viewer};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::PoisonError;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, PoisonError};
+use std::time::{Duration, Instant};
 
 /// Pictures fetched at the same time.
 const AT_ONCE: usize = 2;
@@ -14,6 +16,9 @@ const AT_ONCE: usize = 2;
 const PACE: std::time::Duration = std::time::Duration::from_millis(350);
 /// The longest wait a site may ask for before a picture is tried again.
 const LONGEST_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Zip files that pages are taken from, by their addresses.
+type Zips = std::sync::Mutex<std::collections::HashMap<String, Arc<[u8]>>>;
 
 /// A picture, once it was fetched or failed.
 type Fetched = Option<Result<Vec<u8>, OnlineError>>;
@@ -68,31 +73,81 @@ pub fn save_chapter(
     });
     let pictures = fetch_all(&wanted, progress)?;
 
-    let target = target_of(manga, chapter, folder);
+    let target = target_of(source.id(), manga, chapter, folder);
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", parent.display())))?;
     }
-    write_cbz(&target, manga, chapter, &pictures)?;
+    write_cbz(&target, source.id(), manga, chapter, &pictures)?;
     Ok(target)
 }
 
-/// Where a saved chapter goes: `folder/<manga>/<chapter>.cbz`.
-pub fn target_of(manga: &Manga, chapter: &Chapter, folder: &Path) -> PathBuf {
-    folder
-        .join(file_name(&manga.title))
-        .join(format!("{}.cbz", file_name(&chapter.label())))
+/// Where a saved chapter goes: `folder/<manga>/<chapter>.cbz`. Another translation of it, or a
+/// chapter of another series of the same name, may be there; then the name tells who translated
+/// this one, or has a number.
+pub fn target_of(source: &str, manga: &Manga, chapter: &Chapter, folder: &Path) -> PathBuf {
+    let folder = folder.join(file_name(&manga.title));
+    let label = file_name(&chapter.label());
+    let info = comic_info(source, manga, chapter, 0);
+    let version = [
+        chapter.scanlators.as_ref().map(|names| names.join(", ")),
+        chapter.language.clone(),
+    ];
+    let version: Vec<String> = version.into_iter().flatten().collect();
+    let version = version.join(", ");
+    let version = shortened(&version, 40);
+    let plain = std::iter::once(label.clone());
+    let named = (!version.is_empty()).then(|| file_name(&format!("{label} ({version})")));
+    let numbered = (2..).map(|number| format!("{label} ({number})"));
+    plain
+        .chain(named)
+        .chain(numbered)
+        .map(|name| folder.join(format!("{name}.cbz")))
+        .find(|path| !path.exists() || holds(path, &info))
+        .expect("there is always another number")
+}
+
+/// Whether a saved comic is the chapter that `info` describes.
+fn holds(path: &Path, info: &str) -> bool {
+    let read = || -> Option<String> {
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+        let entry = zip.by_name("ComicInfo.xml").ok()?;
+        let mut text = String::new();
+        entry.take(1024 * 1024).read_to_string(&mut text).ok()?;
+        Some(text)
+    };
+    let Some(there) = read() else {
+        return false;
+    };
+    let same = |name: &str| field_of(&there, name) == field_of(info, name);
+    if field_of(&there, "Notes").is_some() {
+        return same("Notes");
+    }
+    // Saved by an older version, which did not note which chapter it was.
+    ["Series", "Translator", "LanguageISO", "Web"]
+        .into_iter()
+        .all(same)
+}
+
+/// What one of the plain fields of a ComicInfo.xml says.
+fn field_of<'a>(info: &'a str, name: &str) -> Option<&'a str> {
+    let (_, rest) = info.split_once(&format!("<{name}>"))?;
+    rest.split_once(&format!("</{name}>")).map(|(text, _)| text)
+}
+
+/// The same for the same chapter of the same source only.
+fn chapter_mark(source: &str, manga: &Manga, chapter: &Chapter) -> String {
+    let key = format!("{source}\n{}\n{}", manga.key, chapter.key);
+    blake3::hash(key.as_bytes()).to_hex()[..16].to_owned()
 }
 
 /// The folder a chapter is streamed into, the same each time, so that pages that came before
 /// are not fetched again.
 fn stream_folder(source: &str, manga: &Manga, chapter: &Chapter) -> PathBuf {
-    let key = format!("{source}\n{}\n{}", manga.key, chapter.key);
-    let hash = blake3::hash(key.as_bytes()).to_hex();
     crate::state::data_dir()
         .join("cache")
         .join("online")
-        .join(&hash[..16])
+        .join(chapter_mark(source, manga, chapter))
 }
 
 /// Removes streamed chapters not touched for a while; they were saved as CBZ files, or given up.
@@ -119,7 +174,8 @@ fn clear_old_streams(keep: &Path) {
 /// `.cbstream` file the reader can open; pages come in the order the reader asks for them, then
 /// those after the last one asked for, then the rest. Each picture's address is asked of the
 /// source only just before it is fetched, as some expire. When all are in, the chapter is saved
-/// as a CBZ like any other. `None` when `stop` was set before all pages were in.
+/// as a CBZ like any other, and what was read of it goes on there. `None` when `stop` was set
+/// before all pages were in.
 #[allow(clippy::too_many_arguments)]
 pub fn stream_chapter(
     source: &mut Source,
@@ -127,13 +183,12 @@ pub fn stream_chapter(
     manga: &Manga,
     chapter: &Chapter,
     folder: &Path,
-    stop: &std::sync::atomic::AtomicBool,
+    stop: &AtomicBool,
     ready: &dyn Fn(PathBuf),
     progress: &(dyn Fn(usize, usize) + Sync),
 ) -> Result<Option<PathBuf>, OnlineError> {
     use crate::streamed;
-    use std::sync::atomic::Ordering;
-    let target = target_of(manga, chapter, folder);
+    let target = target_of(source_id, manga, chapter, folder);
     if target.is_file() {
         ready(target.clone());
         return Ok(Some(target));
@@ -154,9 +209,10 @@ pub fn stream_chapter(
     let present = |index: usize| streamed::page_path(&stream, index).is_file();
     let mut assigned: Vec<bool> = (0..total).map(present).collect();
     progress(assigned.iter().filter(|a| **a).count(), total);
-    ready(manifest_path);
+    let filling = streamed::Filling::start(&stream);
+    ready(manifest_path.clone());
 
-    let zips = std::sync::Mutex::new(std::collections::HashMap::<String, Vec<u8>>::new());
+    let zips = Zips::default();
     let arrived = std::sync::atomic::AtomicUsize::new(assigned.iter().filter(|a| **a).count());
     let (sender, receiver) = std::sync::mpsc::sync_channel::<(usize, Wanted)>(0);
     let receiver = std::sync::Mutex::new(receiver);
@@ -164,7 +220,7 @@ pub fn stream_chapter(
         for _ in 0..AT_ONCE {
             let (receiver, zips, arrived, stream) = (&receiver, &zips, &arrived, &stream);
             scope.spawn(move || {
-                fetch_wished(receiver, zips, arrived, stream, progress, total);
+                fetch_wished(receiver, zips, arrived, stream, progress, total, stop);
             });
         }
         // Where the reader is: pages after it come before the rest.
@@ -192,6 +248,7 @@ pub fn stream_chapter(
         }
         drop(sender);
     });
+    drop(filling);
     if stop.load(Ordering::Relaxed) {
         return Ok(None);
     }
@@ -200,7 +257,8 @@ pub fn stream_chapter(
         std::fs::create_dir_all(parent)
             .map_err(|e| OnlineError::File(format!("Cannot make {}: {e}", parent.display())))?;
     }
-    write_cbz(&target, manga, chapter, &pictures)?;
+    write_cbz(&target, source_id, manga, chapter, &pictures)?;
+    crate::identity::saved_as(&manifest_path, &target);
     Ok(Some(target))
 }
 
@@ -230,7 +288,7 @@ fn prepare_stream(
         &manifest_path,
         &streamed::Manifest {
             pages: total,
-            comic_info: Some(comic_info(manga, chapter, total)),
+            comic_info: Some(comic_info(source_id, manga, chapter, total)),
         },
     )
     .map_err(OnlineError::File)?;
@@ -241,14 +299,14 @@ fn prepare_stream(
 /// or why it failed.
 fn fetch_wished(
     receiver: &std::sync::Mutex<std::sync::mpsc::Receiver<(usize, Wanted)>>,
-    zips: &std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
+    zips: &Zips,
     arrived: &std::sync::atomic::AtomicUsize,
     stream: &Path,
     progress: &(dyn Fn(usize, usize) + Sync),
     total: usize,
+    stop: &AtomicBool,
 ) {
     use crate::streamed;
-    use std::sync::atomic::Ordering;
     loop {
         let next = receiver
             .lock()
@@ -258,9 +316,13 @@ fn fetch_wished(
             break;
         };
         let result = match &wanted {
-            Wanted::Picture(request) => fetch_picture(request),
+            Wanted::Picture(request) => fetch_picture(request, stop),
             Wanted::InZip { url, path } => from_zip(zips, url, path),
         };
+        if result.is_err() && stop.load(Ordering::Relaxed) {
+            // It did not fail: the reader went away.
+            break;
+        }
         let written = result.and_then(|bytes| {
             streamed::write_whole(&streamed::page_path(stream, index), &bytes)
                 .map_err(OnlineError::File)
@@ -270,7 +332,7 @@ fn fetch_wished(
         }
         arrived.fetch_add(1, Ordering::Relaxed);
         progress(arrived.load(Ordering::Relaxed), total);
-        std::thread::sleep(PACE);
+        rest(PACE, stop);
     }
 }
 
@@ -318,17 +380,20 @@ fn streamed_pictures(stream: &Path, total: usize) -> Result<Vec<Vec<u8>>, Online
 
 fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(Progress)) -> Result<Vec<Vec<u8>>, OnlineError> {
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicU64, AtomicUsize};
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let bytes = AtomicU64::new(0);
     let results: Mutex<Vec<Fetched>> = Mutex::new((0..wanted.len()).map(|_| None).collect());
-    let zips = Mutex::new(std::collections::HashMap::<String, Vec<u8>>::new());
+    let zips = Zips::default();
+    // One picture that is missing makes the rest useless.
+    let failed = AtomicBool::new(false);
     let (sender, receiver) = std::sync::mpsc::channel::<()>();
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE.min(wanted.len()) {
             let sender = sender.clone();
             let (next, done, bytes, results, zips) = (&next, &done, &bytes, &results, &zips);
+            let stop = &failed;
             scope.spawn(move || {
                 loop {
                     let index = next.fetch_add(1, Ordering::Relaxed);
@@ -336,20 +401,22 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(Progress)) -> Result<Vec<Vec<u
                         break;
                     };
                     let result = match item {
-                        Wanted::Picture(request) => fetch_picture(request),
+                        Wanted::Picture(request) => fetch_picture(request, stop),
                         Wanted::InZip { url, path } => from_zip(zips, url, path),
                     };
+                    if result.is_err() && stop.swap(true, Ordering::Relaxed) {
+                        // The other one tells why.
+                        break;
+                    }
                     let failed = result.is_err();
                     if let Ok(picture) = &result {
                         bytes.fetch_add(picture.len() as u64, Ordering::Relaxed);
                     }
                     results.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(result);
-                    std::thread::sleep(PACE);
+                    rest(PACE, stop);
                     done.fetch_add(1, Ordering::Relaxed);
                     let _ = sender.send(());
-                    if failed {
-                        // The others stop as well.
-                        next.store(usize::MAX / 2, Ordering::Relaxed);
+                    if failed || stop.load(Ordering::Relaxed) {
                         break;
                     }
                 }
@@ -367,10 +434,13 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(Progress)) -> Result<Vec<Vec<u
     });
     let results = results.into_inner().unwrap();
     let mut pictures = Vec::with_capacity(results.len());
+    let failed = results.iter().position(|r| matches!(r, Some(Err(_))));
     for (index, result) in results.into_iter().enumerate() {
         match result {
-            Some(Ok(bytes)) => pictures.push(bytes),
             Some(Err(e)) => return Err(e.context(format!("Page {}", index + 1))),
+            // Pages before the one that failed may not have been finished.
+            _ if failed.is_some() => {}
+            Some(Ok(bytes)) => pictures.push(bytes),
             None => {
                 return Err(OnlineError::Network(format!(
                     "Page {} was not fetched",
@@ -382,14 +452,34 @@ fn fetch_all(wanted: &[Wanted], progress: &dyn Fn(Progress)) -> Result<Vec<Vec<u
     Ok(pictures)
 }
 
-pub(super) fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, OnlineError> {
+/// Sleeps, but not on after `stop` is set.
+fn rest(time: Duration, stop: &AtomicBool) {
+    let until = Instant::now() + time;
+    while !stop.load(Ordering::Relaxed) {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        std::thread::sleep(left.min(Duration::from_millis(100)));
+    }
+}
+
+/// Fetches a picture, asking a few times if it does not come. Gives up once `stop` is set.
+pub(super) fn fetch_picture(
+    request: &ImageRequest,
+    stop: &AtomicBool,
+) -> Result<Vec<u8>, OnlineError> {
     let mut last_error = OnlineError::Network("Not fetched".into());
-    let mut wait = std::time::Duration::ZERO;
+    let mut wait = Duration::ZERO;
     // Picture servers drop a request now and then, or ask to slow down.
     for attempt in 0..5u32 {
         if attempt > 0 {
-            let backoff = std::time::Duration::from_millis(1000 * u64::from(attempt));
-            std::thread::sleep(wait.max(backoff).min(LONGEST_WAIT));
+            let backoff = Duration::from_millis(1000 * u64::from(attempt));
+            rest(wait.max(backoff).min(LONGEST_WAIT), stop);
+            wait = Duration::ZERO;
+        }
+        if stop.load(Ordering::Relaxed) {
+            break;
         }
         let mut call = super::host::agent().get(&request.url);
         for (name, value) in &request.headers {
@@ -397,12 +487,18 @@ pub(super) fn fetch_picture(request: &ImageRequest) -> Result<Vec<u8>, OnlineErr
         }
         match call.call() {
             Ok(mut response) if response.status().is_success() => {
-                let bytes = response
-                    .body_mut()
-                    .with_config()
-                    .limit(100 * 1024 * 1024)
-                    .read_to_vec()
-                    .map_err(|e| OnlineError::Network(e.to_string()))?;
+                let body = response.body_mut().with_config();
+                let bytes = match body.limit(100 * 1024 * 1024).read_to_vec() {
+                    Ok(bytes) => bytes,
+                    Err(e @ ureq::Error::BodyExceedsLimit(_)) => {
+                        return Err(OnlineError::Network(e.to_string()));
+                    }
+                    Err(e) => {
+                        // The line broke off in the middle.
+                        last_error = OnlineError::Network(e.to_string());
+                        continue;
+                    }
+                };
                 if image::guess_format(&bytes).is_err() {
                     return Err(OnlineError::Unreadable(
                         "The site sent something that is not a picture".into(),
@@ -436,11 +532,7 @@ fn retry_after(headers: &ureq::http::HeaderMap) -> Option<std::time::Duration> {
         .map(std::time::Duration::from_secs)
 }
 
-fn from_zip(
-    zips: &std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
-    url: &str,
-    path: &str,
-) -> Result<Vec<u8>, OnlineError> {
+fn from_zip(zips: &Zips, url: &str, path: &str) -> Result<Vec<u8>, OnlineError> {
     let held = zips
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -449,7 +541,7 @@ fn from_zip(
     let bytes = match held {
         Some(bytes) => bytes,
         None => {
-            let bytes = fetch_picture_or_file(url)?;
+            let bytes: Arc<[u8]> = fetch_picture_or_file(url)?.into();
             zips.lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .insert(url.to_string(), bytes.clone());
@@ -489,6 +581,26 @@ fn fetch_picture_or_file(url: &str) -> Result<Vec<u8>, OnlineError> {
         .map_err(|e| network(&e))
 }
 
+/// The longest name of a file or folder in bytes: most systems take 255, and the ending, a
+/// number and the name of a draft have to fit as well. Windows counts letters instead.
+const LONGEST_NAME: usize = if cfg!(windows) { usize::MAX } else { 200 };
+
+/// The start of a text, not longer than that many bytes.
+fn shortened(text: &str, most: usize) -> &str {
+    text[..text.floor_char_boundary(most)].trim_end_matches(['.', ' '])
+}
+
+/// Names that Windows keeps for devices, also with an ending.
+fn is_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|port| {
+            stem.strip_prefix(port)
+                .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
+        })
+}
+
 /// A name that every system takes for a file.
 pub fn file_name(text: &str) -> String {
     let cleaned: String = text
@@ -508,10 +620,13 @@ pub fn file_name(text: &str) -> String {
             .trim_end()
             .to_string();
     }
+    let cleaned = shortened(&cleaned, LONGEST_NAME);
     if cleaned.is_empty() {
         "Untitled".to_string()
+    } else if is_reserved(cleaned) {
+        format!("_{cleaned}")
     } else {
-        cleaned
+        cleaned.to_string()
     }
 }
 
@@ -522,7 +637,7 @@ fn xml_escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-pub fn comic_info(manga: &Manga, chapter: &Chapter, pages: usize) -> String {
+pub fn comic_info(source: &str, manga: &Manga, chapter: &Chapter, pages: usize) -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ComicInfo xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n",
     );
@@ -565,6 +680,9 @@ pub fn comic_info(manga: &Manga, chapter: &Chapter, pages: usize) -> String {
     if let Some(url) = chapter.url.as_ref().or(manga.url.as_ref()) {
         field("Web", url);
     }
+    // Tells this chapter from others that would have the same name.
+    let mark = chapter_mark(source, manga, chapter);
+    field("Notes", &format!("Saved by Paneltrail, {mark}"));
     field("PageCount", &pages.to_string());
     if manga.viewer == Viewer::RightToLeft {
         field("Manga", "YesAndRightToLeft");
@@ -578,6 +696,7 @@ pub fn comic_info(manga: &Manga, chapter: &Chapter, pages: usize) -> String {
 
 fn write_cbz(
     target: &Path,
+    source: &str,
     manga: &Manga,
     chapter: &Chapter,
     pictures: &[Vec<u8>],
@@ -601,7 +720,7 @@ fn write_cbz(
         }
         zip.start_file("ComicInfo.xml", zip::write::SimpleFileOptions::default())
             .map_err(|e| e.to_string())?;
-        zip.write_all(comic_info(manga, chapter, pictures.len()).as_bytes())
+        zip.write_all(comic_info(source, manga, chapter, pictures.len()).as_bytes())
             .map_err(|e| e.to_string())?;
         zip.finish().map_err(|e| e.to_string())?;
         Ok(())
@@ -637,6 +756,70 @@ mod tests {
         assert_eq!(file_name("Ch. 1: A/B?"), "Ch. 1_ A_B_");
         assert_eq!(file_name("  ..."), "Untitled");
         assert_eq!(file_name("End."), "End");
+        assert_eq!(file_name("con"), "_con");
+        assert_eq!(file_name("Com1.5"), "_Com1.5");
+        assert_eq!(file_name("Comet"), "Comet");
+        // A file name of 120 such letters would have 360 bytes.
+        let long = file_name(&"漫".repeat(150));
+        assert!(cfg!(windows) || (190..=200).contains(&long.len()));
+    }
+
+    #[test]
+    fn two_translations_of_a_chapter_do_not_share_a_file() {
+        let folder = std::env::temp_dir().join(format!("paneltrail-fetch-{}", std::process::id()));
+        let manga = Manga {
+            key: "m".into(),
+            title: "Alpha".into(),
+            ..Default::default()
+        };
+        let chapter = |key: &str, group: Option<&str>| Chapter {
+            key: key.into(),
+            chapter_number: Some(1.0),
+            scanlators: group.map(|group| vec![group.to_string()]),
+            ..Default::default()
+        };
+        let save = |chapter: &Chapter| {
+            let target = target_of("en.test", &manga, chapter, &folder);
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            write_cbz(&target, "en.test", &manga, chapter, &[]).unwrap();
+            target.file_name().unwrap().to_string_lossy().into_owned()
+        };
+        let (one, two) = (
+            chapter("a", Some("Team One")),
+            chapter("b", Some("Team Two")),
+        );
+        assert_eq!(save(&one), "Ch. 1.cbz");
+        assert_eq!(save(&two), "Ch. 1 (Team Two).cbz");
+        assert_eq!(save(&chapter("c", None)), "Ch. 1 (2).cbz");
+        // Saved again, each goes to its own file.
+        assert_eq!(save(&one), "Ch. 1.cbz");
+        assert_eq!(save(&two), "Ch. 1 (Team Two).cbz");
+        assert_eq!(save(&chapter("c", None)), "Ch. 1 (2).cbz");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_chapter_saved_by_an_older_version_is_known() {
+        let manga = Manga::default();
+        let chapter = Chapter {
+            url: Some("https://example.org/1".into()),
+            ..Default::default()
+        };
+        let folder = std::env::temp_dir().join(format!("paneltrail-old-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("old.cbz");
+        let old = |url: &str| {
+            let text = format!("<ComicInfo>\n  <Web>{url}</Web>\n</ComicInfo>");
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+            zip.start_file("ComicInfo.xml", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+            zip.finish().unwrap();
+            holds(&path, &comic_info("en.test", &manga, &chapter, 3))
+        };
+        assert!(old("https://example.org/1"));
+        assert!(!old("https://example.org/2"));
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -652,7 +835,7 @@ mod tests {
             chapter_number: Some(3.0),
             ..Default::default()
         };
-        let xml = comic_info(&manga, &chapter, 12);
+        let xml = comic_info("en.test", &manga, &chapter, 12);
         assert!(xml.contains("<Series>Tom &amp; Jerry</Series>"));
         assert!(xml.contains("<Number>3</Number>"));
         assert!(xml.contains("<Manga>YesAndRightToLeft</Manga>"));

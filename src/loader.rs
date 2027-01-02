@@ -16,6 +16,8 @@ use std::time::SystemTime;
 const MOST_THREADS: usize = 3;
 /// Comics kept open besides those that pages are wanted from.
 const COMICS_KEPT: usize = 1;
+/// How often to look whether a page of a comic that is still arriving is there.
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_millis(100);
 /// Memory a comic kept open besides them may hold.
 const SPARE_HELD: u64 = 64 * 1024 * 1024;
 
@@ -76,6 +78,8 @@ struct State {
     /// Threads at work on something urgent.
     rushing: usize,
     finished: VecDeque<Event>,
+    /// A wanted page is still on its way from a website.
+    awaited: bool,
     closed: bool,
 }
 
@@ -87,6 +91,7 @@ enum Job {
 impl State {
     /// The next thing to do, and whether it is only done in advance.
     fn next_job(&mut self, threads: usize) -> Option<(Job, bool)> {
+        self.awaited = false;
         for (i, wish) in self.wanted.iter().enumerate() {
             let id = &wish.id;
             let early = i >= self.urgent;
@@ -97,6 +102,12 @@ impl State {
                 return None;
             }
             if self.busy.contains(id) || self.opening.contains(&id.comic) {
+                continue;
+            }
+            let here = self.comics.iter().find(|(path, _)| *path == id.comic);
+            if here.is_some_and(|(_, archive)| !archive.has_arrived(id.page)) {
+                // No thread waits for it: other pages, and other comics, are there.
+                self.awaited = true;
                 continue;
             }
             let (id, wish) = (id.clone(), wish.clone());
@@ -236,10 +247,13 @@ fn work(shared: &Shared, threads: usize, ctx: &egui::Context) {
                 if let Some(job) = state.next_job(threads) {
                     break job;
                 }
-                state = shared
-                    .wake
-                    .wait(state)
-                    .unwrap_or_else(PoisonError::into_inner);
+                state = if state.awaited {
+                    let wait = shared.wake.wait_timeout(state, LOOK_AGAIN);
+                    wait.unwrap_or_else(PoisonError::into_inner).0
+                } else {
+                    let wait = shared.wake.wait(state);
+                    wait.unwrap_or_else(PoisonError::into_inner)
+                };
             }
         };
         let event = match job {

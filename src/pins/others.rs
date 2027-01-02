@@ -216,7 +216,7 @@ fn find(folder: &Path, known: &[Known]) -> Vec<Group> {
 }
 
 fn is_there(comic: &Path) -> bool {
-    comic.is_file() || streamed::is_streamed(comic)
+    comic.is_file()
 }
 
 #[cfg(test)]

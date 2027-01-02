@@ -235,6 +235,10 @@ impl Source {
         Ok(source)
     }
 
+    pub fn id(&self) -> &SourceId {
+        &self.file.info.id
+    }
+
     pub fn has(&self, name: &str) -> bool {
         self.instance.exports.get_function(name).is_ok()
     }

@@ -103,7 +103,7 @@ impl Online {
         if let Some(index) = elsewhere
             && let Some(followed) = self.following.items.get(index)
         {
-            self.migrating = Some(index);
+            self.migrating = Some((followed.source.clone(), followed.manga.key.clone()));
             self.global_query = followed
                 .manga
                 .title
@@ -115,7 +115,6 @@ impl Online {
         }
         if let Some(index) = unfollow {
             self.following.unfollow(index);
-            self.migrating = None;
         }
     }
 

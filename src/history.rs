@@ -32,6 +32,7 @@ pub struct View {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
+    #[serde(with = "crate::any_path")]
     pub path: PathBuf,
     /// Recognises the comic after its file is moved or renamed; see [`comic_id`].
     pub id: String,
@@ -57,6 +58,19 @@ pub struct Entry {
     /// How many panels of that page were uncovered under the spoiler cover.
     #[serde(default, skip_serializing_if = "is_none")]
     pub panels: usize,
+    /// When its place changed last, in milliseconds since 1970: of two windows that know the
+    /// comic, the later one is right. 0 in the lists of older versions.
+    #[serde(default, skip_serializing_if = "is_never")]
+    pub at: u64,
+}
+
+fn is_never(at: &u64) -> bool {
+    *at == 0
+}
+
+fn now() -> u64 {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    since.map_or(0, |since| since.as_millis() as u64)
 }
 
 fn is_none(panels: &usize) -> bool {
@@ -96,12 +110,15 @@ impl History {
         let reached = self.reached_of(path).max(page);
         let before = self.entries.iter().find(|e| e.id == id);
         let view = before.and_then(|e| e.view);
+        // The open comic is noted at every save, also when nobody has turned a page.
+        let at = before.filter(|e| e.at > 0 && (e.page, e.hidden) == (page, hidden));
+        let at = at.map_or_else(now, |e| e.at);
         self.entries.retain(|e| e.id != id && e.path != path);
         self.visited.insert(id.clone());
         self.entries.insert(
             0,
             Entry {
-                path: path.to_owned(),
+                path: crate::identity::lasting(path),
                 id,
                 page,
                 total_pages,
@@ -111,6 +128,7 @@ impl History {
                 part: 0.0,
                 view,
                 panels: 0,
+                at,
             },
         );
         self.entries.truncate(MOST_COMICS);
@@ -136,6 +154,7 @@ impl History {
                 continue;
             }
             self.visited.insert(entry.id.clone());
+            entry.at = now();
             // What was read incognito still does not show as read lately.
             entry.marked |= entry.hidden;
             entry.hidden = false;
@@ -158,6 +177,7 @@ impl History {
                 part: 0.0,
                 view: None,
                 panels: 0,
+                at: now(),
             });
         }
         self.entries.truncate(MOST_COMICS);
@@ -177,6 +197,8 @@ impl History {
     /// opened again since then stays as it is.
     pub fn remember(&mut self, forgotten: Vec<(usize, Entry)>) {
         for (index, entry) in forgotten {
+            // No other window may have it any more.
+            self.visited.insert(entry.id.clone());
             self.forgotten.retain(|id| *id != entry.id);
             if self.entries.iter().all(|e| e.id != entry.id) {
                 self.entries.insert(index.min(self.entries.len()), entry);
@@ -202,12 +224,20 @@ impl History {
         paths
     }
 
-    /// Adds what another window of Paneltrail saved meanwhile: comics this one does not know
-    /// go below its own, and the furthest page reached is kept. A comic not read in this window
-    /// is hidden or shown as the other one left it.
-    pub fn merge(&mut self, other: History) {
+    /// Adds what another window of Paneltrail saved meanwhile. Of a comic that both know, the
+    /// place that was read last counts, and the furthest page reached is kept. One that was not
+    /// read in this window is hidden or shown as the other one left it, and goes if it is not
+    /// in the other list any more. `whole` is false if that list could not be read completely.
+    pub fn merge(&mut self, other: History, whole: bool) {
+        if whole {
+            let there: HashSet<&String> = other.entries.iter().map(|e| &e.id).collect();
+            let visited = &self.visited;
+            self.entries
+                .retain(|e| visited.contains(&e.id) || there.contains(&e.id));
+        }
         let own = self.entries.iter().enumerate();
         let places: HashMap<String, usize> = own.map(|(i, e)| (e.id.clone(), i)).collect();
+        let mut later = Vec::new();
         for entry in other.entries {
             if self.forgotten.contains(&entry.id) {
                 continue;
@@ -215,15 +245,50 @@ impl History {
             match places.get(&entry.id) {
                 Some(&place) => {
                     let own = &mut self.entries[place];
-                    own.reached = own.reached.max(entry.reached);
-                    if !self.visited.contains(&entry.id) {
-                        own.hidden = entry.hidden;
+                    let reached = own.reached.max(entry.reached);
+                    let here = self.visited.contains(&entry.id);
+                    let hidden = if here { own.hidden } else { entry.hidden };
+                    if entry.at > own.at {
+                        later.push(entry.clone());
                     }
+                    if entry.at > own.at || (entry.at == own.at && !here) {
+                        *own = entry;
+                    }
+                    (own.reached, own.hidden) = (reached, hidden);
                 }
+                None if entry.at > 0 => later.push(entry),
                 None => self.entries.push(entry),
             }
         }
+        self.move_up(later);
         self.entries.truncate(MOST_COMICS);
+    }
+
+    /// Puts comics that were read in another window where they belong by the time of that.
+    fn move_up(&mut self, later: Vec<Entry>) {
+        for entry in later.into_iter().rev() {
+            let known = self.entries.iter().position(|e| e.id == entry.id);
+            if known.is_some() && entry.marked {
+                continue;
+            }
+            let entry = known.map_or(entry, |at| self.entries.remove(at));
+            let place = self.entries.iter().position(|e| e.at < entry.at);
+            let place = place.filter(|_| !entry.marked);
+            self.entries
+                .insert(place.unwrap_or(self.entries.len()), entry);
+        }
+    }
+
+    /// Changes what is known of a comic, and notes when.
+    fn change(&mut self, path: &Path, change: impl FnOnce(&mut Entry)) {
+        let id = comic_id(path);
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
+            let before = entry.clone();
+            change(entry);
+            if *entry != before {
+                entry.at = now();
+            }
+        }
     }
 
     /// The furthest page a comic was ever opened at.
@@ -236,10 +301,7 @@ impl History {
     }
 
     pub fn set_reached(&mut self, path: &Path, page: usize) {
-        let id = comic_id(path);
-        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
-            entry.reached = page;
-        }
+        self.change(path, |entry| entry.reached = page);
     }
 
     /// Where to start a comic that the reader goes on to: at its first page again if it was
@@ -254,10 +316,7 @@ impl History {
     }
 
     pub fn set_panels(&mut self, path: &Path, panels: usize) {
-        let id = comic_id(path);
-        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
-            entry.panels = panels;
-        }
+        self.change(path, |entry| entry.panels = panels);
     }
 
     /// The page a comic was left at, and how many of its panels were uncovered.
@@ -268,10 +327,7 @@ impl History {
     }
 
     pub fn set_view(&mut self, path: &Path, view: View) {
-        let id = comic_id(path);
-        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
-            entry.view = Some(view);
-        }
+        self.change(path, |entry| entry.view = Some(view));
     }
 
     /// How a comic was shown last, or else the comic of its series that was read last.
@@ -288,10 +344,7 @@ impl History {
     }
 
     pub fn set_part(&mut self, path: &Path, part: f32) {
-        let id = comic_id(path);
-        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
-            entry.part = part;
-        }
+        self.change(path, |entry| entry.part = part);
     }
 
     /// How far down its page reading stopped, from 0 to 1.
@@ -417,7 +470,7 @@ mod tests {
             history.visit(Path::new(&format!("a/{n}.cbz")), 7, 20, false);
         }
         let on_disk = history.clone();
-        history.merge(on_disk);
+        history.merge(on_disk, true);
         assert_eq!(history.entries.len(), 1000);
         assert_eq!(history.page_of(Path::new("a/0.cbz")), 7);
     }
@@ -452,11 +505,41 @@ mod tests {
         own.visit(Path::new("a/one.cbz"), 2, 20, false);
         own.visit(Path::new("a/three.cbz"), 1, 10, false);
         own.forget(0);
-        own.merge(other);
+        own.merge(other, true);
         let names: Vec<String> = own.entries.iter().map(Entry::name).collect();
         assert_eq!(names, ["one.cbz", "two.cbz"]);
         assert_eq!(own.page_of(Path::new("a/one.cbz")), 2);
         assert_eq!(own.reached_of(Path::new("a/one.cbz")), 9);
+    }
+
+    #[test]
+    fn the_window_that_read_a_comic_last_knows_its_place() {
+        let (one, two) = (Path::new("a/one.cbz"), Path::new("a/two.cbz"));
+        let mut before = History::default();
+        before.visit(one, 3, 60, false);
+        before.visit(two, 3, 60, false);
+        for entry in &mut before.entries {
+            entry.at = 1000;
+        }
+        let saved = serde_json::to_string(&before).unwrap();
+        let window = || serde_json::from_str::<History>(&saved).unwrap();
+        let (mut reader, mut idle) = (window(), window());
+        reader.visit(one, 50, 60, false);
+        idle.merge(reader.clone(), true);
+        assert_eq!(idle.page_of(one), 50);
+        assert_eq!(idle.entries[0].name(), "one.cbz", "read last");
+        // Also if this window had it open before.
+        let mut earlier = window();
+        earlier.visit(one, 3, 60, false);
+        earlier.merge(reader.clone(), true);
+        assert_eq!(earlier.page_of(one), 50);
+        // Marked as unread in the other window.
+        reader.forget_comics(&[comic_id(two)]);
+        idle.merge(reader.clone(), true);
+        assert_eq!(idle.entries.len(), 1);
+        // That list could not be read, which says nothing about its comics.
+        idle.merge(History::default(), false);
+        assert_eq!(idle.entries.len(), 1);
     }
 
     #[test]
@@ -481,7 +564,7 @@ mod tests {
         history.visit(two, 29, 30, false);
         let on_disk = history.clone();
         assert_eq!(history.forget_comics(&[comic_id(one)]), [one]);
-        history.merge(on_disk);
+        history.merge(on_disk, true);
         assert_eq!((history.page_of(one), history.reached_of(one)), (0, 0));
         assert_eq!(history.page_of(two), 29);
         // Read again from the start.
@@ -517,9 +600,9 @@ mod tests {
         let mut bystander: History = serde_json::from_str(&saved).unwrap();
         let mut incognito = History::default();
         incognito.visit(path, 5, 20, true);
-        bystander.merge(incognito.clone());
+        bystander.merge(incognito.clone(), true);
         assert_eq!(bystander.listed().count(), 0);
-        shown.merge(incognito);
+        shown.merge(incognito, true);
         assert_eq!(shown.listed().count(), 1);
     }
 }

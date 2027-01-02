@@ -401,8 +401,6 @@ impl CbzApp {
         }
         self.overview.clear();
         self.comic.forget_places();
-        // The pages of the other comics are cut in the same way.
-        self.studios.collected = Default::default();
         self.pick.preview.clear();
         self.reset_view();
         self.guide.pending_stop = Some(StopTarget::First);

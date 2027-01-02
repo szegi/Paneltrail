@@ -5,6 +5,7 @@ use crate::panels::DetectorKind;
 use crate::translate::TranslationSettings;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
@@ -390,6 +391,7 @@ fn own_folder(home: Option<PathBuf>, data: Option<PathBuf>) -> Option<PathBuf> {
 #[serde(default)]
 pub struct AppState {
     pub settings: AppSettings,
+    #[serde(with = "crate::any_path::option")]
     pub last_file: Option<PathBuf>,
     pub last_page: usize,
     pub history: History,
@@ -482,7 +484,7 @@ impl AppState {
         }
         crate::secrets::store(&self.settings);
         let (on_disk, whole): (Self, _) = read_or_salvage(&path);
-        self.history.merge(on_disk.history);
+        self.history.merge(on_disk.history, whole);
         let ours = self.settings.clone();
         let mut known = known_settings();
         if whole
@@ -492,17 +494,17 @@ impl AppState {
             merged.sanitize();
             self.settings = merged;
         }
-        if let Ok(json) = serde_json::to_string_pretty(&self)
-            && write_file(&path, &json)
-        {
-            *known = Some(ours);
+        match serde_json::to_string_pretty(&self) {
+            Ok(json) if write_file(&path, &json) => *known = Some(ours),
+            Ok(_) => {}
+            Err(e) => tell_unwritten(&path, &e.into()),
         }
         *written = Some(number);
     }
 }
 
 /// Whether a file is there, without waiting for a drive that does not answer.
-fn is_there(file: &Path) -> bool {
+pub fn is_there(file: &Path) -> bool {
     let file = file.to_owned();
     let answer = crate::patient::ask(move || file.is_file(), || ());
     answer.recv_timeout(crate::patient::MOMENT) == Ok(true)
@@ -574,12 +576,20 @@ pub fn read_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
 /// Like [`read_json`], but keeps those parts of a damaged file that can still be read. Also tells
 /// whether there was a file and all of it could be read.
 fn read_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(path: &Path) -> (T, bool) {
-    let Some(text) = read_text(path) else {
-        return (T::default(), false);
-    };
-    let read = serde_json::from_str(&text).map(|read| (read, true));
+    match read_text(path) {
+        Some(text) => parse_or_salvage(path, &text),
+        None => (T::default(), false),
+    }
+}
+
+/// [`read_or_salvage`] for the text that was read from `path`.
+pub fn parse_or_salvage<T: serde::de::DeserializeOwned + Serialize + Default>(
+    path: &Path,
+    text: &str,
+) -> (T, bool) {
+    let read = serde_json::from_str(text).map(|read| (read, true));
     read.unwrap_or_else(|e| {
-        let kept = crate::salvage::salvage(&text);
+        let kept = crate::salvage::salvage(text);
         let then = match kept {
             Some(_) => "what could still be read is used",
             None => STARTS_OVER,
@@ -699,7 +709,13 @@ pub fn write_file(path: &Path, text: &str) -> bool {
     static DRAFTS: AtomicU64 = AtomicU64::new(0);
     let number = DRAFTS.fetch_add(1, Ordering::Relaxed);
     let draft = path.with_extension(format!("{}-{number}.tmp", std::process::id()));
-    if let Err(e) = fs::write(&draft, text).and_then(|()| fs::rename(&draft, path)) {
+    // On the disk before it takes the place of the old file, or a power cut could leave it empty.
+    let put_down = || {
+        let mut file = fs::File::create(&draft)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()
+    };
+    if let Err(e) = put_down().and_then(|()| fs::rename(&draft, path)) {
         eprintln!("Cannot write {}: {e}", path.display());
         let _ = fs::remove_file(&draft);
         tell_unwritten(path, &e);

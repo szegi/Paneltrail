@@ -1,6 +1,7 @@
 //! Keeps the collected panels until the next start.
 
 use super::collection::{Collection, Comic, MOST_PANELS, Picked};
+use crate::archive::ComicArchive;
 use crate::cards::Pick;
 use crate::state::{self, AppState};
 use serde::{Deserialize, Serialize};
@@ -9,7 +10,8 @@ use std::sync::Arc;
 
 #[derive(Default, Serialize, Deserialize)]
 struct Kept {
-    /// How the pages were cut and turned when the panels were measured on them.
+    /// How the pages were cut and turned when the panels were measured on them. Since 0.18.2
+    /// they are measured on the pages in the files, which is 0.
     trim: u8,
     panels: Vec<KeptPanel>,
 }
@@ -39,16 +41,14 @@ impl Kept {
             pick: *pick,
         });
         Self {
-            trim: crate::trim::code(),
+            trim: 0,
             panels: panels.collect(),
         }
     }
 
     fn collection(self, place_of: impl Fn(&str) -> Option<PathBuf>) -> Collection {
         let mut all: Vec<Picked> = Vec::new();
-        if self.trim != crate::trim::code() {
-            return Collection(all);
-        }
+        let mut open: Option<(String, Option<ComicArchive>)> = None;
         for panel in self.panels.into_iter().take(MOST_PANELS) {
             let known = all.iter().find(|known| known.comic.id == panel.id);
             let comic = known.map(|known| known.comic.clone());
@@ -59,7 +59,18 @@ impl Kept {
                     name: panel.name,
                 })
             });
-            let (page, pick) = (panel.page, panel.pick);
+            let (page, mut pick) = (panel.page, panel.pick);
+            if self.trim != 0 {
+                let known = open.take().filter(|(id, _)| *id == comic.id);
+                let (id, archive) = known.unwrap_or_else(|| {
+                    let there = Some(&comic.path).filter(|path| state::is_there(path));
+                    let archive = there.and_then(|path| ComicArchive::open(path).ok());
+                    (comic.id.clone(), archive)
+                });
+                let trim = archive.as_ref().and_then(|a| a.trim_of(page, self.trim));
+                pick = pick.map(|rect| trim.map_or(rect, |trim| trim.in_file(rect)));
+                open = Some((id, archive));
+            }
             all.push(Picked { comic, page, pick });
         }
         Collection(all)

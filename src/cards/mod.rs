@@ -130,6 +130,35 @@ impl Pick {
             Self::Panel(rect) | Self::Area(rect) => rect,
         }
     }
+
+    pub fn map(self, place: impl Fn(NormRect) -> NormRect) -> Self {
+        match self {
+            Self::Balloon { balloon, panel } => Self::Balloon {
+                balloon: place(balloon),
+                panel: place(panel),
+            },
+            Self::Panel(rect) => Self::Panel(place(rect)),
+            Self::Area(rect) => Self::Area(place(rect)),
+        }
+    }
+
+    /// From the page in the file to the page as it is shown; see [`crate::trim`].
+    pub fn shown(self, comic: &Path, page: usize) -> Self {
+        self.map(|rect| crate::trim::shown(comic, page, rect))
+    }
+
+    /// The other way round.
+    pub fn in_file(self, comic: &Path, page: usize) -> Self {
+        self.map(|rect| crate::trim::in_file(comic, page, rect))
+    }
+
+    /// The same but for what is lost by measuring it on the page as it is shown and back.
+    pub fn is_same(&self, other: &Self) -> bool {
+        let (a, b) = (self.rect(), other.rect());
+        let apart = [a.x0 - b.x0, a.y0 - b.y0, a.x1 - b.x1, a.y1 - b.y1];
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+            && apart.iter().all(|by| by.abs() < 1e-4)
+    }
 }
 
 /// The pictures a card is made of.

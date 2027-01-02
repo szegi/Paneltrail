@@ -426,6 +426,7 @@ impl eframe::App for CbzApp {
         self.pins.set_outside(false);
         self.pins.close();
         self.pins.forget_removed();
+        self.library.keep_details();
         self.studios.cutouts.finish();
         self.reading.end_visit();
         self.keep_collected();

@@ -2,6 +2,7 @@
 //! fetches the first picture, the way reading does, and says which step broke. A site that
 //! changed makes a source fail in one of these steps, long before anyone tries to read.
 
+use std::sync::atomic::AtomicBool;
 use super::error::OnlineError;
 use super::fetch;
 use super::source::Source;
@@ -183,7 +184,7 @@ fn fetch_first(
     match &first.content {
         PageContent::Url(url, context) => {
             let request = source.image_request(url, context.as_ref());
-            let bytes = fetch::fetch_picture(&request)?;
+            let bytes = fetch::fetch_picture(&request, &AtomicBool::new(false))?;
             Ok(((), format!("{} KB", bytes.len().div_ceil(1024))))
         }
         PageContent::Zip(..) => Ok(((), "pictures come in a zip; not fetched".into())),

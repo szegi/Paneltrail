@@ -1,6 +1,8 @@
 //! The worker thread's side: what it does with each command, and the pages it decodes for it.
 
-use super::{AnalysisEvent, Cmd, DECODED_PAGES_KEPT, Downloadable, Generation, PageIndex, Worker};
+use super::{
+    AnalysisEvent, Cmd, DECODED_PAGES_KEPT, Decoded, Downloadable, Generation, PageIndex, Worker,
+};
 use crate::archive::ComicArchive;
 use crate::geometry::NormRect;
 use crate::lettering;
@@ -277,15 +279,15 @@ impl Worker {
             fingerprint: fingerprint.clone(),
             result,
         };
-        let comic = self.comic.clone();
         let known = cache
             .lock()
             .is_ok_and(|cache| cache.get(page, &fingerprint).is_some());
         if known && !refresh {
             return self.send(done(Ok(())));
         }
-        let image = match self.page(page) {
-            Ok(image) => image,
+        // The page cleanup may be changed before the answer is there.
+        let Decoded { image, trim } = match self.decoded(page) {
+            Ok(decoded) => decoded,
             Err(message) => return self.send(done(Err(message))),
         };
         let events = self.events.clone();
@@ -295,7 +297,7 @@ impl Worker {
             let result = guarded(|| translate::translate_page(&image, &settings, rtl, &turn)).map(
                 |mut translation| {
                     for bubble in &mut translation.bubbles {
-                        bubble.rect = trim::in_file(&comic, page, bubble.rect);
+                        bubble.rect = trim.map_or(bubble.rect, |trim| trim.in_file(bubble.rect));
                     }
                     let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
                     cache.put(page, &fingerprint, translation);
@@ -377,19 +379,29 @@ impl Worker {
     }
 
     fn page(&mut self, index: usize) -> Result<Arc<RgbaImage>, String> {
-        if let Some((_, image)) = self.decoded.iter().find(|(i, _)| *i == index) {
-            return Ok(image.clone());
+        self.decoded(index).map(|decoded| decoded.image)
+    }
+
+    fn decoded(&mut self, index: usize) -> Result<Decoded, String> {
+        if let Some((_, decoded)) = self.decoded.iter().find(|(i, _)| *i == index) {
+            return Ok(decoded.clone());
         }
         let archive = self
             .archive
             .as_ref()
             .ok_or("The comic could not be opened for analysis")?;
         // Most often the reader has just decoded the very page.
+        let wanted = trim::code();
         let image = Arc::new(archive.shared_page(index)?.to_rgba8());
-        self.decoded.push_back((index, image.clone()));
+        let trim = trim::of(&self.comic, index);
+        if trim::code() != wanted {
+            return Err("The page cleanup was changed meanwhile".into());
+        }
+        let decoded = Decoded { image, trim };
+        self.decoded.push_back((index, decoded.clone()));
         if self.decoded.len() > DECODED_PAGES_KEPT {
             self.decoded.pop_front();
         }
-        Ok(image)
+        Ok(decoded)
     }
 }

@@ -21,6 +21,7 @@ pub(super) struct Comic {
 pub(super) struct Picked {
     pub(super) comic: Arc<Comic>,
     pub(super) page: usize,
+    /// On the page as it is in the file, so that it holds whatever the page cleanup does.
     pub(super) pick: Pick,
 }
 
@@ -62,11 +63,11 @@ impl Collection {
     }
 
     /// The panels of one comic: their places in the whole collection, their pages and where
-    /// they are on them.
+    /// they are on them as they are shown.
     pub fn of<'a>(&'a self, comic: &'a Path) -> impl Iterator<Item = (usize, usize, Pick)> + 'a {
         (self.0.iter().enumerate())
             .filter(move |(_, panel)| panel.comic.path == comic)
-            .map(|(i, panel)| (i, panel.page, panel.pick))
+            .map(move |(i, panel)| (i, panel.page, panel.pick.shown(comic, panel.page)))
     }
 
     /// The file of a comic is somewhere else than when its panels were collected.
@@ -90,12 +91,27 @@ impl Collection {
         }
     }
 
-    /// Collects a panel, if there is room, or takes it out again.
+    fn find(&self, comic: &Path, page: usize, pick: &Pick) -> Option<usize> {
+        let same = |panel: &Picked| {
+            panel.comic.path == comic && panel.page == page && panel.pick.is_same(pick)
+        };
+        self.0.iter().position(same)
+    }
+
+    /// Collects a panel of the page as it is shown, if there is room, or takes it out again.
     pub fn toggle(&mut self, comic: &Path, name: impl FnOnce() -> String, page: usize, pick: Pick) {
-        let known = self.of(comic).find(|(_, p, k)| *p == page && *k == pick);
-        if let Some((at, ..)) = known {
-            self.0.remove(at);
-        } else if self.0.len() < MOST_PANELS {
+        let pick = pick.in_file(comic, page);
+        match self.find(comic, page, &pick) {
+            Some(at) => {
+                self.0.remove(at);
+            }
+            None => self.add(comic, name, page, pick),
+        }
+    }
+
+    /// Collects a panel of the page in the file, if there is room and it is not there yet.
+    pub fn add(&mut self, comic: &Path, name: impl FnOnce() -> String, page: usize, pick: Pick) {
+        if self.0.len() < MOST_PANELS && self.find(comic, page, &pick).is_none() {
             let same = self.0.iter().find(|panel| panel.comic.path == comic);
             let comic = same.map(|panel| panel.comic.clone()).unwrap_or_else(|| {
                 Arc::new(Comic {
