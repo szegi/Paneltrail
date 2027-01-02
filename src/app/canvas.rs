@@ -144,7 +144,7 @@ impl CbzApp {
         }
         // Draw hover-only left/right navigation arrows on top of the canvas.
         if !click_zones {
-            let still = !response.dragged() && !self.dialog_open() && !self.aids.rest.is_asleep();
+            let still = !response.dragged() && !self.aids.rest.is_asleep();
             self.draw_nav_arrows(ui, rect, still);
         }
     }
@@ -155,8 +155,7 @@ impl CbzApp {
         self.open_overview = false;
         let rect = ui.max_rect();
         // For the large button, unless another one was reached with Tab.
-        let enter = !self.dialog_open()
-            && !self.settings_ui.open
+        let enter = !self.any_dialog_open()
             && ui.memory(|m| m.focused().is_none())
             && ui.input(|i| i.key_pressed(egui::Key::Enter));
         ui.vertical_centered(|ui| {
@@ -345,7 +344,7 @@ impl CbzApp {
             }
         });
         self.handle_wheel(ui, rect, rect);
-        self.draw_nav_arrows(ui, rect, !self.dialog_open());
+        self.draw_nav_arrows(ui, rect, true);
         true
     }
 
@@ -588,7 +587,7 @@ impl CbzApp {
         else {
             return;
         };
-        if !rect.contains(pos) {
+        if !rect.contains(pos) || !self.may_arrow_come_up(ui.ctx(), pos) {
             return;
         }
 

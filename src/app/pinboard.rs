@@ -17,7 +17,7 @@ impl CbzApp {
     // ---- Pinboard ----------------------------------------------------------------------
 
     pub(super) fn ask_for_pin(&mut self) {
-        if self.book.pages > 0 && !self.overview.is_open() {
+        if self.is_page_shown() {
             self.pin_jump.asked = Some(self.book.page);
             self.pin_jump.under = None;
         }
@@ -400,12 +400,7 @@ impl CbzApp {
         let top = if self.chrome.hud { 34.0 } else { 0.0 };
         board.look_for_others(ctx, &self.history);
         board.show_popup(ctx, top, &filter);
-        let choice = board.show(
-            ctx,
-            self.book.pages > 0 && !self.overview.is_open(),
-            back.as_deref(),
-            &filter,
-        );
+        let choice = board.show(ctx, self.is_page_shown(), back.as_deref(), &filter);
         self.pins = board;
         self.act_on_pins(ctx, choice);
     }
@@ -425,7 +420,7 @@ impl CbzApp {
         let mut board = std::mem::take(&mut self.pins);
         let mut place = self.settings.windows.pins;
         let back = self.way_back();
-        let can_add = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let can_add = self.is_page_shown();
         let shown = window.show(ctx, &mut place, true, |ui| {
             let typing = board.typing_outside();
             let filter = |painter: &egui::Painter, area| {

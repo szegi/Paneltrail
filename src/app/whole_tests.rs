@@ -2,10 +2,11 @@
 //! reader would have before them is looked at. Nothing is painted, so shaders are not tried here.
 
 use super::CbzApp;
+use super::dialogs::Dialog;
 use super::groups::SpreadMode;
 use crate::guided::Place;
 use crate::identity::comic_id;
-use crate::state::AppState;
+use crate::state::{AppState, PageNavMode};
 use egui::{Event, Key, Modifiers, pos2, vec2};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -17,6 +18,7 @@ struct Rig {
     app: CbzApp,
     ctx: egui::Context,
     frame: eframe::Frame,
+    size: egui::Vec2,
     started: Instant,
     folder: PathBuf,
 }
@@ -73,6 +75,7 @@ impl Rig {
             app,
             ctx,
             frame: eframe::Frame::_new_kittest(),
+            size: vec2(1280.0, 900.0),
             started: Instant::now(),
             folder,
         };
@@ -85,10 +88,7 @@ impl Rig {
 
     fn draw(&mut self, events: Vec<Event>) {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                pos2(0.0, 0.0),
-                vec2(1280.0, 900.0),
-            )),
+            screen_rect: Some(egui::Rect::from_min_size(pos2(0.0, 0.0), self.size)),
             time: Some(self.started.elapsed().as_secs_f64()),
             max_texture_side: Some(8192),
             focused: true,
@@ -136,6 +136,39 @@ impl Rig {
     fn point_at(&mut self, x: f32, y: f32) {
         self.draw(vec![Event::PointerMoved(pos2(x, y))]);
         self.draw(Vec::new());
+    }
+
+    /// Whether the slider is there, with the pointer at the lower edge `x` from the left.
+    fn slider_at(&mut self, x: f32) -> bool {
+        self.point_at(x, self.size.y - 8.0);
+        self.shows("bottom_slider_overlay")
+    }
+
+    /// Whether the arrow at the left edge is there, with the pointer on it.
+    fn left_arrow(&mut self) -> bool {
+        self.point_at(36.0, self.app.page_middle.unwrap().y);
+        self.shows("nav_left_overlay")
+    }
+
+    fn right_arrow(&mut self) -> bool {
+        self.point_at(self.size.x - 36.0, self.app.page_middle.unwrap().y);
+        self.shows("nav_right_overlay")
+    }
+
+    fn shows(&self, area: &str) -> bool {
+        let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique(area));
+        self.ctx.memory(|m| m.areas().is_visible(&layer))
+    }
+
+    /// The program in the middle of the comic, with arrows at the edges of the page.
+    fn with_arrows(name: &str) -> Self {
+        let mut rig = Self::new(name);
+        rig.app.settings.page_nav_mode = PageNavMode::ArrowButtons;
+        rig.app.go_to_page(3);
+        rig.until("its page is there", |app| {
+            app.comic.textures.contains_key(&3)
+        });
+        rig
     }
 
     fn comic(&self) -> PathBuf {
@@ -282,4 +315,113 @@ fn esc_puts_the_panel_map_away_before_it_goes_to_the_library() {
     assert!(!rig.app.overlays.panel_map && !rig.app.library.is_open());
     rig.press(Key::Escape);
     assert!(rig.app.library.is_open());
+}
+
+#[test]
+fn slider_and_arrows_stay_away_while_a_window_is_open() {
+    let mut rig = Rig::with_arrows("windows");
+    assert!(rig.slider_at(640.0) && rig.left_arrow() && rig.right_arrow());
+    for &dialog in Dialog::ALL {
+        rig.app.open_dialog(dialog);
+        rig.draw(Vec::new());
+        assert!(!rig.slider_at(640.0), "the slider over {dialog:?}");
+        // The page beside the settings can be turned.
+        let beside = dialog == Dialog::Settings;
+        assert_eq!(rig.left_arrow(), beside, "the arrow beside {dialog:?}");
+        rig.app.close_dialogs();
+        rig.draw(Vec::new());
+    }
+    assert!(rig.slider_at(640.0) && rig.left_arrow());
+}
+
+#[test]
+fn no_arrow_lies_on_the_settings_in_a_narrow_window() {
+    let mut rig = Rig::with_arrows("narrow");
+    rig.size = vec2(660.0, 700.0);
+    rig.draw(Vec::new());
+    assert!(rig.right_arrow());
+    rig.app.open_dialog(Dialog::Settings);
+    rig.draw(Vec::new());
+    rig.draw(Vec::new());
+    let place = rig.app.settings_ui.place.unwrap();
+    let middle = rig.app.page_middle.unwrap();
+    assert!(place.contains(pos2(rig.size.x - 36.0, middle.y)));
+    assert!(!rig.right_arrow());
+}
+
+#[test]
+fn the_slider_keeps_off_the_sheet_of_looks() {
+    let mut rig = Rig::with_arrows("sheet");
+    rig.app.toggle_looks();
+    rig.draw(Vec::new());
+    rig.draw(Vec::new());
+    assert!(!rig.slider_at(1240.0));
+    assert!(rig.slider_at(rig.app.page_middle.unwrap().x));
+}
+
+#[test]
+fn nothing_comes_up_beside_an_open_menu() {
+    let mut rig = Rig::with_arrows("menu");
+    let middle = rig.app.page_middle.unwrap();
+    rig.point_at(middle.x, middle.y);
+    for pressed in [true, false] {
+        rig.draw(vec![Event::PointerButton {
+            pos: middle,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+    assert!(egui::Popup::is_any_open(&rig.ctx), "no menu of the page");
+    assert!(!rig.slider_at(640.0) && !rig.left_arrow());
+    rig.press(Key::Escape);
+    assert!(rig.slider_at(640.0) && rig.left_arrow());
+}
+
+#[test]
+fn the_introduction_is_alone_over_the_page() {
+    let mut rig = Rig::with_arrows("introduction");
+    rig.app.settings.comfort.introduced = false;
+    rig.draw(Vec::new());
+    assert!(rig.app.is_introducing());
+    assert!(!rig.slider_at(640.0) && !rig.left_arrow());
+    rig.press(Key::Space);
+    assert!(!rig.app.is_introducing());
+    assert!(rig.slider_at(640.0) && rig.left_arrow());
+}
+
+#[test]
+fn esc_closes_one_window_at_a_time() {
+    let mut rig = Rig::new("one-by-one");
+    rig.app.open_library(&rig.ctx.clone());
+    for &dialog in Dialog::ALL {
+        rig.app.open_dialog(dialog);
+        rig.draw(Vec::new());
+        rig.press(Key::Escape);
+        assert!(!rig.app.any_dialog_open(), "{dialog:?} is still open");
+        assert!(
+            rig.app.library.is_open(),
+            "the library went with {dialog:?}"
+        );
+    }
+    rig.press(Key::Escape);
+    assert!(rig.app.is_page_shown());
+    rig.app.toggle_looks();
+    rig.press(Key::P);
+    rig.press(Key::Escape);
+    assert!(!rig.app.looks.open && rig.app.overlays.panel_map);
+    rig.press(Key::Escape);
+    assert!(!rig.app.overlays.panel_map && rig.app.is_page_shown());
+}
+
+#[test]
+fn what_is_not_on_screen_is_not_pinned() {
+    let mut rig = Rig::new("unseen");
+    rig.app.open_library(&rig.ctx.clone());
+    rig.draw(Vec::new());
+    rig.app.ask_for_pin();
+    assert!(rig.app.pin_jump.asked.is_none());
+    rig.press(Key::Escape);
+    rig.app.ask_for_pin();
+    assert!(rig.app.pin_jump.asked.is_some());
 }

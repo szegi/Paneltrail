@@ -83,17 +83,14 @@ impl CbzApp {
     /// Hides the toolbar and the pointer while nothing moves. Says whether the toolbar lies
     /// over the page, which keeps its size while the bar comes and goes.
     pub(super) fn watch_rest(&mut self, ctx: &egui::Context, window: egui::Rect) -> bool {
-        let reading = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
-        if !self.settings.comfort.auto_hide || !reading {
+        if !self.settings.comfort.auto_hide || !self.is_page_shown() {
             self.aids.rest = comfort::Rest::default();
             return false;
         }
-        let hold = self.dialog_open()
-            || self.settings_ui.open
+        let hold = self.any_dialog_open()
             || self.slider.dragging
-            || self.aids.thumb_menu.is_open()
             || self.pins.typing()
-            || egui::Popup::is_any_open(ctx);
+            || self.is_menu_open(ctx);
         let pointer = ctx.input(|i| comfort::Pointer {
             at: i.pointer.hover_pos(),
             acts: i.pointer.any_down()

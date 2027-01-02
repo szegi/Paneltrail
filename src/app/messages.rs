@@ -223,10 +223,7 @@ impl CbzApp {
 
     /// Whether a page is on screen with no window over it.
     fn is_reading(&self) -> bool {
-        self.book.pages > 0
-            && !self.library.is_open()
-            && !self.overview.is_open()
-            && !self.dialog_open()
+        self.is_page_shown() && !self.dialog_open()
     }
 
     fn draw_message(&mut self, ui: &mut egui::Ui, message: &Message, width: f32) -> Option<Act> {

@@ -329,8 +329,7 @@ impl CbzApp {
 
     /// The sheet at the right of the page, if it is open. Gives back the room that is left.
     pub(super) fn draw_look_sheet(&mut self, ui: &mut egui::Ui, window: Rect) -> Rect {
-        let reading = self.book.pages > 0 && !self.library.is_open() && !self.overview.is_open();
-        if !reading {
+        if !self.is_page_shown() {
             self.looks.open = false;
         }
         if !self.looks.open {

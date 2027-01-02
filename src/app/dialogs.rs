@@ -20,7 +20,7 @@ pub(super) enum Dialog {
 }
 
 impl Dialog {
-    const ALL: &[Dialog] = &[
+    pub(super) const ALL: &[Dialog] = &[
         Dialog::Settings,
         Dialog::About,
         Dialog::Shortcuts,

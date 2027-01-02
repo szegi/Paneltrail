@@ -146,8 +146,7 @@ impl CbzApp {
     /// Whether nothing else waits for Enter: a button, a menu, a tool that picks panels, the
     /// page marked in the bird's-eye view or the button of the start screen.
     fn enter_is_for_page(&self, ctx: &egui::Context) -> bool {
-        self.book.pages > 0
-            && !self.overview.is_open()
+        self.is_page_shown()
             && !self.pick.is_on()
             && !self.settings_ui.open
             && !egui::Popup::is_any_open(ctx)

@@ -47,6 +47,7 @@ mod model_choice;
 mod navigation;
 mod objects;
 mod on_now;
+mod over_page;
 mod page_curl;
 mod page_layout;
 mod page_menu;
@@ -321,7 +322,7 @@ impl eframe::App for CbzApp {
         self.show_online(&ctx);
 
         // The bird's-eye view has its own strip to slide along.
-        let has_slider = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
+        let has_slider = self.is_page_shown();
         let floating = self.watch_rest(&ctx, viewport_rect);
         let dock_slider =
             self.chrome.hud && self.settings.always_show_slider && has_slider && !floating;
@@ -345,7 +346,7 @@ impl eframe::App for CbzApp {
                 .show(ui, |ui| self.draw_panel_map(ui));
         }
 
-        if self.book.pages > 0 && !self.library.is_open() && !self.overview.is_open() {
+        if self.is_page_shown() {
             // Above the page, not over it.
             match self.pick.tool {
                 tool::PickTool::Clip => {

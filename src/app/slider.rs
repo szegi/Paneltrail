@@ -19,15 +19,10 @@ impl CbzApp {
     /// The slider that pops up while the pointer is near the bottom edge of the page area. What
     /// stands beside the page, such as the sheet of looks, keeps its own bottom edge.
     pub(super) fn draw_floating_slider(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
-        let hover_bottom = !self.dialog_open()
-            // It would cover the lower part of their window.
-            && !self.settings_ui.open
-            && !self.is_introducing()
-            && ctx.input(|i| {
-                i.pointer
-                    .hover_pos()
-                    .is_some_and(|pos| in_slider_zone(viewport_rect, pos))
-            });
+        let hover_bottom = ctx
+            .input(|i| i.pointer.hover_pos())
+            .filter(|at| in_slider_zone(viewport_rect, *at))
+            .is_some_and(|at| self.may_slider_come_up(ctx, at));
 
         if hover_bottom
             || self.slider.dragging

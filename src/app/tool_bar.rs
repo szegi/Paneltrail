@@ -66,10 +66,7 @@ impl PickTool {
 impl CbzApp {
     /// Whether the bar of a tool takes the place of the toolbar.
     pub(super) fn has_tool_bar(&self) -> bool {
-        self.pick.is_on()
-            && self.book.pages > 0
-            && !self.library.is_open()
-            && !self.overview.is_open()
+        self.pick.is_on() && self.is_page_shown()
     }
 
     /// The bar of the tool: docked where the toolbar is, or else over the page for a moment, and
