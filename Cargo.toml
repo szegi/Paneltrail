@@ -9,9 +9,17 @@ readme = "README.md"
 keywords = ["cbz", "comic", "manga", "reader", "egui"]
 categories = ["gui", "multimedia::images"]
 
+# A matter of taste: loops over the three colors of a pixel read well as they are.
+[lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+needless_range_loop = "allow"
+type_complexity = "allow"
+wrong_self_convention = "allow"
+
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "links", "clipboard", "accesskit"] }
-egui = "0.37"
+# The emoji fonts also have signs such as the arrow of menus, which not every system has.
+egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
 # Only enable deflate for fast compiles; add "zstd" or "bzip2" if your archives use them.
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # Only enable common comic image formats to keep compile times and binary size small.
@@ -49,6 +57,8 @@ whatlang = "0.18"
 llama-cpp-2 = { version = "0.1.161", optional = true }
 # Runs Aidoku sources for reading online (WebAssembly, so no Java and no server).
 wasmer = { version = "6.1", optional = true }
+# Stops a source that runs without end.
+wasmer-middlewares = { version = "6.1", optional = true }
 scraper = { version = "0.25", optional = true }
 ego-tree = { version = "0.10", optional = true }
 postcard = { version = "1.1", default-features = false, features = ["alloc"], optional = true }
@@ -77,7 +87,7 @@ default = ["onnx", "llama", "online"]
 onnx = ["dep:ort", "dep:tokenizers", "dep:unicode-normalization"]
 llama = ["dep:llama-cpp-2"]
 # Reading online through Aidoku sources that the user adds.
-online = ["dep:thiserror", "dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi", "ureq/cookies"]
+online = ["dep:thiserror", "dep:wasmer", "dep:wasmer-middlewares", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi", "ureq/cookies"]
 
 # Reading pages is far too slow without this, also while working on the program.
 [profile.dev.package.fast_image_resize]

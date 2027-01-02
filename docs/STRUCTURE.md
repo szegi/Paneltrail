@@ -37,6 +37,7 @@ What each part of the source does. How to build Paneltrail is in the [README](..
 - `src/shelf.rs` — Decides which pages are kept ready in graphics memory.
 - `src/hotkeys.rs` — Centralized keybind definitions, RTL-aware keyboard input polling, and formatted shortcut labels for the toolbar and the Shortcuts window.
 - `src/archive/` — Archive readers, natural page sorting, `ComicInfo.xml`, and image decoding.
+- `src/any_path.rs`, `src/merge.rs`, `src/salvage.rs`, `src/secrets.rs` — File names that are no valid text, settings of two windows brought together, what can still be read of a damaged file, and the API keys in a file of their own.
 - `src/state.rs` — manages portable persistence for Paneltrail's user preferences and reading progress using serde and serde_json.
 - `src/analysis/` — Background worker for panel detection, translation and model downloads.
 - `src/panels/` — Panel detectors: the built-in gutter heuristic and the ONNX models (`onnx` feature, on by default).
@@ -58,9 +59,17 @@ What each part of the source does. How to build Paneltrail is in the [README](..
 - `src/likeness.rs` — Joining series whose names a small model finds alike.
 - `src/pins/` — Pinboard: storing pins and their pictures, the note window and the grid.
 - `src/pop.rs` — Bubble pop: which balloon comes forward, where to, and how it is drawn.
+- `src/speech/` — Reading balloons aloud, with the voice of the system or a downloaded model.
+- `src/reel/` — The panel reel: a video that films pages the way the guided view reads them.
+- `src/pairs.rs`, `src/curl.rs`, `src/riffle.rs` — Which pages lie side by side, a page turned as paper, and riffling through pages while a key is held.
+- `src/find.rs` — Finding everything the program can do, in the reader's own words.
+- `src/tiles.rs`, `src/fonts.rs` — What the menus with drawings share, and fonts of the system for other scripts.
+- `src/patient.rs`, `src/http.rs`, `src/jpeg.rs` — Questions to drives that may not answer, requests to websites, and made pictures kept as JPEG files.
+- `src/ratings.rs` — How good and how fast a model is likely to be for what it is used for.
 - `src/wheel.rs` — Turns mouse wheel and touchpad scrolling into page and panel turns.
 - `src/xray.rs` — X-ray view: crops and marks the clicked spot, asks the vision model, and runs the lookup.
 - `src/downloads.rs` — The list of downloaded models in Settings: sizes, checking and deleting.
 - `src/options.rs` — The tabs of the settings window, and how its options are found by typing.
 - `src/models.sha256` — The SHA-256 checksums of all models.
 - `src/models.rs` — Catalogue of downloadable models. Set `PANELTRAIL_MODELS_DIR` to keep them outside the program's folder.
+- `src/app/whole_tests.rs`, `src/chaos/`, `src/reading_speed.rs` — Tests: the whole program without a window, damaged comics and odd file names, and how long a page takes to appear.

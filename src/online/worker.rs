@@ -5,6 +5,7 @@ use super::repo::{self, Listed, Repo};
 use super::source::Source;
 use super::types::{self, Chapter, Listing, Manga, MangaPageResult, SourceId};
 use super::{Installed, Settings, fetch, filters, health};
+use crate::loader::Stamp;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -125,18 +126,61 @@ pub(super) fn spawn_worker(ctx: egui::Context) -> (Sender<Job>, Receiver<Done>) 
             };
             while let Ok(job) = job_receiver.recv() {
                 // A source that breaks down must not take the others with it.
-                let _ = crate::loader::guarded(|| {
+                let failure = failure_of(&job);
+                let done = crate::loader::guarded(|| {
                     run(job, &mut loaded, &send);
                     Ok(())
                 });
+                if done.is_err() {
+                    // Whoever waits for it is told, and the source starts afresh next time.
+                    loaded.clear();
+                    send(failure(OnlineError::Source("The source broke down".into())));
+                }
             }
         })
         .expect("cannot start the thread for online sources");
     (jobs, done)
 }
 
-/// The sources started so far, with the settings they were started with.
-type Loaded = HashMap<SourceId, (Settings, Source)>;
+/// The answer to a job that broke down before it gave one.
+fn failure_of(job: &Job) -> Box<dyn FnOnce(OnlineError) -> Done> {
+    match job {
+        Job::Repos(urls) => {
+            let urls = urls.clone();
+            Box::new(move |e| {
+                let failed = |url| (url, Err(OnlineError::Source(e.to_string())));
+                Done::Repos(urls.into_iter().map(failed).collect())
+            })
+        }
+        Job::Install(..) => Box::new(|e| Done::Installed(Err(e))),
+        Job::Listings { source, .. } => {
+            let id = source.info.id.clone();
+            Box::new(move |e| Done::Listings(id, Err(e)))
+        }
+        &Job::Find { page, turn, .. } => Box::new(move |e| Done::Found {
+            turn,
+            page,
+            result: Err(e),
+        }),
+        Job::Details { manga, .. } => {
+            let key = manga.key.clone();
+            Box::new(move |e| Done::Details(key, Box::new(Err(e))))
+        }
+        Job::Check { source, .. } => {
+            let id = source.info.id.clone();
+            Box::new(move |e| Done::Checked(id, health::failed_to_start(e)))
+        }
+        &Job::Save { id, .. } => Box::new(move |e| Done::Saved { id, result: Err(e) }),
+        Job::Stream { chapter, .. } => {
+            let label = chapter.label();
+            Box::new(move |e| Done::Streamed(Err(e.context(&label))))
+        }
+    }
+}
+
+/// The sources started so far, with the settings they were started with and the program as it
+/// was: another worker may have installed a newer one.
+type Loaded = HashMap<SourceId, (Settings, Stamp, Source)>;
 
 /// Does one job of the worker and sends what came of it.
 fn run(job: Job, loaded: &mut Loaded, send: &(dyn Fn(Done) + Sync)) {
@@ -282,11 +326,13 @@ fn with_source<T>(
     work: impl FnOnce(&mut Source) -> Result<T, OnlineError>,
 ) -> Result<T, OnlineError> {
     let id = &source.info.id;
-    if loaded.get(id).is_none_or(|(known, _)| known != settings) {
+    let stamp = Stamp::of(&source.folder.join("main.wasm"));
+    let known = loaded.get(id);
+    if known.is_none_or(|(with, made, _)| with != settings || *made != stamp) {
         loaded.remove(id);
         let fresh = Source::load(&source.folder, settings)?;
-        loaded.insert(id.clone(), (settings.clone(), fresh));
+        loaded.insert(id.clone(), (settings.clone(), stamp, fresh));
     }
-    let (_, running) = loaded.get_mut(id).expect("loaded just now");
+    let (_, _, running) = loaded.get_mut(id).expect("loaded just now");
     work(running)
 }

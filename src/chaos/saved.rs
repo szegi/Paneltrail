@@ -115,7 +115,7 @@ fn shown(path: &Path, page: usize, total: usize) -> Option<Shown<'_>> {
         pages: vec![page, page + 1],
         total,
         readable: true,
-        by_panel: page % 2 == 0,
+        by_panel: page.is_multiple_of(2),
         translated: false,
     })
 }
@@ -195,7 +195,7 @@ fn use_state(state: AppState) {
         progress.opened(usize::MAX);
     }
     let _ = history.listed().count();
-    history.merge(state.history.clone());
+    history.merge(state.history.clone(), true);
     for path in &paths {
         history.set_reached(path, usize::MAX);
         history.visit(path, usize::MAX, 3, false);

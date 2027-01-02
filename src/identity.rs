@@ -199,10 +199,52 @@ fn save() {
 /// Paneltrail has met the comic before. For a comic that was opened the drive is not asked: it
 /// may be gone by now, which must not make it another comic, nor hold up the window.
 pub fn comic_id(path: &Path) -> String {
+    if let Some(id) = stream_id(path) {
+        return id;
+    }
     let name = path.file_name().unwrap_or(path.as_os_str());
     let size = with(|index| index.sizes.get(path).copied());
     let size = size.unwrap_or_else(|| std::fs::metadata(path).map_or(0, |m| m.len()));
     comic_id_of(path, &name.to_string_lossy(), size)
+}
+
+/// The comic as it was read while it arrived, and the file it was saved in.
+static SAVED: Mutex<Vec<(PathBuf, PathBuf)>> = Mutex::new(Vec::new());
+
+/// A comic read while it arrived is a file now: that one goes on with its place, pins and all.
+pub fn saved_as(stream: &Path, file: &Path) {
+    let (first, name) = (comic_id(stream), file.file_name().unwrap_or_default());
+    let id = id_of(&name.to_string_lossy(), remember_size(file));
+    let print = Print::of(file);
+    with(|index| {
+        // One that was saved before, and deleted since, has its own.
+        if index.book.comics.contains_key(&id) || index.book.renamed.contains_key(&id) {
+            return;
+        }
+        index.book.renamed.insert(id.clone(), first.clone());
+        index.strangers.remove(&id);
+        if let Some(print) = print {
+            index.book.comics.entry(first).or_insert(print);
+        }
+    });
+    save();
+    let mut saved = SAVED.lock().unwrap_or_else(PoisonError::into_inner);
+    saved.retain(|(from, _)| from != stream);
+    saved.push((stream.to_owned(), file.to_owned()));
+}
+
+/// Where a comic stays: the file it was saved in, if it was read while it arrived.
+pub fn lasting(path: &Path) -> PathBuf {
+    let saved = SAVED.lock().unwrap_or_else(PoisonError::into_inner);
+    let file = saved.iter().find(|(from, to)| from == path && to.is_file());
+    file.map_or(path, |(_, to)| to).to_owned()
+}
+
+/// A comic that is still arriving has an id of its own by the folder made for it: chapters of
+/// many series have the same name.
+fn stream_id(path: &Path) -> Option<String> {
+    let folder = path.parent()?.file_name()?;
+    crate::streamed::is_streamed(path).then(|| id_of(&folder.to_string_lossy(), 1))
 }
 
 /// The same for a file whose name and size are known. Reads from the file only if a known comic
@@ -391,6 +433,32 @@ mod tests {
             data.push(7);
             assert_ne!(print(&data), first);
         }
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_chapter_read_online_goes_on_in_its_file() {
+        let folder = folder("arrived");
+        let stream = |name: &str| folder.join(name).join("Ch. 1.cbstream");
+        // Two series with a first chapter.
+        assert_ne!(comic_id(&stream("alpha")), comic_id(&stream("omega")));
+        let id = comic_id(&stream("alpha"));
+        let file = folder.join("Ch. 1.cbz");
+        comic(&file, &[("1.jpg", b"chapter one of alpha")]);
+        let mut history = crate::history::History::default();
+        history.visit(&stream("alpha"), 3, 8, false);
+        assert_eq!(history.entries[0].path, stream("alpha"));
+        saved_as(&stream("alpha"), &file);
+        assert_eq!(comic_id(&file), id);
+        assert_eq!(history.page_of(&file), 3);
+        // Still open as it arrived, but the next start goes on with the file.
+        history.visit(&stream("alpha"), 4, 8, false);
+        assert_eq!(history.entries.len(), 1);
+        assert_eq!(history.entries[0].path, file);
+        // The file may be renamed later like any other.
+        let renamed = folder.join("Alpha 1.cbz");
+        std::fs::rename(&file, &renamed).unwrap();
+        assert_eq!(comic_id(&renamed), id);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

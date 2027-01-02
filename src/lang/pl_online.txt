@@ -80,8 +80,8 @@ Follow
 Obserwuj
 Look for new chapters now and then, without saving any
 Szukaj od czasu do czasu nowych rozdziałów, bez zapisywania
-Follow here instead of {}
-Obserwuj tutaj zamiast w {}
+Follow here instead of “{}” in {}
+Obserwuj tutaj zamiast „{}” w {}
 Move the series to this source. Chapters up to the last one seen there count as seen here.
 Przenieś serię do tego źródła. Rozdziały do ostatniego widzianego tam liczą się tu jako widziane.
 Open the chapter at once; its pages arrive while you read, and it is saved when all are in
@@ -169,3 +169,12 @@ Strona mogła się zmienić. Poszukaj aktualizacji źródła albo znajdź tytuł
 
 Comics from websites
 Komiksy ze stron internetowych
+
+Page {} was not fetched. Open the chapter again under Online to go on.
+Strona {} nie została pobrana. Otwórz rozdział ponownie w oknie Online, aby kontynuować.
+
+The source took too long and was stopped
+Źródło działało zbyt długo i zostało zatrzymane
+
+The source broke down
+Źródło przestało działać

@@ -209,7 +209,9 @@ impl Catalog {
     /// Only comics from the shared folders: others must not even be named.
     fn begun(&self, history: &History) -> Vec<Begun> {
         let shared = |path: &Path| self.at_path(path).is_some();
-        let begun = onwards::begun(history, shared, |path| {
+        let place_of =
+            |entry: &crate::history::Entry| shared(&entry.path).then(|| entry.path.clone());
+        let begun = onwards::begun(history, place_of, |path| {
             next_in_folder(path).filter(|next| shared(next))
         });
         let begun = begun.into_iter().map(|comic| Begun {

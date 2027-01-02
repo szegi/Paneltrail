@@ -308,13 +308,20 @@ pub struct Analyzer {
     looking_at: Arc<AtomicUsize>,
 }
 
+/// A page as it is shown, and what was done to it for that.
+#[derive(Clone)]
+struct Decoded {
+    image: Arc<RgbaImage>,
+    trim: Option<crate::trim::Trim>,
+}
+
 struct Worker {
     ctx: egui::Context,
     events: Sender<AnalysisEvent>,
     archive: Option<ComicArchive>,
     comic: PathBuf,
     generation: Generation,
-    decoded: VecDeque<(usize, Arc<RgbaImage>)>,
+    decoded: VecDeque<(usize, Decoded)>,
     detectors: PanelDetectors,
     #[cfg(feature = "onnx")]
     segmenter: crate::extract::Segmenter,

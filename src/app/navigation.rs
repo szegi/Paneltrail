@@ -241,18 +241,14 @@ impl CbzApp {
         (self.book.page..self.book.page + self.pages_side_by_side()).collect()
     }
 
-    pub(super) fn toggle_spread_mode(&mut self) {
+    pub(super) fn show_layout(&mut self, layout: SpreadMode) {
         if self.in_strip() {
             let (page, part) = (self.book.page, self.part_of_page());
             let shown = self.page_in_view();
             self.book.page = shown;
             self.scroll.left = Some((page, part, shown));
         }
-        self.spread_mode = match self.spread_mode {
-            SpreadMode::Single => SpreadMode::Double,
-            SpreadMode::Double => SpreadMode::Scroll,
-            SpreadMode::Scroll => SpreadMode::Single,
-        };
+        self.spread_mode = layout;
         self.keep_layout();
         self.scroll.shown.clear();
         self.pair_pages();
@@ -360,10 +356,17 @@ impl CbzApp {
         if self.book.pages == 0 {
             return;
         }
+        if self.in_strip() {
+            self.say_briefly(ctx, "Pages lie straight in the scroll view");
+            return;
+        }
         let mut page = self.book.page;
         let pages = self.visible_pages();
         if let (&[first, second], Some(at)) = (&pages[..], ctx.input(|i| i.pointer.hover_pos())) {
-            let right = at.x > ctx.content_rect().center().x;
+            // Where the two pages meet: a sheet may stand beside them.
+            let window = ctx.content_rect().center();
+            let middle = self.page_middle.unwrap_or(window) + self.camera.pan;
+            let right = at.x > middle.x;
             page = if right != self.direction.rtl() {
                 second
             } else {

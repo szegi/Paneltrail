@@ -78,7 +78,8 @@ type Order = (List, Vec<Arc<Cutout>>);
 pub(super) struct Store {
     folder: PathBuf,
     loading: Option<Receiver<Vec<Item>>>,
-    /// The objects that were in the list when it was read.
+    /// The objects this window has or had. One whose picture could not be read is not among them,
+    /// so that it stays in the list and keeps its picture.
     known: HashSet<u64>,
     work: Option<(Sender<Order>, std::thread::JoinHandle<()>)>,
 }
@@ -98,7 +99,6 @@ impl Board {
             known: HashSet::new(),
             work: None,
         };
-        let known: HashSet<u64> = list.items.iter().map(Kept::key).collect();
         self.next_id = self.next_id.max(list.next_id);
         if list.canvas != [0; 2] {
             self.canvas = list.canvas;
@@ -117,7 +117,6 @@ impl Board {
             });
             store.loading = Some(loading);
         }
-        store.known = known;
         self.store = Some(store);
     }
 
@@ -128,6 +127,7 @@ impl Board {
             use std::sync::mpsc::TryRecvError;
             match loading.try_recv() {
                 Ok(mut items) => {
+                    store.known = items.iter().map(|item| item.key).collect();
                     // What was cut out meanwhile lies on top.
                     items.append(&mut self.items);
                     self.items = items;
@@ -368,6 +368,32 @@ mod tests {
         assert_eq!(widths, [6, 7]);
         assert_ne!(last.items[0].id, last.items[1].id);
         assert_eq!(pictures(&folder), 2);
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn an_object_whose_picture_could_not_be_read_once_is_kept() {
+        let folder = folder("absent-picture");
+        let ctx = egui::Context::default();
+        let mut board = Board::default();
+        board.restore_from(&ctx, folder.clone());
+        put(&mut board, 0, cut(5), None);
+        put(&mut board, 1, cut(6), None);
+        board.finish();
+        let picture = folder.join(format!("{}.png", board.items[0].revision));
+        let away = folder.join("away");
+        std::fs::rename(&picture, &away).unwrap();
+        let mut again = Board::default();
+        again.restore_from(&ctx, folder.clone());
+        wait_for(&mut again);
+        assert_eq!(again.items.len(), 1);
+        std::fs::rename(&away, &picture).unwrap();
+        put(&mut again, 2, cut(7), None);
+        again.finish();
+        let mut last = Board::default();
+        last.restore_from(&ctx, folder.clone());
+        wait_for(&mut last);
+        assert_eq!((last.items.len(), pictures(&folder)), (3, 3));
         let _ = std::fs::remove_dir_all(folder);
     }
 

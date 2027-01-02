@@ -100,7 +100,7 @@ impl Window {
         let clicked = active && response.clicked();
         let response = response.on_hover_ui_at_pointer(|ui| {
             crate::theme::strong(ui, lang::day_long(date));
-            ui.label(tr(summary(&day)));
+            ui.label(summary(&day));
         });
         if active {
             response.on_hover_cursor(egui::CursorIcon::PointingHand);

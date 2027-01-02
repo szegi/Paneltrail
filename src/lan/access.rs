@@ -203,7 +203,7 @@ mod tests {
         .unwrap();
         assert!(access.repair());
         assert_eq!((access.code.len(), access.key.len()), (6, 32));
-        assert_eq!(access.devices, [device.clone()]);
+        assert_eq!(access.devices, std::slice::from_ref(&device));
         assert!(!access.repair(), "what is made here stays");
         assert!(!access.knows(""));
         let mut guesses = Guesses::default();

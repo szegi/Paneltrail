@@ -172,7 +172,8 @@ impl Window {
 
         let mut total = Day::default();
         let mut days_read = 0;
-        for (_, day) in log.days.range(start..=today) {
+        // All there is, and not only the weeks that the window has room for.
+        for (_, day) in log.days.range(..=today) {
             total.add(day);
             days_read += usize::from(day.pages > 0);
         }
@@ -209,7 +210,9 @@ impl Window {
         }
 
         if days_read > 0 {
-            self.draw_records(ui, log, &total, days_read, (start, today));
+            let mut days = log.days.iter().filter(|(_, day)| day.pages > 0);
+            let first = days.next().map_or(start, |(date, _)| *date);
+            self.draw_records(ui, log, &total, days_read, (first, today));
         }
         draw_more(ui, log, today, days_read);
     }
@@ -249,9 +252,9 @@ impl Window {
                     ),
                 ),
                 (
-                    streak as usize,
+                    streak,
                     lang::counted(
-                        streak as usize,
+                        streak,
                         ("day in a row", "days in a row"),
                         ["dzień z rzędu", "dni z rzędu", "dni z rzędu"],
                     ),
@@ -369,7 +372,7 @@ impl Window {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 crate::theme::strong(ui, lang::day_long(date));
-                ui.label(RichText::new(tr(summary(&day))).weak());
+                ui.label(RichText::new(summary(&day)).weak());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(tr("Hide")).clicked() {
                         self.picked = None;
@@ -394,7 +397,7 @@ impl Window {
                     ui.vertical(|ui| {
                         for read in &session.comics {
                             let text = format!("{}: {}", read.name, pages_text(&read.pages));
-                            ui.add(egui::Label::new(tr(text)).wrap());
+                            ui.add(egui::Label::new(text).wrap());
                         }
                     });
                 });

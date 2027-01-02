@@ -6,6 +6,7 @@ use super::error::OnlineError;
 use super::fetch;
 use super::source::Source;
 use super::types::{Chapter, Manga, PageContent};
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 /// The word searched for; nearly every title has it somewhere.
@@ -183,7 +184,7 @@ fn fetch_first(
     match &first.content {
         PageContent::Url(url, context) => {
             let request = source.image_request(url, context.as_ref());
-            let bytes = fetch::fetch_picture(&request)?;
+            let bytes = fetch::fetch_picture(&request, &AtomicBool::new(false))?;
             Ok(((), format!("{} KB", bytes.len().div_ceil(1024))))
         }
         PageContent::Zip(..) => Ok(((), "pictures come in a zip; not fetched".into())),

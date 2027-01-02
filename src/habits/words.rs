@@ -1,6 +1,7 @@
 //! Reading put in words: the usual hours, a day's summary, time left and the bedtime verdict.
 
 use super::Week;
+use crate::lang::{self, tr};
 use crate::reading::{Bedtime, Day, Diary, Estimate};
 use crate::state::AppSettings;
 use chrono::{Local, NaiveDate, Timelike};
@@ -60,16 +61,31 @@ pub(super) fn habit<'a>(diary: impl Iterator<Item = (NaiveDate, &'a Diary)>) -> 
     Some(format!("{text} ({share}% of your reading time)"))
 }
 
+/// What was read on a day, in the language of the reader.
 pub(super) fn summary(day: &Day) -> String {
     if *day == Day::default() {
-        return "Nothing read".to_owned();
+        return tr("Nothing read");
     }
-    let mut parts = vec![count(day.pages as usize, "page")];
+    let pages = lang::counted(
+        day.pages as usize,
+        ("page", "pages"),
+        ["strona", "strony", "stron"],
+    );
+    let mut parts = vec![format!("{} {pages}", day.pages)];
     if day.issues > 0 {
-        parts.push(count(day.issues as usize, "finished issue"));
+        let issues = lang::counted(
+            day.issues as usize,
+            ("finished issue", "finished issues"),
+            [
+                "przeczytany zeszyt",
+                "przeczytane zeszyty",
+                "przeczytanych zeszytów",
+            ],
+        );
+        parts.push(format!("{} {issues}", day.issues));
     }
     parts.push(match day.seconds {
-        0.0..30.0 => "less than a minute".to_owned(),
+        0.0..30.0 => tr("less than a minute"),
         seconds => duration(seconds),
     });
     parts.join(", ")
@@ -84,7 +100,7 @@ pub(super) fn hours(start: u32, end: u32) -> String {
     }
 }
 
-/// "pages 1–11, 14", counted from 1.
+/// "pages 1–11, 14", counted from 1, in the language of the reader.
 pub(super) fn pages_text(pages: &[(usize, usize)]) -> String {
     let runs: Vec<_> = pages
         .iter()
@@ -94,7 +110,8 @@ pub(super) fn pages_text(pages: &[(usize, usize)]) -> String {
         })
         .collect();
     let one = matches!(pages, [(first, last)] if first == last);
-    let thing = if one { "page" } else { "pages" };
+    let count = if one { 1 } else { 2 };
+    let thing = lang::counted(count, ("page", "pages"), ["strona", "strony", "strony"]);
     format!("{thing} {}", runs.join(", "))
 }
 

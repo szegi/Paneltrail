@@ -5,9 +5,9 @@ use super::collection::{Comic, Picked};
 use crate::archive::ComicArchive;
 use crate::cards::{self, Pick};
 use crate::cutouts::to_color_image;
-use crate::pins::Spot;
+use crate::pins::{Part, Spot};
 use image::RgbaImage;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub(super) struct Panel {
@@ -52,12 +52,14 @@ impl Panel {
 
     /// Where it is in its comic.
     pub(super) fn spot(&self) -> Spot {
-        Spot::shown(
-            &self.comic.path,
-            &self.comic.id,
-            self.page,
-            self.pick.rect(),
-        )
+        Spot {
+            comic: self.comic.path.clone(),
+            id: self.comic.id.clone(),
+            parts: vec![Part {
+                page: self.page,
+                area: self.pick.rect(),
+            }],
+        }
     }
 }
 
@@ -188,32 +190,44 @@ pub(super) struct Cut {
 /// Cuts the picked panels out of pages as they are on screen. A comic that is gone does not
 /// cost the panels of the others.
 pub(super) fn cut_panels(picks: &[Picked]) -> Cut {
-    let mut archives: Vec<(&Path, Result<ComicArchive, String>)> = Vec::new();
+    // With where each comic is now.
+    let mut archives: Vec<(&Path, PathBuf, Result<ComicArchive, String>)> = Vec::new();
     let mut last: Option<(&Path, usize, Result<RgbaImage, String>)> = None;
     let mut cut = Cut::default();
     let mut missing = 0;
     for Picked { comic, page, pick } in picks {
         let path = comic.path.as_path();
-        if !archives.iter().any(|(known, _)| *known == path) {
+        if !archives.iter().any(|(known, ..)| *known == path) {
+            let mut now = path.to_owned();
             let open =
                 ComicArchive::open(path).or_else(|message| {
                     match crate::identity::renamed_to(path, &comic.id) {
-                        Some(path) => ComicArchive::open(&path),
+                        Some(path) => {
+                            now = path;
+                            ComicArchive::open(&now)
+                        }
                         None => Err(message),
                     }
                 });
-            archives.push((path, open));
+            archives.push((path, now, open));
         }
-        let archive = archives.iter().find(|(known, _)| *known == path);
+        let Some((_, now, archive)) = archives.iter().find(|(known, ..)| *known == path) else {
+            continue;
+        };
         if last
             .as_ref()
             .is_none_or(|(p, n, _)| *p != path || n != page)
         {
-            let read = || match (crate::retouch::finished(path, *page), archive) {
-                (Some(image), _) => Ok(image::DynamicImage::ImageRgb8(image)),
-                (None, Some((_, Ok(archive)))) => archive.decode_page(*page),
-                (None, Some((_, Err(message)))) => Err(message.clone()),
-                (None, None) => Err("not open".into()),
+            let read = || {
+                // How the page is cut is known once it was decoded, also for the finished one.
+                let decoded = match archive {
+                    Ok(archive) => archive.decode_page(*page),
+                    Err(message) => Err(message.clone()),
+                };
+                match crate::retouch::finished(now, *page) {
+                    Some(image) => Ok(image::DynamicImage::ImageRgb8(image)),
+                    None => decoded,
+                }
             };
             last = Some((path, *page, read().map(image::DynamicImage::into_rgba8)));
         }
@@ -222,7 +236,7 @@ pub(super) fn cut_panels(picks: &[Picked]) -> Cut {
                 comic: comic.clone(),
                 page: *page,
                 pick: *pick,
-                image: cards::cut_panel(image, pick),
+                image: cards::cut_panel(image, &pick.shown(now, *page)),
             }),
             Some((_, _, Err(message))) => {
                 missing += 1;

@@ -61,16 +61,24 @@ pub fn of(id: &str) -> OwnDetails {
     all().get(id).cloned().unwrap_or_default()
 }
 
-/// Says whether they are on the disk.
+/// Says whether they are on the disk. Starts from the file: another window may have written to it.
 pub fn keep(id: &str, details: OwnDetails) -> bool {
     let mut all = all();
+    let file = file();
+    if file.exists() {
+        let known = std::mem::replace(&mut *all, crate::state::read_json(&file));
+        if !file.exists() {
+            // It could not be read and was put aside.
+            *all = known;
+        }
+    }
     if details.is_empty() {
         all.remove(id);
     } else {
         all.insert(id.to_owned(), details);
     }
     let text = serde_json::to_string_pretty(&*all).unwrap_or_default();
-    crate::state::write_file(&file(), &text)
+    crate::state::write_file(&file, &text)
 }
 
 #[cfg(test)]

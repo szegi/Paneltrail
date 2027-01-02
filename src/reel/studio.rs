@@ -716,13 +716,22 @@ fn load_pages(
         rtl: job.rtl,
     };
     let last = job.pages.min(job.first_page + MOST_PAGES);
+    // A damaged page is left out. If all are, this says why.
+    let mut failed = None;
     for number in job.first_page..last {
         if stop.load(Ordering::Relaxed) {
             return Err("stopped".into());
         }
         let image = match crate::retouch::finished(&job.comic, number) {
             Some(image) => image::DynamicImage::ImageRgb8(image).into_rgba8(),
-            None => archive.load_page(number)?,
+            None => match archive.load_page(number) {
+                Ok(image) => image,
+                Err(message) => {
+                    failed.get_or_insert(message);
+                    done.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+            },
         };
         let by_hand = crate::cuts::on(&job.comic, number);
         let is_cut = by_hand.is_some();
@@ -773,7 +782,10 @@ fn load_pages(
             break;
         }
     }
-    Ok(source)
+    match failed {
+        Some(message) if source.pages.is_empty() => Err(message),
+        _ => Ok(source),
+    }
 }
 
 #[cfg(test)]

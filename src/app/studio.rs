@@ -32,6 +32,7 @@ impl CbzApp {
         let read = &self.history.entries;
         let place_of = |id: &str| read.iter().find(|e| e.id == id).map(|e| e.path.clone());
         self.studios.collected = crate::clips::Collection::load(place_of);
+        self.studios.written = self.studios.collected.clone();
         self.studios.kept = (self.studios.collected.clone(), false);
     }
 
@@ -48,7 +49,11 @@ impl CbzApp {
         let is_hidden = |id: &str| {
             open.as_deref() == Some(id) || read.iter().any(|entry| entry.id == id && entry.hidden)
         };
-        self.studios.collected.save(is_hidden);
+        let place_of = |id: &str| read.iter().find(|e| e.id == id).map(|e| e.path.clone());
+        let Studios {
+            collected, written, ..
+        } = &mut self.studios;
+        collected.save(written, is_hidden, place_of);
         self.studios.kept = (self.studios.collected.clone(), incognito);
     }
 

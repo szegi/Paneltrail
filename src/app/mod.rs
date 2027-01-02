@@ -81,6 +81,9 @@ mod translation_ways;
 mod windows;
 mod xray_view;
 
+#[cfg(test)]
+mod whole_tests;
+
 pub(crate) use toolbar::menu_name;
 
 pub struct CbzApp {
@@ -426,6 +429,7 @@ impl eframe::App for CbzApp {
         self.pins.set_outside(false);
         self.pins.close();
         self.pins.forget_removed();
+        self.library.keep_details();
         self.studios.cutouts.finish();
         self.reading.end_visit();
         self.keep_collected();

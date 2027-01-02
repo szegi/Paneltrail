@@ -21,6 +21,7 @@ pub(super) struct Comic {
 pub(super) struct Picked {
     pub(super) comic: Arc<Comic>,
     pub(super) page: usize,
+    /// On the page as it is in the file, so that it holds whatever the page cleanup does.
     pub(super) pick: Pick,
 }
 
@@ -53,6 +54,33 @@ impl Collection {
         self.0.extend(rest);
     }
 
+    /// Brings in what another window wrote since. `known` is what this window read or wrote last
+    /// in the file, and `theirs` is what the file holds now. May be more than [`MOST_PANELS`], as
+    /// no window loses what was collected in it.
+    pub(super) fn take_changes(&mut self, known: &Self, theirs: Self) {
+        let taken_out = |panel: &Picked| known.has(panel) && !theirs.has(panel);
+        self.0.retain(|panel| !taken_out(panel));
+        for mut panel in theirs.0 {
+            if known.has(&panel) || self.has(&panel) {
+                continue;
+            }
+            let same = self.0.iter().find(|ours| ours.comic.id == panel.comic.id);
+            if let Some(ours) = same {
+                panel.comic = ours.comic.clone();
+            }
+            self.0.push(panel);
+        }
+    }
+
+    /// Whether it holds this panel, wherever the file of its comic is.
+    fn has(&self, panel: &Picked) -> bool {
+        self.0.iter().any(|ours| {
+            ours.comic.id == panel.comic.id
+                && ours.page == panel.page
+                && ours.pick.is_same(&panel.pick)
+        })
+    }
+
     /// How many comics the panels are from.
     pub fn comics(&self) -> usize {
         let first = |(i, panel): &(usize, &Picked)| {
@@ -62,11 +90,11 @@ impl Collection {
     }
 
     /// The panels of one comic: their places in the whole collection, their pages and where
-    /// they are on them.
+    /// they are on them as they are shown.
     pub fn of<'a>(&'a self, comic: &'a Path) -> impl Iterator<Item = (usize, usize, Pick)> + 'a {
         (self.0.iter().enumerate())
             .filter(move |(_, panel)| panel.comic.path == comic)
-            .map(|(i, panel)| (i, panel.page, panel.pick))
+            .map(move |(i, panel)| (i, panel.page, panel.pick.shown(comic, panel.page)))
     }
 
     /// The file of a comic is somewhere else than when its panels were collected.
@@ -90,12 +118,27 @@ impl Collection {
         }
     }
 
-    /// Collects a panel, if there is room, or takes it out again.
+    fn find(&self, comic: &Path, page: usize, pick: &Pick) -> Option<usize> {
+        let same = |panel: &Picked| {
+            panel.comic.path == comic && panel.page == page && panel.pick.is_same(pick)
+        };
+        self.0.iter().position(same)
+    }
+
+    /// Collects a panel of the page as it is shown, if there is room, or takes it out again.
     pub fn toggle(&mut self, comic: &Path, name: impl FnOnce() -> String, page: usize, pick: Pick) {
-        let known = self.of(comic).find(|(_, p, k)| *p == page && *k == pick);
-        if let Some((at, ..)) = known {
-            self.0.remove(at);
-        } else if self.0.len() < MOST_PANELS {
+        let pick = pick.in_file(comic, page);
+        match self.find(comic, page, &pick) {
+            Some(at) => {
+                self.0.remove(at);
+            }
+            None => self.add(comic, name, page, pick),
+        }
+    }
+
+    /// Collects a panel of the page in the file, if there is room and it is not there yet.
+    pub fn add(&mut self, comic: &Path, name: impl FnOnce() -> String, page: usize, pick: Pick) {
+        if self.0.len() < MOST_PANELS && self.find(comic, page, &pick).is_none() {
             let same = self.0.iter().find(|panel| panel.comic.path == comic);
             let comic = same.map(|panel| panel.comic.clone()).unwrap_or_else(|| {
                 Arc::new(Comic {
@@ -113,6 +156,26 @@ impl Collection {
 mod tests {
     use super::*;
     use crate::geometry::NormRect;
+
+    #[test]
+    fn a_panel_stays_where_it_is_when_borders_are_cut_off_later() {
+        let comic = Path::new("collected/cropped.cbz");
+        let mut all = Collection::default();
+        let panel = NormRect::new(0.2, 0.2, 0.4, 0.4);
+        all.toggle(comic, || "Cropped".into(), 1, Pick::Panel(panel));
+        assert_eq!(all.of(comic).next().unwrap().2, Pick::Panel(panel));
+        // Now the page is shown without its borders, and everything on it is somewhere else.
+        crate::trim::crop_for_test(comic, 1, NormRect::new(0.1, 0.1, 0.9, 0.9));
+        let (_, _, shown) = all.of(comic).next().unwrap();
+        let rect = shown.rect();
+        assert!(
+            (rect.x0 - 0.125).abs() < 1e-3 && (rect.x1 - 0.375).abs() < 1e-3,
+            "{rect:?}"
+        );
+        // A click on it as it is shown takes it out.
+        all.toggle(comic, || "Cropped".into(), 1, shown);
+        assert_eq!(all.len(), 0);
+    }
 
     #[test]
     fn panels_of_several_comics_are_kept_apart() {

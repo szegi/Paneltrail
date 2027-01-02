@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(share_at(picture, 50.0), 0.0);
         assert_eq!(share_at(picture, 200.0), 0.5);
         assert_eq!(share_at(picture, 400.0), 1.0);
-        assert!(STEP > OFF, "a key turns it on");
+        const { assert!(STEP > OFF, "a key turns it on") };
     }
 
     #[test]

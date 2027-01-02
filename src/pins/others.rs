@@ -5,7 +5,7 @@ use super::{Pin, Pinboard, Place, Spot};
 use crate::history::History;
 use crate::lang::tr;
 use crate::library::fold;
-use crate::{cards, identity, patient, streamed};
+use crate::{cards, identity, patient};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -216,7 +216,7 @@ fn find(folder: &Path, known: &[Known]) -> Vec<Group> {
 }
 
 fn is_there(comic: &Path) -> bool {
-    comic.is_file() || streamed::is_streamed(comic)
+    comic.is_file()
 }
 
 #[cfg(test)]

@@ -115,6 +115,7 @@ mod tests {
         history.entries.push(crate::history::Entry {
             view: None,
             panels: 0,
+            at: 0,
             id: library.comics[0].id.clone(),
             page: 3,
             total_pages: 20,

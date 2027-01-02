@@ -16,7 +16,11 @@ pub fn print(mut env: FunctionEnvMut<WasmEnv>, ptr: Ptr, len: u32) {
     env.data_mut().write_stdout("\n");
 }
 
+/// The longest a source may sleep at once.
+const LONGEST_SLEEP: i32 = 30;
+
 pub fn sleep(_env: FunctionEnvMut<WasmEnv>, seconds: i32) {
+    let seconds = seconds.clamp(0, LONGEST_SLEEP);
     std::thread::sleep(std::time::Duration::from_secs(seconds as u64));
 }
 

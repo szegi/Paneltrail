@@ -613,7 +613,8 @@ fn describe(ui: &mut egui::Ui, comic: &Comic, progress: Option<f32>, failure: Op
         Some(p) if p >= 1.0 => "finished".to_owned(),
         Some(p) => format!("{:.0}% read", (p * 100.0).max(1.0)),
     };
-    ui.label(tr(format!("{:.0} MB, {read}", comic.size as f64 / 1e6)));
+    let size = super::rows::size_of(comic.size);
+    ui.label(format!("{size}, {}", tr(read)));
     if !comic.copies.is_empty() {
         let copies = comic.copies.len();
         let noun = if copies == 1 { "copy" } else { "copies" };

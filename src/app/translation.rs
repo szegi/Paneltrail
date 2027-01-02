@@ -45,15 +45,7 @@ impl CbzApp {
             .retain(|key| near(key));
 
         for page in first..=(last + 1).min(self.book.pages - 1) {
-            if self.comic.analysis.translated.contains(&key(page))
-                && self.comic.analysis.translations_requested.insert(key(page))
-            {
-                self.analyzer.load_translation(
-                    self.book.generation,
-                    PageIndex::new(page),
-                    fingerprint.clone(),
-                );
-            }
+            self.load_translation(page);
         }
 
         let settled = |app: &Self, page: usize| {
@@ -86,6 +78,17 @@ impl CbzApp {
             if let Some(page) = next {
                 self.start_translation(page, false);
             }
+        }
+    }
+
+    /// Gets the text of a page that was translated before, unless it is there or asked for.
+    pub(super) fn load_translation(&mut self, page: usize) {
+        let key = (page, self.settings.translation.fingerprint());
+        let analysis = &mut self.comic.analysis;
+        if analysis.translated.contains(&key) && analysis.translations_requested.insert(key.clone())
+        {
+            let (generation, page) = (self.book.generation, PageIndex::new(page));
+            self.analyzer.load_translation(generation, page, key.1);
         }
     }
 

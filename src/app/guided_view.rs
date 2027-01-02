@@ -27,18 +27,28 @@ impl CbzApp {
         }
         // In a long strip the page is known, but not which panel of it is read.
         let read = self.in_strip().then(|| self.part_of_page());
-        let left = self.guide.left.filter(|(page, _)| *page == self.book.page);
+        let seen = self.visible_pages();
+        let left = self.guide.left.filter(|(page, panel)| match read {
+            // The strip was not scrolled since.
+            Some(part) => {
+                let stop = self.stops_for(*page).and_then(|s| s.get(*panel).copied());
+                *page == self.book.page && stop.is_some_and(|s| (s.y0 - part).abs() < 0.01)
+            }
+            // It may be the right one of two pages.
+            None => seen.contains(page),
+        });
         self.guide.on = true;
         if matches!(self.spread_mode, SpreadMode::Double | SpreadMode::Scroll) {
             self.guide.spread_before = Some(self.spread_mode);
             self.spread_mode = SpreadMode::Single;
         }
         self.guide.restart_at_first_stop();
-        if let Some(part) = read {
-            self.guide.pending_stop = Some(StopTarget::Below(part));
-        } else if let Some((_, panel)) = left {
+        if let Some((page, panel)) = left {
             // After a look at the whole page the reader goes on where they were.
+            self.book.page = page;
             self.guide.pending_stop = Some(StopTarget::Panel(panel));
+        } else if let Some(part) = read {
+            self.guide.pending_stop = Some(StopTarget::Below(part));
         }
         self.view.whole_page();
         self.reset_view();
@@ -163,7 +173,17 @@ impl CbzApp {
         self.set_place(place, now);
     }
 
+    /// Whether the page is there, but not where its panels are. Going on would pass over all
+    /// of them.
+    fn is_finding_panels(&mut self, now: f64) -> bool {
+        self.resolve_pending_stop(now);
+        self.guide.pending_stop.is_some() && self.comic.textures.contains_key(&self.book.page)
+    }
+
     pub(super) fn guided_next(&mut self, now: f64) {
+        if self.is_finding_panels(now) {
+            return;
+        }
         let next = self
             .stops_for(self.book.page)
             .filter(|_| self.guide.pending_stop.is_none())
@@ -178,6 +198,9 @@ impl CbzApp {
     }
 
     pub(super) fn guided_prev(&mut self, now: f64) {
+        if self.is_finding_panels(now) {
+            return;
+        }
         let previous = self
             .stops_for(self.book.page)
             .filter(|_| self.guide.pending_stop.is_none())

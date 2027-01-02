@@ -117,6 +117,14 @@ impl ComicArchive {
     }
 
     /// The image file of a page. Several threads can ask at once.
+    /// Whether a page can be read without waiting for it to arrive.
+    pub fn has_arrived(&self, index: usize) -> bool {
+        match &self.backend {
+            ArchiveBackend::Streamed { folder, .. } => crate::streamed::is_settled(folder, index),
+            _ => true,
+        }
+    }
+
     pub fn page_file(&self, index: usize) -> Result<PageFile, String> {
         let recent = || self.recent.lock().unwrap_or_else(PoisonError::into_inner);
         match &self.backend {
@@ -244,6 +252,12 @@ impl ComicArchive {
             .decode()
             .map_err(|e| format!("Failed to decode page {}: {e}", index + 1))?;
         Ok(crate::trim::apply(&self.path, index, image))
+    }
+
+    /// What one of the [`trim::code`](crate::trim::code)s does to a page.
+    pub fn trim_of(&self, index: usize, code: u8) -> Option<crate::trim::Trim> {
+        let image = self.page_file(index).ok()?.decode().ok()?;
+        crate::trim::with_code(&image, code)
     }
 
     pub fn load_page(&self, index: usize) -> Result<image::RgbaImage, String> {

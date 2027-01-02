@@ -317,11 +317,12 @@ impl Library {
                 Some(Rest::Online) => outcome.online = true,
                 Some(Rest::Devices) => outcome.key = Some(Action::ToggleDevices),
                 Some(Rest::Incognito) => outcome.key = Some(Action::Incognito),
-                Some(Rest::StopShowing) => match &settings.folders[..] {
-                    [only] => outcome.remove_folder = Some(only.clone()),
-                    // The menu beside it names them.
-                    _ => {}
-                },
+                Some(Rest::StopShowing) => {
+                    // Of several, the menu beside it names them.
+                    if let [only] = &settings.folders[..] {
+                        outcome.remove_folder = Some(only.clone());
+                    }
+                }
                 None => {}
             }
             ui.separator();

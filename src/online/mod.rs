@@ -58,6 +58,10 @@ struct OnlineConfig {
     show_adult: bool,
     /// What the user changed in the settings of each source.
     settings: BTreeMap<SourceId, Settings>,
+    /// The file when this window read or wrote it last, to tell its own changes from those of
+    /// another window.
+    #[serde(skip)]
+    in_file: serde_json::Value,
 }
 
 impl OnlineConfig {
@@ -68,16 +72,37 @@ impl OnlineConfig {
     }
 
     fn load() -> Self {
-        crate::state::read_json(&Self::path())
+        let mut config: Self = crate::state::read_json(&Self::path());
+        config.in_file = serde_json::to_value(&config).unwrap_or_default();
+        config
     }
 
-    fn save(&self) {
+    /// Takes over what another window changed since this one looked.
+    fn take_in(&mut self, file: &Self) {
+        let value = |config: &Self| serde_json::to_value(config).unwrap_or_default();
+        let mut merged = value(self);
+        crate::merge::take_changes(&mut merged, &self.in_file, &value(file));
+        if let Ok(merged) = serde_json::from_value(merged) {
+            *self = merged;
+        }
+    }
+
+    fn save(&mut self) {
         let path = Self::path();
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        if let Ok(json) = serde_json::to_string_pretty(self) {
-            crate::state::write_file(&path, &json);
+        if path.exists() {
+            let file = crate::state::read_json(&path);
+            // Not if it could not be read and was put aside.
+            if path.exists() {
+                self.take_in(&file);
+            }
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self)
+            && crate::state::write_file(&path, &json)
+        {
+            self.in_file = serde_json::to_value(&*self).unwrap_or_default();
         }
     }
 
@@ -165,7 +190,7 @@ pub struct Online {
     /// When to see again whether a check is due, in seconds of the window's clock.
     next_look: f64,
     /// The followed series the reader is looking for in other sources, to move it there.
-    migrating: Option<usize>,
+    migrating: Option<(SourceId, String)>,
     filters: filters::Filters,
     show_filters: bool,
     /// The listing shown, or none for the search.
@@ -238,6 +263,13 @@ impl Default for Online {
 }
 
 impl Online {
+    /// The child lock was closed: nothing more comes in, and no chapter opens by itself.
+    pub fn lock_up(&mut self) {
+        self.stream_stop.store(true, Ordering::Relaxed);
+        self.queue.set_paused(true);
+        self.queue.open_none();
+    }
+
     fn send(&mut self, ctx: &egui::Context, job: Job) {
         let (jobs, _) = self.worker.get_or_insert_with(|| spawn_worker(ctx.clone()));
         let _ = jobs.send(job);
@@ -519,6 +551,8 @@ impl Online {
                         };
                         if ui.selectable_label(self.tab == tab, name).clicked() {
                             self.tab = tab;
+                            // Another series is looked for from now on.
+                            self.migrating = None;
                         }
                     }
                 });

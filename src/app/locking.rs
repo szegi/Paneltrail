@@ -58,7 +58,10 @@ impl CbzApp {
 
     fn close_what_is_locked(&mut self) {
         #[cfg(feature = "online")]
-        self.close_dialog(super::dialogs::Dialog::Online);
+        {
+            self.close_dialog(super::dialogs::Dialog::Online);
+            self.online.lock_up();
+        }
         if self.pick.tool == super::tool::PickTool::Xray {
             self.pick.tool = super::tool::PickTool::None;
         }

@@ -66,6 +66,7 @@ fn odd_library(root: &Path) -> Vec<std::fs::File> {
     let _ = std::os::windows::fs::symlink_dir(root, root.join("loop"));
     #[cfg(unix)]
     let _ = std::os::unix::fs::symlink(root, root.join("loop"));
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut held = Vec::new();
     // Held by another program without sharing, as a virus scanner or a sync can.
     #[cfg(windows)]

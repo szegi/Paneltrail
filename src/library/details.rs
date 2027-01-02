@@ -180,7 +180,7 @@ impl Library {
         std::mem::take(&mut self.details_changed)
     }
 
-    fn keep_details(&mut self) {
+    pub fn keep_details(&mut self) {
         if let Some(details) = &mut self.details
             && details.own != details.kept
         {

@@ -117,6 +117,10 @@ impl SevenZPages {
             .names
             .get(page)
             .ok_or_else(|| format!("Page index {page} out of bounds"))?;
+        let mut files = self.index.files.iter();
+        if files.any(|file| file.name() == name && file.size() > read::MAX_PAGE_BYTES) {
+            return Err(read::too_large(name));
+        }
         let mut reader = match self.readers.take() {
             Some(reader) => reader,
             None => {
@@ -300,7 +304,9 @@ pub fn is_supported_archive(path: &Path) -> bool {
 }
 
 fn is_ignored_path(name: &str) -> bool {
-    name.starts_with("__MACOSX/") || name.starts_with("__MACOSX\\")
+    // What macOS keeps beside the files: a folder in archives, `._page.png` on other drives.
+    let mut parts = name.split(['/', '\\']);
+    parts.any(|part| part == "__MACOSX" || part.starts_with("._"))
 }
 
 fn is_comic_info(name: &str) -> bool {

@@ -76,6 +76,21 @@ impl CbzApp {
         match lost {
             Lost::Settings(settings) => self.settings = *settings,
             Lost::Comics(comics) => {
+                let here = self.book.path.as_deref().map(crate::identity::comic_id);
+                let open = comics
+                    .iter()
+                    .find(|(_, entry)| Some(&entry.id) == here.as_ref());
+                if let Some((_, entry)) = open
+                    && self.book.page == 0
+                {
+                    // It was saved again at its first page meanwhile.
+                    self.history.forget_comics(std::slice::from_ref(&entry.id));
+                    self.comic.progress = crate::fog::Progress::new(entry.reached);
+                    self.go_to_page(entry.page);
+                    if self.in_strip() {
+                        self.scroll.part = Some(entry.part);
+                    }
+                }
                 self.history.remember(comics);
                 self.library.look_for_begun(ctx, &self.history);
             }

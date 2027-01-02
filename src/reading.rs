@@ -492,20 +492,19 @@ impl Tracker {
         let Some(text) = crate::state::read_text(file) else {
             return;
         };
-        match serde_json::from_str(&text) {
-            Ok(log) => {
-                self.log = log;
-                self.log.tidy();
-                // Finished before finished comics were kept: nothing else leaves one without
-                // pages but with their times.
-                for comic in &self.log.comics {
-                    if comic.read.is_empty() && !comic.times.is_empty() {
-                        self.log.finished.insert(comic.id.clone());
-                    }
-                }
+        let (log, whole): (Log, _) = crate::state::parse_or_salvage(file, &text);
+        // What this window knows is better than a part of it.
+        if !whole && !self.log.days.is_empty() {
+            return;
+        }
+        self.log = log;
+        self.log.tidy();
+        // Finished before finished comics were kept: nothing else leaves one without pages but
+        // with their times.
+        for comic in &self.log.comics {
+            if comic.read.is_empty() && !comic.times.is_empty() {
+                self.log.finished.insert(comic.id.clone());
             }
-            // Keep what cannot be read instead of writing over it.
-            Err(e) => crate::state::keep_damaged(file, &e.to_string()),
         }
     }
 

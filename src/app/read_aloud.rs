@@ -85,6 +85,7 @@ impl CbzApp {
                 self.speech.waiting = Some((page, at));
                 let key = (page, self.settings.translation.fingerprint());
                 let known = self.comic.analysis.translations.contains_key(&key)
+                    || self.comic.analysis.translated.contains(&key)
                     || self.comic.analysis.translating.contains(&key);
                 if !known {
                     self.start_translation(page, false);
@@ -96,7 +97,11 @@ impl CbzApp {
         };
         let key = (page, self.settings.translation.fingerprint());
         let found = match self.comic.analysis.translations.get(&key) {
-            None => return, // Still being read.
+            None => {
+                // Still being read, or read before the program was started.
+                self.load_translation(page);
+                return;
+            }
             Some(Err(message)) => Err(message.clone()),
             Some(Ok(text)) => Ok(text
                 .bubbles

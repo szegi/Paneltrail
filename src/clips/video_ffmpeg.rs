@@ -73,12 +73,19 @@ impl File {
 
     pub fn add(&mut self, frame: &RgbaImage) -> Result<(), String> {
         let input = self.ffmpeg.stdin.as_mut().ok_or("ffmpeg is gone")?;
-        input
-            .write_all(frame.as_raw())
-            .map_err(|e| format!("ffmpeg stopped: {e}"))
+        let Err(e) = input.write_all(frame.as_raw()) else {
+            return Ok(());
+        };
+        // It hung up, and has said why.
+        self.end()?;
+        Err(format!("ffmpeg stopped: {e}"))
     }
 
     pub fn finish(mut self) -> Result<(), String> {
+        self.end()
+    }
+
+    fn end(&mut self) -> Result<(), String> {
         drop(self.ffmpeg.stdin.take());
         let status = self.ffmpeg.wait();
         let errors = self.errors.take().and_then(|e| e.join().ok());

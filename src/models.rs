@@ -4,6 +4,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, PoisonError};
 
 const HUB_BASE_URL: &str = "https://huggingface.co";
 const CHUNK: usize = 256 * 1024;
@@ -404,10 +405,43 @@ pub fn unload(path: &Path) {
     crate::speech::unload(path);
 }
 
+/// Files being downloaded now.
+static COMING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static CAME: Condvar = Condvar::new();
+
+/// The right to download a file, which one at a time has.
+struct Turn(PathBuf);
+
+impl Turn {
+    /// Waits until nobody else downloads that file.
+    fn take(target: &Path) -> Self {
+        let mut coming = COMING.lock().unwrap_or_else(PoisonError::into_inner);
+        while coming.iter().any(|path| path == target) {
+            coming = CAME.wait(coming).unwrap_or_else(PoisonError::into_inner);
+        }
+        coming.push(target.to_owned());
+        Self(target.to_owned())
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut coming = COMING.lock().unwrap_or_else(PoisonError::into_inner);
+        coming.retain(|path| *path != self.0);
+        CAME.notify_all();
+    }
+}
+
 /// Downloads a pack into `models/`, reporting `(received, total)` as it goes.
 /// Writes to a `.part` file first so an interrupted download never looks installed.
 pub fn download(pack: ModelPack, mut progress: impl FnMut(u64, u64)) -> Result<PathBuf, String> {
     let target = pack.path();
+    // Several models share a file, and may be asked for at the same time.
+    let _turn = Turn::take(&target);
+    if pack.is_installed() {
+        progress(pack.bytes, pack.bytes);
+        return Ok(target);
+    }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("Cannot create models folder: {e}"))?;
     }

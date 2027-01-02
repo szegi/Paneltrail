@@ -39,6 +39,15 @@ pub struct Followed {
 pub struct Following {
     pub items: Vec<Followed>,
     pub last_check: i64,
+    /// The series that were in the file when this window read or wrote it last.
+    #[serde(skip)]
+    in_file: BTreeSet<(SourceId, String)>,
+}
+
+impl Followed {
+    fn id(&self) -> (SourceId, String) {
+        (self.source.clone(), self.manga.key.clone())
+    }
 }
 
 pub fn now() -> i64 {
@@ -105,12 +114,27 @@ impl Following {
     }
 
     pub fn load() -> Self {
-        let following: Self = crate::state::read_json(&Self::path());
+        let mut following: Self = crate::state::read_json(&Self::path());
+        following.note_file();
         following.publish();
         following
     }
 
-    pub fn save(&self) {
+    fn note_file(&mut self) {
+        self.in_file = self.items.iter().map(Followed::id).collect();
+    }
+
+    /// Takes over what another window followed or stopped following since this one looked.
+    fn take_in(&mut self, file: Self) {
+        let there: BTreeSet<_> = file.items.iter().map(Followed::id).collect();
+        self.items
+            .retain(|f| there.contains(&f.id()) || !self.in_file.contains(&f.id()));
+        let here: BTreeSet<_> = self.items.iter().map(Followed::id).collect();
+        let new = |f: &Followed| !here.contains(&f.id()) && !self.in_file.contains(&f.id());
+        self.items.extend(file.items.into_iter().filter(new));
+    }
+
+    pub fn save(&mut self) {
         if cfg!(test) {
             // Tests work on the list alone, never on the reader's file.
             self.publish();
@@ -120,8 +144,17 @@ impl Following {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        if let Ok(json) = serde_json::to_string_pretty(self) {
-            crate::state::write_file(&path, &json);
+        if path.exists() {
+            let file = crate::state::read_json(&path);
+            // Not if it could not be read and was put aside.
+            if path.exists() {
+                self.take_in(file);
+            }
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self)
+            && crate::state::write_file(&path, &json)
+        {
+            self.note_file();
         }
         self.publish();
     }

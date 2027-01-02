@@ -14,7 +14,10 @@ const GUIDED_FROM: f32 = 640.0;
 impl CbzApp {
     /// Whether the toolbar says which panel is read.
     pub(super) fn toolbar_counts(&self) -> bool {
-        self.chrome.hud && !self.settings.comfort.auto_hide && !self.has_tool_bar()
+        self.chrome.hud
+            && !self.settings.comfort.auto_hide
+            && !self.has_tool_bar()
+            && self.chrome.counter_fits
     }
 
     /// The toolbar, docked or floating, the docked slider, or a button to bring them back.
@@ -159,9 +162,13 @@ impl CbzApp {
         /// finding, and for the guided view.
         const NAME_FROM: f32 = 1060.0;
         const PIN_FROM: f32 = 860.0;
+        /// Below this, the page number stands over the page instead.
+        const NUMBER_FROM: f32 = 520.0;
         let mut clicks = Vec::new();
         let width = ui.available_width();
-        self.slider.in_bar = self.book.pages > 0;
+        self.chrome.counter_fits = width >= NUMBER_FROM;
+        // Or else the field to type a page into is beside the slider.
+        self.slider.in_bar = self.book.pages > 0 && self.chrome.counter_fits;
         let whole = egui::vec2(width, crate::theme::CONTROL);
         ui.allocate_ui_with_layout(
             whole,
@@ -196,11 +203,14 @@ impl CbzApp {
                             .0
                             .on_hover_text(tr("Pin a picture of a panel, to come back to it"));
                     }
-                    self.draw_translate_button(ui, &mut clicks);
+                    // In a narrower window it is among the looks.
+                    if self.chrome.counter_fits {
+                        self.draw_translate_button(ui, &mut clicks);
+                    }
                     if room.1 {
                         self.guided_button(ui, &mut clicks);
                     }
-                    if self.book.pages > 0 {
+                    if self.book.pages > 0 && self.chrome.counter_fits {
                         ui.separator();
                         // Beside the page, and not once more over the drawing.
                         if let Some((panel, hint)) = self.panel_in_comic() {

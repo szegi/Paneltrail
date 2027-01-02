@@ -6,6 +6,7 @@ use crate::fog;
 use crate::identity::comic_id;
 use crate::state::{AppState, ResumeMode};
 use std::path::PathBuf;
+use std::time::Duration;
 
 impl CbzApp {
     /// Counts the pages on screen and the time spent on them.
@@ -57,7 +58,13 @@ impl CbzApp {
         let now = Self::now(ctx);
         // Not in the middle of a drag or a word.
         let busy = ctx.input(|i| i.pointer.any_down()) || ctx.text_edit_focused();
-        if busy || now - self.chrome.saved_settings.1 < EVERY {
+        if busy {
+            return;
+        }
+        let wait = self.chrome.saved_settings.1 + EVERY - now;
+        if wait > 0.0 {
+            // The window may not be drawn again by itself, and then nothing would be saved.
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
             return;
         }
         self.chrome.saved_settings.1 = now;
@@ -97,6 +104,8 @@ impl CbzApp {
     /// Forgets that comics were read and where reading stopped. The stats keep what they counted.
     /// The open comic goes back to its first page: its old place would be saved again otherwise.
     pub(super) fn mark_unread(&mut self, ctx: &egui::Context, ids: &[String]) {
+        // The open comic has its place only here until the next save.
+        self.note_place();
         let taken = self.history.entries_of(ids);
         if !taken.is_empty() {
             let text = match &taken[..] {
@@ -140,7 +149,8 @@ impl CbzApp {
         self.state_to_save().save_later();
     }
 
-    pub(super) fn state_to_save(&mut self) -> AppState {
+    /// Notes in the history where the reader is in the open comic.
+    fn note_place(&mut self) {
         self.book.saved_part = self.part_of_page();
         if let Some(file) = &self.book.path {
             let hidden = self.incognito.comic;
@@ -154,6 +164,10 @@ impl CbzApp {
             let view = self.view_now();
             self.history.set_view(file, view);
         }
+    }
+
+    pub(super) fn state_to_save(&mut self) -> AppState {
+        self.note_place();
         self.settings.keep_worn();
         self.book.saved_place = (self.book.page, None);
         let (last_file, last_page) = if self.settings.resume_mode == ResumeMode::Off {
@@ -163,7 +177,7 @@ impl CbzApp {
             let shown = self.history.recent().next();
             shown.map_or((None, 0), |(_, e)| (Some(e.path.clone()), e.page))
         } else if let Some(ref file) = self.book.path {
-            (Some(file.clone()), self.book.page)
+            (Some(crate::identity::lasting(file)), self.book.page)
         } else if let Some((file, page)) =
             self.book.resume_target.as_ref().or(self.book.away.as_ref())
         {

@@ -308,7 +308,7 @@ impl Pinboard {
 
     fn reload(&mut self) {
         let Some(place) = &self.place else { return };
-        let Ok(text) = std::fs::read_to_string(place.list()) else {
+        let Some(text) = crate::state::read_text(&place.list()) else {
             return;
         };
         match serde_json::from_str(&text) {
@@ -610,6 +610,30 @@ mod tests {
         again.put_back();
         assert_eq!(again.len(), 1);
 
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn pins_that_cannot_be_read_are_not_written_over() {
+        let name = format!("paneltrail-pins-damaged-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        let ctx = egui::Context::default();
+        let mut board = Pinboard::default();
+        board.turn_to_at(Path::new("one.cbz"), &folder);
+        for page in 0..3 {
+            board.add(&ctx, vec![part(page, 0.0, 0.5)], 1.0);
+        }
+        let list = board.place.as_ref().unwrap().list();
+        let mut bytes = std::fs::read(&list).unwrap();
+        bytes.push(0xff);
+        std::fs::write(&list, &bytes).unwrap();
+        let mut again = Pinboard::default();
+        again.turn_to_at(Path::new("one.cbz"), &folder);
+        again.add(&ctx, vec![part(7, 0.0, 0.5)], 1.0);
+        let files = std::fs::read_dir(list.parent().unwrap()).unwrap().flatten();
+        let kept = files.filter(|f| f.file_name().to_string_lossy().contains(".damaged-"));
+        let kept: Vec<Vec<u8>> = kept.map(|f| std::fs::read(f.path()).unwrap()).collect();
+        assert_eq!(kept, [bytes]);
         let _ = std::fs::remove_dir_all(folder);
     }
 

@@ -96,7 +96,7 @@ fn columns(width: f32, folders: bool) -> Vec<(Column, f32, f32)> {
     placed
 }
 
-fn size_of(bytes: u64) -> String {
+pub(super) fn size_of(bytes: u64) -> String {
     match bytes {
         0..1_000_000 => format!("{} KB", bytes.div_ceil(1000)),
         1_000_000..1_000_000_000 => format!("{:.1} MB", bytes as f64 / 1e6),

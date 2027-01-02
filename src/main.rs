@@ -4,6 +4,7 @@
 
 mod accordion;
 mod analysis;
+mod any_path;
 mod app;
 mod appearance;
 mod archive;

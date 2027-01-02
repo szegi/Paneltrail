@@ -196,7 +196,7 @@ impl Source {
         let file = read_source_file(folder)?;
         let bytes = std::fs::read(folder.join("main.wasm"))
             .map_err(|e| OnlineError::File(format!("Cannot read main.wasm: {e}")))?;
-        let mut store = Store::default();
+        let mut store = host::limits::store();
         let module = Module::new(&store, bytes)
             .map_err(|e| OnlineError::Unreadable(format!("Not a source: {e}")))?;
         let mut defaults = UserDefaults::new();
@@ -216,6 +216,7 @@ impl Source {
         host::fill_missing(&mut store, &module, &mut imports);
         let instance = Instance::new(&mut store, &module, &imports)
             .map_err(|e| OnlineError::Source(format!("Cannot start the source: {e}")))?;
+        host::limits::allow_work(&mut store, &instance);
         let memory = instance
             .exports
             .get_memory("memory")
@@ -235,6 +236,10 @@ impl Source {
         Ok(source)
     }
 
+    pub fn id(&self) -> &SourceId {
+        &self.file.info.id
+    }
+
     pub fn has(&self, name: &str) -> bool {
         self.instance.exports.get_function(name).is_ok()
     }
@@ -246,7 +251,11 @@ impl Source {
             .get_function(name)
             .map_err(|_| OnlineError::Source(format!("The source cannot do {name}")))?
             .clone();
+        host::limits::allow_work(&mut self.store, &self.instance);
         function.call(&mut self.store, args).map_err(|e| {
+            if host::limits::is_used_up(&mut self.store, &self.instance) {
+                return OnlineError::Source("The source took too long and was stopped".into());
+            }
             let said = self.env.as_ref(&self.store).stdout.trim().to_string();
             let said = said.lines().last().unwrap_or_default().to_string();
             OnlineError::Source(if said.is_empty() {

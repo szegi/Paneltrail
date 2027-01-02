@@ -271,15 +271,22 @@ impl Online {
                     {
                         *act = Some(Browse::Follow(FollowAsk::Follow));
                     }
-                    let elsewhere = self.migrating.or_else(|| {
-                        self.following.items.iter().position(|f| {
-                            &f.source != id && follow::same_title(&f.manga.title, &manga.title)
-                        })
+                    // One looked for elsewhere may have another title there, but then it is
+                    // told which series would be replaced.
+                    let items = &self.following.items;
+                    let same = items.iter().position(|f| {
+                        &f.source != id && follow::same_title(&f.manga.title, &manga.title)
                     });
+                    let wanted = (self.migrating.as_ref())
+                        .and_then(|(source, key)| self.following.find(&source.to_string(), key));
+                    let elsewhere = same.or(wanted);
                     if let Some(from) = elsewhere
                         && let Some(old) = self.following.items.get(from)
                         && ui
-                            .button(tr(format!("Follow here instead of {}", old.source_name)))
+                            .button(tr(format!(
+                                "Follow here instead of “{}” in {}",
+                                old.manga.title, old.source_name
+                            )))
                             .on_hover_text(tr("Move the series to this source. Chapters up \
                                  to the last one seen there count as seen here."))
                             .clicked()

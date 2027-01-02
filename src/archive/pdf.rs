@@ -100,7 +100,7 @@ impl PdfPages {
 fn scale_for(width: f32, height: f32) -> f32 {
     let (width, height) = (width.max(1.0), height.max(1.0));
     let largest = (LONGEST_SIDE / width).min(LONGEST_SIDE / height).min(16.0);
-    (PAGE_HEIGHT / height).clamp(0.1, largest)
+    (PAGE_HEIGHT / height).max(0.1).min(largest)
 }
 
 /// The most a page is enlarged, where `finest` is the enlargement that shows all of its detail.

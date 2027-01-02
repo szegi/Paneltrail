@@ -1,8 +1,58 @@
 //! Just enough HTTP for the page in the browser: one request for each connection.
 
-use std::io::{BufRead as _, BufReader, Read, Write as _};
+use std::io::{BufRead as _, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// A connection that has so much time for all that goes over it: one that sends or takes a byte
+/// now and then does not hold it forever.
+pub(super) struct Timed {
+    stream: TcpStream,
+    time: Duration,
+    until: Instant,
+}
+
+impl Timed {
+    pub(super) fn new(stream: TcpStream, time: Duration) -> Self {
+        Self {
+            stream,
+            time,
+            until: Instant::now() + time,
+        }
+    }
+
+    /// Gives it all the time again.
+    pub(super) fn start_over(&mut self) {
+        self.until = Instant::now() + self.time;
+    }
+
+    fn left(&self) -> std::io::Result<Option<Duration>> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        Ok(Some(left))
+    }
+}
+
+impl Read for Timed {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        self.stream.set_read_timeout(self.left()?)?;
+        self.stream.read(buffer)
+    }
+}
+
+impl Write for Timed {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        self.stream.set_write_timeout(self.left()?)?;
+        self.stream.write(buffer)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
+}
 
 const MOST_HEAD: u64 = 16 * 1024;
 
@@ -162,7 +212,7 @@ impl Reply {
         }
     }
 
-    pub(super) fn send(&self, out: &mut TcpStream) -> std::io::Result<()> {
+    pub(super) fn send(&self, out: &mut impl Write) -> std::io::Result<()> {
         let keep = match self.keep {
             0 => "no-store".to_owned(),
             seconds => format!("private, max-age={seconds}"),
@@ -219,6 +269,22 @@ mod tests {
     fn request(text: &str) -> Request {
         let mut reader = BufReader::new(text.as_bytes());
         Request::read(&mut reader).unwrap().unwrap()
+    }
+
+    #[test]
+    fn a_device_that_sends_a_byte_now_and_then_is_hung_up_on() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut device = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        std::thread::spawn(move || {
+            while device.write_all(b"x").is_ok() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let start = Instant::now();
+        let mut reader = BufReader::new(Timed::new(stream, Duration::from_millis(200)));
+        assert!(Request::read(&mut reader).is_err());
+        assert!(start.elapsed() < Duration::from_secs(5));
     }
 
     #[test]

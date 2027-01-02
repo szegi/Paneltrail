@@ -139,7 +139,7 @@ impl CbzApp {
         };
         let inside = place.shrink2(egui::vec2(10.0, 4.0));
         let mut room = inside.width();
-        let mut end = key.map_or_else(String::new, hotkeys::primary_label);
+        let mut end = key.map_or_else(String::new, |key| tr(hotkeys::primary_label(key)));
         if on {
             end = format!("{}   {end}", tr("On"));
         }

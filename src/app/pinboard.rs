@@ -257,13 +257,9 @@ impl CbzApp {
         };
         let title = self.comic.title.as_deref();
         for part in &pin.parts {
-            let pick = cards::Pick::Area(self.part_on_page(part));
-            let there = (self.studios.collected.of(&comic))
-                .any(|(_, page, known)| page == part.page && known == pick);
-            if !there {
-                let name = || cards::comic_name(title, &comic);
-                self.studios.collected.toggle(&comic, name, part.page, pick);
-            }
+            let pick = cards::Pick::Area(part.area);
+            let name = || cards::comic_name(title, &comic);
+            self.studios.collected.add(&comic, name, part.page, pick);
         }
         if self.pick.tool != PickTool::Clip {
             self.toggle_clip();

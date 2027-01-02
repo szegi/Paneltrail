@@ -11,13 +11,18 @@ pub fn merge(ours: &AppSettings, known: &AppSettings, theirs: &AppSettings) -> O
     serde_json::from_value(merged).ok()
 }
 
-fn take_changes(ours: &mut Value, known: &Value, theirs: &Value) {
+pub fn take_changes(ours: &mut Value, known: &Value, theirs: &Value) {
     if let (Value::Object(ours), Value::Object(known), Value::Object(theirs)) =
         (&mut *ours, known, theirs)
     {
-        for (name, ours) in ours {
+        for (name, ours) in ours.iter_mut() {
             if let (Some(known), Some(theirs)) = (known.get(name), theirs.get(name)) {
                 take_changes(ours, known, theirs);
+            }
+        }
+        for (name, theirs) in theirs {
+            if !known.contains_key(name) && !ours.contains_key(name) {
+                ours.insert(name.clone(), theirs.clone());
             }
         }
     } else if ours == known {

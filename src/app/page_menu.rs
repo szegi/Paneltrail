@@ -119,6 +119,7 @@ impl CbzApp {
             }
             Some(Choice::CardPanel) => self.do_action(ctx, Action::ToggleCard),
             Some(Choice::PinPage) => self.pin_part(ctx, page, NormRect::FULL),
+            Some(Choice::Turn) if reading && self.in_strip() => self.turn_page(ctx),
             Some(Choice::Turn) if reading => self.turn_this_page(page),
             Some(Choice::Turn) => {
                 self.turn_this_page(page);

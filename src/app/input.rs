@@ -72,6 +72,11 @@ impl CbzApp {
             return;
         }
 
+        if ctx.text_edit_focused() {
+            // The keys are letters of a field in some window over the page.
+            actions.retain(|action| *action == Action::Escape);
+        }
+
         if self.overview.is_leaving() && !actions.is_empty() {
             // The key is for the page that is coming.
             self.overview.close();
@@ -306,7 +311,7 @@ impl CbzApp {
                 let text = format!("The guided view shows one panel at a time. {key} leaves it");
                 self.say_briefly(ctx, text);
             }
-            Action::ToggleSpread => self.toggle_spread_mode(),
+            Action::ToggleSpread => self.show_layout(self.spread_mode.next()),
             Action::ToggleGuided => self.toggle_guided(),
             Action::TogglePanelMap => self.overlays.panel_map = !self.overlays.panel_map,
             Action::ToggleTranslation => self.overlays.translation = !self.overlays.translation,
@@ -326,9 +331,13 @@ impl CbzApp {
                     self.say_switched(ctx, "Spoiler cover", self.settings.cover_unread);
                 }
                 if self.covering() {
-                    let text =
-                        "Spoiler cover on. A click uncovers the next panel, Esc turns it off";
-                    self.say_briefly(ctx, text);
+                    let key = hotkeys::primary_label(Action::ToggleCover);
+                    self.say_briefly(
+                        ctx,
+                        format!(
+                            "Spoiler cover on. A click uncovers the next panel, {key} turns it off"
+                        ),
+                    );
                 }
             }
             Action::ToggleBubblePop => {
@@ -448,6 +457,8 @@ impl CbzApp {
             // Only the balloon goes back.
         } else if self.comic.past_the_end {
             self.comic.past_the_end = false;
+        } else if std::mem::take(&mut self.overlays.panel_map) {
+            // Only the panel map goes away.
         } else if self.comic.picks.xray_popup.is_some() && !self.settings.windows.xray.own {
             self.comic.picks.xray_popup = None;
         } else if self.pick.tool != PickTool::None {

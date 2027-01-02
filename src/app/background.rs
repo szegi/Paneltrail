@@ -13,6 +13,7 @@ use crate::cards;
 use crate::comfort;
 use crate::geometry::NormRect;
 use crate::guided;
+use crate::lang::tr;
 use crate::loader::{Event, PageId};
 use crate::panels::DetectorKind;
 use crate::scale;
@@ -401,8 +402,6 @@ impl CbzApp {
         }
         self.overview.clear();
         self.comic.forget_places();
-        // The pages of the other comics are cut in the same way.
-        self.studios.collected = Default::default();
         self.pick.preview.clear();
         self.reset_view();
         self.guide.pending_stop = Some(StopTarget::First);
@@ -603,7 +602,11 @@ impl CbzApp {
                         self.book.opening = None;
                         let name = path.file_name().unwrap_or(path.as_os_str());
                         let name = name.to_string_lossy();
-                        self.chrome.status = Some(format!("Cannot open {name}\n{message}"));
+                        self.chrome.status = Some(format!(
+                            "{}\n{}",
+                            tr(format!("Cannot open {name}")),
+                            tr(message)
+                        ));
                         self.book.failed = Some(path.to_path_buf());
                         // Not the name of the comic that was open before.
                         ctx.send_viewport_cmd(egui::ViewportCommand::Title("Paneltrail".into()));

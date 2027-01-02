@@ -71,7 +71,10 @@ impl CbzApp {
 
     /// The number of the page in the corner, if the reader wants to see it all the time.
     pub(super) fn draw_corner_number(&self, canvas: &Canvas) {
-        if !self.settings.comfort.page_number {
+        // Also where a narrow toolbar has no room for it.
+        let missing =
+            self.chrome.hud && !self.chrome.counter_fits && !self.settings.comfort.auto_hide;
+        if !self.settings.comfort.page_number && !missing {
             return;
         }
         let Canvas { painter, rect, .. } = *canvas;

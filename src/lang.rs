@@ -170,6 +170,12 @@ fn translated(text: &str) -> Option<String> {
     if let Some(polish) = list.exact.get(text) {
         return Some((*polish).to_owned());
     }
+    // Something in brackets that is no key: "{} ({}% of your reading time)".
+    let bracketed = |p: &&Pattern| p.parts[0].is_empty() && p.parts[1].starts_with(" (");
+    let mut bracketed = list.patterns.iter().filter(bracketed);
+    if let Some(polish) = bracketed.find_map(|pattern| pattern.fill(text)) {
+        return Some(polish);
+    }
     // "Guided (G)": the key stays.
     if let Some((name, key)) = text.strip_suffix(')').and_then(|t| t.rsplit_once(" ("))
         && let Some(polish) = list.exact.get(name)
@@ -340,6 +346,19 @@ mod tests {
     }
 
     #[test]
+    fn what_is_wrong_with_a_comic_is_told_in_polish() {
+        for text in [
+            crate::archive::EMPTY_FILE,
+            "No supported images found in this archive.",
+            "Failed to open PDF (encrypted PDFs are not supported): x",
+            "Failed to read PDF file: x",
+            "Less than a minute left",
+        ] {
+            assert!(translated(text).is_some(), "{text}");
+        }
+    }
+
+    #[test]
     fn the_list_is_whole() {
         let holes = |text: &str| {
             text.matches("{}").count()
@@ -360,6 +379,82 @@ mod tests {
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.starts_with("##"));
         assert_eq!(lines.count() % 2, 0);
+    }
+
+    /// Names and signs that are the same in every language.
+    #[cfg(feature = "online")]
+    const SAME: &[&str] = &[
+        "Esc",
+        "Incognito",
+        "Paneltrail",
+        "GitHub",
+        "Komaz",
+        "Apache License 2.0",
+        "GIF",
+        "MP4",
+        "WebM",
+        "https://…/index.min.json",
+    ];
+
+    #[cfg(feature = "online")]
+    /// The texts written out in the calls of `tr`. Those put together from parts are not seen.
+    fn written_out(code: &str) -> Vec<String> {
+        let calls = code.match_indices("tr(").filter(|(at, _)| {
+            let before = code[..*at].chars().next_back();
+            before.is_none_or(|c| !c.is_alphanumeric() && c != '_')
+        });
+        let text = |(at, call): (usize, &str)| {
+            let inside = code[at + call.len()..].trim_start().strip_prefix('"')?;
+            let mut text = String::new();
+            let mut letters = inside.chars().peekable();
+            loop {
+                match letters.next()? {
+                    '"' => return Some(text),
+                    '\\' => match letters.next()? {
+                        'n' => text.push('\n'),
+                        '\n' => while letters.next_if(|c| c.is_whitespace()).is_some() {},
+                        'u' => {
+                            let code: String = letters.by_ref().take_while(|c| *c != '}').collect();
+                            let code = u32::from_str_radix(code.trim_start_matches('{'), 16);
+                            text.extend(code.ok().and_then(char::from_u32));
+                        }
+                        other => text.push(other),
+                    },
+                    other => text.push(other),
+                }
+            }
+        };
+        calls.filter_map(text).collect()
+    }
+
+    /// The texts of reading online are left out of the list with it, but not out of the code.
+    #[cfg(feature = "online")]
+    #[test]
+    fn every_text_of_the_program_is_in_the_list() {
+        let mut folders = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let (mut seen, mut missing) = (0, Vec::new());
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let code = std::fs::read_to_string(&path).unwrap();
+                    // Windows may have checked it out with its own line ends.
+                    let code = code.replace("\r\n", "\n");
+                    let code = code.split("\n#[cfg(test)]\nmod tests").next().unwrap();
+                    for text in written_out(code) {
+                        seen += 1;
+                        let words = text.chars().filter(|c| c.is_alphabetic()).count() > 1;
+                        if words && !SAME.contains(&&*text) && translated(&text).is_none() {
+                            missing.push(format!("{}: {text}", path.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen > 500, "{seen} texts");
+        assert!(missing.is_empty(), "not in Polish:\n{}", missing.join("\n"));
     }
 
     #[test]
