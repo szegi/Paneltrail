@@ -580,12 +580,12 @@ impl CbzApp {
 
     /// What else can be set of what is on, and models that it still needs, right under its row.
     fn draw_look_details(&mut self, ui: &mut egui::Ui, looks: &[Look], beside: f32) {
-        if looks.contains(&Look::Filter(self.settings.color_filter)) {
-            if let Some(error) = self.effects.color_filters.error() {
-                let text = format!("Color filters do not work on this computer: {error}");
-                let text = egui::RichText::new(tr(text)).color(ui.visuals().error_fg_color);
-                ui.add(egui::Label::new(text).wrap());
-            }
+        if looks.contains(&Look::Filter(self.settings.color_filter))
+            && let Some(error) = self.effects.color_filters.error()
+        {
+            let text = format!("Color filters do not work on this computer: {error}");
+            let text = egui::RichText::new(tr(text)).color(ui.visuals().error_fg_color);
+            ui.add(egui::Label::new(text).wrap());
         }
         if looks.contains(&Look::Panels) && self.guide.on {
             let settings = &mut self.settings;

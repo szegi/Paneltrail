@@ -9,6 +9,13 @@ readme = "README.md"
 keywords = ["cbz", "comic", "manga", "reader", "egui"]
 categories = ["gui", "multimedia::images"]
 
+# A matter of taste: loops over the three colors of a pixel read well as they are.
+[lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+needless_range_loop = "allow"
+type_complexity = "allow"
+wrong_self_convention = "allow"
+
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "links", "clipboard", "accesskit"] }
 # The emoji fonts also have signs such as the arrow of menus, which not every system has.

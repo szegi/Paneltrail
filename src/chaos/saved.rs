@@ -115,7 +115,7 @@ fn shown(path: &Path, page: usize, total: usize) -> Option<Shown<'_>> {
         pages: vec![page, page + 1],
         total,
         readable: true,
-        by_panel: page % 2 == 0,
+        by_panel: page.is_multiple_of(2),
         translated: false,
     })
 }

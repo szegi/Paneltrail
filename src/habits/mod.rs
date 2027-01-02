@@ -252,9 +252,9 @@ impl Window {
                     ),
                 ),
                 (
-                    streak as usize,
+                    streak,
                     lang::counted(
-                        streak as usize,
+                        streak,
                         ("day in a row", "days in a row"),
                         ["dzień z rzędu", "dni z rzędu", "dni z rzędu"],
                     ),

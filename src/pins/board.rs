@@ -243,17 +243,17 @@ impl Pinboard {
                 ui.set_width(width);
                 let header = theme::header(ui);
                 crossed = theme::wide_cross(ui);
-                let switch;
-                if width >= SWITCH_FROM {
+
+                let switch = if width >= SWITCH_FROM {
                     let place = header.with_max_x(header.right() - theme::WINDOW_CONTROL - 12.0);
                     let layout = egui::Layout::right_to_left(egui::Align::Center);
                     let place = egui::UiBuilder::new().max_rect(place).layout(layout);
                     let mut bar = ui.new_child(place);
                     bar.set_clip_rect(screen);
-                    switch = self.draw_switch(&mut bar);
+                    self.draw_switch(&mut bar)
                 } else {
-                    switch = self.draw_switch(ui);
-                }
+                    self.draw_switch(ui)
+                };
                 choice = self.contents(ui, width, height, can_add, back, filter);
                 if switch {
                     choice = Some(Choice::Switch);

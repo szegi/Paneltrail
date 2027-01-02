@@ -972,8 +972,10 @@ mod effect_tests {
 
     #[test]
     fn depth_and_foil_go_on_and_off_by_themselves() {
-        let mut settings = AppSettings::default();
-        settings.depth_strength = 0.0;
+        let mut settings = AppSettings {
+            depth_strength: 0.0,
+            ..AppSettings::default()
+        };
         settings.set_depth(false, true);
         assert!(settings.is_foiled() && !settings.is_shifted());
         settings.set_depth(true, true);
