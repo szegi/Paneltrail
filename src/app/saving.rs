@@ -18,7 +18,7 @@ impl CbzApp {
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let readable = focused
             && self.is_page_shown()
-            && !self.any_dialog_open()
+            && !self.is_window_over()
             && pages.iter().all(|p| self.comic.textures.contains_key(p));
         let fingerprint = self.settings.translation.fingerprint();
         let translated = self.overlays.translation

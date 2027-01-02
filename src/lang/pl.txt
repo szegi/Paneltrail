@@ -3596,6 +3596,27 @@ W widoku przewijania strony leżą prosto
 Cannot open {}
 Nie można otworzyć: {}
 
+No supported images found in this archive.
+W tym pliku nie ma obrazów, które program umie otworzyć.
+
+This file is empty (0 bytes). Its download probably did not finish; get it again.
+Ten plik jest pusty (0 bajtów). Pewnie nie pobrał się do końca, więc pobierz go jeszcze raz.
+
+Failed to read PDF file: {}
+Nie udało się odczytać pliku PDF: {}
+
+Failed to open PDF (encrypted PDFs are not supported): {}
+Nie udało się otworzyć pliku PDF (zaszyfrowane pliki PDF nie są obsługiwane): {}
+
+Failed to read RAR header: {}
+Nie udało się odczytać nagłówka RAR: {}
+
+Failed to read page {}: {}
+Nie udało się odczytać strony {}: {}
+
+Less than a minute left
+Została mniej niż minuta
+
 Finished on {}
 Ukończono {}
 

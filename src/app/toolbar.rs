@@ -87,7 +87,7 @@ impl CbzApp {
             self.aids.rest = comfort::Rest::default();
             return false;
         }
-        let hold = self.any_dialog_open()
+        let hold = self.is_window_over()
             || self.slider.dragging
             || self.pins.typing()
             || self.is_menu_open(ctx);
@@ -163,8 +163,9 @@ impl CbzApp {
         const NUMBER_FROM: f32 = 520.0;
         let mut clicks = Vec::new();
         let width = ui.available_width();
-        self.slider.in_bar = self.book.pages > 0;
         self.chrome.counter_fits = width >= NUMBER_FROM;
+        // Or else the field to type a page into is beside the slider.
+        self.slider.in_bar = self.book.pages > 0 && self.chrome.counter_fits;
         let whole = egui::vec2(width, crate::theme::CONTROL);
         ui.allocate_ui_with_layout(
             whole,

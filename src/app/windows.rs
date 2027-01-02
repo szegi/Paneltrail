@@ -75,7 +75,7 @@ impl CbzApp {
     }
 
     pub(super) fn draw_library(&mut self, ui: &mut egui::Ui) {
-        let active = !self.any_dialog_open();
+        let active = !self.is_window_over();
         // Pages from inside a comic would be spoilers.
         let leaf = !self.covering();
         let row = self.settings.comfort.reading_row;

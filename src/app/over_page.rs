@@ -2,6 +2,7 @@
 //! a click or a key, asks here instead of going through the windows one by one.
 
 use super::CbzApp;
+use super::losing::Quitting;
 
 /// What fills the window, below all windows and menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +19,8 @@ pub(super) enum Ground {
 /// these, see [`CbzApp::is_menu_open`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Over {
+    /// A question about unsaved work, which has all keys and clicks until it is answered.
+    Question,
     /// A window that stops page turning.
     Dialog,
     /// They stand beside the page, which can be turned to see what they change.
@@ -58,7 +61,9 @@ impl CbzApp {
     }
 
     pub(super) fn over(&self) -> Over {
-        if self.dialog_open() {
+        if self.is_asking() {
+            Over::Question
+        } else if self.dialog_open() {
             Over::Dialog
         } else if self.any_dialog_open() {
             Over::Settings
@@ -72,24 +77,45 @@ impl CbzApp {
         }
     }
 
+    /// Whether the program asks if it may end. Questions in the other windows are only over those.
+    pub(super) fn is_asking(&self) -> bool {
+        self.chrome.quitting == Quitting::Asking
+    }
+
+    /// Whether a window or a question has the keys, also while the settings stand beside the page.
+    pub(super) fn is_window_over(&self) -> bool {
+        matches!(self.over(), Over::Question | Over::Dialog | Over::Settings)
+    }
+
     /// Whether a menu is open, for which the next click is.
     pub(super) fn is_menu_open(&self, ctx: &egui::Context) -> bool {
         egui::Popup::is_any_open(ctx) || self.aids.thumb_menu.is_open()
     }
 
-    /// Whether the slider may come up because the pointer is at `at`.
-    pub(super) fn may_slider_come_up(&self, ctx: &egui::Context, at: egui::Pos2) -> bool {
-        self.over().leaves_room_for_slider() && self.is_free_at(ctx, at)
+    /// Whether the slider may come up at `place` because the pointer is at `at`.
+    pub(super) fn may_slider_come_up(
+        &self,
+        ctx: &egui::Context,
+        at: egui::Pos2,
+        place: egui::Rect,
+    ) -> bool {
+        self.over().leaves_room_for_slider() && self.is_free(ctx, at, place)
     }
 
-    /// Whether an arrow at the edge of the page may come up because the pointer is at `at`.
-    pub(super) fn may_arrow_come_up(&self, ctx: &egui::Context, at: egui::Pos2) -> bool {
-        self.over().leaves_room_for_arrows() && self.is_free_at(ctx, at)
+    /// Whether an arrow may come up at `place`, at the edge of the page, because the pointer is
+    /// at `at`.
+    pub(super) fn may_arrow_come_up(
+        &self,
+        ctx: &egui::Context,
+        at: egui::Pos2,
+        place: egui::Rect,
+    ) -> bool {
+        self.over().leaves_room_for_arrows() && self.is_free(ctx, at, place)
     }
 
-    /// Whether no menu is open, and no window is under the pointer. This sees every window, also
-    /// those of the cards, the clips and the other devices.
-    fn is_free_at(&self, ctx: &egui::Context, at: egui::Pos2) -> bool {
+    /// Whether no menu is open, and no window is under the pointer or at `place`. This sees every
+    /// window inside the main one, also that of the other devices.
+    fn is_free(&self, ctx: &egui::Context, at: egui::Pos2, place: egui::Rect) -> bool {
         if self.is_menu_open(ctx) {
             return false;
         }
@@ -97,7 +123,8 @@ impl CbzApp {
         ctx.memory(|m| {
             let layers = m.areas().visible_layer_ids();
             let mut windows = layers.iter().filter(|l| l.order == egui::Order::Middle);
-            !windows.any(|l| m.area_rect(l.id).is_some_and(|rect| rect.contains(at)))
+            let in_the_way = |rect: egui::Rect| rect.contains(at) || rect.intersects(place);
+            !windows.any(|l| m.area_rect(l.id).is_some_and(in_the_way))
         })
     }
 }

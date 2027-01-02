@@ -375,12 +375,14 @@ impl eframe::App for CbzApp {
                 self.draw_canvas(ui);
             });
         self.end_try(tried);
+        // Not over the panel map, which stands beside the page.
+        let over_page = viewport_rect.with_max_x(page.response.rect.right());
 
         if has_slider && !dock_slider {
-            self.draw_floating_slider(&ctx, viewport_rect);
+            self.draw_floating_slider(&ctx, over_page);
         }
 
-        self.draw_accordion(&ctx, viewport_rect);
+        self.draw_accordion(&ctx, over_page);
         self.draw_thumb_menu(&ctx, viewport_rect);
 
         self.draw_settings_window(&ctx, viewport_rect);

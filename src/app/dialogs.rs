@@ -46,12 +46,13 @@ impl CbzApp {
         }
     }
 
-    /// Whether a window that stops page turning is open. The settings do not: the page beside
+    /// Whether a window or a question that stops page turning is open. The settings do not: the page beside
     /// them shows what they change.
     pub(super) fn dialog_open(&self) -> bool {
-        Dialog::ALL
-            .iter()
-            .any(|&dialog| dialog != Dialog::Settings && self.is_dialog_open(dialog))
+        self.is_asking()
+            || Dialog::ALL
+                .iter()
+                .any(|&dialog| dialog != Dialog::Settings && self.is_dialog_open(dialog))
     }
 
     pub(super) fn any_dialog_open(&self) -> bool {
