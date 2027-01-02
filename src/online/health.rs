@@ -2,11 +2,11 @@
 //! fetches the first picture, the way reading does, and says which step broke. A site that
 //! changed makes a source fail in one of these steps, long before anyone tries to read.
 
-use std::sync::atomic::AtomicBool;
 use super::error::OnlineError;
 use super::fetch;
 use super::source::Source;
 use super::types::{Chapter, Manga, PageContent};
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 /// The word searched for; nearly every title has it somewhere.

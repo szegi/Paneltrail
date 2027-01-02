@@ -263,6 +263,13 @@ impl Default for Online {
 }
 
 impl Online {
+    /// The child lock was closed: nothing more comes in, and no chapter opens by itself.
+    pub fn lock_up(&mut self) {
+        self.stream_stop.store(true, Ordering::Relaxed);
+        self.queue.set_paused(true);
+        self.queue.open_none();
+    }
+
     fn send(&mut self, ctx: &egui::Context, job: Job) {
         let (jobs, _) = self.worker.get_or_insert_with(|| spawn_worker(ctx.clone()));
         let _ = jobs.send(job);

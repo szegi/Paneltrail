@@ -49,6 +49,8 @@ whatlang = "0.18"
 llama-cpp-2 = { version = "0.1.161", optional = true }
 # Runs Aidoku sources for reading online (WebAssembly, so no Java and no server).
 wasmer = { version = "6.1", optional = true }
+# Stops a source that runs without end.
+wasmer-middlewares = { version = "6.1", optional = true }
 scraper = { version = "0.25", optional = true }
 ego-tree = { version = "0.10", optional = true }
 postcard = { version = "1.1", default-features = false, features = ["alloc"], optional = true }
@@ -77,7 +79,7 @@ default = ["onnx", "llama", "online"]
 onnx = ["dep:ort", "dep:tokenizers", "dep:unicode-normalization"]
 llama = ["dep:llama-cpp-2"]
 # Reading online through Aidoku sources that the user adds.
-online = ["dep:thiserror", "dep:wasmer", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi", "ureq/cookies"]
+online = ["dep:thiserror", "dep:wasmer", "dep:wasmer-middlewares", "dep:scraper", "dep:ego-tree", "dep:postcard", "dep:chrono-tz", "dep:url", "dep:unicode-bidi", "ureq/cookies"]
 
 # Reading pages is far too slow without this, also while working on the program.
 [profile.dev.package.fast_image_resize]

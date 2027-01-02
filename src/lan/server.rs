@@ -1,7 +1,7 @@
 //! Answers the browsers in the home network, for as long as the window on this computer is open.
 
 use super::access::{Access, Answer, Guesses};
-use super::http::{Reply, Request, device_name};
+use super::http::{Reply, Request, Timed, device_name};
 use super::network::is_home;
 use super::pages::{Format, Look, Pages, Wish};
 use super::panels::Guiding;
@@ -13,7 +13,7 @@ use crate::library::catalog::{self, Catalog, Place};
 use crate::series::order::next_in_folder;
 use serde_json::json;
 use std::io::BufReader;
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
@@ -21,6 +21,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 const MOST_CONNECTIONS: usize = 64;
+/// One device must not take them all. Browsers open 6 at a time.
+const MOST_OF_ONE: usize = 16;
+/// How long a whole question may take to come in, and a whole answer to go out.
+const ASKING: Duration = Duration::from_secs(15);
+const ANSWERING: Duration = Duration::from_secs(3 * 60);
 /// Nobody reads any more.
 const IDLE: Duration = Duration::from_secs(30 * 60);
 /// A device that asked for something not longer ago is shown as reading.
@@ -74,7 +79,8 @@ pub(super) struct Server {
     addresses: Vec<SocketAddr>,
     /// Threads that still hold the port.
     listening: AtomicUsize,
-    connections: AtomicUsize,
+    /// The devices at the other ends of the open connections.
+    connections: Mutex<Vec<IpAddr>>,
     last_asked: Mutex<Instant>,
     stopped: AtomicBool,
 }
@@ -127,7 +133,7 @@ impl Server {
             devices: Mutex::default(),
             addresses,
             listening: AtomicUsize::new(listeners.len()),
-            connections: AtomicUsize::new(0),
+            connections: Mutex::default(),
             last_asked: Mutex::new(Instant::now()),
             stopped: AtomicBool::new(false),
         });
@@ -159,19 +165,16 @@ impl Server {
     /// gone would wait forever and keep the port.
     fn listen(self: &Arc<Self>, listener: &TcpListener) {
         while !self.is_stopped() {
-            let Ok((stream, _)) = listener.accept() else {
+            let Ok((stream, caller)) = listener.accept() else {
                 std::thread::sleep(LOOK_FOR_CALLERS);
                 continue;
             };
-            if self.connections.fetch_add(1, Ordering::Relaxed) >= MOST_CONNECTIONS {
-                self.connections.fetch_sub(1, Ordering::Relaxed);
+            let Some(connection) = Connection::begin(self, caller.ip()) else {
                 continue;
-            }
-            let server = self.clone();
+            };
             std::thread::spawn(move || {
                 // The device may hang up at any time.
-                let _ = server.serve(stream);
-                server.connections.fetch_sub(1, Ordering::Relaxed);
+                let _ = connection.server.serve(stream);
             });
         }
     }
@@ -284,15 +287,17 @@ impl Server {
         }
         // On Windows it takes after its listener.
         stream.set_nonblocking(false)?;
-        stream.set_read_timeout(Some(Duration::from_secs(10)))?;
-        stream.set_write_timeout(Some(Duration::from_secs(30)))?;
         stream.set_nodelay(true)?;
         let address = stream.local_addr()?.to_string();
-        let mut reader = BufReader::new(stream.try_clone()?);
+        let mut reader = BufReader::new(Timed::new(stream.try_clone()?, ASKING));
         let Some(request) = Request::read(&mut reader)? else {
             return Ok(());
         };
-        let mut out = stream;
+        if self.is_stopped() {
+            // The code it was let in with may not hold any more.
+            return Ok(());
+        }
+        let mut out = Timed::new(stream, ANSWERING);
         if !request.is_for(&address) {
             return Reply::text("403 Forbidden", "no").send(&mut out);
         }
@@ -304,6 +309,7 @@ impl Server {
             }
             _ => Reply::text("403 Forbidden", "no"),
         };
+        out.start_over();
         reply.send(&mut out)
     }
 
@@ -510,6 +516,35 @@ impl Server {
         let _ = lock(&self.reached).send(reached);
         (self.wake)();
         Ok(())
+    }
+}
+
+/// A connection that counts as open until this is dropped, also when answering it went wrong.
+struct Connection {
+    server: Arc<Server>,
+    from: IpAddr,
+}
+
+impl Connection {
+    /// Nothing if there are too many already.
+    fn begin(server: &Arc<Server>, from: IpAddr) -> Option<Self> {
+        let mut open = lock(&server.connections);
+        let own = open.iter().filter(|other| **other == from).count();
+        if open.len() >= MOST_CONNECTIONS || own >= MOST_OF_ONE {
+            return None;
+        }
+        open.push(from);
+        let server = server.clone();
+        Some(Self { server, from })
+    }
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        let mut open = lock(&self.server.connections);
+        if let Some(at) = open.iter().position(|other| *other == self.from) {
+            open.swap_remove(at);
+        }
     }
 }
 

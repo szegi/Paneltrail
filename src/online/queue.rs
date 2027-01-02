@@ -62,6 +62,13 @@ impl Queue {
         self.paused = paused;
     }
 
+    /// Chapters asked for to be read are only saved.
+    pub fn open_none(&mut self) {
+        for item in &mut self.items {
+            item.open = false;
+        }
+    }
+
     /// Chapters waiting or being saved.
     pub fn active(&self) -> usize {
         self.items.iter().filter(|i| i.is_active()).count()
