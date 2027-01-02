@@ -368,6 +368,79 @@ mod tests {
         assert_eq!(lines.count() % 2, 0);
     }
 
+    /// Names and signs that are the same in every language.
+    const SAME: &[&str] = &[
+        "Esc",
+        "Incognito",
+        "Paneltrail",
+        "GitHub",
+        "Komaz",
+        "Apache License 2.0",
+        "GIF",
+        "MP4",
+        "WebM",
+        "https://…/index.min.json",
+    ];
+
+    /// The texts written out in the calls of `tr`. Those put together from parts are not seen.
+    fn written_out(code: &str) -> Vec<String> {
+        let calls = code.match_indices("tr(").filter(|(at, _)| {
+            let before = code[..*at].chars().next_back();
+            before.is_none_or(|c| !c.is_alphanumeric() && c != '_')
+        });
+        let text = |(at, call): (usize, &str)| {
+            let inside = code[at + call.len()..].trim_start().strip_prefix('"')?;
+            let mut text = String::new();
+            let mut letters = inside.chars().peekable();
+            loop {
+                match letters.next()? {
+                    '"' => return Some(text),
+                    '\\' => match letters.next()? {
+                        'n' => text.push('\n'),
+                        '\n' => while letters.next_if(|c| c.is_whitespace()).is_some() {},
+                        'u' => {
+                            let code: String = letters.by_ref().take_while(|c| *c != '}').collect();
+                            let code = u32::from_str_radix(code.trim_start_matches('{'), 16);
+                            text.extend(code.ok().and_then(char::from_u32));
+                        }
+                        other => text.push(other),
+                    },
+                    other => text.push(other),
+                }
+            }
+        };
+        calls.filter_map(text).collect()
+    }
+
+    #[test]
+    fn every_text_of_the_program_is_in_the_list() {
+        let mut folders = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let (mut seen, mut missing) = (0, Vec::new());
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    // Its texts are in a list of their own, left out with it.
+                    if cfg!(feature = "online") || !path.ends_with("online") {
+                        folders.push(path);
+                    }
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let code = std::fs::read_to_string(&path).unwrap();
+                    let code = code.split("\n#[cfg(test)]\nmod tests").next().unwrap();
+                    for text in written_out(code) {
+                        seen += 1;
+                        let words = text.chars().filter(|c| c.is_alphabetic()).count() > 1;
+                        if words && !SAME.contains(&&*text) && translated(&text).is_none() {
+                            missing.push(format!("{}: {text}", path.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen > 500, "{seen} texts");
+        assert!(missing.is_empty(), "not in Polish:\n{}", missing.join("\n"));
+    }
+
     #[test]
     fn the_program_is_in_english_until_polish_is_chosen() {
         assert_eq!(Language::default(), Language::English);

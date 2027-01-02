@@ -37,7 +37,7 @@ Foldery z komiksami
 Comics being read
 Zaczęte komiksy
 Object extraction
-Wycinanie obiektów
+Wycinanie
 X-ray view
 Rentgen
 Child lock
@@ -655,7 +655,7 @@ Biblioteka ({})
 Covers of all comics in your folders
 Okładki wszystkich komiksów z twoich folderów
 Other devices...
-Inne urządzenia...
+Urządzenia...
 Read your comics on a TV, tablet, phone or e-reader at home
 Czytaj swoje komiksy na telewizorze, tablecie, telefonie lub czytniku w domu
 Recently read
@@ -1117,7 +1117,7 @@ Model ONNX
 Press E (or Extract) and click objects to cut them out with MobileSAM; they collect in the cut-outs window, where you can arrange, export, copy or open them in your image editor.
 Naciśnij E (lub Wytnij) i klikaj obiekty, żeby je wyciąć modelem MobileSAM. Zbierają się w oknie wycinków, gdzie możesz je układać, eksportować, kopiować lub otwierać w edytorze obrazków.
 All comics at once
-Wszystkie komiksy naraz
+Wszystkie naraz
 Folder by folder
 Folder po folderze
 A series is what stands before the number in the file names, as in BIONICLE_01.
@@ -2233,7 +2233,7 @@ Według nazwy Z–A
 Newest first
 Najpierw najnowsze
 Last read first
-Najpierw ostatnio czytane
+Ostatnio czytane
 {} is in the library already.
 {} już jest w bibliotece.
 {} is in the library already, as a part of {}.
@@ -2846,7 +2846,7 @@ Jak tłumaczyć?
 On this computer
 Na tym komputerze
 Free on the internet
-Darmowo przez internet
+Darmowo w sieci
 With my own key
 Z własnym kluczem
 Nothing leaves the computer. The models are downloaded once.
@@ -2961,7 +2961,7 @@ Keeps the page whole, but hides panels until you get to them
 Strona zostaje cała, ale kadry są zasłonięte, dopóki do nich nie dojdziesz
 
 Color vision
-Widzenie kolorów
+Odbiór kolorów
 
 Words
 Słowa
@@ -3574,7 +3574,7 @@ Tekst dymków trafia do wybranej usługi lub serwera, obrazy zostają tutaj. Mo�
 Which model does what
 Który model co robi
 Reading balloons
-Czytanie dymków
+Tekst dymków
 not downloaded
 nie pobrano
 Enlarging pages

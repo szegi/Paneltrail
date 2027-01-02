@@ -551,6 +551,7 @@ mod tests {
     #[test]
     fn the_series_stands_before_the_number() {
         for (title, series) in [
+            ("The 100 Bullets 01", "The 100 Bullets"),
             ("BIONICLE 01", "BIONICLE"),
             ("BIONICLE_24", "BIONICLE"),
             ("Black Hood Comics 10  MLJ  1944  c2c", "Black Hood Comics"),
