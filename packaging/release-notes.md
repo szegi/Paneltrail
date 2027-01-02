@@ -7,6 +7,17 @@ Paneltrail is a fast comic reader for Windows, Linux and macOS with guided readi
 
 To update, extract the new files over the old ones. Your settings, library and reading stay.
 
+### New in 0.18.2
+- **Nothing is lost between two windows**: pins, cut-outs, collected panels, translations, the history and your own details of comics are brought together when Paneltrail is open twice. A damaged file is kept as a copy.
+- **One thing at a time over the page**: the slider and the arrows no longer come up over settings, other windows, open menus or the introduction. `Esc` closes only the topmost window, and while Paneltrail asks about unsaved work no page is turned.
+- **Guided view**: it goes on at the panel you left, also from two pages and from the scroll view.
+- **Fixed**: letters typed into a field, as under *About this comic*, no longer start commands.
+- **Fixed**: in a narrow window the buttons of the toolbar no longer overlap, the page number stands in the corner, and `Ctrl + G` shows its field.
+- **Fixed**: a comic marked as unread by mistake gets its place back with *Undo*.
+- **Fixed**: the stats count everything that was read, and collected panels stay in place when borders are cut off.
+- **Reading online and on other devices**: sources and devices have limits, so that a faulty one cannot hold up the program. A chapter goes on in the file it is saved in, and a broken download is tried again.
+- **In Polish**: texts that were still English, such as what is wrong with a comic that cannot be opened.
+
 ### New in 0.18.1
 - **The scrollbar has its own place** in the settings and in every other list. It no longer lies over the fields.
 - **Settings**: there is room above the search field.

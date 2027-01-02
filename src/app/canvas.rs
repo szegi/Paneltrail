@@ -127,7 +127,8 @@ impl CbzApp {
             && !(pointer.back_clicked && (self.guide.on || self.covering()))
             && !self.pick.is_on()
             && !self.dialog_open()
-            && !introducing;
+            && !introducing
+            && !self.aids.just_introduced;
         let asked = asked.then(|| under.map_or(self.book.page, |(page, _)| *page));
         if let (Some(page), Some(at)) = (asked, at) {
             let place = drawn.plain.iter().find(|(shown, _)| *shown == page);
@@ -144,7 +145,7 @@ impl CbzApp {
         }
         // Draw hover-only left/right navigation arrows on top of the canvas.
         if !click_zones {
-            let still = !response.dragged() && !self.dialog_open() && !self.aids.rest.is_asleep();
+            let still = !response.dragged() && !self.aids.rest.is_asleep();
             self.draw_nav_arrows(ui, rect, still);
         }
     }
@@ -155,8 +156,7 @@ impl CbzApp {
         self.open_overview = false;
         let rect = ui.max_rect();
         // For the large button, unless another one was reached with Tab.
-        let enter = !self.dialog_open()
-            && !self.settings_ui.open
+        let enter = !self.is_window_over()
             && ui.memory(|m| m.focused().is_none())
             && ui.input(|i| i.key_pressed(egui::Key::Enter));
         ui.vertical_centered(|ui| {
@@ -345,7 +345,7 @@ impl CbzApp {
             }
         });
         self.handle_wheel(ui, rect, rect);
-        self.draw_nav_arrows(ui, rect, !self.dialog_open());
+        self.draw_nav_arrows(ui, rect, true);
         true
     }
 
@@ -597,19 +597,23 @@ impl CbzApp {
         let (can_left, can_right) = self.can_navigate_sides();
 
         // Left edge hover zone
-        if can_left && pos.x <= rect.left() + zone_w {
-            let center = egui::pos2(rect.left() + 36.0, rect.center().y);
-            if draw_arrow_button(ui.ctx(), center, true, "nav_left_overlay") {
-                self.navigate_left(now);
-            }
+        let center = egui::pos2(rect.left() + 36.0, rect.center().y);
+        if can_left
+            && pos.x <= rect.left() + zone_w
+            && self.may_arrow_come_up(ui.ctx(), pos, arrow_place(center))
+            && draw_arrow_button(ui.ctx(), center, true, "nav_left_overlay")
+        {
+            self.navigate_left(now);
         }
 
         // Right edge hover zone
-        if can_right && pos.x >= rect.right() - zone_w {
-            let center = egui::pos2(rect.right() - 36.0, rect.center().y);
-            if draw_arrow_button(ui.ctx(), center, false, "nav_right_overlay") {
-                self.navigate_right(now);
-            }
+        let center = egui::pos2(rect.right() - 36.0, rect.center().y);
+        if can_right
+            && pos.x >= rect.right() - zone_w
+            && self.may_arrow_come_up(ui.ctx(), pos, arrow_place(center))
+            && draw_arrow_button(ui.ctx(), center, false, "nav_right_overlay")
+        {
+            self.navigate_right(now);
         }
     }
 }
@@ -668,9 +672,15 @@ pub(super) fn draw_loading(painter: &egui::Painter, rect: egui::Rect) {
     );
 }
 
+const ARROW_RADIUS: f32 = 24.0;
+
+fn arrow_place(center: egui::Pos2) -> egui::Rect {
+    egui::Rect::from_center_size(center, egui::Vec2::splat(2.0 * ARROW_RADIUS))
+}
+
 fn draw_arrow_button(ctx: &egui::Context, center: egui::Pos2, point_left: bool, id: &str) -> bool {
-    let radius = 24.0;
-    let top_left = egui::pos2(center.x - radius, center.y - radius);
+    let radius = ARROW_RADIUS;
+    let top_left = arrow_place(center).min;
 
     egui::Area::new(egui::Id::unique(id))
         .order(egui::Order::Foreground)

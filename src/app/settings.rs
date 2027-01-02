@@ -272,12 +272,11 @@ impl CbzApp {
 
     /// Keeps the page out from under the settings window, so that all of it shows the changes.
     pub(super) fn make_room_for_settings(&self, ui: &mut egui::Ui) {
-        let reading = self.book.pages > 0 && !self.overview.is_open() && !self.library.is_open();
         let area = ui.available_rect_before_wrap();
         let Some((left, width)) = self
             .settings_ui
             .place
-            .filter(|_| reading)
+            .filter(|_| self.is_page_shown())
             .and_then(|place| room_beside(area, place))
         else {
             return;

@@ -30,6 +30,7 @@ What each part of the source does. How to build Paneltrail is in the [README](..
 - `src/app/look.rs`, `src/app/look_pictures.rs`, `src/app/on_now.rs` — The sheet with the looks of the page, their pictures, and the list of what is on.
 - `src/app/look_strength.rs`, `src/app/compare.rs` — Strengths dragged on the pictures, and the line between the page without and with effects.
 - `src/styles.rs`, `src/app/look_styles.rs` — Styles: what is in one, which comic or series wears which, and their part of the sheet.
+- `src/app/over_page.rs` — What fills the window and what lies over the page: the one place that says whether the slider or an arrow may come up.
 - `src/app/messages.rs` — The one message in the corner of the page, with its buttons.
 - `src/app/shortcuts.rs` — The window with all keys, where they are changed.
 - `src/ghost.rs` — The faint next panel beside the current one in the guided view.

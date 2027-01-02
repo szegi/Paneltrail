@@ -3,6 +3,7 @@
 use super::CbzApp;
 use super::drawing::ACCENT;
 use super::messages::{Act, Message};
+use super::over_page::Over;
 use crate::analysis::Downloadable;
 use crate::hotkeys::{self, Action};
 use crate::lang::tr;
@@ -15,13 +16,7 @@ const RUNS_MODELS: bool = cfg!(feature = "onnx");
 impl CbzApp {
     /// Whether the introduction lies over the page. A click only closes it then.
     pub(super) fn is_introducing(&self) -> bool {
-        !self.settings.comfort.introduced
-            && self.book.pages > 0
-            && self.comic.textures.contains_key(&self.book.page)
-            && !self.overview.is_open()
-            && !self.library.is_open()
-            && !self.dialog_open()
-            && !self.settings_ui.open
+        self.over() == Over::Introduction
     }
 
     /// Closes the introduction at the first click or key. Clicks do not count at once: they may

@@ -228,8 +228,7 @@ impl CbzApp {
             && self.settings.cover_scratch
             && !self.guide.on
             && !self.pick.is_on()
-            && !self.overview.is_open()
-            && self.book.pages > 0
+            && self.is_page_shown()
             && self.visible_pages().into_iter().any(|page| {
                 // The wiping does not know about turned pages.
                 self.quarters(page) == 0
@@ -398,7 +397,7 @@ impl CbzApp {
             || !self.settings.cover_flashlight
             || self.guide.on
             || self.pick.is_on()
-            || self.overview.is_open()
+            || !self.is_page_shown()
             || self.dialog_open()
         {
             return None;

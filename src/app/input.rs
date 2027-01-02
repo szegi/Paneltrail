@@ -18,7 +18,8 @@ impl CbzApp {
             dropped.iter().map(|f| f.path().to_path_buf()).collect(),
         );
 
-        if self.take_own_key(ctx) {
+        if self.is_asking() || self.take_own_key(ctx) {
+            // A question looks after its own keys.
             return;
         }
         let naming = self.looks.open && !self.dialog_open() && ctx.text_edit_focused();
@@ -146,8 +147,7 @@ impl CbzApp {
     /// Whether nothing else waits for Enter: a button, a menu, a tool that picks panels, the
     /// page marked in the bird's-eye view or the button of the start screen.
     fn enter_is_for_page(&self, ctx: &egui::Context) -> bool {
-        self.book.pages > 0
-            && !self.overview.is_open()
+        self.is_page_shown()
             && !self.pick.is_on()
             && !self.settings_ui.open
             && !egui::Popup::is_any_open(ctx)
@@ -258,6 +258,11 @@ impl CbzApp {
 
     /// Letters go to the library's filter; it looks after the other keys itself.
     fn keys_in_library(&mut self, ctx: &egui::Context, actions: Vec<Action>) {
+        if actions.contains(&Action::Escape) && self.close_idle_devices() {
+            // Only that window goes away. The library would take the same key.
+            take_escape(ctx);
+            return;
+        }
         for action in actions {
             match action {
                 Action::Open => self.pick_file(),

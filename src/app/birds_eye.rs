@@ -186,7 +186,7 @@ impl CbzApp {
             self.book.page,
             self.direction.rtl(),
             &self.comic.textures,
-            !self.dialog_open() && !self.settings_ui.open,
+            !self.is_window_over(),
         );
         // The page comes back as it is meant to be, without another way there.
         self.camera.glide_on = None;
