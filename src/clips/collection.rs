@@ -131,6 +131,26 @@ mod tests {
     use crate::geometry::NormRect;
 
     #[test]
+    fn a_panel_stays_where_it_is_when_borders_are_cut_off_later() {
+        let comic = Path::new("collected/cropped.cbz");
+        let mut all = Collection::default();
+        let panel = NormRect::new(0.2, 0.2, 0.4, 0.4);
+        all.toggle(comic, || "Cropped".into(), 1, Pick::Panel(panel));
+        assert_eq!(all.of(comic).next().unwrap().2, Pick::Panel(panel));
+        // Now the page is shown without its borders, and everything on it is somewhere else.
+        crate::trim::crop_for_test(comic, 1, NormRect::new(0.1, 0.1, 0.9, 0.9));
+        let (_, _, shown) = all.of(comic).next().unwrap();
+        let rect = shown.rect();
+        assert!(
+            (rect.x0 - 0.125).abs() < 1e-3 && (rect.x1 - 0.375).abs() < 1e-3,
+            "{rect:?}"
+        );
+        // A click on it as it is shown takes it out.
+        all.toggle(comic, || "Cropped".into(), 1, shown);
+        assert_eq!(all.len(), 0);
+    }
+
+    #[test]
     fn panels_of_several_comics_are_kept_apart() {
         let mut all = Collection::default();
         let (one, two) = (Path::new("one.cbz"), Path::new("two.cbz"));

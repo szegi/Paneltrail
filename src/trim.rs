@@ -105,6 +105,17 @@ pub fn of(comic: &Path, page: usize) -> Option<Trim> {
     known().get(&(comic.to_owned(), page)).copied()
 }
 
+/// As if a page had been decoded and its borders cut off, leaving `kept`.
+#[cfg(test)]
+pub fn crop_for_test(comic: &Path, page: usize, kept: NormRect) {
+    let trim = Trim {
+        turn: 0.0,
+        kept,
+        shape: 0.7,
+    };
+    known().insert((comic.to_owned(), page), trim);
+}
+
 /// A place on the page in the file, measured on the page as it is shown. The same if the page
 /// is not changed, or was not decoded yet.
 pub fn shown(comic: &Path, page: usize, rect: NormRect) -> NormRect {

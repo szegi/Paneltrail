@@ -4,7 +4,7 @@
 use crate::state::AppSettings;
 use crate::translate::ApiKeys;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
@@ -69,11 +69,23 @@ fn folder(
 /// What was last read from or written to the file, so that unchanged keys are not written again.
 static WRITTEN: Mutex<Option<Secrets>> = Mutex::new(None);
 
+/// Older versions let every user of the computer read the file.
+fn close_to_others(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
 /// Puts the stored keys into freshly loaded settings. Keys that older versions kept in the
 /// settings are moved to the keys file.
 pub fn fill(settings: &mut AppSettings) {
     let Some(path) = path() else { return };
     // A keys file that exists but cannot be read is put aside, not taken for no file.
+    close_to_others(&path);
     let stored = crate::state::read_text(&path).and_then(|text| {
         let read = serde_json::from_str::<Secrets>(&text);
         if let Err(e) = &read {
@@ -107,7 +119,7 @@ pub fn store(settings: &AppSettings) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    crate::state::write_file(&path, &text);
+    crate::state::write_private(&path, &text);
     // Only once the file really holds them are they left out of the settings.
     let holds = std::fs::read_to_string(&path).is_ok_and(|stored| stored == text);
     if holds {

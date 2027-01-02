@@ -7,11 +7,11 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The comics for the row at the top, wherever they are: those that were begun, and what `next`
-/// finds after the ones finished last, if it was not read either. `is_there` is asked about few
-/// files.
+/// finds after the ones finished last, if it was not read either. `place_of` is asked about few
+/// files: it says where a comic is now, if it still is.
 pub(super) fn begun(
     history: &History,
-    is_there: impl Fn(&Path) -> bool,
+    place_of: impl Fn(&Entry) -> Option<PathBuf>,
     next: impl Fn(&Path) -> Option<PathBuf>,
 ) -> Vec<Begun> {
     let read = |e: &Entry| progress(e.page, e.reached, e.total_pages);
@@ -29,11 +29,12 @@ pub(super) fn begun(
         }
         match read(entry) {
             Some(part) if part < 1.0 => {
-                if is_there(&entry.path) {
+                if let Some(path) = place_of(entry) {
+                    let name = path.file_name().unwrap_or_default().to_string_lossy();
                     row.push(Begun {
-                        path: entry.path.clone(),
                         id: entry.id.clone(),
-                        title: title_of(&entry.name()),
+                        title: title_of(&name),
+                        path: path.clone(),
                         page: entry.page,
                         total: entry.total_pages,
                     });
@@ -131,7 +132,7 @@ mod tests {
                 _ => "a/Zorro 1.cbz",
             }))
         };
-        let row = begun(&history, |_| true, next);
+        let row = begun(&history, |e| Some(e.path.clone()), next);
         let row: Vec<(&str, usize)> = row.iter().map(|b| (b.title.as_str(), b.total)).collect();
         assert_eq!(row, [("Other", 20), ("Saga 3", 0)]);
     }

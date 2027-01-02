@@ -6,6 +6,7 @@ use crate::fog;
 use crate::identity::comic_id;
 use crate::state::{AppState, ResumeMode};
 use std::path::PathBuf;
+use std::time::Duration;
 
 impl CbzApp {
     /// Counts the pages on screen and the time spent on them.
@@ -57,7 +58,13 @@ impl CbzApp {
         let now = Self::now(ctx);
         // Not in the middle of a drag or a word.
         let busy = ctx.input(|i| i.pointer.any_down()) || ctx.text_edit_focused();
-        if busy || now - self.chrome.saved_settings.1 < EVERY {
+        if busy {
+            return;
+        }
+        let wait = self.chrome.saved_settings.1 + EVERY - now;
+        if wait > 0.0 {
+            // The window may not be drawn again by itself, and then nothing would be saved.
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
             return;
         }
         self.chrome.saved_settings.1 = now;

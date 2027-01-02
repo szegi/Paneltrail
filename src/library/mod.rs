@@ -459,7 +459,16 @@ impl Library {
     /// Finds the comics for the row at the top. Those on a drive that does not answer come later.
     pub fn look_for_begun(&mut self, ctx: &egui::Context, history: &History) {
         let (history, ctx) = (history.clone(), ctx.clone());
-        let find = move || onwards::begun(&history, Path::is_file, next_in_folder);
+        // Looking for a renamed file means reading its folder.
+        let searches = std::cell::Cell::new(MOST_BEGUN);
+        let place_of = move |entry: &crate::history::Entry| {
+            if entry.path.is_file() {
+                return Some(entry.path.clone());
+            }
+            searches.set(searches.get().checked_sub(1)?);
+            identity::renamed_to(&entry.path, &entry.id)
+        };
+        let find = move || onwards::begun(&history, place_of, next_in_folder);
         let found = patient::ask(find, move || ctx.request_repaint());
         // Not even for a moment those of before: they may have been read incognito since.
         let soon = found.recv_timeout(patient::MOMENT);
@@ -1017,7 +1026,11 @@ mod tests {
         history.visit(Path::new("a/unread.cbz"), 0, 20, false);
         history.visit(Path::new("a/gone.cbz"), 4, 20, false);
         history.visit(Path::new("a/incognito.cbz"), 4, 20, true);
-        let begun = onwards::begun(&history, |path| !path.ends_with("gone.cbz"), |_| None);
+        let begun = onwards::begun(
+            &history,
+            |e| (!e.path.ends_with("gone.cbz")).then(|| e.path.clone()),
+            |_| None,
+        );
         let titles: Vec<&str> = begun.iter().map(|b| b.title.as_str()).collect();
         assert_eq!(
             titles,

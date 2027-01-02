@@ -81,6 +81,9 @@ mod translation_ways;
 mod windows;
 mod xray_view;
 
+#[cfg(test)]
+mod whole_tests;
+
 pub(crate) use toolbar::menu_name;
 
 pub struct CbzApp {

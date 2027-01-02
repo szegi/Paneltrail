@@ -587,7 +587,7 @@ Press `T` and the translation is written into the comic's own speech balloons: t
 <details>
 <summary><b>Translation setup: keys and a free local server</b></summary>
 
-Open **Settings → Translation** and choose how to translate. For another reader, open **Settings → Balloons**. Add the API key where one is needed (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in `config/paneltrail_state.json`.
+Open **Settings → Translation** and choose how to translate. For another reader, open **Settings → Balloons**. Add the API key where one is needed (or set `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `DEEPL_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `LIBRETRANSLATE_API_KEY`, `BRAVE_SEARCH_API_KEY`). For a free, local setup run [Ollama](https://ollama.com) with a vision model as the reader (`ollama pull gemma3:4b`) and, optionally, a translation model as the engine (`ollama pull hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M`). Keys are stored in plain text in a file of their own in your user profile, not beside the program: `%APPDATA%\Paneltrail\keys.json` on Windows, `~/Library/Application Support/Paneltrail/keys.json` on macOS and `~/.config/paneltrail/keys.json` on Linux.
 
 </details>
 

@@ -14,7 +14,7 @@ pub const EXTENSION: &str = "cbstream";
 /// How long a page is waited for before the reader is told it did not come.
 const LONGEST_WAIT: Duration = Duration::from_secs(90);
 
-const AGAIN: &str = "Open the chapter again in Read online to go on.";
+const AGAIN: &str = "Open the chapter again under Online to go on.";
 
 /// Folders that pages are arriving in now.
 static FILLING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());

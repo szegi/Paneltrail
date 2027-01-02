@@ -410,6 +410,8 @@ impl Default for ReadingAids {
 /// Around the pages: the toolbar, the about window, the status line and the window title.
 pub(super) struct Chrome {
     pub(super) hud: bool,
+    /// Whether the toolbar is wide enough for the page number.
+    pub(super) counter_fits: bool,
     pub(super) about: bool,
     pub(super) shortcuts: super::shortcuts::Shortcuts,
     pub(super) status: Option<String>,
@@ -441,6 +443,7 @@ impl Default for Chrome {
     fn default() -> Self {
         Self {
             hud: true,
+            counter_fits: true,
             toast: Default::default(),
             undo: Default::default(),
             came_from: Default::default(),

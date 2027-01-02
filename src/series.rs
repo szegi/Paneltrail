@@ -162,8 +162,13 @@ fn before_number(title: &str) -> Option<String> {
     {
         words.drain(..2);
     }
+    // "The 100 Bullets 01" is not the 100th of "The".
+    let first = match words[..] {
+        [article, number, _, ..] if ARTICLES.contains(&&*fold(article)) && is_issue(number) => 2,
+        _ => 1,
+    };
     let after_first = |fits: &dyn Fn(&str) -> bool| {
-        let mut later = words.iter().enumerate().skip(1);
+        let mut later = words.iter().enumerate().skip(first);
         later.find(|(_, word)| fits(word)).map(|(at, _)| at)
     };
     // "Chapter 1001" and "Book II", where the number alone could be a year or a word.

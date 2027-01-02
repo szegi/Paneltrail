@@ -2717,8 +2717,8 @@ Turn all off ({})
 Wyłącz wszystko ({})
 Opened: {}
 Otwarto: {}
-Spoiler cover on. A click uncovers the next panel, Esc turns it off
-Zasłona włączona. Kliknięcie odsłania następny kadr, Esc ją wyłącza
+Spoiler cover on. A click uncovers the next panel, {} turns it off
+Zasłona włączona. Kliknięcie odsłania następny kadr, {} ją wyłącza
 Reading from right to left
 Czytanie od prawej do lewej
 Reading from left to right
@@ -3589,3 +3589,30 @@ Which model reads the text of balloons
 Który model czyta tekst dymków
 Which translator is used
 Kto tłumaczy
+
+Pages lie straight in the scroll view
+W widoku przewijania strony leżą prosto
+
+Cannot open {}
+Nie można otworzyć: {}
+
+Finished on {}
+Ukończono {}
+
+Failed to read ZIP/CBZ archive: {}
+Nie udało się odczytać archiwum ZIP/CBZ: {}
+
+Failed to read 7Z/CB7 archive: {}
+Nie udało się odczytać archiwum 7Z/CB7: {}
+
+Failed to read RAR/CBR archive: {}
+Nie udało się odczytać archiwum RAR/CBR: {}
+
+Failed to decompress {}
+Nie udało się rozpakować: {}
+
+Failed to inspect archive entry {}
+Nie udało się odczytać pliku w archiwum: {}
+
+Failed to inspect RAR entry: {}
+Nie udało się odczytać pliku w archiwum RAR: {}

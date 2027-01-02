@@ -170,6 +170,12 @@ fn translated(text: &str) -> Option<String> {
     if let Some(polish) = list.exact.get(text) {
         return Some((*polish).to_owned());
     }
+    // Something in brackets that is no key: "{} ({}% of your reading time)".
+    let bracketed = |p: &&Pattern| p.parts[0].is_empty() && p.parts[1].starts_with(" (");
+    let mut bracketed = list.patterns.iter().filter(bracketed);
+    if let Some(polish) = bracketed.find_map(|pattern| pattern.fill(text)) {
+        return Some(polish);
+    }
     // "Guided (G)": the key stays.
     if let Some((name, key)) = text.strip_suffix(')').and_then(|t| t.rsplit_once(" ("))
         && let Some(polish) = list.exact.get(name)

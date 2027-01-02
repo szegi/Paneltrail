@@ -5,7 +5,7 @@ use super::{Pin, Pinboard, Place, Spot};
 use crate::history::History;
 use crate::lang::tr;
 use crate::library::fold;
-use crate::{cards, identity, patient, streamed};
+use crate::{cards, identity, patient};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 

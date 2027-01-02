@@ -258,8 +258,8 @@ impl CbzApp {
         if self.guide.on {
             self.exit_guided();
         }
-        while self.spread_mode != layout {
-            self.toggle_spread_mode();
+        if self.spread_mode != layout {
+            self.show_layout(layout);
         }
     }
 

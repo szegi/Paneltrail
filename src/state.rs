@@ -400,6 +400,13 @@ pub struct AppState {
 impl AppState {
     /// `config/paneltrail_state.json` in the [`data_dir`].
     pub fn path() -> PathBuf {
+        if cfg!(test) {
+            // Tests of the whole program save like the program does, but not beside it.
+            let folder = format!("paneltrail-tests-{}", std::process::id());
+            return std::env::temp_dir()
+                .join(folder)
+                .join("paneltrail_state.json");
+        }
         data_dir().join("config").join("paneltrail_state.json")
     }
 
@@ -699,6 +706,15 @@ fn tell(note: String) {
 /// Replaces a file in one step, so an interrupted write cannot leave half of it behind. Whether
 /// it was written; if not, the user is told.
 pub fn write_file(path: &Path, text: &str) -> bool {
+    write_for(path, text, false)
+}
+
+/// The same for what only the user of the computer may read.
+pub fn write_private(path: &Path, text: &str) -> bool {
+    write_for(path, text, true)
+}
+
+fn write_for(path: &Path, text: &str, private: bool) -> bool {
     let left_alone = LEFT_ALONE.lock().unwrap_or_else(PoisonError::into_inner);
     if left_alone.iter().any(|p| p == path) {
         eprintln!("Not writing {}: it could not be read", path.display());
@@ -711,7 +727,16 @@ pub fn write_file(path: &Path, text: &str) -> bool {
     let draft = path.with_extension(format!("{}-{number}.tmp", std::process::id()));
     // On the disk before it takes the place of the old file, or a power cut could leave it empty.
     let put_down = || {
-        let mut file = fs::File::create(&draft)?;
+        let mut options = fs::File::options();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        if private {
+            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        }
+        // Folders of a user are closed to others on Windows.
+        #[cfg(not(unix))]
+        let _ = private;
+        let mut file = options.open(&draft)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()
     };
@@ -727,6 +752,18 @@ pub fn write_file(path: &Path, text: &str) -> bool {
 #[cfg(test)]
 mod damaged_tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_is_closed_to_others() {
+        use std::os::unix::fs::PermissionsExt;
+        let name = format!("paneltrail-private-{}.json", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        assert!(write_private(&path, "{}"));
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        let _ = fs::remove_file(&path);
+        assert_eq!(mode & 0o777, 0o600);
+    }
 
     #[test]
     fn an_earlier_damaged_file_is_not_replaced() {

@@ -169,3 +169,12 @@ Strona mogła się zmienić. Poszukaj aktualizacji źródła albo znajdź tytuł
 
 Comics from websites
 Komiksy ze stron internetowych
+
+Page {} was not fetched. Open the chapter again under Online to go on.
+Strona {} nie została pobrana. Otwórz rozdział ponownie w oknie Online, aby kontynuować.
+
+The source took too long and was stopped
+Źródło działało zbyt długo i zostało zatrzymane
+
+The source broke down
+Źródło przestało działać

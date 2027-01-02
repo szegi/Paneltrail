@@ -21,6 +21,17 @@ pub enum SpreadMode {
     Scroll,
 }
 
+impl SpreadMode {
+    /// The one that the key for it goes to.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Single => Self::Double,
+            Self::Double => Self::Scroll,
+            Self::Scroll => Self::Single,
+        }
+    }
+}
+
 /// How a comic is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

@@ -115,11 +115,8 @@ pub(super) fn draw_runs(ui: &mut egui::Ui, log: &Log) {
             draw_tick(ui, tick);
             let ink = ui.visuals().strong_text_color();
             ui.painter().galley(rect.min + vec2(26.0, 4.0), text, ink);
-            response.on_hover_text(tr(format!(
-                "Finished on {}\n{}",
-                lang::day(run.date),
-                run.folder.display()
-            )));
+            let finished = tr(format!("Finished on {}", lang::day(run.date)));
+            response.on_hover_text(format!("{finished}\n{}", run.folder.display()));
         }
     });
 }
